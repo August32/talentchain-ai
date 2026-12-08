@@ -1,0 +1,62 @@
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select, update
+
+from app.core.exceptions import AppException, ErrorCode
+from app.models.mysql_models import Department, Notification, Position, User
+from app.models.pgsql_models import TalentArchive
+from app.schemas.auth_org import UserProfileOut
+from app.services.context import out
+
+
+async def profile(ctx, row):
+    result = out(row, UserProfileOut)
+    result["bound_talent_id"] = await ctx.pg.scalar(
+        select(TalentArchive.id).where(TalentArchive.user_id == row.id, TalentArchive.deleted_at.is_(None))
+    )
+    result["unread_notification_count"] = await ctx.mysql.scalar(
+        select(func.count(Notification.id)).where(
+            Notification.receiver_user_id == row.id, Notification.is_read == 0
+        )
+    )
+    return result
+
+
+async def department_update(ctx, id, data):
+    row = await ctx.mysql.get(Department, id)
+    if not row or row.deleted_at:
+        raise AppException(ErrorCode.NOT_FOUND)
+    parent = data.get("parent_id")
+    visited = {id}
+    while parent:
+        if parent in visited:
+            raise AppException(ErrorCode.INVALID_PARAMS, "部门层级不能成环")
+        visited.add(parent)
+        ancestor = await ctx.mysql.get(Department, parent)
+        if not ancestor or ancestor.deleted_at:
+            raise AppException(ErrorCode.INVALID_PARAMS, "上级部门不存在")
+        parent = ancestor.parent_id
+    for key, value in data.items():
+        setattr(row, key, value)
+    await ctx.pg.execute(
+        update(TalentArchive).where(TalentArchive.dept_id == id).values(dept_name=row.dept_name)
+    )
+    await ctx.save()
+    return row
+
+
+async def delete_department(ctx, id):
+    row = await ctx.mysql.get(Department, id)
+    if not row or row.deleted_at:
+        raise AppException(ErrorCode.NOT_FOUND)
+    occupied = await ctx.mysql.scalar(select(User.id).where(User.dept_id == id, User.deleted_at.is_(None)))
+    jobs = await ctx.mysql.scalar(
+        select(Position.id).where(Position.dept_id == id, Position.deleted_at.is_(None))
+    )
+    children = await ctx.mysql.scalar(
+        select(Department.id).where(Department.parent_id == id, Department.deleted_at.is_(None))
+    )
+    if occupied or jobs or children:
+        raise AppException(ErrorCode.INVALID_PARAMS, "部门仍有关联账号、岗位或子部门")
+    row.deleted_at = datetime.now(UTC).replace(tzinfo=None)
+    await ctx.save()

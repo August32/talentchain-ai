@@ -8,6 +8,9 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.bootstrap import bootstrap_ai
+from app.ai.llm_gateway import LLMGateway
+from app.api.v1.router import router
 from app.core import (
     RequestContextMiddleware,
     build_envelope,
@@ -29,20 +32,23 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     init_db_engines()
-    logger.info(
-        "Starting %s [env=%s, ai_mode=%s, openai_base=%s]",
-        settings.app_name,
-        settings.app_env,
-        "mock" if settings.is_ai_mock_active else "real",
-        settings.resolved_openai_base_url,
-    )
-    yield
-    await close_db_and_redis()
-    logger.info("%s shutdown cleanly.", settings.app_name)
+    try:
+        await bootstrap_ai()
+        logger.info(
+            "Starting %s [env=%s, ai_mode=%s]",
+            settings.app_name,
+            settings.app_env,
+            "mock" if LLMGateway(audit=False).mock else "real",
+        )
+        yield
+    finally:
+        await close_db_and_redis()
+        logger.info("%s shutdown cleanly.", settings.app_name)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    ai_mock = LLMGateway(audit=False).mock
     application = FastAPI(
         title="2026AI数字化人才平台 API",
         version="0.1.0",
@@ -69,12 +75,13 @@ def create_app() -> FastAPI:
             data={
                 "service": settings.app_name,
                 "status": "ok",
-                "ai_mode": "mock" if settings.is_ai_mock_active else "real",
+                "ai_mode": "mock" if ai_mock else "real",
                 "llm_main_model": settings.llm_main_model,
                 "infrastructure": infra,
             },
         )
 
+    application.include_router(router)
     return application
 
 

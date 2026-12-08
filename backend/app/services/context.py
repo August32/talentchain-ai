@@ -1,0 +1,165 @@
+"""Request-scoped ORM sessions, fresh permissions, skill switches and AI limits."""
+
+from datetime import UTC, datetime
+
+import anyio
+from fastapi import Depends
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import func, inspect, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.llm_gateway import LLMGateway
+from app.ai.rag.vectors import get_vectors
+from app.core.config import get_settings
+from app.core.database import get_mysql_db, get_pg_db, get_redis
+from app.core.exceptions import AppException, ErrorCode, build_envelope
+from app.core.security import get_current_user
+from app.models.mysql_models import AuditLog, SkillComponent, User
+from app.models.pgsql_models import TalentArchive
+
+
+def out(row, schema):
+    model = schema.model_validate(row)
+    for name in type(model).model_fields:
+        value = getattr(model, name)
+        if isinstance(value, datetime) and value.tzinfo is None:
+            setattr(model, name, value.replace(tzinfo=UTC))
+    return model.model_dump(mode="json")
+
+
+def ok(request, data=None):
+    return jsonable_encoder(build_envelope(request, data))
+
+
+class Context:
+    def __init__(self, mysql, pg, user):
+        self.mysql, self.pg, self.user = mysql, pg, user
+        self.redis, self.vectors = get_redis(), get_vectors()
+        self.ai_audit_queue = []
+        self.skills_seen = set()
+        self.ai_rate_checked = False
+
+    def scope(self, statement, model=TalentArchive):
+        if self.user.role_code == "employee":
+            return statement.where(model.user_id == self.user.user_id)
+        if self.user.data_scope == "dept":
+            return statement.where(model.dept_id == self.user.dept_id)
+        if self.user.data_scope == "self":
+            return statement.where(model.user_id == self.user.user_id)
+        return statement
+
+    async def talent(self, id, *, lock=False):
+        statement = select(TalentArchive).where(TalentArchive.id == id, TalentArchive.deleted_at.is_(None))
+        if lock:
+            statement = statement.with_for_update()
+        row = await self.pg.scalar(statement)
+        if row is None:
+            raise AppException(ErrorCode.NOT_FOUND)
+        if (
+            (self.user.role_code == "employee" and row.user_id != self.user.user_id)
+            or (self.user.data_scope == "dept" and row.dept_id != self.user.dept_id)
+            or (self.user.data_scope == "self" and row.user_id != self.user.user_id)
+        ):
+            raise AppException(ErrorCode.FORBIDDEN)
+        return row
+
+    def check_dept(self, dept_id):
+        if self.user.data_scope != "all" and dept_id != self.user.dept_id:
+            raise AppException(ErrorCode.FORBIDDEN)
+
+    async def skill(self, code, *, rate=False):
+        skill = await self.mysql.scalar(select(SkillComponent).where(SkillComponent.skill_code == code))
+        if not skill:
+            raise AppException(ErrorCode.NOT_FOUND, "技能不存在")
+        if not skill.is_enabled:
+            raise AppException(ErrorCode.SKILL_DISABLED)
+        if rate and not self.ai_rate_checked:
+            key = f"tc:ratelimit:ai:{self.user.user_id}:{datetime.now(UTC):%Y%m%d%H%M}"
+            count = await self.redis.incr(key)
+            if count == 1:
+                await self.redis.expire(key, 60)
+            if count > get_settings().ai_rate_limit_per_minute:
+                raise AppException(ErrorCode.RATE_LIMITED)
+            self.ai_rate_checked = True
+        if code not in self.skills_seen:
+            skill.call_count += 1
+            self.skills_seen.add(code)
+        return skill
+
+    def gateway(self, code, agent, request_id=None):
+        return LLMGateway(
+            user_id=self.user.user_id,
+            request_id=request_id,
+            agent_type=agent,
+            skill_code=code,
+            audit_queue=self.ai_audit_queue,
+        )
+
+    def audit(self, action, resource, id=None, detail=None, request_id=None):
+        self.mysql.add(
+            AuditLog(
+                user_id=self.user.user_id,
+                username=self.user.username,
+                role_code=self.user.role_code,
+                action=action,
+                resource_type=resource,
+                resource_id=str(id) if id is not None else None,
+                detail_json=detail,
+                request_id=request_id,
+            )
+        )
+
+    async def save(self):
+        try:
+            await self.pg.commit()
+            await self.mysql.commit()
+            for db in (self.pg, self.mysql):
+                for row in list(db.identity_map.values()):
+                    if inspect(row).expired_attributes:
+                        await db.refresh(row)
+            await self.flush_ai_audit()
+        except Exception:
+            await self.pg.rollback()
+            await self.mysql.rollback()
+            raise
+
+    async def flush_ai_audit(self):
+        if self.ai_audit_queue:
+            async with AsyncSession(bind=self.mysql.bind, expire_on_commit=False) as audit_db:
+                audit_db.add_all(self.ai_audit_queue)
+                await audit_db.commit()
+            self.ai_audit_queue.clear()
+
+
+async def get_context(mysql=Depends(get_mysql_db), pg=Depends(get_pg_db), user=Depends(get_current_user)):
+    live = await mysql.get(User, user.user_id)
+    if not live or not live.is_active or live.deleted_at:
+        raise AppException(ErrorCode.UNAUTHORIZED)
+    user = user.model_copy(
+        update={
+            k: getattr(live, k) for k in ("username", "display_name", "role_code", "dept_id", "data_scope")
+        }
+    )
+    ctx = Context(mysql, pg, user)
+    try:
+        yield ctx
+    finally:
+        with anyio.CancelScope(shield=True):
+            await pg.rollback()
+            await mysql.rollback()
+            await ctx.flush_ai_audit()
+
+
+def roles(*allowed):
+    async def dependency(ctx=Depends(get_context)):
+        if ctx.user.role_code not in allowed:
+            raise AppException(ErrorCode.FORBIDDEN)
+        return ctx
+
+    return dependency
+
+
+async def page(db, statement, page=1, page_size=20, transform=lambda row: row):
+    total = await db.scalar(select(func.count()).select_from(statement.order_by(None).subquery()))
+    rows = (await db.scalars(statement.offset((page - 1) * page_size).limit(page_size))).all()
+    return {"items": [transform(r) for r in rows], "total": total, "page": page, "page_size": page_size}

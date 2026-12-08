@@ -1,0 +1,11 @@
+{
+  "bootstrap": "passed",
+  "postgres_checkpoint_interrupt_resume": "passed",
+  "readonly_role_and_20_guarded_samples": "passed",
+  "real_login": "passed",
+  "real_embedding_milvus_search": "passed",
+  "real_match_explanation": "passed",
+  "real_vanna_sse_and_exports": "passed",
+  "real_rerank_policy_stream": "passed",
+  "status": "passed"
+}

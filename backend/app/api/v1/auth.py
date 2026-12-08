@@ -1,0 +1,221 @@
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
+from app.core.database import get_mysql_db, get_pg_db
+from app.core.exceptions import AppException, ErrorCode
+from app.core.security import create_access_token, hash_password, revoke_token_jti, verify_password
+from app.models.mysql_models import Department, Notification, User
+from app.schemas.auth_org import (
+    DepartmentCreate,
+    DepartmentOut,
+    DepartmentUpdate,
+    LoginRequest,
+    NotificationOut,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+)
+from app.services.context import Context, get_context, get_settings, ok, out, page, roles
+from app.services.org_service import delete_department, department_update, profile
+
+router = APIRouter()
+
+
+@router.get("/auth/demo-accounts")
+async def demos(request: Request, db=Depends(get_mysql_db)):
+    enabled = get_settings().enable_demo_quick_login
+    rows = (
+        (
+            await db.scalars(
+                select(User).where(
+                    User.username.in_(["admin_demo", "exec_demo", "hr_demo", "emp_zhangwei"]),
+                    User.is_active == 1,
+                    User.deleted_at.is_(None),
+                )
+            )
+        ).all()
+        if enabled
+        else []
+    )
+    return ok(
+        request,
+        {
+            "enabled": enabled,
+            "accounts": [
+                {
+                    "username": u.username,
+                    "display_name": u.display_name,
+                    "role_code": u.role_code,
+                    "role_label": {
+                        "admin": "系统管理员",
+                        "executive": "管理层",
+                        "hr": "HR专员",
+                        "employee": "员工",
+                    }[u.role_code],
+                }
+                for u in rows
+            ],
+            "default_password_hint": "Talent@2026" if enabled else "",
+        },
+    )
+
+
+@router.post("/auth/login")
+async def login(request: Request, body: LoginRequest, mysql=Depends(get_mysql_db), pg=Depends(get_pg_db)):
+    row = await mysql.scalar(select(User).where(User.username == body.username, User.deleted_at.is_(None)))
+    if not row or not row.is_active or not verify_password(body.password, row.password_hash):
+        raise AppException(ErrorCode.UNAUTHORIZED, "账号或密码错误")
+    token, ttl = create_access_token(
+        user_id=row.id,
+        username=row.username,
+        display_name=row.display_name,
+        role_code=row.role_code,
+        dept_id=row.dept_id,
+        data_scope=row.data_scope,
+    )
+    from app.core.security import decode_access_token
+
+    ctx = Context(mysql, pg, decode_access_token(token))
+    data = await profile(ctx, row)
+    ctx.audit("login", "user", row.id, request_id=request.state.request_id)
+    await mysql.commit()
+    return ok(request, {"access_token": token, "expires_in": ttl, "user": data})
+
+
+@router.get("/auth/me")
+async def me(request: Request, ctx=Depends(get_context)):
+    return ok(request, await profile(ctx, await ctx.mysql.get(User, ctx.user.user_id)))
+
+
+@router.post("/auth/logout")
+async def logout(request: Request, ctx=Depends(get_context)):
+    await revoke_token_jti(ctx.user.jti, ctx.user.exp)
+    return ok(request)
+
+
+@router.get("/departments")
+async def departments(request: Request, ctx=Depends(get_context)):
+    rows = (
+        await ctx.mysql.scalars(
+            select(Department)
+            .where(Department.deleted_at.is_(None))
+            .order_by(Department.sort_order, Department.id)
+        )
+    ).all()
+    return ok(request, {"items": [out(r, DepartmentOut) for r in rows]})
+
+
+@router.post("/departments")
+async def department_create(request: Request, body: DepartmentCreate, ctx=Depends(roles("admin"))):
+    row = Department(**body.model_dump())
+    ctx.mysql.add(row)
+    try:
+        await ctx.mysql.flush()
+        await department_update(ctx, row.id, body.model_dump(exclude={"dept_code"}))
+    except IntegrityError:
+        await ctx.mysql.rollback()
+        raise AppException(ErrorCode.INVALID_PARAMS, "部门编码已存在") from None
+    return ok(request, out(row, DepartmentOut))
+
+
+@router.put("/departments/{id}")
+async def department_edit(id: int, request: Request, body: DepartmentUpdate, ctx=Depends(roles("admin"))):
+    return ok(request, out(await department_update(ctx, id, body.model_dump()), DepartmentOut))
+
+
+@router.delete("/departments/{id}")
+async def department_delete(id: int, request: Request, ctx=Depends(roles("admin"))):
+    await delete_department(ctx, id)
+    return ok(request)
+
+
+@router.get("/users")
+async def users(
+    request: Request,
+    page_no: int = Query(1, alias="page", ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    ctx=Depends(roles("admin")),
+):
+    return ok(
+        request,
+        await page(
+            ctx.mysql,
+            select(User).where(User.deleted_at.is_(None)).order_by(User.id),
+            page_no,
+            page_size,
+            lambda u: out(u, UserOut),
+        ),
+    )
+
+
+async def validate_user(ctx, data):
+    if data.get("dept_id"):
+        dept = await ctx.mysql.get(Department, data["dept_id"])
+        if not dept or dept.deleted_at:
+            raise AppException(ErrorCode.INVALID_PARAMS, "部门不存在")
+
+
+@router.post("/users")
+async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("admin"))):
+    data = body.model_dump(exclude={"password"})
+    await validate_user(ctx, data)
+    row = User(**data, password_hash=hash_password(body.password))
+    ctx.mysql.add(row)
+    try:
+        await ctx.save()
+    except IntegrityError:
+        raise AppException(ErrorCode.INVALID_PARAMS, "账号已存在") from None
+    return ok(request, out(row, UserOut))
+
+
+@router.put("/users/{id}")
+async def user_edit(id: int, request: Request, body: UserUpdate, ctx=Depends(roles("admin"))):
+    row = await ctx.mysql.get(User, id)
+    if not row or row.deleted_at:
+        raise AppException(ErrorCode.NOT_FOUND)
+    data = body.model_dump(exclude_unset=True)
+    await validate_user(ctx, data)
+    for key, value in data.items():
+        if value is None and key != "dept_id":
+            raise AppException(ErrorCode.INVALID_PARAMS)
+        setattr(row, key, value)
+    await ctx.save()
+    return ok(request, out(row, UserOut))
+
+
+@router.get("/notifications")
+async def notifications(request: Request, unread_only: bool = False, ctx=Depends(get_context)):
+    rows = (
+        await ctx.mysql.scalars(
+            select(Notification)
+            .where(Notification.receiver_user_id == ctx.user.user_id)
+            .order_by(Notification.created_at.desc())
+        )
+    ).all()
+    return ok(
+        request,
+        {
+            "unread_count": sum(not r.is_read for r in rows),
+            "items": [out(r, NotificationOut) for r in rows if not unread_only or not r.is_read],
+        },
+    )
+
+
+@router.post("/notifications/read-all")
+async def notifications_read_all(request: Request, ctx=Depends(get_context)):
+    await ctx.mysql.execute(
+        update(Notification).where(Notification.receiver_user_id == ctx.user.user_id).values(is_read=1)
+    )
+    await ctx.mysql.commit()
+    return ok(request)
+
+
+@router.post("/notifications/{id}/read")
+async def notification_read(id: int, request: Request, ctx=Depends(get_context)):
+    row = await ctx.mysql.get(Notification, id)
+    if not row or row.receiver_user_id != ctx.user.user_id:
+        raise AppException(ErrorCode.NOT_FOUND)
+    row.is_read = 1
+    await ctx.mysql.commit()
+    return ok(request)

@@ -1,0 +1,89 @@
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.models.mysql_models import TrainingCourse
+
+
+class CourseSelection(BaseModel):
+    recommended_course_ids: list[int] = Field(max_length=20)
+    plan_title: str = Field(max_length=255)
+
+
+class TrainingState(TypedDict, total=False):
+    weaknesses: list
+    course_items: list
+    plan_title: str
+
+
+async def coach(ctx, talent, job, preference):
+    async def diagnose(state):
+        return {
+            "weaknesses": [
+                {
+                    "dimension": dim,
+                    "standard_score": float(standard),
+                    "actual_score": float(talent.radar_scores.get(dim, 0)),
+                    "gap": round(float(standard) - float(talent.radar_scores.get(dim, 0)), 2),
+                }
+                for dim, standard in job.standard_radar_json.items()
+                if float(talent.radar_scores.get(dim, 0)) < standard
+            ]
+        }
+
+    async def courses(state):
+        dims = [w["dimension"] for w in state["weaknesses"]]
+        courses = (
+            await ctx.mysql.scalars(
+                select(TrainingCourse).where(
+                    TrainingCourse.deleted_at.is_(None), TrainingCourse.target_dimension.in_(dims)
+                )
+            )
+        ).all()
+        if not courses:
+            return {"course_items": [], "plan_title": talent.full_name + "岗位能力提升计划"}
+        result = await ctx.gateway("skill_training_plan", "training_coach").structured(
+            "structured",
+            {
+                "scene": "基于短板从课程库生成个性化培训计划",
+                "weaknesses": state["weaknesses"],
+                "courses": [
+                    {"course_id": c.id, "course_title": c.course_title, "summary": c.course_summary}
+                    for c in courses
+                ],
+            },
+            CourseSelection,
+            preference=preference,
+            mock_data={
+                "recommended_course_ids": [c.id for c in courses],
+                "plan_title": talent.full_name + "岗位能力提升计划",
+            },
+        )
+        selected = set(result.recommended_course_ids)
+        if selected - {c.id for c in courses}:
+            from app.core.exceptions import AppException, ErrorCode
+
+            raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "AI推荐了课程库之外的课程")
+        return {
+            "plan_title": result.plan_title,
+            "course_items": [
+                {
+                    "course_id": c.id,
+                    "course_title": c.course_title,
+                    "is_completed": False,
+                    "completed_at": None,
+                }
+                for c in courses
+                if c.id in selected
+            ],
+        }
+
+    graph = StateGraph(TrainingState)
+    graph.add_node("diagnose", diagnose)
+    graph.add_node("courses", courses)
+    graph.add_edge(START, "diagnose")
+    graph.add_edge("diagnose", "courses")
+    graph.add_edge("courses", END)
+    return await graph.compile().ainvoke({})
