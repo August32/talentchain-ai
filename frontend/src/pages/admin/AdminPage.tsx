@@ -260,7 +260,12 @@ export function AdminPage() {
             <Card className="p-4">
               <div className="text-xs text-secondary">异常错误率</div>
               <div className="mt-2 font-mono text-2xl font-semibold text-status-success tabular-nums">
-                {summary ? `${summary.error_rate}%` : '-'}
+                {summary
+                  ? `${(summary.error_rate > 0 && summary.error_rate <= 1
+                      ? summary.error_rate * 100
+                      : summary.error_rate
+                    ).toFixed(2)}%`
+                  : '-'}
               </div>
             </Card>
           </div>

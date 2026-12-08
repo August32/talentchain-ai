@@ -47,6 +47,45 @@ const STATUS_META: Record<
   superseded: { label: '已被新草稿替代作废', tone: 'neutral' },
 };
 
+const IMMUTABLE_DRAFT_KEYS = new Set([
+  'talent_id',
+  'primary_talent_id',
+  'duplicate_talent_id',
+  'assessment_id',
+  'plan_id',
+  'dispatch_kind',
+  'source_assessment_id',
+]);
+
+function extractApprovalDiff(item: HITLApprovalOut | null): {
+  beforeObj: Record<string, unknown>;
+  afterObj: Record<string, unknown>;
+} {
+  if (!item) {
+    return { beforeObj: {}, afterObj: {} };
+  }
+  const dp = item.draft_payload ?? {};
+  if (
+    item.approval_type === 'archive_merge' ||
+    ('after' in dp && typeof dp.after === 'object' && dp.after !== null)
+  ) {
+    return {
+      beforeObj: ((dp.before ?? {}) as Record<string, unknown>),
+      afterObj: ((dp.after ?? {}) as Record<string, unknown>),
+    };
+  }
+  const beforeObj: Record<string, unknown> = {};
+  const afterObj: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(dp)) {
+    if (IMMUTABLE_DRAFT_KEYS.has(k)) {
+      beforeObj[k] = v;
+    } else if (v !== null && v !== undefined) {
+      afterObj[k] = v;
+    }
+  }
+  return { beforeObj, afterObj };
+}
+
 function renderKVEntries(obj: Record<string, unknown> | undefined) {
   if (!obj || Object.keys(obj).length === 0) {
     return <div className="text-xs text-muted">暂无前置记录</div>;
@@ -112,7 +151,7 @@ export function ApprovalsPage() {
     setEnableInlineEdit(false);
     setModalError(null);
     setReviewComment('核对无误，同意唤醒工作流正式生效');
-    const afterObj = (item.draft_payload.after ?? {}) as Record<string, unknown>;
+    const { afterObj } = extractApprovalDiff(item);
     setEditedAfter(structuredClone(afterObj));
   };
 
@@ -121,16 +160,29 @@ export function ApprovalsPage() {
     setSubmitting(true);
     setModalError(null);
     try {
-      const modifiedPayload = enableInlineEdit
-        ? {
+      let modifiedPayload: Record<string, unknown> | null = null;
+      if (enableInlineEdit) {
+        if (activeItem.approval_type === 'archive_merge') {
+          modifiedPayload = {
             ...activeItem.draft_payload,
             after: editedAfter,
-            ...(activeItem.approval_type === 'level_change' &&
-            typeof editedAfter.talent_level === 'string'
-              ? { new_level: editedAfter.talent_level }
-              : {}),
-          }
-        : null;
+          };
+        } else if (activeItem.approval_type === 'level_change') {
+          const nextLvl =
+            editedAfter.new_level ??
+            editedAfter.talent_level ??
+            activeItem.draft_payload.new_level;
+          modifiedPayload = {
+            ...activeItem.draft_payload,
+            ...(typeof nextLvl === 'string' ? { new_level: nextLvl } : {}),
+          };
+        } else {
+          modifiedPayload = {
+            ...activeItem.draft_payload,
+            ...editedAfter,
+          };
+        }
+      }
 
       await skillsHitlAdminApi.approveHitl(activeItem.id, {
         modified_payload: modifiedPayload,
@@ -172,14 +224,8 @@ export function ApprovalsPage() {
     }
   };
 
-  const activeBefore = (activeItem?.draft_payload.before ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const activeAfter = (activeItem?.draft_payload.after ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const { beforeObj: activeBefore, afterObj: activeAfter } =
+    extractApprovalDiff(activeItem);
 
   return (
     <div className="space-y-5">
@@ -243,14 +289,7 @@ export function ApprovalsPage() {
           {items.map((item) => {
             const tm = TYPE_META[item.approval_type];
             const sm = STATUS_META[item.status];
-            const beforeObj = (item.draft_payload.before ?? {}) as Record<
-              string,
-              unknown
-            >;
-            const afterObj = (item.draft_payload.after ?? {}) as Record<
-              string,
-              unknown
-            >;
+            const { beforeObj, afterObj } = extractApprovalDiff(item);
             return (
               <Card key={item.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -418,7 +457,7 @@ export function ApprovalsPage() {
                 ) : (
                   <div className="space-y-3">
                     {Object.entries(editedAfter).map(([k, v]) => {
-                      if (k === 'talent_level') {
+                      if (k === 'talent_level' || k === 'new_level') {
                         return (
                           <div key={k}>
                             <label className="mb-1 block font-mono text-[11px] text-secondary">
@@ -447,6 +486,7 @@ export function ApprovalsPage() {
                       }
 
                       if (Array.isArray(v)) {
+                        const isNumericArr = v.every((el) => typeof el === 'number');
                         return (
                           <div key={k}>
                             <label className="mb-1 block font-mono text-[11px] text-secondary">
@@ -461,7 +501,15 @@ export function ApprovalsPage() {
                                   [k]: e.target.value
                                     .split(/[，,]/)
                                     .map((s) => s.trim())
-                                    .filter(Boolean),
+                                    .filter(Boolean)
+                                    .map((s) =>
+                                      isNumericArr ? Number(s) : s,
+                                    )
+                                    .filter((el) =>
+                                      isNumericArr
+                                        ? !Number.isNaN(el as number)
+                                        : true,
+                                    ),
                                 }))
                               }
                             />

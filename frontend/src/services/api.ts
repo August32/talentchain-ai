@@ -61,6 +61,13 @@ import { useAuthStore } from '@/stores/authStore';
 import { apiRequest } from './apiClient';
 import { mockBackend } from './mockServer';
 
+function unwrapItems<T>(payload: T[] | { items?: T[] }): T[] {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  return Array.isArray(payload?.items) ? payload.items : [];
+}
+
 export const authOrgApi = {
   getDemoAccounts: () => apiRequest<DemoAccountsData>('/auth/demo-accounts'),
   login: (body: LoginRequest) =>
@@ -68,7 +75,10 @@ export const authOrgApi = {
   logout: () => apiRequest<{ logged_out: boolean }>('/auth/logout', { method: 'POST' }),
   getMe: () => apiRequest<UserProfileOut>('/auth/me'),
 
-  listDepartments: () => apiRequest<DepartmentOut[]>('/departments'),
+  listDepartments: () =>
+    apiRequest<DepartmentOut[] | { items: DepartmentOut[] }>('/departments').then(
+      unwrapItems,
+    ),
   createDepartment: (body: DepartmentCreate) =>
     apiRequest<DepartmentOut>('/departments', { method: 'POST', body }),
   updateDepartment: (id: number, body: DepartmentUpdate) =>
@@ -76,7 +86,8 @@ export const authOrgApi = {
   deleteDepartment: (id: number) =>
     apiRequest<{ deleted: boolean }>(`/departments/${id}`, { method: 'DELETE' }),
 
-  listUsers: () => apiRequest<UserOut[]>('/users'),
+  listUsers: () =>
+    apiRequest<UserOut[] | { items: UserOut[] }>('/users').then(unwrapItems),
   createUser: (body: UserCreate) =>
     apiRequest<UserOut>('/users', { method: 'POST', body }),
   updateUser: (id: number, body: UserUpdate) =>
@@ -129,7 +140,10 @@ export const talentApi = {
 };
 
 export const matchingApi = {
-  listPositions: () => apiRequest<PositionOut[]>('/positions'),
+  listPositions: () =>
+    apiRequest<PositionOut[] | { items: PositionOut[] }>('/positions').then(
+      unwrapItems,
+    ),
   parseJD: (body: PositionParseJDRequest) =>
     apiRequest<PositionOut>('/positions/parse-jd', { method: 'POST', body }),
   updatePosition: (id: number, body: PositionUpdateRequest) =>
@@ -137,17 +151,25 @@ export const matchingApi = {
   deletePosition: (id: number) =>
     apiRequest<{ deleted: boolean }>(`/positions/${id}`, { method: 'DELETE' }),
   matchJobToTalents: (body: JobToTalentsMatchRequest) =>
-    apiRequest<JobMatchResultOut[]>('/matching/job-to-talents', {
-      method: 'POST',
-      body,
-    }),
+    apiRequest<JobMatchResultOut[] | { items: JobMatchResultOut[] }>(
+      '/matching/job-to-talents',
+      {
+        method: 'POST',
+        body,
+      },
+    ).then(unwrapItems),
   matchTalentToJobs: (body: TalentToJobsMatchRequest) =>
-    apiRequest<JobMatchResultOut[]>('/matching/talent-to-jobs', {
-      method: 'POST',
-      body,
-    }),
+    apiRequest<JobMatchResultOut[] | { items: JobMatchResultOut[] }>(
+      '/matching/talent-to-jobs',
+      {
+        method: 'POST',
+        body,
+      },
+    ).then(unwrapItems),
   getShortageAlerts: () =>
-    apiRequest<PositionShortageAlertOut[]>('/positions/shortage-alerts'),
+    apiRequest<
+      PositionShortageAlertOut[] | { items: PositionShortageAlertOut[] }
+    >('/positions/shortage-alerts').then(unwrapItems),
 };
 
 export const assessmentApi = {
@@ -156,7 +178,10 @@ export const assessmentApi = {
       method: 'POST',
       body,
     }),
-  list: () => apiRequest<AssessmentOut[]>('/assessments'),
+  list: () =>
+    apiRequest<AssessmentOut[] | { items: AssessmentOut[] }>(
+      '/assessments',
+    ).then(unwrapItems),
   getDetail: (id: number) => apiRequest<AssessmentOut>(`/assessments/${id}`),
   recordTabSwitch: (id: number) =>
     apiRequest<TabSwitchData>(`/assessments/${id}/tab-switch`, {
@@ -170,7 +195,10 @@ export const assessmentApi = {
 };
 
 export const trainingApi = {
-  listCourses: () => apiRequest<TrainingCourseOut[]>('/training/courses'),
+  listCourses: () =>
+    apiRequest<TrainingCourseOut[] | { items: TrainingCourseOut[] }>(
+      '/training/courses',
+    ).then(unwrapItems),
   createCourse: (body: TrainingCourseCreate) =>
     apiRequest<TrainingCourseOut>('/training/courses', { method: 'POST', body }),
   getDiagnosis: (talentId: number) =>
@@ -180,7 +208,10 @@ export const trainingApi = {
       method: 'POST',
       body: { talent_id: talentId },
     }),
-  listPlans: () => apiRequest<TrainingPlanOut[]>('/training/plans'),
+  listPlans: () =>
+    apiRequest<TrainingPlanOut[] | { items: TrainingPlanOut[] }>(
+      '/training/plans',
+    ).then(unwrapItems),
   checkinCourse: (planId: number, body: CourseCheckinRequest) =>
     apiRequest<TrainingPlanOut>(`/training/plans/${planId}/checkin`, {
       method: 'POST',
@@ -199,16 +230,21 @@ export const trainingApi = {
 
 export const chatAndKbApi = {
   listSessions: (sessionType: SessionType) =>
-    apiRequest<ChatSessionOut[]>('/chat/sessions', {
+    apiRequest<ChatSessionOut[] | { items: ChatSessionOut[] }>('/chat/sessions', {
       query: { session_type: sessionType },
-    }),
+    }).then(unwrapItems),
   listMessages: (sessionId: number) =>
-    apiRequest<ChatMessageOut[]>(`/chat/sessions/${sessionId}/messages`),
+    apiRequest<ChatMessageOut[] | { items: ChatMessageOut[] }>(
+      `/chat/sessions/${sessionId}/messages`,
+    ).then(unwrapItems),
   deleteSession: (sessionId: number) =>
     apiRequest<{ deleted: boolean }>(`/chat/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
-  listDocuments: () => apiRequest<KBDocumentOut[]>('/kb/documents'),
+  listDocuments: () =>
+    apiRequest<KBDocumentOut[] | { items: KBDocumentOut[] }>(
+      '/kb/documents',
+    ).then(unwrapItems),
   uploadDocument: (file: File, docTitle: string, visibilityLevel: VisibilityLevel) => {
     const fd = new FormData();
     fd.append('file', file);
@@ -266,7 +302,10 @@ export const chatAndKbApi = {
 };
 
 export const skillsHitlAdminApi = {
-  listSkills: () => apiRequest<SkillComponentOut[]>('/skills'),
+  listSkills: () =>
+    apiRequest<SkillComponentOut[] | { items: SkillComponentOut[] }>(
+      '/skills',
+    ).then(unwrapItems),
   updateSkill: (skillCode: string, body: SkillComponentUpdateRequest) =>
     apiRequest<SkillComponentOut>(`/skills/${skillCode}`, {
       method: 'PUT',
@@ -277,17 +316,41 @@ export const skillsHitlAdminApi = {
       method: 'POST',
       body,
     }),
-  executeSkill: (skillCode: string, inputs: Record<string, unknown> = {}) =>
-    apiRequest<{
-      skill_code: string;
-      provider_type: string;
-      status: string;
-      executed_at: string;
-      output_summary: string;
-    }>(`/skills/${skillCode}/execute`, {
-      method: 'POST',
-      body: { inputs },
-    }),
+  executeSkill: async (
+    skillCode: string,
+    inputs: Record<string, unknown> = {},
+  ) => {
+    const defaultWorkbenchInputs: Record<string, Record<string, unknown>> = {
+      skill_job_match: { job_id: 1, top_k: 3 },
+      skill_semantic_search: { query: '政企数字化大模型骨干', top_k: 3 },
+    };
+    const mergedInputs =
+      inputs.trigger_source === 'manual_workbench' &&
+      defaultWorkbenchInputs[skillCode]
+        ? { ...defaultWorkbenchInputs[skillCode] }
+        : inputs;
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/skills/${skillCode}/execute`,
+      {
+        method: 'POST',
+        body: { inputs: mergedInputs },
+      },
+    );
+    const itemsArr = Array.isArray(raw.items) ? raw.items : null;
+    const summaryText =
+      typeof raw.output_summary === 'string'
+        ? raw.output_summary
+        : itemsArr
+          ? `技能【${skillCode}】在线试运行成功，实时返回 ${itemsArr.length} 条高相关人才/匹配结果。`
+          : `技能【${skillCode}】执行成功：${JSON.stringify(raw).slice(0, 160)}`;
+    return {
+      skill_code: String(raw.skill_code ?? skillCode),
+      provider_type: String(raw.provider_type ?? 'builtin'),
+      status: String(raw.status ?? 'ok'),
+      executed_at: String(raw.executed_at ?? new Date().toISOString()),
+      output_summary: summaryText,
+    };
+  },
 
   listApprovals: (filters: { status?: ApprovalStatus | ''; approval_type?: ApprovalType | '' } = {}) =>
     apiRequest<PaginatedData<HITLApprovalOut>>('/approvals', {

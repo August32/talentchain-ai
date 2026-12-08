@@ -164,7 +164,7 @@ async def main():
                 ).all()
                 await mysql.execute(delete(HITLApproval).where(HITLApproval.target_talent_id == talent_id))
                 await mysql.execute(delete(Notification).where(Notification.receiver_user_id == user_id))
-                await mysql.execute(delete(Notification).where(Notification.title.contains('流程验收员工')))
+                await mysql.execute(delete(Notification).where(Notification.title.contains("流程验收员工")))
                 await mysql.commit()
             async for pg in get_pg_db():
                 for model in (GrowthEvent, JobMatchResult, TrainingPlan, AssessmentTask):

@@ -479,7 +479,12 @@ export function MatchingPage() {
               />
             ) : (
               <div className="space-y-3">
-                {matches.map((m, idx) => (
+                {matches.map((m, idx) => {
+                  const matchedPos =
+                    mode === 'talent-to-jobs'
+                      ? positions.find((p) => p.id === m.job_id)
+                      : undefined;
+                  return (
                   <div
                     key={m.id}
                     onClick={() => setActiveMatch(m)}
@@ -515,8 +520,9 @@ export function MatchingPage() {
                             )}
                           </div>
                           <div className="mt-0.5 text-xs text-secondary tabular-nums">
-                            {m.dept_name ?? '-'} · {m.highest_education ?? '-'} ·{' '}
-                            {m.work_years ?? '-'}年经验 · 向量基准 {m.vector_score}
+                            {mode === 'job-to-talents'
+                              ? `${m.dept_name ?? '-'} · ${m.highest_education ?? '-'} · ${m.work_years ?? '-'}年经验 · 向量基准 ${m.vector_score}`
+                              : `${matchedPos?.dept_name ?? m.dept_name ?? '核心岗位'} · 门槛：${matchedPos?.min_education ?? '本科'} / ${matchedPos?.min_work_years ?? 0}年经验 · 向量基准 ${m.vector_score}`}
                           </div>
                         </div>
                       </div>
@@ -563,7 +569,8 @@ export function MatchingPage() {
                       {m.explanation_json.recommendation} — {m.explanation_json.explanation}
                     </p>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -576,7 +583,7 @@ export function MatchingPage() {
         onClose={() => setActiveMatch(null)}
         title={
           activeMatch
-            ? `${activeMatch.talent_name ?? '候选人'} × 《${activeMatch.job_name}》匹配可解释报告`
+            ? `${activeMatch.talent_name ?? activeMatchTalent?.full_name ?? '候选人'} × 《${activeMatch.job_name}》匹配可解释报告`
             : ''
         }
         subtitle={

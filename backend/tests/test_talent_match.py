@@ -82,22 +82,24 @@ async def test_matching_filters_hard_requirements_and_shortage(world):
 
 async def test_matching_shortlists_before_creating_reports(world):
     from app.models.pgsql_models import JobMatchResult
-    response=await world.request('POST','/matching/job-to-talents',json={'job_id':1,'top_k':1})
-    assert response.status_code==200
+
+    response = await world.request("POST", "/matching/job-to-talents", json={"job_id": 1, "top_k": 1})
+    assert response.status_code == 200
     async with world.pg() as db:
-        assert len((await db.scalars(select(JobMatchResult))).all())==1
+        assert len((await db.scalars(select(JobMatchResult))).all()) == 1
 
 
 async def test_reverse_matching_uses_job_vector_corpus(world):
     from app.ai.milvus_init import deterministic_text_vector
     from app.services.talent_service import digest
+
     async with world.pg() as db:
-        talent=await db.get(TalentArchive,1)
-        vector=deterministic_text_vector(digest(talent))
-    await world.vectors.upsert('col_job_models',[{'job_id':1,'embedding':vector}])
-    result=await world.request('POST','/matching/talent-to-jobs',json={'talent_id':1,'top_k':1})
-    assert result.status_code==200
-    assert result.json()['data']['items'][0]['vector_score']>=99.99
+        talent = await db.get(TalentArchive, 1)
+        vector = deterministic_text_vector(digest(talent))
+    await world.vectors.upsert("col_job_models", [{"job_id": 1, "embedding": vector}])
+    result = await world.request("POST", "/matching/talent-to-jobs", json={"talent_id": 1, "top_k": 1})
+    assert result.status_code == 200
+    assert result.json()["data"]["items"][0]["vector_score"] >= 99.99
 
 
 async def test_employee_remains_self_only_even_when_account_scope_is_all(world):
@@ -138,9 +140,10 @@ async def test_duplicate_upload_preserves_employee_organization_after_approval(w
         )
     detail = await world.request("GET", "/talents/1", role="executive")
     assert "13812345671" not in detail.text
-    response=await world.request('POST','/talents/rag/stream',role='executive',json={
-        'talent_ids':[1],'question':'概括档案'})
-    assert '13812345671' not in response.text
+    response = await world.request(
+        "POST", "/talents/rag/stream", role="executive", json={"talent_ids": [1], "question": "概括档案"}
+    )
+    assert "13812345671" not in response.text
 
 
 async def test_binding_user_also_converts_candidate_identity(world):

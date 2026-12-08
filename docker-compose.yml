@@ -138,9 +138,16 @@ services:
       - .env
     environment:
       MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DSN: mysql+asyncmy://${MYSQL_USER:-talent_app}:${MYSQL_PASSWORD:-talent_mysql_2026}@mysql:3306/${MYSQL_DB:-talent_core}?charset=utf8mb4
       PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DSN: postgresql+asyncpg://${PG_USER:-talent_pg_admin}:${PG_PASSWORD:-talent_pg_2026}@postgres:5432/${PG_DB:-talent_analytics}
+      PG_READONLY_DSN: postgresql+asyncpg://${VANNA_PG_READONLY_USER:-vanna_readonly}:${VANNA_PG_READONLY_PASSWORD:-vanna_ro_2026}@postgres:5432/${PG_DB:-talent_analytics}
       MILVUS_HOST: milvus
+      MILVUS_PORT: "19530"
       REDIS_HOST: redis
+      REDIS_PORT: "6379"
       REDIS_URL: redis://redis:6379/0
       STORAGE_ROOT: /app/storage
     ports:

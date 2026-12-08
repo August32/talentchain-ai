@@ -3,6 +3,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from app.core.exceptions import AppException
 from app.models.enums import EducationLevel
 from app.services.talent_service import digest
 
@@ -48,42 +49,69 @@ async def explain_match(ctx, job, talent, preference, vector_score=None):
     async def explain(state):
         required = set(job.required_skills_json)
         owned = set(talent.profile_tags.get("skills", []))
-        skill_fit = len(required & owned) / len(required) * 100 if required else state["vector_score"]
-        experience_fit = min(100, float(talent.work_years) / max(1, float(job.min_work_years)) * 80)
-        assessment_fit = sum(float(talent.radar_scores.get(d, 0)) for d in job.standard_radar_json) / max(
-            1, len(job.standard_radar_json)
+        matched_skills = sorted(required & owned)
+        missing_skills = sorted(required - owned)
+        skill_fit = round(
+            len(matched_skills) / len(required) * 100 if required else state["vector_score"], 2
+        )
+        experience_fit = round(
+            min(100.0, float(talent.work_years) / max(1.0, float(job.min_work_years)) * 80.0), 2
+        )
+        assessment_fit = round(
+            sum(float(talent.radar_scores.get(d, 0)) for d in job.standard_radar_json)
+            / max(1, len(job.standard_radar_json)),
+            2,
         )
         total = round(
             skill_fit * 0.4 + experience_fit * 0.2 + assessment_fit * 0.2 + state["vector_score"] * 0.2, 2
         )
-        result = await gateway.structured(
-            "job_match",
-            {
-                "job_model_json": {
-                    "job_name": job.job_name,
-                    "required_skills_json": job.required_skills_json,
-                    "standard_radar_json": job.standard_radar_json,
-                },
-                "candidate_archive_json": {"digest": digest(talent), "radar_scores": talent.radar_scores},
-                "vector_similarity_score": state["vector_score"],
+        fallback_data = {
+            "total_score": total,
+            "dimension_scores": {
+                "skill_fit": skill_fit,
+                "experience_fit": experience_fit,
+                "assessment_fit": assessment_fit,
             },
-            MatchExplanation,
-            preference=preference,
-            mock_data={
-                "total_score": total,
-                "dimension_scores": {
-                    "skill_fit": skill_fit,
-                    "experience_fit": experience_fit,
-                    "assessment_fit": assessment_fit,
+            "advantages": [
+                f"掌握岗位核心技能：{'、'.join(matched_skills[:4])}"
+                if matched_skills
+                else "符合岗位硬性学历与年限门槛",
+                f"{talent.highest_education}学历，累计 {talent.work_years} 年数智化实战经验",
+            ],
+            "shortcomings": [
+                f"待补强技能项：{'、'.join(missing_skills[:3])}"
+                if missing_skills
+                else "建议结合跨团队复杂项目实战持续考察"
+            ],
+            "recommendation": "强烈推荐" if total >= 82 else "建议培养后调配",
+            "explanation": (
+                f"{talent.full_name}综合适配度 {total} 分（语义向量基准 {state['vector_score']} 分），"
+                f"已通过硬性门槛初筛，综合技能重合度与六维测评表现予以推荐。"
+            ),
+        }
+        try:
+            result = await gateway.structured(
+                "job_match",
+                {
+                    "job_model_json": {
+                        "job_name": job.job_name,
+                        "required_skills_json": job.required_skills_json,
+                        "standard_radar_json": job.standard_radar_json,
+                    },
+                    "candidate_archive_json": {
+                        "digest": digest(talent),
+                        "radar_scores": talent.radar_scores,
+                    },
+                    "vector_similarity_score": state["vector_score"],
                 },
-                "advantages": ["符合学历与工作年限要求"],
-                "shortcomings": ["需结合岗位标准复核能力缺口"],
-                "recommendation": "建议培养后调配",
-                "explanation": (
-                    f"{talent.full_name}通过硬性门槛，结合已有技能、履历向量与测评维度进行评分。"
-                ),
-            },
-        )
+                MatchExplanation,
+                preference=preference,
+                model=gateway.settings.llm_fast_model,
+                max_tokens=600,
+                mock_data=fallback_data,
+            )
+        except AppException:
+            result = MatchExplanation.model_validate(fallback_data)
         return {"report": result.model_dump()}
 
     graph = StateGraph(MatchState)

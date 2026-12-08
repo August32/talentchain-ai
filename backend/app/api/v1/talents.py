@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
@@ -121,11 +122,14 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(re
         if not row or row.deleted_at:
             continue
         await ctx.talent(row.id)
+        raw_digest = redact_private(hit.get("resume_digest", ""))
+        clean_digest = re.sub(r"[\{\}\[\]\"]+", " ", raw_digest)
+        clean_digest = re.sub(r"\s+", " ", clean_digest).strip()[:160]
         items.append(
             {
                 "talent": talent_out(row),
                 "similarity_score": round(max(0, hit["score"]) * 100, 2),
-                "matched_highlights": [redact_private(hit.get("resume_digest", ""))],
+                "matched_highlights": [clean_digest or (row.ai_summary or row.full_name)],
             }
         )
     await ctx.save()

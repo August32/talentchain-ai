@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 
@@ -117,9 +118,15 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
     talents = sorted(
         talents, key=lambda t: (t.id not in scores, -scores.get(t.id, 0), -float(t.work_years))
     )[:top_k]
+    sem = asyncio.Semaphore(5)
+
+    async def _eval_candidate(t):
+        async with sem:
+            return t, await explain_match(ctx, job, t, preference, scores.get(t.id, 0.0))
+
+    evaluated = await asyncio.gather(*(_eval_candidate(t) for t in talents))
     results = []
-    for talent in talents:
-        state = await explain_match(ctx, job, talent, preference, scores.get(talent.id))
+    for talent, state in evaluated:
         report = state["report"]
         row = JobMatchResult(
             job_id=job.id,
@@ -133,19 +140,21 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
             },
         )
         ctx.pg.add(row)
-        await ctx.pg.flush()
-        results.append(
-            {
-                **out(row, JobMatchResultOut),
-                "talent_name": talent.full_name,
-                "dept_name": talent.dept_name,
-                "person_status": talent.person_status,
-                "talent_level": talent.talent_level,
-                "highest_education": talent.highest_education,
-                "work_years": float(talent.work_years),
-            }
-        )
-    return sorted(results, key=lambda r: -r["total_score"])[:top_k]
+        results.append((row, talent))
+    await ctx.pg.flush()
+    formatted = [
+        {
+            **out(row, JobMatchResultOut),
+            "talent_name": talent.full_name,
+            "dept_name": talent.dept_name,
+            "person_status": talent.person_status,
+            "talent_level": talent.talent_level,
+            "highest_education": talent.highest_education,
+            "work_years": float(talent.work_years),
+        }
+        for row, talent in results
+    ]
+    return sorted(formatted, key=lambda r: -r["total_score"])[:top_k]
 
 
 async def reverse_matches(ctx, talent, top_k, preference):
@@ -168,9 +177,16 @@ async def reverse_matches(ctx, talent, top_k, preference):
         "col_job_models", vector, filter="job_id in " + json.dumps([j.id for j in jobs]), limit=top_k
     )
     scores = {h["job_id"]: round(max(0, min(1, h["score"])) * 100, 2) for h in hits}
-    result = []
-    for job in sorted(jobs, key=lambda j: (j.id not in scores, -scores.get(j.id, 0)))[:top_k]:
-        state = await explain_match(ctx, job, talent, preference, scores.get(job.id))
+    shortlisted_jobs = sorted(jobs, key=lambda j: (j.id not in scores, -scores.get(j.id, 0)))[:top_k]
+    sem = asyncio.Semaphore(5)
+
+    async def _eval_job(j):
+        async with sem:
+            return j, await explain_match(ctx, j, talent, preference, scores.get(j.id, 0.0))
+
+    evaluated_jobs = await asyncio.gather(*(_eval_job(j) for j in shortlisted_jobs))
+    rows = []
+    for job, state in evaluated_jobs:
         report = state["report"]
         row = JobMatchResult(
             job_id=job.id,
@@ -184,8 +200,9 @@ async def reverse_matches(ctx, talent, top_k, preference):
             },
         )
         ctx.pg.add(row)
-        await ctx.pg.flush()
-        result.append({**out(row, JobMatchResultOut), "talent_name": talent.full_name})
+        rows.append(row)
+    await ctx.pg.flush()
+    result = [{**out(row, JobMatchResultOut), "talent_name": talent.full_name} for row in rows]
     return sorted(result, key=lambda r: -r["total_score"])
 
 
