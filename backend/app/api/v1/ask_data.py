@@ -1,0 +1,98 @@
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import delete, select
+
+from app.ai.agents.data_decision import decide
+from app.core.database import get_pg_readonly_db
+from app.core.exceptions import AppException, ErrorCode
+from app.models.enums import SessionType
+from app.models.pgsql_models import ChatMessage, ChatSession
+from app.schemas.modules import AskDataExportRequest, AskDataStreamRequest, ChatMessageOut, ChatSessionOut
+from app.services.chat_service import owned_session, streaming
+from app.services.context import get_context, ok, out, page, roles
+from app.services.report_service import export_report
+
+router = APIRouter()
+reader = roles("hr", "executive", "admin")
+
+
+@router.post("/ask-data/stream")
+async def ask(
+    request: Request, body: AskDataStreamRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
+):
+    skill = await ctx.skill("skill_vanna_ask", rate=True)
+    gateway = ctx.gateway("skill_vanna_ask", "data_decision", request.state.request_id)
+
+    async def produce(history):
+        async for item in decide(
+            ctx, gateway, readonly, body.question, history, skill.custom_preference_rule
+        ):
+            yield item
+
+    return await streaming(ctx, request, "ask_data", body, gateway, produce)
+
+
+@router.post("/ask-data/export")
+async def export(request: Request, body: AskDataExportRequest, ctx=Depends(reader)):
+    await owned_session(ctx, body.session_id, "ask_data")
+    message = await ctx.pg.get(ChatMessage, body.message_id)
+    if (
+        not message
+        or message.session_id != body.session_id
+        or message.sender_role != "assistant"
+        or not message.chart_payload
+    ):
+        raise AppException(ErrorCode.NOT_FOUND)
+    raw = await export_report(ctx, body, message)
+    media = {
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "pdf": "application/pdf",
+    }
+    return Response(
+        raw,
+        media_type=media[body.export_format],
+        headers={"Content-Disposition": f'attachment; filename="talent_report.{body.export_format}"'},
+    )
+
+
+@router.get("/chat/sessions")
+async def sessions(
+    request: Request,
+    session_type: SessionType | None = None,
+    page_no: int = Query(1, alias="page", ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    ctx=Depends(get_context),
+):
+    stmt = select(ChatSession).where(ChatSession.user_id == ctx.user.user_id)
+    if session_type:
+        stmt = stmt.where(ChatSession.session_type == session_type)
+    return ok(
+        request,
+        await page(
+            ctx.pg,
+            stmt.order_by(ChatSession.updated_at.desc()),
+            page_no,
+            page_size,
+            lambda r: out(r, ChatSessionOut),
+        ),
+    )
+
+
+@router.get("/chat/sessions/{id}/messages")
+async def messages(id: int, request: Request, ctx=Depends(get_context)):
+    await owned_session(ctx, id)
+    rows = (
+        await ctx.pg.scalars(
+            select(ChatMessage).where(ChatMessage.session_id == id).order_by(ChatMessage.id)
+        )
+    ).all()
+    return ok(request, {"items": [out(row, ChatMessageOut) for row in rows]})
+
+
+@router.delete("/chat/sessions/{id}")
+async def delete_session(id: int, request: Request, ctx=Depends(get_context)):
+    await owned_session(ctx, id)
+    await ctx.pg.execute(delete(ChatMessage).where(ChatMessage.session_id == id))
+    await ctx.pg.execute(delete(ChatSession).where(ChatSession.id == id))
+    await ctx.pg.commit()
+    await ctx.redis.delete("tc:chat_mem:" + str(id))
+    return ok(request)

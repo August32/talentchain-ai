@@ -1,0 +1,232 @@
+import json
+import logging
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.agents.archive_parser import parse_archive
+from app.core.exceptions import AppException, ErrorCode
+from app.models.mysql_models import Department, Position, User
+from app.models.pgsql_models import GrowthEvent, TalentArchive
+from app.schemas.talent import TalentDetailOut, TalentListItemOut, mask_phone
+from app.services.context import Context, out
+from app.services.document_service import extract_text
+from app.services.privacy_service import redact_private
+from app.services.workflow_service import create_approval
+
+
+def talent_out(row, detail=False, private=False):
+    data = out(row, TalentDetailOut if detail else TalentListItemOut)
+    if not private:
+        data["phone"] = mask_phone(row.phone)
+        data["email"] = (row.email[:1] + "***@" + row.email.split("@")[-1]) if row.email else None
+        data.pop("resume_file_path", None)
+    return data if private else redact_private(data)
+
+
+def digest(row):
+    return " ".join(
+        [
+            row.full_name,
+            row.ai_summary or "",
+            json.dumps(row.profile_tags, ensure_ascii=False),
+            json.dumps(row.work_experiences, ensure_ascii=False),
+        ]
+    )[:1300]
+
+
+async def index_talent(ctx, row, embedding=None):
+    vector = (
+        embedding or (await ctx.gateway("skill_resume_parse", "archive_parser").embed([digest(row)]))[0]
+    )
+    await ctx.vectors.upsert(
+        "col_talent_resumes",
+        [
+            {
+                "talent_id": row.id,
+                "dept_id": row.dept_id or 0,
+                "person_status": row.person_status,
+                "highest_education": row.highest_education,
+                "work_years": float(row.work_years),
+                "talent_level": row.talent_level,
+                "resume_digest": digest(row),
+                "embedding": vector,
+            }
+        ],
+    )
+
+
+async def snapshots(ctx, data):
+    if data.get("dept_id"):
+        ctx.check_dept(data["dept_id"])
+        dept = await ctx.mysql.get(Department, data["dept_id"])
+        if not dept or dept.deleted_at:
+            raise AppException(ErrorCode.INVALID_PARAMS, "部门不存在")
+        data["dept_name"] = dept.dept_name
+    elif "dept_id" in data:
+        data["dept_name"] = None
+    if data.get("job_id"):
+        job = await ctx.mysql.get(Position, data["job_id"])
+        if not job or job.deleted_at:
+            raise AppException(ErrorCode.INVALID_PARAMS, "岗位不存在")
+        ctx.check_dept(job.dept_id)
+        if data.get("dept_id") and job.dept_id != data["dept_id"]:
+            raise AppException(ErrorCode.INVALID_PARAMS, "岗位与部门不一致")
+        data.update(job_name=job.job_name, dept_id=job.dept_id)
+        dept = await ctx.mysql.get(Department, job.dept_id)
+        data["dept_name"] = dept.dept_name
+    elif "job_id" in data:
+        data["job_name"] = None
+    return data
+
+
+async def update_talent(ctx, id, body):
+    row = await ctx.talent(id, lock=True)
+    data = await snapshots(ctx, body.model_dump(exclude_unset=True))
+    if data.get("user_id"):
+        account = await ctx.mysql.get(User, data["user_id"])
+        if not account or account.deleted_at or not account.is_active:
+            raise AppException(ErrorCode.INVALID_PARAMS, "绑定账号不存在或停用")
+        ctx.check_dept(account.dept_id)
+        existing = await ctx.pg.scalar(
+            select(TalentArchive.id).where(TalentArchive.user_id == account.id, TalentArchive.id != row.id)
+        )
+        if existing:
+            raise AppException(ErrorCode.INVALID_PARAMS, "账号已绑定其他人才")
+        if data.get("person_status") == "candidate_pool":
+            raise AppException(ErrorCode.INVALID_PARAMS, "绑定账号时须转为在职员工")
+        data["person_status"] = "in_service"
+    if data.get("person_status") == "candidate_pool" and (data.get("user_id") or row.user_id):
+        raise AppException(ErrorCode.INVALID_PARAMS, "储备人才不能绑定员工账号")
+    level = data.pop("talent_level", None)
+    if level and level != row.talent_level:
+        await create_approval(
+            ctx,
+            "level_change",
+            id,
+            {"talent_id": id, "new_level": level},
+            f"{row.full_name}等级调整确认",
+            "人工修订等级需HR审批",
+        )
+    for key, value in data.items():
+        if key in (
+            "full_name",
+            "person_status",
+            "highest_education",
+            "work_years",
+            "potential_grade",
+            "profile_tags",
+        ):
+            if value is None or (key == "work_years" and not 0 <= value < 100):
+                raise AppException(ErrorCode.INVALID_PARAMS)
+        setattr(row, key, value)
+    await ctx.pg.flush()
+    await index_talent(ctx, row)
+    await ctx.save()
+    return row
+
+
+async def process_upload(parent, task_id, files, defaults, preference, explicit_fields=()):
+    logging.getLogger(__name__).info("Starting resume task %s", task_id)
+    items, hitl_count, failed = [], 0, 0
+    key = "tc:task_prog:" + task_id
+    for filename, path in files:
+        async with (
+            AsyncSession(bind=parent.mysql.bind, expire_on_commit=False) as mysql,
+            AsyncSession(bind=parent.pg.bind, expire_on_commit=False) as pg,
+        ):
+            ctx = Context(mysql, pg, parent.user)
+            try:
+                text = await extract_text(path, ctx.gateway("skill_resume_parse", "archive_parser"))
+                state = await parse_archive(ctx, text, preference)
+                extracted = state["extracted"]
+                data = {
+                    **extracted["basic_info"],
+                    **defaults,
+                    "profile_tags": extracted["profile_tags"],
+                    "work_experiences": extracted["work_experiences"],
+                    "project_experiences": extracted["project_experiences"],
+                    "ai_summary": extracted["ai_summary"],
+                    "resume_file_path": path,
+                }
+                await snapshots(ctx, data)
+                if state["duplicate_id"]:
+                    for field in ("person_status", "dept_id", "job_id"):
+                        if field not in explicit_fields:
+                            data.pop(field, None)
+                            if field.endswith("_id"):
+                                data.pop(field.replace("_id", "_name"), None)
+                    data = {k: v for k, v in data.items() if v is not None}
+                    row = await create_approval(
+                        ctx,
+                        "archive_merge",
+                        state["duplicate_id"],
+                        {
+                            "primary_talent_id": state["duplicate_id"],
+                            "duplicate_talent_id": None,
+                            "after": data,
+                        },
+                        "疑似重复人才档案合并确认",
+                        "同名同手机号或履历语义相似度达到0.92，待HR核实",
+                    )
+                    item = {
+                        "filename": filename,
+                        "result_status": "awaiting_approval",
+                        "approval_id": row.id,
+                        "talent_id": state["duplicate_id"],
+                    }
+                else:
+                    row = TalentArchive(**data)
+                    ctx.pg.add(row)
+                    await ctx.pg.flush()
+                    ctx.pg.add(
+                        GrowthEvent(
+                            talent_id=row.id,
+                            event_type="archive_created",
+                            event_title="人才档案创建",
+                            snapshot_json={"talent_level": row.talent_level},
+                        )
+                    )
+                    await index_talent(ctx, row, state["embedding"])
+                    item = {"filename": filename, "result_status": "completed", "talent_id": row.id}
+                await ctx.save()
+                items.append(item)
+                hitl_count += int(item["result_status"] == "awaiting_approval")
+            except Exception as error:
+                logging.getLogger(__name__).warning(
+                    "Resume task %s failed: %s", task_id, type(error).__name__
+                )
+                await ctx.mysql.rollback()
+                await ctx.pg.rollback()
+                failed += 1
+                items.append(
+                    {
+                        "filename": filename,
+                        "result_status": "failed",
+                        "error_msg": "解析失败，请检查原件后重试",
+                    }
+                )
+            finally:
+                await ctx.mysql.rollback()
+                await ctx.pg.rollback()
+                await ctx.flush_ai_audit()
+        await parent.redis.hset(
+            key,
+            mapping={
+                "done": len(items) - failed,
+                "failed": failed,
+                "hitl_count": hitl_count,
+                "status": "processing",
+                "items_json": json.dumps(items, ensure_ascii=False),
+            },
+        )
+    await parent.redis.hset(key, mapping={"status": "completed"})
+    await parent.redis.expire(key, 86400)
+
+
+async def delete_talent(ctx, row):
+    row.deleted_at = datetime.now(UTC)
+    await ctx.vectors.delete("col_talent_resumes", f"talent_id == {row.id}")
+    ctx.audit("delete_archive", "talent", row.id)
+    await ctx.save()

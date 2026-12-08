@@ -1,0 +1,141 @@
+import json
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.ai.dify_bridge import execute_workflow
+from app.core.exceptions import AppException, ErrorCode
+from app.models.mysql_models import SkillComponent
+from app.schemas.modules import (
+    DifySkillRegisterRequest,
+    SkillComponentOut,
+    SkillComponentUpdateRequest,
+    SkillExecuteRequest,
+)
+from app.services.context import ok, out, roles
+
+router = APIRouter()
+staff = roles("hr", "admin")
+
+
+def safe_skill(row):
+    data = out(row, SkillComponentOut)
+    if data["config_json"]:
+        data["config_json"] = {
+            k: v
+            for k, v in data["config_json"].items()
+            if not any(s in k.lower() for s in ("key", "secret", "password", "token"))
+        }
+    return data
+
+
+def validate_url(url):
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+        raise AppException(ErrorCode.INVALID_PARAMS, "Dify地址必须为合法HTTP(S)地址")
+
+
+@router.get("/skills")
+async def listing(request: Request, ctx=Depends(staff)):
+    rows = (await ctx.mysql.scalars(select(SkillComponent).order_by(SkillComponent.id))).all()
+    return ok(request, {"items": [safe_skill(row) for row in rows]})
+
+
+@router.put("/skills/{skill_code}")
+async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequest, ctx=Depends(staff)):
+    row = await ctx.mysql.scalar(select(SkillComponent).where(SkillComponent.skill_code == skill_code))
+    if not row:
+        raise AppException(ErrorCode.NOT_FOUND)
+    row.is_enabled, row.custom_preference_rule = body.is_enabled, body.custom_preference_rule
+    if body.config_json is not None:
+        if row.provider_type == "dify":
+            if ctx.user.role_code != "admin" and body.config_json:
+                raise AppException(ErrorCode.FORBIDDEN)
+            config = {**(row.config_json or {}), **body.config_json}
+            if config.get("base_url"):
+                validate_url(config["base_url"])
+            row.config_json = config
+        else:
+            row.config_json = body.config_json
+    ctx.audit("toggle_skill", "skill", row.id, {"is_enabled": row.is_enabled})
+    await ctx.save()
+    await ctx.redis.hset(
+        "tc:skills:enabled_map",
+        mapping={
+            skill_code: json.dumps(
+                {"is_enabled": row.is_enabled, "custom_preference_rule": row.custom_preference_rule},
+                ensure_ascii=False,
+            )
+        },
+    )
+    return ok(request, safe_skill(row))
+
+
+@router.post("/skills/dify/register")
+async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends(roles("admin"))):
+    validate_url(body.dify_base_url)
+    row = SkillComponent(
+        skill_code=body.skill_code,
+        skill_name=body.skill_name,
+        provider_type="dify",
+        custom_preference_rule=body.custom_preference_rule,
+        config_json={"base_url": body.dify_base_url, "api_key": body.dify_api_key},
+    )
+    ctx.mysql.add(row)
+    try:
+        await ctx.save()
+    except IntegrityError:
+        raise AppException(ErrorCode.INVALID_PARAMS, "技能编码已存在") from None
+    return ok(request, safe_skill(row))
+
+
+@router.post("/skills/{skill_code}/execute")
+async def execute(skill_code: str, request: Request, body: SkillExecuteRequest, ctx=Depends(staff)):
+    skill = await ctx.skill(skill_code, rate=True)
+    if skill.provider_type == "dify":
+        result = await execute_workflow(skill.config_json or {}, body.inputs, ctx.user.user_id)
+        await ctx.save()
+        return ok(request, result)
+    try:
+        if skill_code == "skill_job_match":
+            from app.schemas.modules import JobToTalentsMatchRequest
+            from app.services.match_service import matches, position
+
+            inputs = JobToTalentsMatchRequest.model_validate(body.inputs)
+            result = {
+                "items": await matches(
+                    ctx,
+                    await position(ctx, inputs.job_id),
+                    top_k=inputs.top_k,
+                    include_in_service=inputs.include_in_service,
+                    include_candidates=inputs.include_candidates,
+                    preference=skill.custom_preference_rule,
+                )
+            }
+        elif skill_code == "skill_training_plan":
+            from app.schemas.modules import TrainingPlanGenerateRequest
+            from app.services.assessment_service import position_for_exam
+            from app.services.training_service import draft_plan
+
+            inputs = TrainingPlanGenerateRequest.model_validate(body.inputs)
+            talent = await ctx.talent(inputs.talent_id, lock=True)
+            result = await draft_plan(ctx, talent, await position_for_exam(ctx, talent.job_id))
+        elif skill_code == "skill_adaptive_exam":
+            from app.schemas.modules import AssessmentGenerateRequest
+            from app.services.assessment_service import generate
+
+            result = await generate(ctx, AssessmentGenerateRequest.model_validate(body.inputs))
+        elif skill_code == "skill_semantic_search":
+            from app.api.v1.talents import semantic
+            from app.schemas.talent import SemanticSearchRequest
+
+            return await semantic(request, SemanticSearchRequest.model_validate(body.inputs), ctx)
+        else:
+            raise AppException(ErrorCode.INVALID_PARAMS, "请通过该技能对应的上传或流式接口调用")
+    except ValidationError:
+        raise AppException(ErrorCode.INVALID_PARAMS) from None
+    await ctx.save()
+    return ok(request, result)

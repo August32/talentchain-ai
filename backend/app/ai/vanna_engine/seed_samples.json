@@ -1,0 +1,82 @@
+[
+  {
+    "question": "统计各部门在职员工与外部储备人才数量分布",
+    "sql": "SELECT dept_name, person_status, COUNT(*) AS talent_count FROM talent_archives WHERE deleted_at IS NULL GROUP BY dept_name, person_status ORDER BY dept_name;"
+  },
+  {
+    "question": "统计本年度各部门本科及以上青年人才（35岁及以下）数量",
+    "sql": "SELECT dept_name, COUNT(*) AS youth_count FROM talent_archives WHERE deleted_at IS NULL AND (EXTRACT(YEAR FROM CURRENT_DATE) - birth_year) <= 35 AND highest_education IN ('本科', '硕士', '博士') GROUP BY dept_name ORDER BY youth_count DESC;"
+  },
+  {
+    "question": "查询全单位不同学历层次的人才数量与占比",
+    "sql": "SELECT highest_education, COUNT(*) AS cnt, ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER (), 2) AS ratio_pct FROM talent_archives WHERE deleted_at IS NULL GROUP BY highest_education ORDER BY cnt DESC;"
+  },
+  {
+    "question": "统计各能力等级（L1到L5）的人才梯队分布",
+    "sql": "SELECT talent_level, COUNT(*) AS cnt FROM talent_archives WHERE deleted_at IS NULL GROUP BY talent_level ORDER BY talent_level;"
+  },
+  {
+    "question": "统计各部门L3及以上核心骨干人才数量",
+    "sql": "SELECT dept_name, COUNT(*) AS backbone_count FROM talent_archives WHERE deleted_at IS NULL AND talent_level IN ('L3', 'L4', 'L5') GROUP BY dept_name ORDER BY backbone_count DESC;"
+  },
+  {
+    "question": "查询潜力评级为A的高潜人才在各部门的分布",
+    "sql": "SELECT dept_name, COUNT(*) AS high_potential_cnt FROM talent_archives WHERE deleted_at IS NULL AND potential_grade = 'A' GROUP BY dept_name ORDER BY high_potential_cnt DESC;"
+  },
+  {
+    "question": "统计各岗位的平均工作年限与人才数量",
+    "sql": "SELECT job_name, COUNT(*) AS cnt, ROUND(AVG(work_years), 1) AS avg_years FROM talent_archives WHERE deleted_at IS NULL GROUP BY job_name ORDER BY cnt DESC;"
+  },
+  {
+    "question": "查询所有博士和硕士高学历骨干人才名单及所属部门",
+    "sql": "SELECT full_name, dept_name, job_name, highest_education, talent_level, work_years FROM talent_archives WHERE deleted_at IS NULL AND highest_education IN ('博士', '硕士') ORDER BY talent_level DESC, work_years DESC;"
+  },
+  {
+    "question": "统计在职员工与外部储备候选人的总体比例",
+    "sql": "SELECT person_status, COUNT(*) AS cnt FROM talent_archives WHERE deleted_at IS NULL GROUP BY person_status;"
+  },
+  {
+    "question": "统计各部门人才的平均年龄分布",
+    "sql": "SELECT dept_name, ROUND(AVG(EXTRACT(YEAR FROM CURRENT_DATE) - birth_year), 1) AS avg_age FROM talent_archives WHERE deleted_at IS NULL AND birth_year IS NOT NULL GROUP BY dept_name ORDER BY avg_age;"
+  },
+  {
+    "question": "查询已完成能力测评的平均总分及最高分",
+    "sql": "SELECT COUNT(*) AS completed_exams, ROUND(AVG(total_score), 1) AS avg_score, MAX(total_score) AS max_score FROM assessment_tasks WHERE status = 'completed';"
+  },
+  {
+    "question": "查询测评成绩排名前10的人才姓名、部门与得分",
+    "sql": "SELECT t.full_name, t.dept_name, a.paper_title, a.total_score FROM assessment_tasks a JOIN talent_archives t ON a.talent_id = t.id WHERE a.status = 'completed' AND t.deleted_at IS NULL ORDER BY a.total_score DESC LIMIT 10;"
+  },
+  {
+    "question": "统计培训计划不同执行状态的数量与平均完成进度",
+    "sql": "SELECT status, COUNT(*) AS plan_cnt, ROUND(AVG(progress_pct), 1) AS avg_progress FROM training_plans GROUP BY status;"
+  },
+  {
+    "question": "查询各岗位匹配记录的平均综合匹配得分",
+    "sql": "SELECT job_name, COUNT(*) AS candidate_cnt, ROUND(AVG(total_score), 1) AS avg_match_score, MAX(total_score) AS top_match_score FROM job_match_results GROUP BY job_name ORDER BY avg_match_score DESC;"
+  },
+  {
+    "question": "统计30岁及以下年轻人才的职级结构",
+    "sql": "SELECT talent_level, COUNT(*) AS cnt FROM talent_archives WHERE deleted_at IS NULL AND (EXTRACT(YEAR FROM CURRENT_DATE) - birth_year) <= 30 GROUP BY talent_level ORDER BY talent_level;"
+  },
+  {
+    "question": "查询工作年限5年以上且潜力评级为A的骨干人才",
+    "sql": "SELECT full_name, dept_name, job_name, work_years, talent_level FROM talent_archives WHERE deleted_at IS NULL AND work_years >= 5.0 AND potential_grade = 'A' ORDER BY work_years DESC;"
+  },
+  {
+    "question": "对比各部门硕士及以上高学历人才数量",
+    "sql": "SELECT dept_name, COUNT(*) AS master_plus_cnt FROM talent_archives WHERE deleted_at IS NULL AND highest_education IN ('硕士', '博士') GROUP BY dept_name ORDER BY master_plus_cnt DESC;"
+  },
+  {
+    "question": "统计男女员工性别结构分布",
+    "sql": "SELECT gender, COUNT(*) AS cnt FROM talent_archives WHERE deleted_at IS NULL GROUP BY gender;"
+  },
+  {
+    "question": "统计个人成长轨迹中各类成长事件的发生次数",
+    "sql": "SELECT event_type, COUNT(*) AS event_cnt FROM growth_events GROUP BY event_type ORDER BY event_cnt DESC;"
+  },
+  {
+    "question": "查询AI创新中心和数字化研发部的所有人才职级与学历明细",
+    "sql": "SELECT dept_name, full_name, job_name, highest_education, talent_level, potential_grade FROM talent_archives WHERE deleted_at IS NULL AND dept_name IN ('AI创新中心', '数字化研发部') ORDER BY dept_name, talent_level DESC;"
+  }
+]

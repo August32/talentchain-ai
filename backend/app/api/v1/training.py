@@ -1,0 +1,111 @@
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import select
+
+from app.models.mysql_models import TrainingCourse
+from app.models.pgsql_models import GrowthEvent, TalentArchive, TrainingPlan
+from app.schemas.modules import (
+    CourseCheckinRequest,
+    GrowthEventOut,
+    QuizSubmitRequest,
+    TrainingCourseCreate,
+    TrainingCourseOut,
+    TrainingPlanGenerateRequest,
+)
+from app.services.assessment_service import position_for_exam
+from app.services.context import get_context, ok, out, page, roles
+from app.services.training_service import (
+    checkin,
+    diagnosis,
+    draft_plan,
+    plan,
+    plan_out,
+    quiz_generate,
+    quiz_submit,
+)
+
+router = APIRouter()
+
+
+@router.get("/training/courses")
+async def courses(request: Request, ctx=Depends(get_context)):
+    rows = (
+        await ctx.mysql.scalars(select(TrainingCourse).where(TrainingCourse.deleted_at.is_(None)))
+    ).all()
+    return ok(request, {"items": [out(c, TrainingCourseOut) for c in rows]})
+
+
+@router.post("/training/courses")
+async def create_course(request: Request, body: TrainingCourseCreate, ctx=Depends(roles("hr", "admin"))):
+    row = TrainingCourse(**body.model_dump())
+    ctx.mysql.add(row)
+    await ctx.save()
+    return ok(request, out(row, TrainingCourseOut))
+
+
+@router.get("/training/diagnosis/{talent_id}")
+async def diagnose(talent_id: int, request: Request, ctx=Depends(roles("employee", "hr", "admin"))):
+    talent = await ctx.talent(talent_id)
+    return ok(request, await diagnosis(ctx, talent, await position_for_exam(ctx, talent.job_id)))
+
+
+@router.post("/training/plans/generate")
+async def generate(request: Request, body: TrainingPlanGenerateRequest, ctx=Depends(roles("hr", "admin"))):
+    await ctx.skill("skill_training_plan", rate=True)
+    talent = await ctx.talent(body.talent_id, lock=True)
+    result = await draft_plan(ctx, talent, await position_for_exam(ctx, talent.job_id))
+    await ctx.save()
+    return ok(request, result)
+
+
+@router.get("/training/plans")
+async def plans(
+    request: Request,
+    page_no: int = Query(1, alias="page", ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    ctx=Depends(get_context),
+):
+    allowed = ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
+    stmt = select(TrainingPlan).where(TrainingPlan.talent_id.in_(allowed)).order_by(TrainingPlan.id.desc())
+    if ctx.user.role_code == "employee":
+        stmt = stmt.where(TrainingPlan.status.in_(["active", "completed", "overdue"]))
+    return ok(request, await page(ctx.pg, stmt, page_no, page_size, lambda p: plan_out(p, ctx.user)))
+
+
+@router.post("/training/plans/{id}/checkin")
+async def checkin_route(
+    id: int, request: Request, body: CourseCheckinRequest, ctx=Depends(roles("employee"))
+):
+    return ok(request, await checkin(ctx, await plan(ctx, id), body.course_id))
+
+
+@router.post("/training/plans/{id}/quiz/generate")
+async def quiz(id: int, request: Request, ctx=Depends(roles("employee"))):
+    return ok(request, await quiz_generate(ctx, await plan(ctx, id)))
+
+
+@router.post("/training/plans/{id}/quiz/submit")
+async def quiz_submit_route(
+    id: int, request: Request, body: QuizSubmitRequest, ctx=Depends(roles("employee"))
+):
+    return ok(request, await quiz_submit(ctx, await plan(ctx, id), body.answers))
+
+
+@router.get("/talents/{id}/growth-timeline")
+async def growth(id: int, request: Request, ctx=Depends(get_context)):
+    talent = await ctx.talent(id)
+    rows = (
+        await ctx.pg.scalars(
+            select(GrowthEvent)
+            .where(GrowthEvent.talent_id == id)
+            .order_by(GrowthEvent.occurred_at, GrowthEvent.id)
+        )
+    ).all()
+    return ok(
+        request,
+        {
+            "talent_id": id,
+            "full_name": talent.full_name,
+            "current_level": talent.talent_level,
+            "events": [out(r, GrowthEventOut) for r in rows],
+        },
+    )

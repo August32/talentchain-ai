@@ -1,0 +1,157 @@
+import json
+import uuid
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
+from sqlalchemy import select
+
+from app.core.exceptions import AppException, ErrorCode
+from app.models.enums import EducationLevel, PersonStatus, TalentLevel
+from app.models.pgsql_models import TalentArchive
+from app.schemas.talent import SemanticSearchRequest, TalentRAGStreamRequest, TalentUpdateRequest
+from app.services.context import get_context, ok, page, roles
+from app.services.document_service import save_upload
+from app.services.privacy_service import redact_private
+from app.services.storage_service import validate_batch_count
+from app.services.talent_service import delete_talent, process_upload, snapshots, talent_out, update_talent
+
+router = APIRouter()
+reader, writer = roles("hr", "executive", "admin"), roles("hr", "admin")
+
+
+@router.post("/talents/upload")
+async def upload(
+    request: Request,
+    background: BackgroundTasks,
+    files: list[UploadFile] = File(...),
+    person_status: PersonStatus = Form(PersonStatus.CANDIDATE_POOL),
+    dept_id: int | None = Form(None),
+    job_id: int | None = Form(None),
+    ctx=Depends(writer),
+):
+    validate_batch_count(len(files))
+    skill = await ctx.skill("skill_resume_parse", rate=True)
+    defaults = await snapshots(ctx, {"person_status": person_status, "dept_id": dept_id, "job_id": job_id})
+    if ctx.user.data_scope == "dept" and not defaults["dept_id"]:
+        defaults = await snapshots(ctx, {**defaults, "dept_id": ctx.user.dept_id})
+    saved = [(file.filename, await save_upload(file, "resumes")) for file in files]
+    task_id = "tsk_" + uuid.uuid4().hex
+    await ctx.redis.hset(
+        "tc:task_prog:" + task_id,
+        mapping={
+            "total": len(files),
+            "done": 0,
+            "failed": 0,
+            "hitl_count": 0,
+            "status": "pending",
+            "items_json": "[]",
+            "owner_id": ctx.user.user_id,
+        },
+    )
+    await ctx.redis.expire("tc:task_prog:" + task_id, 86400)
+    await ctx.save()
+    explicit_fields = set((await request.form()).keys())
+    background.add_task(
+        process_upload, ctx, task_id, saved, defaults, skill.custom_preference_rule, explicit_fields
+    )
+    return ok(request, {"task_id": task_id, "file_count": len(files), "status": "pending"})
+
+
+@router.get("/talents/tasks/{task_id}")
+async def progress(task_id: str, request: Request, ctx=Depends(writer)):
+    data = await ctx.redis.hgetall("tc:task_prog:" + task_id)
+    if not data:
+        raise AppException(ErrorCode.NOT_FOUND)
+    if int(data["owner_id"]) != ctx.user.user_id:
+        raise AppException(ErrorCode.FORBIDDEN)
+    return ok(
+        request,
+        {
+            "task_id": task_id,
+            **{k: int(data[k]) for k in ("total", "done", "failed", "hitl_count")},
+            "status": data["status"],
+            "items": json.loads(data["items_json"]),
+        },
+    )
+
+
+@router.get("/talents")
+async def talents(
+    request: Request,
+    page_no: int = Query(1, alias="page", ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    dept_id: int | None = None,
+    person_status: PersonStatus | None = None,
+    highest_education: EducationLevel | None = None,
+    talent_level: TalentLevel | None = None,
+    keyword: str | None = None,
+    ctx=Depends(reader),
+):
+    stmt = ctx.scope(select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))
+    for key, value in {
+        "dept_id": dept_id,
+        "person_status": person_status,
+        "highest_education": highest_education,
+        "talent_level": talent_level,
+    }.items():
+        if value is not None:
+            stmt = stmt.where(getattr(TalentArchive, key) == value)
+    if keyword:
+        stmt = stmt.where(TalentArchive.full_name.contains(keyword, autoescape=True))
+    return ok(request, await page(ctx.pg, stmt.order_by(TalentArchive.id), page_no, page_size, talent_out))
+
+
+@router.post("/talents/semantic-search")
+async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(reader)):
+    await ctx.skill("skill_semantic_search", rate=True)
+    if body.dept_id:
+        ctx.check_dept(body.dept_id)
+    filter = []
+    dept = ctx.user.dept_id if ctx.user.data_scope != "all" else body.dept_id
+    if dept:
+        filter.append(f"dept_id in [{dept}]")
+    if body.person_status:
+        filter.append("person_status in " + json.dumps([body.person_status]))
+    vector = (await ctx.gateway("skill_semantic_search", "archive_parser").embed([body.query]))[0]
+    hits = await ctx.vectors.search(
+        "col_talent_resumes", vector, filter=" and ".join(filter), limit=body.top_k
+    )
+    items = []
+    for hit in hits:
+        row = await ctx.pg.get(TalentArchive, hit["talent_id"])
+        if not row or row.deleted_at:
+            continue
+        await ctx.talent(row.id)
+        items.append(
+            {
+                "talent": talent_out(row),
+                "similarity_score": round(max(0, hit["score"]) * 100, 2),
+                "matched_highlights": [redact_private(hit.get("resume_digest", ""))],
+            }
+        )
+    await ctx.save()
+    return ok(request, {"items": items})
+
+
+@router.post("/talents/rag/stream")
+async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(reader)):
+    from app.services.chat_service import talent_stream
+
+    return await talent_stream(ctx, request, body)
+
+
+@router.get("/talents/{id}")
+async def detail(id: int, request: Request, ctx=Depends(get_context)):
+    row = await ctx.talent(id)
+    return ok(request, talent_out(row, detail=True, private=ctx.user.role_code in ("hr", "admin")))
+
+
+@router.put("/talents/{id}")
+async def edit(id: int, request: Request, body: TalentUpdateRequest, ctx=Depends(writer)):
+    row = await update_talent(ctx, id, body)
+    return ok(request, talent_out(row, detail=True, private=True))
+
+
+@router.delete("/talents/{id}")
+async def delete(id: int, request: Request, ctx=Depends(writer)):
+    await delete_talent(ctx, await ctx.talent(id))
+    return ok(request)

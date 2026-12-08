@@ -1,0 +1,392 @@
+from datetime import UTC, datetime, timedelta
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from sqlalchemy import select, update
+
+from app.core.exceptions import AppException, ErrorCode
+from app.models.enums import EducationLevel, PersonStatus, PotentialGrade, TalentLevel
+from app.models.mysql_models import HITLApproval, Notification, TrainingCourse
+from app.models.pgsql_models import AssessmentTask, GrowthEvent, JobMatchResult, TrainingPlan
+from app.schemas.talent import ProjectExperienceItem, TalentUpdateRequest, WorkExperienceItem
+from app.services.context import out
+from app.services.talent_service import index_talent, snapshots
+from app.services.workflow_service import decision, resume, terminate
+
+
+class MergeAfter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str | None = Field(default=None, min_length=1, max_length=64)
+    phone: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=128)
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    highest_education: EducationLevel | None = None
+    work_years: float | None = Field(default=None, ge=0, le=99)
+    potential_grade: PotentialGrade | None = None
+    person_status: PersonStatus | None = None
+    profile_tags: dict | None = None
+    work_experiences: list[WorkExperienceItem] | None = None
+    project_experiences: list[ProjectExperienceItem] | None = None
+    skills: list[str] | None = None
+    ai_summary: str | None = None
+    resume_file_path: str | None = Field(default=None, max_length=512)
+    dept_id: int | None = None
+    dept_name: str | None = Field(default=None, max_length=128)
+    job_id: int | None = None
+    job_name: str | None = Field(default=None, max_length=128)
+
+    @field_validator(
+        "full_name",
+        "highest_education",
+        "work_years",
+        "potential_grade",
+        "person_status",
+        "profile_tags",
+        "work_experiences",
+        "project_experiences",
+    )
+    @classmethod
+    def non_null_when_provided(cls, value):
+        if value is None:
+            raise ValueError("required archive field cannot be null")
+        return value
+
+
+class LevelPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    talent_id: int
+    new_level: TalentLevel
+    source_assessment_id: int | None = None
+
+
+class DispatchPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    talent_id: int
+    dispatch_kind: str
+    assessment_id: int | None = None
+    plan_id: int | None = None
+    paper_title: str | None = Field(default=None, max_length=255)
+    plan_title: str | None = Field(default=None, max_length=255)
+    time_limit_minutes: int | None = Field(default=None, ge=5, le=120)
+    recommended_course_ids: list[int] = Field(default_factory=list, max_length=20)
+    recommended_courses: list[str] | None = None
+    due_days: int = Field(default=21, ge=1, le=365)
+
+
+def validate_payload(row, modified, *, trusted=False):
+    original = row.draft_payload
+    merged = {**original, **(modified or {})}
+    for key in (
+        "talent_id",
+        "primary_talent_id",
+        "duplicate_talent_id",
+        "assessment_id",
+        "plan_id",
+        "dispatch_kind",
+        "source_assessment_id",
+    ):
+        if trusted and key == "plan_id" and not original.get(key):
+            continue
+        if key in merged and merged.get(key) != original.get(key):
+            raise AppException(ErrorCode.INVALID_PARAMS, "审批目标与任务类型不能变更")
+    try:
+        if row.approval_type == "level_change":
+            return LevelPayload.model_validate(merged).model_dump(mode="json")
+        if row.approval_type == "task_dispatch":
+            result = DispatchPayload.model_validate(merged)
+            if result.dispatch_kind not in ("assessment", "training_plan"):
+                raise ValueError("dispatch kind")
+            return result.model_dump(mode="json")
+        if set(merged) - {"primary_talent_id", "duplicate_talent_id", "before", "after"}:
+            raise ValueError("merge field")
+        if merged["primary_talent_id"] != row.target_talent_id:
+            raise ValueError("merge target")
+        after = merged.get("after", {})
+        allowed = {
+            "full_name",
+            "phone",
+            "email",
+            "birth_year",
+            "highest_education",
+            "work_years",
+            "potential_grade",
+            "profile_tags",
+            "work_experiences",
+            "project_experiences",
+            "ai_summary",
+            "skills",
+            "resume_file_path",
+            "person_status",
+            "dept_id",
+            "dept_name",
+            "job_id",
+            "job_name",
+        }
+        if set(after) - allowed:
+            raise ValueError("merge fields")
+        if (
+            modified
+            and "after" in modified
+            and modified["after"].get("resume_file_path")
+            != original.get("after", {}).get("resume_file_path")
+            and "resume_file_path" in modified["after"]
+        ):
+            raise ValueError("file path")
+        merged["after"] = MergeAfter.model_validate(after).model_dump(mode="json", exclude_unset=True)
+        return merged
+    except (ValidationError, ValueError, KeyError):
+        raise AppException(ErrorCode.INVALID_PARAMS, "审批微调字段或取值无效") from None
+
+
+async def approval(ctx, id):
+    # Match create_approval: PostgreSQL talent lock, then MySQL approval lock.
+    existing = await ctx.mysql.get(HITLApproval, id)
+    if not existing:
+        raise AppException(ErrorCode.NOT_FOUND)
+    await ctx.talent(existing.target_talent_id, lock=True)
+    row = await ctx.mysql.scalar(
+        select(HITLApproval)
+        .where(HITLApproval.id == id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not row:
+        raise AppException(ErrorCode.NOT_FOUND)
+    if row.status != "pending":
+        raise AppException(ErrorCode.APPROVAL_ALREADY_PROCESSED)
+    return row
+
+
+async def merge_archives(ctx, row, data):
+    primary = await ctx.talent(row.target_talent_id, lock=True)
+    duplicate_id = data.get("duplicate_talent_id")
+    if duplicate_id == primary.id:
+        raise AppException(ErrorCode.INVALID_PARAMS, "不能合并同一档案")
+    if duplicate_id:
+        duplicate = await ctx.talent(duplicate_id, lock=True)
+        if primary.user_id and duplicate.user_id and primary.user_id != duplicate.user_id:
+            raise AppException(ErrorCode.INVALID_PARAMS, "两个档案绑定不同账号，请先核实绑定关系")
+        if duplicate.user_id and not primary.user_id:
+            user_id = duplicate.user_id
+            duplicate.user_id = None
+            await ctx.pg.flush()
+            primary.user_id = user_id
+            primary.person_status = "in_service"
+        for model in (AssessmentTask, JobMatchResult, TrainingPlan, GrowthEvent):
+            await ctx.pg.execute(
+                update(model).where(model.talent_id == duplicate_id).values(talent_id=primary.id)
+            )
+        duplicate.deleted_at = datetime.now(UTC)
+        await ctx.vectors.delete("col_talent_resumes", f"talent_id == {duplicate_id}")
+        await ctx.mysql.execute(
+            update(HITLApproval)
+            .where(HITLApproval.target_talent_id == duplicate_id, HITLApproval.status == "pending")
+            .values(status="superseded")
+        )
+    changes = dict(data.get("after", {}))
+    skills = changes.pop("skills", None)
+    if skills is not None:
+        changes["profile_tags"] = {**primary.profile_tags, "skills": skills}
+    basic_keys = set(TalentUpdateRequest.model_fields) - {"talent_level", "user_id"}
+    basic = TalentUpdateRequest.model_validate({k: v for k, v in changes.items() if k in basic_keys})
+    changes.update(basic.model_dump(exclude_unset=True))
+    await snapshots(ctx, changes)
+    for key, value in changes.items():
+        if (
+            key in ("full_name", "highest_education", "work_years", "profile_tags", "person_status")
+            and value is None
+        ):
+            raise AppException(ErrorCode.INVALID_PARAMS)
+        setattr(primary, key, value)
+    await ctx.pg.flush()
+    await index_talent(ctx, primary)
+    ctx.pg.add(
+        GrowthEvent(
+            talent_id=primary.id,
+            event_type="archive_created",
+            event_title="HR确认档案合并更新",
+            snapshot_json={"approval_id": row.id, "talent_level": primary.talent_level},
+        )
+    )
+
+
+async def dispatch(ctx, row, data, replay=False):
+    talent = await ctx.talent(row.target_talent_id)
+    if data["talent_id"] != talent.id:
+        raise AppException(ErrorCode.INVALID_PARAMS)
+    if data["dispatch_kind"] == "assessment":
+        task = await ctx.pg.get(AssessmentTask, data.get("assessment_id"))
+        if not task or task.talent_id != talent.id or (task.status != "draft" and not replay):
+            raise AppException(ErrorCode.INVALID_PARAMS, "试卷草稿已失效")
+        if task.status == "draft":
+            task.status, task.assigned_at = "assigned", datetime.now(UTC)
+            task.time_limit_minutes = data.get("time_limit_minutes") or task.time_limit_minutes
+            task.paper_title = data.get("paper_title") or task.paper_title
+        notify_type, title, link = "exam_assigned", task.paper_title, "/assessments"
+    else:
+        ids = list(dict.fromkeys(data["recommended_course_ids"]))
+        courses = (
+            await ctx.mysql.scalars(
+                select(TrainingCourse).where(
+                    TrainingCourse.id.in_(ids), TrainingCourse.deleted_at.is_(None)
+                )
+            )
+        ).all()
+        if len(courses) != len(ids) or not ids:
+            raise AppException(ErrorCode.INVALID_PARAMS, "请至少选择一门有效培训课程")
+        task = await ctx.pg.get(TrainingPlan, data["plan_id"]) if data.get("plan_id") else None
+        if task and (task.talent_id != talent.id or (task.status != "draft" and not replay)):
+            raise AppException(ErrorCode.INVALID_PARAMS, "培训草稿已失效")
+        if not task:
+            task = TrainingPlan(
+                id=data.get("plan_id"),
+                talent_id=talent.id,
+                plan_title=data.get("plan_title") or "岗位能力提升计划",
+                weakness_diagnosis=[],
+            )
+            ctx.pg.add(task)
+        if task.status in (None, "draft"):
+            task.plan_title = data.get("plan_title") or task.plan_title
+            task.course_items_json = [
+                {
+                    "course_id": c.id,
+                    "course_title": c.course_title,
+                    "is_completed": False,
+                    "completed_at": None,
+                }
+                for c in courses
+            ]
+            task.status, task.due_date = "active", datetime.now(UTC) + timedelta(days=data["due_days"])
+        notify_type, title, link = "training_assigned", task.plan_title, "/training"
+    if talent.user_id:
+        ctx.mysql.add(
+            Notification(
+                receiver_user_id=talent.user_id,
+                notify_type=notify_type,
+                title=title,
+                content="HR已确认下发，请及时完成",
+                link_path=link,
+            )
+        )
+
+
+async def validate_effect(ctx, row, data, replay):
+    talent = await ctx.talent(row.target_talent_id)
+    if row.approval_type == "task_dispatch":
+        if data["talent_id"] != talent.id:
+            raise AppException(ErrorCode.INVALID_PARAMS)
+        if data["dispatch_kind"] == "assessment":
+            task = await ctx.pg.get(AssessmentTask, data.get("assessment_id"))
+            if not task or task.talent_id != talent.id or (task.status != "draft" and not replay):
+                raise AppException(ErrorCode.INVALID_PARAMS, "试卷草稿无效")
+        else:
+            ids = set(data["recommended_course_ids"])
+            courses = (
+                await ctx.mysql.scalars(
+                    select(TrainingCourse.id).where(
+                        TrainingCourse.id.in_(ids), TrainingCourse.deleted_at.is_(None)
+                    )
+                )
+            ).all()
+            if not ids or set(courses) != ids:
+                raise AppException(ErrorCode.INVALID_PARAMS, "请选择有效课程")
+            if data.get("plan_id"):
+                task = await ctx.pg.get(TrainingPlan, data["plan_id"])
+                if task and (task.talent_id != talent.id or (task.status != "draft" and not replay)):
+                    raise AppException(ErrorCode.INVALID_PARAMS, "培训草稿无效")
+                if not task and not replay:
+                    raise AppException(ErrorCode.INVALID_PARAMS, "培训草稿不存在")
+            else:
+                task = TrainingPlan(
+                    talent_id=talent.id,
+                    plan_title=data.get("plan_title") or "岗位能力提升计划",
+                    weakness_diagnosis=[],
+                )
+                ctx.pg.add(task)
+                await ctx.pg.flush()
+                data["plan_id"] = task.id
+    elif row.approval_type == "archive_merge":
+        duplicate_id = data.get("duplicate_talent_id")
+        if duplicate_id == talent.id:
+            raise AppException(ErrorCode.INVALID_PARAMS)
+        if duplicate_id:
+            duplicate = await ctx.talent(duplicate_id, lock=True)
+            if talent.user_id and duplicate.user_id and talent.user_id != duplicate.user_id:
+                raise AppException(ErrorCode.INVALID_PARAMS, "绑定账号冲突")
+        changes = data.get("after", {})
+        bound = talent.user_id or (duplicate.user_id if duplicate_id else None)
+        if bound and changes.get("person_status") == "candidate_pool":
+            raise AppException(ErrorCode.INVALID_PARAMS, "已绑定账号的档案须保持在职身份")
+        if "dept_name" in changes and "dept_id" not in changes:
+            changes["dept_id"] = talent.dept_id
+        if "job_name" in changes and "job_id" not in changes:
+            changes["job_id"] = talent.job_id
+        try:
+            fields = set(TalentUpdateRequest.model_fields) - {"talent_level", "user_id"}
+            TalentUpdateRequest.model_validate({k: v for k, v in changes.items() if k in fields})
+        except ValidationError:
+            raise AppException(ErrorCode.INVALID_PARAMS) from None
+        await snapshots(ctx, changes)
+
+
+async def process(ctx, row, body, approved=True):
+    saved = await decision(row.thread_id)
+    payload = (
+        validate_payload(row, saved if saved else body.modified_payload, trusted=bool(saved))
+        if approved
+        else None
+    )
+    if approved:
+        applied = await ctx.pg.scalar(
+            select(GrowthEvent.id).where(
+                GrowthEvent.talent_id == row.target_talent_id,
+                GrowthEvent.snapshot_json["approval_id"].as_integer() == row.id,
+            )
+        )
+        if not applied:
+            await validate_effect(ctx, row, payload, bool(saved))
+        if not saved:
+            payload = await resume(row.thread_id, payload, row.draft_payload)
+        if row.approval_type == "archive_merge" and not applied:
+            await merge_archives(ctx, row, payload)
+        elif row.approval_type == "level_change" and not applied:
+            talent = await ctx.talent(row.target_talent_id)
+            if payload["talent_id"] != talent.id:
+                raise AppException(ErrorCode.INVALID_PARAMS)
+            talent.talent_level = payload["new_level"]
+            ctx.pg.add(
+                GrowthEvent(
+                    talent_id=talent.id,
+                    event_type="level_upgraded",
+                    event_title="HR确认能力等级调整",
+                    snapshot_json={
+                        "approval_id": row.id,
+                        "talent_level": talent.talent_level,
+                        "radar_scores": talent.radar_scores,
+                    },
+                )
+            )
+            await index_talent(ctx, talent)
+        elif row.approval_type == "task_dispatch":
+            await dispatch(ctx, row, payload, replay=bool(saved))
+    else:
+        if saved and not saved.get("rejected"):
+            raise AppException(ErrorCode.APPROVAL_ALREADY_PROCESSED, "审批已确认，需重试完成落库")
+        await terminate(row.thread_id, row.draft_payload)
+    changed = await ctx.mysql.execute(
+        update(HITLApproval)
+        .where(HITLApproval.id == row.id, HITLApproval.status == "pending")
+        .values(
+            status="approved" if approved else "rejected",
+            reviewer_id=ctx.user.user_id,
+            review_comment=body.review_comment,
+            reviewed_at=datetime.now(UTC).replace(tzinfo=None),
+        )
+    )
+    if changed.rowcount != 1:
+        await ctx.pg.rollback()
+        raise AppException(ErrorCode.APPROVAL_ALREADY_PROCESSED)
+    ctx.audit("approve_hitl" if approved else "reject_hitl", "approval", row.id, {"payload": payload})
+    await ctx.save()
+    from app.schemas.modules import HITLApprovalOut
+
+    return out(row, HITLApprovalOut)
