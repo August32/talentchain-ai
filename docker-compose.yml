@@ -1,0 +1,186 @@
+name: talentchain-ai-2026
+
+services:
+  # ============================================================================
+  # 1. 四库混合存储核心底座（默认启动：docker compose up -d）
+  # ============================================================================
+  mysql:
+    image: mysql:8.0
+    container_name: tc_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-talent_root_2026}
+      MYSQL_DATABASE: ${MYSQL_DB:-talent_core}
+      MYSQL_USER: ${MYSQL_USER:-talent_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-talent_mysql_2026}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./docker/volumes/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-talent_root_2026}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: tc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER:-talent_pg_admin}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-talent_pg_2026}
+      POSTGRES_DB: ${PG_DB:-talent_analytics}
+      TZ: UTC
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    volumes:
+      - ./docker/postgres/init_readonly.sql:/docker-entrypoint-initdb.d/01-init-readonly.sql:ro
+      - ./docker/volumes/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-talent_pg_admin} -d ${PG_DB:-talent_analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: tc_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./docker/volumes/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.14
+    container_name: tc_milvus_etcd
+    restart: unless-stopped
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    volumes:
+      - ./docker/volumes/etcd:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: tc_milvus_minio
+    restart: unless-stopped
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    command: minio server /minio_data --console-address ":9001"
+    volumes:
+      - ./docker/volumes/minio:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  milvus:
+    image: milvusdb/milvus:v2.4.15
+    container_name: tc_milvus
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    ports:
+      - "${MILVUS_PORT:-19530}:19530"
+      - "9091:9091"
+    volumes:
+      - ./docker/volumes/milvus:/var/lib/milvus
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  # ============================================================================
+  # 2. 交付态前后端容器（按需启动：docker compose --profile app up -d）
+  # ============================================================================
+  backend:
+    profiles: ["app"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tc_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MYSQL_HOST: mysql
+      PG_HOST: postgres
+      MILVUS_HOST: milvus
+      REDIS_HOST: redis
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_ROOT: /app/storage
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - ./storage:/app/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tc_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  # ============================================================================
+  # 3. Dify 低代码扩展中台沙箱/网关（按需插拔：docker compose --profile dify up -d）
+  # 说明：默认不启动以节省 16G 开发机内存，也可在 Skills 中心直接填入外部 Dify 地址
+  # ============================================================================
+  dify-sandbox:
+    profiles: ["dify"]
+    image: langgenius/dify-sandbox:0.2.10
+    container_name: tc_dify_sandbox
+    restart: unless-stopped
+    environment:
+      API_KEY: dify-sandbox-talent-2026
+      GIN_MODE: release
+      WORKER_TIMEOUT: 15
+    ports:
+      - "8194:8194"

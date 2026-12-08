@@ -1,0 +1,57 @@
+/* ==========================================================================
+ * TalentChain AI 2026 — 唯一设计令牌真理源 (Single Source of Truth)
+ * 视觉定调：雅致暖灰深蓝风 (Warm Linen & Slate Navy Precision · 对齐 DESIGN.md)
+ * 红线：业务组件与页面严禁硬编码 Hex/RGB/HSL，必须全部引用本文件定义的语义变量。
+ * ========================================================================== */
+
+:root {
+  /* 1. 表面与画布层次 (60-30-10 中性暖灰基底) */
+  --bg-canvas: #f6f5f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efece6;
+  --bg-elevated: #faf9f6;
+
+  /* 2. 文字对比层级 (满足 WCAG AA/AAA 温润深炭墨阶) */
+  --text-primary: #1c1b18;
+  --text-secondary: #57534e;
+  --text-muted: #78716c;
+  --text-on-accent: #ffffff;
+
+  /* 3. 极细边框与焦点环 */
+  --border-default: #e4e0d8;
+  --border-strong: #cfc9be;
+  --focus-ring: rgba(30, 58, 95, 0.18);
+
+  /* 4. 品牌主强调色 (沉稳藏青蓝 Slate Navy · 严格限用 <= 10% 面积) */
+  --accent-primary: #1e3a5f;
+  --accent-hover: #162c49;
+  --accent-subtle: #ebf0f5;
+
+  /* 5. 语义状态色 */
+  --status-success: #15803d;
+  --status-success-bg: #ecfdf3;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3c7;
+  --status-danger: #b91c1c;
+  --status-danger-bg: #fef2f2;
+
+  /* 6. ECharts 色盲友好政企六色序列 (运行时通过 readCssToken 动态注入) */
+  --chart-1: #1e3a5f;
+  --chart-2: #2a6f68;
+  --chart-3: #c27828;
+  --chart-4: #4b6b94;
+  --chart-5: #6b7f5e;
+  --chart-6: #8c5a4b;
+
+  /* 7. 字体栈、圆角与浮层轻阴影 */
+  --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI',
+    system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-overlay: 0 12px 32px -8px rgba(28, 27, 24, 0.12);
+  --backdrop-mask: rgba(28, 27, 24, 0.36);
+}
