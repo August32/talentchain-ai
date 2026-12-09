@@ -40,10 +40,24 @@ import type {
   TrainingPlanOut,
 } from '@/types';
 
+const LEVEL_RANK_ORDER: Record<TalentLevel, number> = {
+  L1: 1,
+  L2: 2,
+  L3: 3,
+  L4: 4,
+  L5: 5,
+};
+
+function parsePlanTargetLevel(planTitle: string): TalentLevel | null {
+  const m = planTitle.match(/(?:冲击|晋升)\s*(L[1-5])/i);
+  return m ? (m[1].toUpperCase() as TalentLevel) : null;
+}
+
 export function TrainingPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
+  const isEmployee = user?.role_code === 'employee';
 
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
   const [selectedTalentId, setSelectedTalentId] = useState<number>(
@@ -98,7 +112,7 @@ export function TrainingPage() {
     try {
       const [diagRes, plansRes, timelineRes, coursesRes] = await Promise.all([
         trainingApi.getDiagnosis(selectedTalentId),
-        trainingApi.listPlans(),
+        trainingApi.listPlans(isHrOrAdmin ? selectedTalentId : undefined),
         talentApi.getGrowthTimeline(selectedTalentId),
         trainingApi.listCourses(),
       ]);
@@ -111,16 +125,22 @@ export function TrainingPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedTalentId]);
+  }, [isHrOrAdmin, selectedTalentId]);
 
   useEffect(() => {
     void loadTrainingData();
   }, [loadTrainingData]);
 
+  const currentTalentLevel: TalentLevel | undefined = useMemo(() => {
+    return (
+      timeline?.current_level ??
+      talents.find((t) => t.id === selectedTalentId)?.talent_level
+    );
+  }, [selectedTalentId, talents, timeline?.current_level]);
+
   const visiblePlans = useMemo(() => {
     if (!isHrOrAdmin) return plans;
-    const filtered = plans.filter((p) => p.talent_id === selectedTalentId);
-    return filtered.length > 0 ? filtered : plans;
+    return plans.filter((p) => p.talent_id === selectedTalentId);
   }, [isHrOrAdmin, plans, selectedTalentId]);
 
   const handleGeneratePlan = async () => {
@@ -405,14 +425,26 @@ export function TrainingPage() {
               <div className="mt-4 space-y-4">
                 {visiblePlans.length === 0 ? (
                   <EmptyState
-                    title="暂无激活中的个性化培训计划"
-                    description="当测评识别出能力短板并经 HR 确认派发后，定制课程清单将展示于此。"
+                    title={`${diagnosis?.full_name ?? '当前员工'}暂无在途培训计划`}
+                    description={
+                      !diagnosis || diagnosis.weaknesses.length === 0
+                        ? '该员工六维实测能力均已达到当前岗位标准；如需拔高培养，可点击右上角「AI 定制培训草稿」定向派发高阶课程。'
+                        : '已识别出岗位能力短板，请点击右上角「AI 定制培训草稿」生成千人千面赋能方案并经审批后激活。'
+                    }
                   />
                 ) : (
                   visiblePlans.map((plan) => {
                     const allChecked =
                       plan.course_items_json.length > 0 &&
                       plan.course_items_json.every((c) => c.checked_in);
+                    const planTargetLvl = parsePlanTargetLevel(plan.plan_title);
+                    const levelAlreadyReached = Boolean(
+                      plan.status !== 'completed' &&
+                        currentTalentLevel &&
+                        planTargetLvl &&
+                        LEVEL_RANK_ORDER[currentTalentLevel] >=
+                          LEVEL_RANK_ORDER[planTargetLvl],
+                    );
                     return (
                       <div
                         key={plan.id}
@@ -420,7 +452,7 @@ export function TrainingPage() {
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-semibold text-primary">
                                 {plan.plan_title}
                               </span>
@@ -439,6 +471,11 @@ export function TrainingPage() {
                                     ? '已逾期滞后'
                                     : '学习进行中'}
                               </Badge>
+                              {levelAlreadyReached && currentTalentLevel && (
+                                <Badge tone="success">
+                                  当前职级（{currentTalentLevel}）已晋升达标
+                                </Badge>
+                              )}
                             </div>
                             <div className="mt-1 font-mono text-xs text-muted tabular-nums">
                               学习进度 {plan.progress_pct}%
@@ -451,23 +488,38 @@ export function TrainingPage() {
                             </div>
                           </div>
 
-                          {plan.status !== 'completed' && (
-                            <Button
-                              variant={allChecked ? 'primary' : 'secondary'}
-                              size="sm"
-                              disabled={!allChecked}
-                              onClick={() => void handleStartQuiz(plan)}
-                              title={
-                                allChecked
-                                  ? '立即生成并参加课后 AI 随堂测验'
-                                  : '请先完成全部课件学习打卡'
-                              }
-                            >
-                              <ClipboardList className="h-3.5 w-3.5" />
-                              {allChecked ? '参加 AI 随堂测验' : '完课后解锁测验'}
-                            </Button>
-                          )}
+                          {plan.status !== 'completed' &&
+                            (isEmployee ? (
+                              <Button
+                                variant={allChecked ? 'primary' : 'secondary'}
+                                size="sm"
+                                disabled={!allChecked}
+                                onClick={() => void handleStartQuiz(plan)}
+                                title={
+                                  allChecked
+                                    ? '立即生成并参加课后 AI 随堂测验'
+                                    : '请先完成全部课件学习打卡'
+                                }
+                              >
+                                <ClipboardList className="h-3.5 w-3.5" />
+                                {allChecked ? '参加 AI 随堂测验' : '完课后解锁测验'}
+                              </Button>
+                            ) : (
+                              <Badge tone="neutral">
+                                {allChecked ? '待员工随堂测验' : '待员工完课后测验'}
+                              </Badge>
+                            ))}
                         </div>
+
+                        {levelAlreadyReached && currentTalentLevel && planTargetLvl && (
+                          <div className="mt-2.5 rounded-md border border-border bg-status-success-bg px-3 py-2 text-xs leading-relaxed text-status-success">
+                            职级联动提示：该计划为晋升 {planTargetLvl} 前派发的历史在途课程（保留已修{' '}
+                            <span className="font-mono tabular-nums">
+                              {plan.progress_pct}%
+                            </span>{' '}
+                            学时记录）。该员工现已晋升至 {currentTalentLevel}，可继续修完剩余学时，或点击右上角「AI 定制培训草稿」按新职级生成高阶方案。
+                          </div>
+                        )}
 
                         {/* 进度条 */}
                         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-sm bg-subtle">
@@ -521,7 +573,7 @@ export function TrainingPage() {
                                     <CheckCircle2 className="h-3 w-3" />
                                     已打卡
                                   </Badge>
-                                ) : (
+                                ) : isEmployee ? (
                                   <Button
                                     variant="secondary"
                                     size="sm"
@@ -532,6 +584,8 @@ export function TrainingPage() {
                                   >
                                     完成阅读打卡
                                   </Button>
+                                ) : (
+                                  <Badge tone="neutral">待员工学习打卡</Badge>
                                 )}
                               </div>
                             );

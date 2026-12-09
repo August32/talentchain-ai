@@ -106,8 +106,12 @@ async def update_talent(ctx, id, body):
             "level_change",
             id,
             {"talent_id": id, "new_level": level},
-            f"{row.full_name}等级调整确认",
-            "人工修订等级需HR审批",
+            f"{row.full_name}等级调整确认（{row.talent_level} → {level}）",
+            (
+                f"由 {ctx.user.display_name}（{ctx.user.username}, uid={ctx.user.user_id}）"
+                f"人工发起职级调整（{row.talent_level} → {level}）；"
+                "按政企经办复核分离原则，须由管理决策层或系统管理员（非发起人本人）复核批准"
+            ),
         )
     for key, value in data.items():
         if key in (

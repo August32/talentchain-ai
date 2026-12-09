@@ -872,14 +872,15 @@ class InMemoryMockBackend {
               ap.status = 'superseded';
             }
           });
+          const currentUser = this.getCurrentUser();
           this.approvals.unshift({
             id: this.nextId(),
             approval_type: 'level_change',
             thread_id: `thd_manual_lvl_${target.id}_${Date.now()}`,
             target_talent_id: target.id,
             target_talent_name: target.full_name,
-            title: `${target.full_name}等级调整确认`,
-            ai_reason: `人工修订等级需HR审批（拟由 ${target.talent_level} 调整为 ${req.talent_level}）`,
+            title: `${target.full_name}等级调整确认（${target.talent_level} → ${req.talent_level}）`,
+            ai_reason: `由 ${currentUser.display_name}（${currentUser.username}, uid=${currentUser.id}）人工发起职级调整（${target.talent_level} → ${req.talent_level}）；按政企经办复核分离原则，须由管理决策层或系统管理员（非发起人本人）复核批准`,
             draft_payload: {
               talent_id: target.id,
               new_level: req.talent_level,
@@ -1483,10 +1484,13 @@ class InMemoryMockBackend {
 
     if (m === 'GET' && path === '/training/plans') {
       const u = this.getCurrentUser();
+      const filterTalentId = params.get('talent_id') ? Number(params.get('talent_id')) : null;
       let list = [...this.trainingPlans];
       if (u.role_code === 'employee') {
         const myId = u.bound_talent_id ?? 1;
         list = list.filter((p) => p.talent_id === myId);
+      } else if (filterTalentId) {
+        list = list.filter((p) => p.talent_id === filterTalentId);
       }
       return wrap(list);
     }

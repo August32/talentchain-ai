@@ -126,15 +126,38 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
     # Lock the same talent before callers draft, so concurrent drafts serialize across both DBs.
     await ctx.talent(talent_id, lock=True)
     if kind in ("level_change", "task_dispatch"):
-        await ctx.mysql.execute(
-            update(HITLApproval)
-            .where(
-                HITLApproval.target_talent_id == talent_id,
-                HITLApproval.approval_type == kind,
-                HITLApproval.status == "pending",
+        stale_rows = (
+            await ctx.mysql.scalars(
+                select(HITLApproval).where(
+                    HITLApproval.target_talent_id == talent_id,
+                    HITLApproval.approval_type == kind,
+                    HITLApproval.status == "pending",
+                )
             )
-            .values(status="superseded")
-        )
+        ).all()
+        if stale_rows:
+            stale_ids = [r.id for r in stale_rows]
+            stale_links = [f"/approvals?approval_id={sid}" for sid in stale_ids]
+            stale_titles = list({r.title for r in stale_rows})
+            await ctx.mysql.execute(
+                update(HITLApproval).where(HITLApproval.id.in_(stale_ids)).values(status="superseded")
+            )
+            stale_notifs = (
+                await ctx.mysql.scalars(
+                    select(Notification).where(
+                        Notification.notify_type == "hitl_pending",
+                        (Notification.link_path.in_(stale_links))
+                        | (
+                            (Notification.link_path == "/approvals")
+                            & (Notification.title.in_(stale_titles))
+                        ),
+                    )
+                )
+            ).all()
+            for sn in stale_notifs:
+                sn.is_read = 1
+                if not (sn.content or "").startswith("[已"):
+                    sn.content = f"[已被新申请替代] {sn.content}"
     thread_id = "tc_" + uuid.uuid4().hex
     await suspend(thread_id, payload)
     row = HITLApproval(
@@ -147,15 +170,19 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
     )
     ctx.mysql.add(row)
     await ctx.mysql.flush()
+    is_manual_level = kind == "level_change" and ("uid=" in reason or "人工" in reason)
+    target_roles = ["admin", "executive"] if is_manual_level else ["admin", "hr"]
     staff = (
         await ctx.mysql.scalars(
             select(User).where(
-                User.role_code.in_(["admin", "hr"]), User.is_active == 1, User.deleted_at.is_(None)
+                User.role_code.in_(target_roles), User.is_active == 1, User.deleted_at.is_(None)
             )
         )
     ).all()
     talent = await ctx.talent(talent_id)
     for user in staff:
+        if is_manual_level and user.id == ctx.user.user_id:
+            continue
         if user.data_scope == "all" or (user.data_scope == "dept" and user.dept_id == talent.dept_id):
             ctx.mysql.add(
                 Notification(
@@ -163,7 +190,7 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
                     notify_type="hitl_pending",
                     title=title,
                     content=reason,
-                    link_path="/approvals",
+                    link_path=f"/approvals?approval_id={row.id}",
                 )
             )
     return row

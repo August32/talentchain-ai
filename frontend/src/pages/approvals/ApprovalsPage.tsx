@@ -26,6 +26,7 @@ import type {
   ApprovalType,
   HITLApprovalOut,
   TalentLevel,
+  UserProfileOut,
 } from '@/types';
 
 const TYPE_META: Record<
@@ -104,7 +105,45 @@ function renderKVEntries(obj: Record<string, unknown> | undefined) {
   );
 }
 
+function checkManualSeparationLock(
+  item: HITLApprovalOut | null,
+  currentUser: UserProfileOut | null,
+): { isManualLevel: boolean; blockedReason: string | null } {
+  if (!item) {
+    return { isManualLevel: false, blockedReason: null };
+  }
+  const reason = item.ai_reason ?? '';
+  const isManualLevel =
+    item.approval_type === 'level_change' &&
+    (/uid=\d+/.test(reason) ||
+      reason.includes('人工修订等级') ||
+      reason.includes('人工发起职级'));
+  if (!isManualLevel || item.status !== 'pending' || !currentUser) {
+    return { isManualLevel, blockedReason: null };
+  }
+  const uidMatch = reason.match(/uid=(\d+)/);
+  if (uidMatch && Number(uidMatch[1]) === currentUser.id) {
+    return {
+      isManualLevel: true,
+      blockedReason:
+        '经办复核分离限制：该职级调整单由当前账号发起，禁止自审自批；请点击右上角「切换账号」使用【管理层领导】或另一复核权限账号完成终审。',
+    };
+  }
+  if (
+    currentUser.role_code !== 'executive' &&
+    currentUser.role_code !== 'admin'
+  ) {
+    return {
+      isManualLevel: true,
+      blockedReason:
+        '政企内控分权规范：人工发起的职级晋升/调整须由【管理决策层（exec_demo）】或【系统管理员（admin_demo）】复核审批，HR 专员仅可跟进进度。',
+    };
+  }
+  return { isManualLevel: true, blockedReason: null };
+}
+
 export function ApprovalsPage() {
+  const currentUser = useAuthStore((s) => s.user);
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
 
   const [items, setItems] = useState<HITLApprovalOut[]>([]);
@@ -226,16 +265,17 @@ export function ApprovalsPage() {
 
   const { beforeObj: activeBefore, afterObj: activeAfter } =
     extractApprovalDiff(activeItem);
+  const activeSeparation = checkManualSeparationLock(activeItem, currentUser);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            HR 人工介入待办审批中心（HITL）
+            人机协同与经办复核审批中心（HITL）
           </h1>
           <p className="mt-1 text-sm text-secondary">
-            集中把关重复档案合并、人才等级正式调整、测评/培训任务派发三类敏感变更；支持查看左右差异对比及「边改边批」唤醒 LangGraph 挂起线程。
+            AI 智能体提议事项由 HR/管理员人工把关；人工提报的职级调整实行“经办与复核分离”，须由管理决策层或系统管理员异人终审后唤醒落库。
           </p>
         </div>
 
@@ -290,6 +330,7 @@ export function ApprovalsPage() {
             const tm = TYPE_META[item.approval_type];
             const sm = STATUS_META[item.status];
             const { beforeObj, afterObj } = extractApprovalDiff(item);
+            const sep = checkManualSeparationLock(item, currentUser);
             return (
               <Card key={item.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -297,6 +338,9 @@ export function ApprovalsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={tm.tone}>{tm.label}</Badge>
                       <Badge tone={sm.tone}>{sm.label}</Badge>
+                      {sep.isManualLevel && (
+                        <Badge tone="warning">人工提报 · 异人高阶复核</Badge>
+                      )}
                       <span className="font-mono text-[11px] text-muted">
                         thread: {item.thread_id}
                       </span>
@@ -305,19 +349,28 @@ export function ApprovalsPage() {
                       {item.title}
                     </h2>
                     <p className="max-w-4xl text-xs leading-relaxed text-secondary">
-                      <span className="font-medium text-primary">AI 判断依据：</span>
+                      <span className="font-medium text-primary">
+                        {sep.isManualLevel ? '提报与内控说明：' : 'AI 判断依据：'}
+                      </span>
                       {item.ai_reason}
                     </p>
+                    {sep.blockedReason && (
+                      <p className="text-xs font-medium text-status-warning">
+                        {sep.blockedReason}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
                     {item.status === 'pending' ? (
                       <Button
-                        variant="primary"
+                        variant={sep.blockedReason ? 'secondary' : 'primary'}
                         onClick={() => openReviewModal(item)}
                       >
                         <GitCompareArrows className="h-4 w-4" />
-                        核对差异并审批
+                        {sep.blockedReason
+                          ? '查看详情（需管理层/管理员复核）'
+                          : '核对差异并审批'}
                       </Button>
                     ) : (
                       <Button
@@ -376,6 +429,7 @@ export function ApprovalsPage() {
                 variant="destructive"
                 size="sm"
                 loading={submitting}
+                disabled={Boolean(activeSeparation.blockedReason)}
                 onClick={() => void handleReject()}
               >
                 <XCircle className="h-4 w-4" />
@@ -388,6 +442,7 @@ export function ApprovalsPage() {
                 <Button
                   variant="primary"
                   loading={submitting}
+                  disabled={Boolean(activeSeparation.blockedReason)}
                   onClick={() => void handleApprove()}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -406,12 +461,20 @@ export function ApprovalsPage() {
       >
         {activeItem && (
           <div className="space-y-4">
+            {activeSeparation.blockedReason && (
+              <div className="rounded-md border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs font-medium text-status-warning">
+                {activeSeparation.blockedReason}
+              </div>
+            )}
+
             <div className="rounded-md border border-border bg-elevated p-3.5 text-xs leading-relaxed text-secondary">
-              <span className="font-semibold text-primary">AI 推理说明：</span>
+              <span className="font-semibold text-primary">
+                {activeSeparation.isManualLevel ? '提报与内控说明：' : 'AI 推理说明：'}
+              </span>
               {activeItem.ai_reason}
             </div>
 
-            {activeItem.status === 'pending' && (
+            {activeItem.status === 'pending' && !activeSeparation.blockedReason && (
               <div className="flex items-center justify-between rounded-md border border-border bg-surface px-3.5 py-2.5">
                 <div className="flex items-center gap-2 text-xs font-medium text-primary">
                   <Edit3 className="h-3.5 w-3.5 text-accent" />

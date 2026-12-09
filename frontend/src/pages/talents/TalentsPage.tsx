@@ -261,7 +261,9 @@ export function TalentsPage() {
       setLevelModalOpen(false);
       setActionHasApprovalJump(true);
       setActionNotice(
-        `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按人机协同门禁（HITL），原档案职级保持 ${prevLevel} 不变，待审批核准后正式落库生效。`,
+        user?.role_code === 'hr'
+          ? `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按政企“经办与复核分离”门禁，原档案保持 ${prevLevel} 不变，需切换【管理决策层（exec_demo）】或【系统管理员（admin_demo）】账号复核批准后生效。`
+          : `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按“经办与复核分离（禁止自审自批）”门禁，请切换【管理决策层（exec_demo）】账号完成异人复核批准。`,
       );
       // 同步刷新左侧菜单待审批角标与顶栏小铃铛计数
       try {
@@ -914,7 +916,7 @@ export function TalentsPage() {
                       navigate('/approvals');
                     }}
                   >
-                    前往审批中心核准
+                    前往审批中心查看
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Button>
                 )}
@@ -1341,7 +1343,7 @@ export function TalentsPage() {
         open={levelModalOpen && Boolean(activeTalent)}
         onClose={() => setLevelModalOpen(false)}
         title="申请调整人才能力职级"
-        subtitle="受政企人事安全门禁（HITL）保护，职级变更将生成人工介入待审批单，复核批准后正式落库生效。"
+        subtitle="按政企“经办与复核分离”内控门禁，人工提交的职级调整申请须由【管理决策层】或【系统管理员】（非发起人本人）复核批准后正式落库生效。"
         maxWidthClass="max-w-md"
         footer={
           <>

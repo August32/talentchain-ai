@@ -208,9 +208,12 @@ export const trainingApi = {
       method: 'POST',
       body: { talent_id: talentId },
     }),
-  listPlans: () =>
+  listPlans: (talentId?: number) =>
     apiRequest<TrainingPlanOut[] | { items: TrainingPlanOut[] }>(
       '/training/plans',
+      {
+        query: talentId ? { talent_id: talentId } : undefined,
+      },
     ).then(unwrapItems),
   checkinCourse: (planId: number, body: CourseCheckinRequest) =>
     apiRequest<TrainingPlanOut>(`/training/plans/${planId}/checkin`, {

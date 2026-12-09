@@ -9,7 +9,7 @@ from app.services.approval_service import approval, process
 from app.services.context import ok, out, page, roles
 
 router = APIRouter()
-staff = roles("hr", "admin")
+staff = roles("hr", "executive", "admin")
 
 
 @router.get("/approvals")

@@ -390,3 +390,48 @@ async def test_upstream_failure_survives_business_rollback_in_ai_audit(world, mo
     assert response.status_code == 502
     response = await world.request("GET", "/admin/ai-call-logs", role="admin")
     assert response.json()["data"]["summary"]["error_rate"] == 1
+
+
+async def test_manual_level_change_enforces_separation_of_duties_and_updates_notifications(world):
+    from app.models.mysql_models import Notification
+
+    put_resp = await world.request("PUT", "/talents/1", role="hr", json={"talent_level": "L4"})
+    assert put_resp.status_code == 200
+    listing = await world.request("GET", "/approvals?status=pending", role="executive")
+    assert listing.status_code == 200
+    approval_id = listing.json()["data"]["items"][0]["id"]
+
+    # HR (initiator / HR role) cannot self-approve manual level promotion
+    self_approve = await world.request("POST", f"/approvals/{approval_id}/approve", role="hr", json={})
+    assert self_approve.status_code == 403
+    assert self_approve.json()["code"] == 40301
+
+    # Executive peer/higher review succeeds and updates notification status tag
+    exec_approve = await world.request(
+        "POST",
+        f"/approvals/{approval_id}/approve",
+        role="executive",
+        json={"review_comment": "管理层复核通过"},
+    )
+    assert exec_approve.status_code == 200
+    async with world.pg() as db:
+        assert (await db.get(TalentArchive, 1)).talent_level == "L4"
+    async with world.mysql() as db:
+        notifs = (
+            await db.scalars(
+                select(Notification).where(
+                    Notification.link_path == f"/approvals?approval_id={approval_id}"
+                )
+            )
+        ).all()
+        assert notifs
+        assert all(n.is_read == 1 and n.content.startswith("[已批准生效]") for n in notifs)
+
+    # Training plans talent_id query filter strictly isolates selected employee
+    async with world.pg() as db:
+        db.add(TrainingPlan(talent_id=1, plan_title="人才1专属计划", status="active"))
+        await db.commit()
+    t1_plans = await world.request("GET", "/training/plans?talent_id=1", role="hr")
+    t2_plans = await world.request("GET", "/training/plans?talent_id=2", role="hr")
+    assert len(t1_plans.json()["data"]["items"]) == 1
+    assert t2_plans.json()["data"]["items"] == []

@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -328,7 +329,28 @@ async def validate_effect(ctx, row, data, replay):
         await snapshots(ctx, changes)
 
 
+def _enforce_manual_level_separation(ctx, row):
+    if row.approval_type != "level_change":
+        return
+    reason = row.ai_reason or ""
+    manual_match = re.search(r"uid=(\d+)", reason)
+    is_manual = manual_match is not None or "人工修订等级" in reason or "人工发起职级" in reason
+    if not is_manual:
+        return
+    if manual_match and int(manual_match.group(1)) == ctx.user.user_id:
+        raise AppException(
+            ErrorCode.FORBIDDEN,
+            "政企经办复核分离：发起人本人不能审批自己提交的职级调整单，请切换管理层或系统管理员复核",
+        )
+    if ctx.user.role_code not in ("executive", "admin"):
+        raise AppException(
+            ErrorCode.FORBIDDEN,
+            "政企内控规范：人工手动发起的职级调整须由管理决策层或系统管理员复核审批",
+        )
+
+
 async def process(ctx, row, body, approved=True):
+    _enforce_manual_level_separation(ctx, row)
     saved = await decision(row.thread_id)
     payload = (
         validate_payload(row, saved if saved else body.modified_payload, trusted=bool(saved))
@@ -385,6 +407,20 @@ async def process(ctx, row, body, approved=True):
     if changed.rowcount != 1:
         await ctx.pg.rollback()
         raise AppException(ErrorCode.APPROVAL_ALREADY_PROCESSED)
+    linked_notifs = (
+        await ctx.mysql.scalars(
+            select(Notification).where(
+                Notification.notify_type == "hitl_pending",
+                (Notification.link_path == f"/approvals?approval_id={row.id}")
+                | ((Notification.link_path == "/approvals") & (Notification.title == row.title)),
+            )
+        )
+    ).all()
+    status_tag = "[已批准生效]" if approved else "[已驳回取消]"
+    for nf in linked_notifs:
+        nf.is_read = 1
+        raw_content = re.sub(r"^\[已[^\]]+\]\s*", "", nf.content or "")
+        nf.content = f"{status_tag} {raw_content}"
     ctx.audit("approve_hitl" if approved else "reject_hitl", "approval", row.id, {"payload": payload})
     await ctx.save()
     from app.schemas.modules import HITLApprovalOut

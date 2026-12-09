@@ -62,10 +62,13 @@ async def plans(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    talent_id: int | None = None,
     ctx=Depends(get_context),
 ):
     allowed = ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
     stmt = select(TrainingPlan).where(TrainingPlan.talent_id.in_(allowed)).order_by(TrainingPlan.id.desc())
+    if talent_id is not None:
+        stmt = stmt.where(TrainingPlan.talent_id == talent_id)
     if ctx.user.role_code == "employee":
         stmt = stmt.where(TrainingPlan.status.in_(["active", "completed", "overdue"]))
     return ok(request, await page(ctx.pg, stmt, page_no, page_size, lambda p: plan_out(p, ctx.user)))

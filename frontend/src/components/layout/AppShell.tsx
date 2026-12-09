@@ -27,7 +27,7 @@ import {
   type NavItemConfig,
   useAuthStore,
 } from '@/stores/authStore';
-import type { NotificationOut, NotifyType } from '@/types';
+import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
 
 function renderNavIcon(name: NavItemConfig['iconName']) {
   const cls = 'h-4 w-4 shrink-0';
@@ -60,6 +60,69 @@ const NOTIFY_META: Record<NotifyType, { label: string; tone: 'accent' | 'warning
   overdue_alert: { label: '预警提醒', tone: 'danger' },
 };
 
+function resolveNotificationBadge(
+  item: NotificationOut,
+  approvals: HITLApprovalOut[],
+): { label: string; tone: 'accent' | 'warning' | 'danger' | 'neutral' | 'success' } {
+  if (item.notify_type !== 'hitl_pending') {
+    return (
+      NOTIFY_META[item.notify_type] ?? {
+        label: '系统通知',
+        tone: 'neutral',
+      }
+    );
+  }
+
+  const content = item.content ?? '';
+  if (content.startsWith('[已批准')) {
+    return { label: '已批准办结', tone: 'success' };
+  }
+  if (content.startsWith('[已驳回')) {
+    return { label: '已驳回办结', tone: 'neutral' };
+  }
+  if (content.startsWith('[已被新')) {
+    return { label: '已被新单替代', tone: 'neutral' };
+  }
+
+  const idMatch = item.link_path?.match(/approval_id=(\d+)/);
+  if (idMatch) {
+    const matchedById = approvals.find((a) => a.id === Number(idMatch[1]));
+    if (matchedById) {
+      if (matchedById.status === 'approved') return { label: '已批准办结', tone: 'success' };
+      if (matchedById.status === 'rejected') return { label: '已驳回办结', tone: 'neutral' };
+      if (matchedById.status === 'superseded') return { label: '已被新单替代', tone: 'neutral' };
+      return { label: '待审批', tone: 'warning' };
+    }
+  }
+
+  if (approvals.length > 0) {
+    const sameTitle = approvals.filter(
+      (a) =>
+        a.title === item.title ||
+        item.title.includes(a.title) ||
+        a.title.startsWith(item.title) ||
+        (a.target_talent_name && item.title.includes(a.target_talent_name)),
+    );
+    if (sameTitle.some((a) => a.status === 'pending')) {
+      return { label: '待审批', tone: 'warning' };
+    }
+    if (sameTitle.some((a) => a.status === 'approved')) {
+      return { label: '已批准办结', tone: 'success' };
+    }
+    if (sameTitle.some((a) => a.status === 'rejected')) {
+      return { label: '已驳回办结', tone: 'neutral' };
+    }
+    if (sameTitle.some((a) => a.status === 'superseded')) {
+      return { label: '已被新单替代', tone: 'neutral' };
+    }
+    if (item.is_read === 1 && !approvals.some((a) => a.status === 'pending')) {
+      return { label: '已处理归档', tone: 'neutral' };
+    }
+  }
+
+  return NOTIFY_META.hitl_pending;
+}
+
 function formatShortTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) {
@@ -90,6 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [bellOpen, setBellOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
+  const [recentApprovals, setRecentApprovals] = useState<HITLApprovalOut[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
 
   const visibleNavItems = useMemo(() => {
@@ -125,12 +189,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const fetchPendingApprovals = useCallback(async () => {
-    if (!user || (user.role_code !== 'hr' && user.role_code !== 'admin')) {
+    if (
+      !user ||
+      (user.role_code !== 'hr' &&
+        user.role_code !== 'executive' &&
+        user.role_code !== 'admin')
+    ) {
       return;
     }
     try {
-      const res = await skillsHitlAdminApi.listApprovals({ status: 'pending' });
-      setPendingApprovalCount(res.total);
+      const [pendingRes, allRes] = await Promise.all([
+        skillsHitlAdminApi.listApprovals({ status: 'pending' }),
+        skillsHitlAdminApi.listApprovals({}),
+      ]);
+      setPendingApprovalCount(pendingRes.total);
+      setRecentApprovals(allRes.items);
     } catch {
       // ignore
     }
@@ -152,6 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const handleOpenBell = () => {
     setBellOpen(true);
     void fetchNotifications(unreadOnly, false);
+    void fetchPendingApprovals();
   };
 
   const handleClickNotification = async (item: NotificationOut) => {
@@ -429,11 +503,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : (
           <div className="space-y-2.5">
             {notifications.map((item) => {
-              const meta = NOTIFY_META[item.notify_type] ?? {
-                label: '系统通知',
-                tone: 'neutral' as const,
-              };
+              const meta = resolveNotificationBadge(item, recentApprovals);
               const isUnread = item.is_read === 0;
+              const cleanedContent = (item.content ?? '').replace(
+                /^\[已[^\]]+\]\s*/,
+                '',
+              );
               return (
                 <button
                   key={item.id}
@@ -461,7 +536,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {item.title}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-secondary">
-                    {item.content}
+                    {cleanedContent}
                   </p>
                 </button>
               );

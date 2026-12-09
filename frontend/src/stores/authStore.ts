@@ -37,7 +37,7 @@ export const ROLE_DISPLAY_META: Record<
   },
   executive: {
     label: '管理决策层',
-    description: 'Vanna 口语化问数、缺口断层预警、图文报告导出与决策制度',
+    description: 'Vanna 口语化问数、缺口断层预警、高阶调级复核审批与决策制度',
     homePath: '/analytics',
   },
   admin: {
@@ -95,7 +95,7 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
     label: 'AI 待办审批中心',
     shortLabel: '审批',
     iconName: 'shield-check',
-    roles: ['hr', 'admin'],
+    roles: ['hr', 'executive', 'admin'],
     badgeKey: 'approvals',
   },
   {
