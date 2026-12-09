@@ -5,6 +5,8 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  ArrowUpRight,
+  Award,
   CheckCircle2,
   FileUp,
   MessageSquareText,
@@ -18,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'rea
 import { useNavigate } from 'react-router-dom';
 import {
   FormattedMarkdownText,
+  ModalDialog,
   SlideOverDrawer,
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
@@ -36,7 +39,7 @@ import {
   Textarea,
   cn,
 } from '@/components/ui';
-import { authOrgApi, talentApi } from '@/services/api';
+import { authOrgApi, skillsHitlAdminApi, talentApi } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   DepartmentOut,
@@ -63,6 +66,8 @@ const SEMANTIC_EXAMPLES = [
 export function TalentsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
+  const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
   const canEdit = user?.role_code === 'hr' || user?.role_code === 'admin';
 
   // Filters & table state
@@ -93,6 +98,12 @@ export function TalentsPage() {
   const [activeTalent, setActiveTalent] = useState<TalentDetailOut | null>(null);
   const [converting, setConverting] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionHasApprovalJump, setActionHasApprovalJump] = useState(false);
+
+  // Level change HITL application modal
+  const [levelModalOpen, setLevelModalOpen] = useState(false);
+  const [targetLevel, setTargetLevel] = useState<TalentLevel>('L4');
+  const [submittingLevel, setSubmittingLevel] = useState(false);
 
   // Batch upload drawer
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -145,6 +156,7 @@ export function TalentsPage() {
     setDetailOpen(true);
     setDetailLoading(true);
     setActionNotice(null);
+    setActionHasApprovalJump(false);
     try {
       const detail = await talentApi.getDetail(talentId);
       setActiveTalent(detail);
@@ -208,6 +220,7 @@ export function TalentsPage() {
     if (!activeTalent) return;
     setConverting(true);
     setActionNotice(null);
+    setActionHasApprovalJump(false);
     try {
       const updated = await talentApi.update(activeTalent.id, {
         person_status: 'in_service',
@@ -220,6 +233,51 @@ export function TalentsPage() {
       setActionNotice(err instanceof Error ? err.message : '转正操作失败');
     } finally {
       setConverting(false);
+    }
+  };
+
+  const handleOpenLevelModal = () => {
+    if (!activeTalent) return;
+    const currentIdx = LEVEL_OPTIONS.indexOf(activeTalent.talent_level);
+    const nextDefault =
+      currentIdx >= 0 && currentIdx < LEVEL_OPTIONS.length - 1
+        ? LEVEL_OPTIONS[currentIdx + 1]
+        : LEVEL_OPTIONS[Math.max(0, currentIdx - 1)];
+    setTargetLevel(nextDefault);
+    setLevelModalOpen(true);
+  };
+
+  const handleSubmitLevelChange = async () => {
+    if (!activeTalent || targetLevel === activeTalent.talent_level) return;
+    setSubmittingLevel(true);
+    setActionNotice(null);
+    setActionHasApprovalJump(false);
+    try {
+      const prevLevel = activeTalent.talent_level;
+      const updated = await talentApi.update(activeTalent.id, {
+        talent_level: targetLevel,
+      });
+      setActiveTalent(updated);
+      setLevelModalOpen(false);
+      setActionHasApprovalJump(true);
+      setActionNotice(
+        `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按人机协同门禁（HITL），原档案职级保持 ${prevLevel} 不变，待审批核准后正式落库生效。`,
+      );
+      // 同步刷新左侧菜单待审批角标与顶栏小铃铛计数
+      try {
+        const [pendingRes, notifRes] = await Promise.all([
+          skillsHitlAdminApi.listApprovals({ status: 'pending' }),
+          authOrgApi.listNotifications(true),
+        ]);
+        setPendingApprovalCount(pendingRes.total);
+        setUnreadCount(notifRes.unread_count);
+      } catch {
+        // ignore badge sync error
+      }
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : '提交职级调整申请失败');
+    } finally {
+      setSubmittingLevel(false);
     }
   };
 
@@ -783,7 +841,7 @@ export function TalentsPage() {
         footer={
           activeTalent ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -792,6 +850,16 @@ export function TalentsPage() {
                   <MessageSquareText className="h-3.5 w-3.5 text-accent" />
                   针对此人发起 RAG 研判问答
                 </Button>
+                {canEdit && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleOpenLevelModal}
+                  >
+                    <Award className="h-3.5 w-3.5 text-accent" />
+                    申请调整职级
+                  </Button>
+                )}
                 {canEdit && activeTalent.person_status === 'candidate_pool' && (
                   <Button
                     variant="primary"
@@ -832,9 +900,24 @@ export function TalentsPage() {
         ) : (
           <div className="space-y-5">
             {actionNotice && (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-status-success-bg px-3.5 py-2.5 text-xs font-medium text-status-success">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{actionNotice}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-status-success-bg px-3.5 py-2.5 text-xs font-medium text-status-success">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{actionNotice}</span>
+                </div>
+                {actionHasApprovalJump && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setDetailOpen(false);
+                      navigate('/approvals');
+                    }}
+                  >
+                    前往审批中心核准
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             )}
 
@@ -858,8 +941,19 @@ export function TalentsPage() {
               </div>
               <div>
                 <div className="text-xs text-muted">能力职级 / 潜力</div>
-                <div className="mt-1 font-mono text-sm font-semibold text-primary tabular-nums">
-                  {activeTalent.talent_level} / 潜力 {activeTalent.potential_grade}
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm font-semibold text-primary tabular-nums">
+                    {activeTalent.talent_level} / 潜力 {activeTalent.potential_grade}
+                  </span>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleOpenLevelModal}
+                      className="cursor-pointer rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors duration-150 hover:border-accent hover:bg-accent-subtle"
+                    >
+                      申请调级
+                    </button>
+                  )}
                 </div>
               </div>
               <div>
@@ -1241,6 +1335,90 @@ export function TalentsPage() {
           )}
         </div>
       </SlideOverDrawer>
+
+      {/* 申请调整人才能力职级（触发 HITL 人工审批门禁）弹窗 */}
+      <ModalDialog
+        open={levelModalOpen && Boolean(activeTalent)}
+        onClose={() => setLevelModalOpen(false)}
+        title="申请调整人才能力职级"
+        subtitle="受政企人事安全门禁（HITL）保护，职级变更将生成人工介入待审批单，复核批准后正式落库生效。"
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setLevelModalOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              loading={submittingLevel}
+              disabled={!activeTalent || targetLevel === activeTalent.talent_level}
+              onClick={() => void handleSubmitLevelChange()}
+            >
+              提交职级调整审批
+            </Button>
+          </>
+        }
+      >
+        {activeTalent && (
+          <div className="space-y-4">
+            <div className="rounded-md border border-border bg-elevated p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-primary">
+                  {activeTalent.full_name}
+                </span>
+                <span className="text-secondary">
+                  {activeTalent.dept_name ?? '未分配部门'} ·{' '}
+                  {activeTalent.job_name ?? '待定岗'}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center gap-2 text-secondary">
+                <span>当前在库职级：</span>
+                <Badge tone="neutral" className="font-mono tabular-nums">
+                  {activeTalent.talent_level}
+                </Badge>
+                <span className="text-muted">→</span>
+                <span>拟申请新职级：</span>
+                <Badge tone="accent" className="font-mono tabular-nums">
+                  {targetLevel}
+                </Badge>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-xs font-medium text-secondary">
+                选择拟调整的目标能力职级（L1 初级 ～ L5 首席领军）
+              </label>
+              <div className="grid grid-cols-5 gap-2">
+                {LEVEL_OPTIONS.map((lvl) => {
+                  const isCurrent = lvl === activeTalent.talent_level;
+                  const isSelected = lvl === targetLevel;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => setTargetLevel(lvl)}
+                      className={cn(
+                        'flex flex-col items-center justify-center rounded-md border px-2 py-2.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150',
+                        isCurrent
+                          ? 'cursor-not-allowed border-border bg-subtle text-muted'
+                          : isSelected
+                            ? 'cursor-pointer border-accent bg-accent-subtle text-accent'
+                            : 'cursor-pointer border-border bg-surface text-primary hover:border-accent hover:bg-elevated',
+                      )}
+                    >
+                      <span>{lvl}</span>
+                      <span className="mt-0.5 font-sans text-[10px] font-normal">
+                        {isCurrent ? '当前' : isSelected ? '拟申请' : '可选'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

@@ -862,7 +862,35 @@ class InMemoryMockBackend {
         if (req.email !== undefined) target.email = req.email;
         if (req.highest_education !== undefined) target.highest_education = req.highest_education;
         if (req.work_years !== undefined) target.work_years = req.work_years;
-        if (req.talent_level !== undefined) target.talent_level = req.talent_level;
+        if (req.talent_level !== undefined && req.talent_level !== target.talent_level) {
+          this.approvals.forEach((ap) => {
+            if (
+              ap.target_talent_id === target.id &&
+              ap.approval_type === 'level_change' &&
+              ap.status === 'pending'
+            ) {
+              ap.status = 'superseded';
+            }
+          });
+          this.approvals.unshift({
+            id: this.nextId(),
+            approval_type: 'level_change',
+            thread_id: `thd_manual_lvl_${target.id}_${Date.now()}`,
+            target_talent_id: target.id,
+            target_talent_name: target.full_name,
+            title: `${target.full_name}等级调整确认`,
+            ai_reason: `人工修订等级需HR审批（拟由 ${target.talent_level} 调整为 ${req.talent_level}）`,
+            draft_payload: {
+              talent_id: target.id,
+              new_level: req.talent_level,
+            },
+            status: 'pending',
+            reviewer_id: null,
+            review_comment: null,
+            reviewed_at: null,
+            created_at: new Date().toISOString(),
+          });
+        }
         if (req.potential_grade !== undefined) target.potential_grade = req.potential_grade;
         if (req.profile_tags !== undefined) target.profile_tags = req.profile_tags;
         if (req.ai_summary !== undefined) target.ai_summary = req.ai_summary;
