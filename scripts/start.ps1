@@ -70,9 +70,8 @@ $backendListening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAct
 if ($backendListening) {
     Write-Host "  -> 端口 8000 已在运行，跳过重复启动。" -ForegroundColor DarkCyan
 } else {
-    $backendDir = Join-Path $RootDir "backend"
-    $backendCmd = "`$Host.UI.RawUI.WindowTitle = 'TalentChain Backend (:8000)'; `$env:PATH = `"`$env:USERPROFILE\.local\bin;`$env:PATH`"; Set-Location '$backendDir'; uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
-    Start-Process powershell.exe -ArgumentList "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $backendCmd | Out-Null
+    $backendScript = Join-Path $PSScriptRoot "run_backend.ps1"
+    Start-Process powershell.exe -ArgumentList @("-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$backendScript`"") | Out-Null
     Write-Host "  -> 已在新窗口拉起后端服务。" -ForegroundColor Green
 }
 
@@ -82,9 +81,8 @@ $frontendListening = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAc
 if ($frontendListening) {
     Write-Host "  -> 端口 5173 已在运行，跳过重复启动。" -ForegroundColor DarkCyan
 } else {
-    $frontendDir = Join-Path $RootDir "frontend"
-    $frontendCmd = "`$Host.UI.RawUI.WindowTitle = 'TalentChain Frontend (:5173)'; Set-Location '$frontendDir'; pnpm dev --host 127.0.0.1 --port 5173"
-    Start-Process powershell.exe -ArgumentList "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $frontendCmd | Out-Null
+    $frontendScript = Join-Path $PSScriptRoot "run_frontend.ps1"
+    Start-Process powershell.exe -ArgumentList @("-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$frontendScript`"") | Out-Null
     Write-Host "  -> 已在新窗口拉起前端服务。" -ForegroundColor Green
 }
 
