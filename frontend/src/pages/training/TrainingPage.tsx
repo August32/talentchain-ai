@@ -76,6 +76,7 @@ export function TrainingPage() {
 
   // Course Check-in & Quiz Modal
   const [checkingKey, setCheckingKey] = useState<string | null>(null);
+  const [generatingQuizPlanId, setGeneratingQuizPlanId] = useState<number | null>(null);
   const [quizPlan, setQuizPlan] = useState<TrainingPlanOut | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [quizSubmitting, setQuizSubmitting] = useState(false);
@@ -174,13 +175,26 @@ export function TrainingPage() {
   };
 
   const handleStartQuiz = async (plan: TrainingPlanOut) => {
+    setGeneratingQuizPlanId(plan.id);
+    setErrorMsg(null);
     try {
-      const updated = await trainingApi.generateQuiz(plan.id);
-      setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
-      setQuizPlan(updated);
+      const res = await trainingApi.generateQuiz(plan.id);
+      const mergedPlan: TrainingPlanOut = {
+        ...plan,
+        ...res,
+        quiz_questions_json:
+          res.quiz_questions_json ??
+          (res as unknown as { questions?: TrainingPlanOut['quiz_questions_json'] })
+            .questions ??
+          plan.quiz_questions_json,
+      };
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? mergedPlan : p)));
+      setQuizPlan(mergedPlan);
       setQuizAnswers({});
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '生成随堂测验失败');
+    } finally {
+      setGeneratingQuizPlanId(null);
     }
   };
 
@@ -416,7 +430,7 @@ export function TrainingPage() {
                     个性化培训计划与课件打卡管控
                   </h2>
                   <p className="mt-0.5 text-xs text-secondary">
-                    完成全部必修课件阅读打卡后，解锁 AI 课后随堂测验（75 分及以上记入成长台账）
+                    完成全部必修课件阅读打卡后，解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
                   </p>
                 </div>
                 <GraduationCap className="h-4 w-4 text-accent" />
@@ -493,6 +507,7 @@ export function TrainingPage() {
                               <Button
                                 variant={allChecked ? 'primary' : 'secondary'}
                                 size="sm"
+                                loading={generatingQuizPlanId === plan.id}
                                 disabled={!allChecked}
                                 onClick={() => void handleStartQuiz(plan)}
                                 title={
@@ -682,7 +697,7 @@ export function TrainingPage() {
         open={Boolean(quizPlan)}
         onClose={() => setQuizPlan(null)}
         title={`课后 AI 随堂测验 — ${quizPlan?.plan_title ?? ''}`}
-        subtitle="及格线 75 分，通过后自动更新培训计划为已结业并写入个人成长轨迹台账"
+        subtitle="及格线 60 分，通过后自动更新培训计划为已结业并写入个人成长轨迹台账"
         footer={
           quizPlan?.quiz_score !== null && quizPlan?.quiz_score !== undefined ? (
             <Button variant="primary" onClick={() => setQuizPlan(null)}>
@@ -717,7 +732,7 @@ export function TrainingPage() {
               >
                 <div className="font-semibold tabular-nums">
                   测验得分：{quizPlan.quiz_score} 分（
-                  {quizPlan.quiz_passed ? '考核通过，已记入成长台账' : '未达 75 分及格线，可复习后重测'}）
+                  {quizPlan.quiz_passed ? '考核通过，已记入成长台账' : '未达 60 分及格线，可复习后重测'}）
                 </div>
               </div>
             )}

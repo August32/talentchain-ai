@@ -76,8 +76,28 @@ async def plan(ctx, id):
     return row
 
 
+def _normalize_course_items(raw_items):
+    normalized = []
+    for raw in raw_items or []:
+        c = dict(raw)
+        done = bool(c.get("checked_in") or c.get("is_completed"))
+        done_at = c.get("checked_in_at") or c.get("completed_at")
+        c.update(
+            checked_in=done,
+            checked_in_at=done_at,
+            is_completed=done,
+            completed_at=done_at,
+        )
+        normalized.append(c)
+    return normalized
+
+
 def plan_out(row, user):
     data = out(row, TrainingPlanOut)
+    items = _normalize_course_items(data.get("course_items_json"))
+    data["course_items_json"] = items
+    if items:
+        data["progress_pct"] = int(sum(1 for c in items if c["checked_in"]) * 100 / len(items))
     if user.role_code not in ("hr", "admin") and not row.quiz_passed:
         data["quiz_questions_json"] = without_answers(data["quiz_questions_json"])
     return data
@@ -88,17 +108,28 @@ async def checkin(ctx, row, course_id):
         raise AppException(ErrorCode.INVALID_PARAMS, "计划未激活或已完成")
     if course_id not in {c["course_id"] for c in row.course_items_json}:
         raise AppException(ErrorCode.INVALID_PARAMS, "课程不属于本培训计划")
-    items = [dict(c) for c in row.course_items_json]
+    items = _normalize_course_items(row.course_items_json)
+    now_iso = datetime.now(UTC).isoformat()
     for c in items:
-        if c["course_id"] == course_id and not c.get("is_completed"):
-            c.update(is_completed=True, completed_at=datetime.now(UTC).isoformat())
+        if c["course_id"] == course_id and not c.get("checked_in"):
+            c.update(
+                checked_in=True,
+                checked_in_at=now_iso,
+                is_completed=True,
+                completed_at=now_iso,
+            )
     row.course_items_json = items
-    row.progress_pct = int(sum(bool(c.get("is_completed")) for c in items) * 100 / max(1, len(items)))
+    row.progress_pct = int(sum(1 for c in items if c["checked_in"]) * 100 / max(1, len(items)))
     await ctx.save()
     return plan_out(row, ctx.user)
 
 
 async def quiz_generate(ctx, row):
+    items = _normalize_course_items(row.course_items_json)
+    computed_pct = int(sum(1 for c in items if c["checked_in"]) * 100 / max(1, len(items)))
+    if items != row.course_items_json or row.progress_pct != computed_pct:
+        row.course_items_json = items
+        row.progress_pct = computed_pct
     if row.status not in ("active", "overdue") or row.progress_pct != 100:
         raise AppException(ErrorCode.INVALID_PARAMS, "请先完成计划中的全部课程")
     skill = await ctx.skill("skill_training_plan")
@@ -117,7 +148,12 @@ async def quiz_generate(ctx, row):
                 "question_type": "single",
                 "capability_dim": c.target_dimension,
                 "stem": c.course_title + "学习后，如何在岗位实践中落实？",
-                "options_json": ["A.结合课件方法并验证效果", "B.忽略业务场景", "C.跳过结果验证"],
+                "options_json": [
+                    "A. 结合课件方法制定行动清单并闭环验证效果",
+                    "B. 脱离实际业务场景照搬口号",
+                    "C. 跳过复盘与结果度量环节",
+                    "D. 忽视跨团队协同与合规边界",
+                ],
                 "reference_answer": "A",
                 "score_weight": 10,
             }
@@ -126,7 +162,11 @@ async def quiz_generate(ctx, row):
         result = await ctx.gateway("skill_training_plan", "training_coach").structured(
             "structured",
             {
-                "scene": "依据课件生成随堂测验",
+                "scene": (
+                    "依据必修课件生成3道单选题随堂测验"
+                    "（question_type必须全部为single，每题options_json必须包含A./B./C./D.四个选项，"
+                    "reference_answer仅填单个正确字母如A或B或C或D）"
+                ),
                 "question_count": 3,
                 "courses": [
                     {"course_id": c.id, "capability_dim": c.target_dimension, "summary": c.course_summary}
@@ -140,11 +180,20 @@ async def quiz_generate(ctx, row):
         )
         if any(not q.reference_answer for q in result.questions):
             raise AppException(ErrorCode.AI_UPSTREAM_ERROR)
-        row.quiz_questions_json = [
-            {**q.model_dump(), "question_idx": i} for i, q in enumerate(result.questions)
-        ]
+        normalized_qs = []
+        for i, q in enumerate(result.questions):
+            qd = q.model_dump()
+            if qd.get("question_type") != "single" or not qd.get("options_json"):
+                fallback_q = mock[i % len(mock)]
+                qd = {**fallback_q, "question_idx": i}
+            else:
+                qd["question_idx"] = i
+                qd["reference_answer"] = qd["reference_answer"].strip()[:1].upper()
+            normalized_qs.append(qd)
+        row.quiz_questions_json = normalized_qs
         await ctx.save()
-    return {"questions": without_answers(row.quiz_questions_json)}
+    out_plan = plan_out(row, ctx.user)
+    return {**out_plan, "questions": without_answers(row.quiz_questions_json)}
 
 
 async def quiz_submit(ctx, row, answers):

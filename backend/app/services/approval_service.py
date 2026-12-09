@@ -251,6 +251,8 @@ async def dispatch(ctx, row, data, replay=False):
                 {
                     "course_id": c.id,
                     "course_title": c.course_title,
+                    "checked_in": False,
+                    "checked_in_at": None,
                     "is_completed": False,
                     "completed_at": None,
                 }
