@@ -17,10 +17,10 @@ import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorState,
   Input,
-  PageHeader,
   Select,
   SkeletonBlock,
   Textarea,
@@ -384,8 +384,8 @@ export function AssessmentsPage() {
 
         {examError && <ErrorState message={examError} />}
 
-        {/* 题目作答纸页（单一无套娃长卷 + 1px 细线分隔） */}
-        <section className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        {/* 题目作答流 */}
+        <div className="space-y-4">
           {takingPaper.questions_snapshot.map((q, idx) => {
             const currentAns = answersMap[q.question_idx] ?? '';
             const selectedMulti = currentAns
@@ -394,11 +394,11 @@ export function AssessmentsPage() {
               .filter(Boolean);
 
             return (
-              <div key={q.question_idx} className="p-6">
+              <Card key={q.question_idx} className="p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 items-center justify-center rounded-xs border border-border-strong bg-subtle px-2 font-mono text-xs font-medium text-primary tabular-nums">
-                      Q{String(idx + 1).padStart(2, '0')}
+                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm bg-accent-subtle px-1.5 font-mono text-xs font-semibold text-accent tabular-nums">
+                      第 {idx + 1} 题
                     </span>
                     <Badge tone="neutral">
                       {q.question_type === 'single'
@@ -407,10 +407,10 @@ export function AssessmentsPage() {
                           ? '多选题'
                           : '情景主观题'}
                     </Badge>
-                    <Badge tone="accent">{q.capability_dim}</Badge>
+                    <Badge tone="accent">考察维度：{q.capability_dim}</Badge>
                   </div>
                   <span className="font-mono text-xs text-muted tabular-nums">
-                    {q.score_weight} PTS
+                    分值 {q.score_weight} 分
                   </span>
                 </div>
 
@@ -437,17 +437,17 @@ export function AssessmentsPage() {
                               : handleAnswerChange(q.question_idx, letter)
                           }
                           className={cn(
-                            'flex w-full cursor-pointer items-start gap-3 rounded-sm border px-4 py-3 text-left text-sm transition-colors duration-150',
+                            'flex w-full cursor-pointer items-start gap-3 rounded-md border px-4 py-3 text-left text-sm transition-colors duration-150',
                             isChecked
-                              ? 'border-primary bg-elevated text-primary'
-                              : 'border-border bg-surface text-secondary hover:border-border-strong hover:bg-elevated/60',
+                              ? 'border-accent bg-accent-subtle text-primary'
+                              : 'border-border bg-elevated text-secondary hover:border-border-strong hover:bg-surface',
                           )}
                         >
                           <span
                             className={cn(
-                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-xs border font-mono text-xs font-medium',
+                              'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border font-mono text-xs font-semibold',
                               isChecked
-                                ? 'border-ink-solid bg-ink-solid text-canvas'
+                                ? 'border-accent bg-accent text-on-accent'
                                 : 'border-border-strong bg-surface text-muted',
                             )}
                           >
@@ -472,38 +472,40 @@ export function AssessmentsPage() {
                     />
                   </div>
                 )}
-              </div>
+              </Card>
             );
           })}
-        </section>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        trace="agent :: assessment_analyst · milvus/col_exam_questions -> auto_relay"
-        title={isHrOrAdmin ? 'AI 智能测评管理与千人千卷' : '我的在线能力测评与雷达报告'}
-        subtitle={
-          isHrOrAdmin
-            ? '按岗位模型与人才层级自适应生成差异化试卷草稿，经 HITL 确认下发，交卷自动接力产出调级与培训建议。'
-            : '未交卷期间严格隐藏标准答案并启用服务器权威锁时与本地防刷新存稿，交卷实时产出六维能力雷达研判。'
-        }
-        actions={
-          isHrOrAdmin ? (
-            <Button variant="primary" onClick={() => setGenOpen(true)}>
-              <FilePlus2 className="h-3.5 w-3.5" />
-              AI 按岗自适应组卷
-            </Button>
-          ) : undefined
-        }
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
+            {isHrOrAdmin ? 'AI 智能测评管理与千人千卷' : '我的在线能力测评与雷达报告'}
+          </h1>
+          <p className="mt-1 text-sm text-secondary">
+            {isHrOrAdmin
+              ? '按岗位模型与人才层级自适应生成差异化试卷草稿，经 HITL 确认下发，交卷自动接力产出调级与培训建议。'
+              : '未交卷期间严格隐藏标准答案并启用服务器权威锁时与本地防刷新存稿，交卷秒出六维能力雷达研判。'}
+          </p>
+        </div>
+
+        {isHrOrAdmin && (
+          <Button variant="primary" onClick={() => setGenOpen(true)}>
+            <FilePlus2 className="h-4 w-4" />
+            AI 按岗自适应组卷
+          </Button>
+        )}
+      </div>
 
       {genNotice && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border border-l-2 border-l-status-success bg-surface px-4 py-3 text-xs text-primary">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-status-success" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-status-success-bg px-4 py-3 text-xs text-status-success">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{genNotice}</span>
           </div>
           <Button
@@ -518,54 +520,49 @@ export function AssessmentsPage() {
 
       {loading ? (
         <div className="space-y-3">
-          <SkeletonBlock className="h-24 w-full" />
-          <SkeletonBlock className="h-24 w-full" />
+          <SkeletonBlock className="h-28 w-full" />
+          <SkeletonBlock className="h-28 w-full" />
         </div>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadData()} />
       ) : assessments.length === 0 ? (
-        <div className="rounded-lg border border-border bg-surface">
-          <EmptyState
-            title="暂无能力测评任务"
-            description={
-              isHrOrAdmin
-                ? '点击右上角「AI 按岗自适应组卷」，按目标岗位标准生成千人千卷草稿。'
-                : '当前暂无已派发的在线测评任务，HR 下发新测评后将通过顶栏小铃铛实时通知您。'
-            }
-            icon={<ClipboardCheck className="h-4 w-4" />}
-          />
-        </div>
+        <EmptyState
+          title="暂无能力测评任务"
+          description={
+            isHrOrAdmin
+              ? '点击右上角「AI 按岗自适应组卷」，按目标岗位标准生成千人千卷草稿。'
+              : '当前暂无已派发的在线测评任务，HR 下发新测评后将通过顶栏小铃铛实时通知您。'
+          }
+          icon={<ClipboardCheck className="h-5 w-5" />}
+        />
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="space-y-3">
           {assessments.map((paper) => {
             const meta = STATUS_META[paper.status] ?? {
               label: paper.status,
               tone: 'neutral' as const,
             };
             return (
-              <div
-                key={paper.id}
-                className="px-6 py-5 transition-colors duration-150 hover:bg-elevated/60"
-              >
+              <Card key={paper.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={meta.tone}>{meta.label}</Badge>
-                      <h2 className="text-[15px] font-medium tracking-[-0.01em] text-primary">
+                      <h2 className="text-base font-semibold text-primary">
                         {paper.paper_title}
                       </h2>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted tabular-nums">
-                      <span>candidate: {paper.talent_name ?? `#${paper.talent_id}`}</span>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-secondary tabular-nums">
+                      <span>被测人才：{paper.talent_name ?? `ID ${paper.talent_id}`}</span>
                       <span>·</span>
-                      <span>items: {paper.questions_snapshot.length}</span>
+                      <span>题目数量：{paper.questions_snapshot.length} 题</span>
                       <span>·</span>
-                      <span>limit: {paper.time_limit_minutes}m</span>
+                      <span>限时：{paper.time_limit_minutes} 分钟</span>
                       {paper.tab_switch_count > 0 && (
                         <>
                           <span>·</span>
                           <span className="text-status-warning">
-                            focus_switches: {paper.tab_switch_count}
+                            切屏记录：{paper.tab_switch_count} 次
                           </span>
                         </>
                       )}
@@ -575,8 +572,8 @@ export function AssessmentsPage() {
                   <div className="flex shrink-0 items-center gap-4">
                     {paper.status === 'completed' && paper.total_score !== null && (
                       <div className="text-right">
-                        <div className="font-mono text-[10px] text-muted">SCORE</div>
-                        <div className="font-mono text-2xl font-medium text-primary tabular-nums">
+                        <div className="text-[11px] text-muted">测评总分</div>
+                        <div className="font-mono text-2xl font-semibold text-accent tabular-nums">
                           {paper.total_score}
                         </div>
                       </div>
@@ -584,10 +581,10 @@ export function AssessmentsPage() {
 
                     {paper.status === 'assigned' && (
                       <Button
-                        variant={isHrOrAdmin ? 'ink' : 'primary'}
+                        variant="primary"
                         onClick={() => void handleStartExam(paper.id)}
                       >
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock className="h-4 w-4" />
                         进入限时作答
                       </Button>
                     )}
@@ -597,7 +594,7 @@ export function AssessmentsPage() {
                         variant="secondary"
                         onClick={() => setReportPaper(paper)}
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <Eye className="h-4 w-4" />
                         查看雷达研判报告
                       </Button>
                     )}
@@ -614,11 +611,11 @@ export function AssessmentsPage() {
                 </div>
 
                 {paper.status === 'completed' && paper.ai_evaluation_report && (
-                  <p className="mt-3 max-w-4xl border-t border-border-soft pt-2.5 text-xs leading-relaxed text-secondary">
+                  <p className="mt-3 max-w-4xl border-t border-border pt-3 text-xs leading-relaxed text-secondary">
                     {paper.ai_evaluation_report}
                   </p>
                 )}
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -637,32 +634,32 @@ export function AssessmentsPage() {
         widthClass="max-w-2xl"
       >
         {reportPaper && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-elevated">
-              <div className="px-4 py-3.5">
-                <div className="font-mono text-[11px] text-muted">TOTAL_SCORE</div>
-                <div className="mt-1 font-mono text-2xl font-normal text-primary tabular-nums">
+          <div className="space-y-5">
+            <div className="grid grid-cols-3 gap-3 rounded-lg border border-border bg-elevated p-4 text-center">
+              <div>
+                <div className="text-xs text-muted">测评总分</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-accent tabular-nums">
                   {reportPaper.total_score ?? '-'}
                 </div>
               </div>
-              <div className="px-4 py-3.5">
-                <div className="font-mono text-[11px] text-muted">SUGGESTED_LEVEL</div>
-                <div className="mt-1 font-mono text-2xl font-normal text-primary">
+              <div>
+                <div className="text-xs text-muted">AI 建议职级</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-primary">
                   {reportPaper.suggested_level ?? '维持现级'}
                 </div>
               </div>
-              <div className="px-4 py-3.5">
-                <div className="font-mono text-[11px] text-muted">FOCUS_SWITCHES</div>
-                <div className="mt-1 font-mono text-2xl font-normal text-primary tabular-nums">
-                  {reportPaper.tab_switch_count}
+              <div>
+                <div className="text-xs text-muted">作答切屏记录</div>
+                <div className="mt-1 font-mono text-2xl font-semibold text-primary tabular-nums">
+                  {reportPaper.tab_switch_count} 次
                 </div>
               </div>
             </div>
 
             {reportPaper.dimension_scores && (
-              <div className="border-t border-border pt-5">
-                <div className="mb-2 font-mono text-[11px] font-medium tracking-[0.03em] text-muted">
-                  CAPABILITY_RADAR :: 六维能力实测雷达图
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <div className="mb-2 text-xs font-semibold text-primary">
+                  六维能力实测雷达图
                 </div>
                 <EChartBox
                   height={260}
@@ -675,23 +672,20 @@ export function AssessmentsPage() {
               </div>
             )}
 
-            <div className="border-t border-border pt-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-primary">
-                  AI 深度短板剖析与测训接力说明
-                </span>
-                <Badge tone="spectrum-thinking">EVALUATION</Badge>
+            <div className="rounded-lg border border-border bg-elevated p-4">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <Sparkles className="h-4 w-4 text-accent" />
+                AI 深度短板剖析与测训接力说明
               </div>
-              <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-secondary">
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
                 {reportPaper.ai_evaluation_report}
               </p>
             </div>
 
-            <div className="flex items-start gap-2.5 rounded-sm border border-border bg-elevated px-3.5 py-3 text-xs text-secondary">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <div className="flex items-start gap-2 rounded-md border border-border bg-accent-subtle p-3.5 text-xs text-accent">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                <strong className="font-medium text-primary">HITL 人机协同门禁：</strong>
-                动态调级与个性化短板培训计划已自动生成草稿并推送至审批中心，经人工核准后方可正式生效。
+                人机协同红线：动态调级与个性化短板培训计划已自动生成草稿并推送至 HR 审批中心，经 HR 人工核准后方可正式生效。
               </span>
             </div>
           </div>

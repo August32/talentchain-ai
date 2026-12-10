@@ -18,10 +18,10 @@ import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorState,
   Input,
-  PageHeader,
   Select,
   SkeletonBlock,
   Textarea,
@@ -298,53 +298,57 @@ export function TrainingPage() {
   }, [timeline]);
 
   return (
-    <div className="space-y-6">
-      {/* Cursor 杂志风页面头部 */}
-      <PageHeader
-        trace="agent :: training_coach · capability_diagnosis -> growth_ledger"
-        title={isHrOrAdmin ? '短板诊断、千人千面培训与成长台账' : '我的能力短板赋能与成长轨迹'}
-        subtitle="对比岗位达标雷达自动定位薄弱项，通过无干扰课件打卡、课后 AI 随堂测验与全周期时间轴闭环培养。"
-        actions={
-          <>
-            {isHrOrAdmin && talents.length > 0 && (
-              <Select
-                aria-label="切换查看员工成长档案"
-                value={selectedTalentId}
-                onChange={(e) => setSelectedTalentId(Number(e.target.value))}
+    <div className="space-y-5">
+      {/* 顶部标题与角色切换 */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
+            {isHrOrAdmin ? '短板诊断、千人千面培训与成长台账' : '我的能力短板赋能与成长轨迹'}
+          </h1>
+          <p className="mt-1 text-sm text-secondary">
+            对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isHrOrAdmin && talents.length > 0 && (
+            <Select
+              aria-label="切换查看员工成长档案"
+              value={selectedTalentId}
+              onChange={(e) => setSelectedTalentId(Number(e.target.value))}
+            >
+              {talents.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.full_name}（{t.dept_name} · {t.talent_level}）
+                </option>
+              ))}
+            </Select>
+          )}
+          {isHrOrAdmin && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setCourseDrawerOpen(true)}
               >
-                {talents.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.full_name}（{t.dept_name} · {t.talent_level}）
-                  </option>
-                ))}
-              </Select>
-            )}
-            {isHrOrAdmin && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => setCourseDrawerOpen(true)}
-                >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  课程资源库（<span className="font-mono tabular-nums">{courses.length}</span>）
-                </Button>
-                <Button
-                  variant="primary"
-                  loading={generatingPlan}
-                  onClick={() => void handleGeneratePlan()}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  AI 定制培训草稿
-                </Button>
-              </>
-            )}
-          </>
-        }
-      />
+                <BookOpen className="h-4 w-4" />
+                课程资源库（<span className="font-mono tabular-nums">{courses.length}</span>）
+              </Button>
+              <Button
+                variant="primary"
+                loading={generatingPlan}
+                onClick={() => void handleGeneratePlan()}
+              >
+                <Sparkles className="h-4 w-4" />
+                AI 定制培训草稿
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
 
       {noticeMsg && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border border-l-2 border-l-status-success bg-surface px-4 py-3 text-xs text-primary">
-          <span>{noticeMsg}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-status-success-bg px-4 py-3 text-xs text-status-success">
+          <span className="font-medium">{noticeMsg}</span>
           <Button
             variant="secondary"
             size="sm"
@@ -357,80 +361,82 @@ export function TrainingPage() {
 
       {loading ? (
         <div className="grid grid-cols-12 gap-5">
-          <SkeletonBlock className="col-span-12 h-56 lg:col-span-4" />
-          <SkeletonBlock className="col-span-12 h-56 lg:col-span-8" />
+          <SkeletonBlock className="col-span-12 h-56 lg:col-span-5" />
+          <SkeletonBlock className="col-span-12 h-56 lg:col-span-7" />
         </div>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadTrainingData()} />
       ) : (
         <>
-          {/* 第一屏：贴边无卡片套娃的 IDE 双栏工作台（左 4 列软纸诊断窗格 + 右 8 列纯白 1px 细线课件清单） */}
-          <section className="grid grid-cols-12 overflow-hidden rounded-lg border border-border bg-surface">
-            {/* 左 4 列：能力缺口智能诊断（#fafaf7 软纸分栏） */}
-            <div className="col-span-12 flex flex-col border-b border-border bg-elevated lg:col-span-4 lg:border-b-0 lg:border-r">
-              <div className="flex items-center justify-between gap-2 border-b border-border-soft px-5 py-3.5">
+          {/* 第一行：能力短板智能诊断 + 在途培训计划打卡 */}
+          <div className="grid grid-cols-12 gap-5">
+            {/* 左 5 列：能力缺口智能诊断 */}
+            <Card className="col-span-12 flex flex-col lg:col-span-5">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-mono text-[11px] text-muted">
-                    DIAGNOSIS · 岗位对标诊断
-                  </div>
-                  <h2 className="mt-0.5 text-sm font-medium text-primary">
-                    {diagnosis?.full_name ?? '-'} · 《{diagnosis?.job_name ?? '-'}》
+                  <h2 className="text-sm font-semibold text-primary">
+                    岗位能力短板智能诊断
                   </h2>
+                  <p className="mt-0.5 text-xs text-secondary">
+                    {diagnosis?.full_name ?? '-'} · 对标岗位《
+                    {diagnosis?.job_name ?? '-'}》
+                  </p>
                 </div>
-                <Badge tone="spectrum-read">RADAR GAP</Badge>
+                <Badge tone="accent">岗位对标诊断</Badge>
               </div>
 
-              <div className="flex-1">
+              <div className="mt-4 flex-1 space-y-3">
                 {!diagnosis || diagnosis.weaknesses.length === 0 ? (
                   <EmptyState
                     title="当前六维能力已全部达到岗位标准"
                     description="该员工各项实测分均高于或等于当前岗位标准分，可纳入高阶梯队培养。"
-                    icon={<Award className="h-4 w-4" />}
+                    icon={<Award className="h-5 w-5" />}
                   />
                 ) : (
-                  <div className="divide-y divide-border-soft">
-                    {diagnosis.weaknesses.map((w) => (
-                      <div key={w.dimension} className="px-5 py-3.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-primary">
-                            {w.dimension}
-                          </span>
-                          <Badge tone="warning" className="font-mono tabular-nums">
-                            -{w.gap} 分
-                          </Badge>
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-muted tabular-nums">
-                          <span>实测 {w.actual_score}</span>
-                          <span>达标线 {w.standard_score}</span>
-                        </div>
-                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-subtle">
-                          <div
-                            className="h-full bg-ink-solid"
-                            style={{ width: `${Math.min(100, w.actual_score)}%` }}
-                          />
-                        </div>
+                  diagnosis.weaknesses.map((w) => (
+                    <div
+                      key={w.dimension}
+                      className="rounded-md border border-border bg-elevated p-3.5"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-primary">
+                          {w.dimension}
+                        </span>
+                        <Badge tone="warning" className="font-mono tabular-nums">
+                          缺口 -{w.gap} 分
+                        </Badge>
                       </div>
-                    ))}
-                  </div>
+                      <div className="mt-2 flex items-center justify-between font-mono text-xs text-secondary tabular-nums">
+                        <span>当前实测：{w.actual_score} 分</span>
+                        <span>岗位达标线：{w.standard_score} 分</span>
+                      </div>
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-subtle">
+                        <div
+                          className="h-full bg-status-warning"
+                          style={{ width: `${Math.min(100, w.actual_score)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
-            </div>
+            </Card>
 
-            {/* 右 8 列：个性化培训计划与 1px 细线课件打卡行（彻底消除四层框套娃！） */}
-            <div className="col-span-12 flex flex-col bg-surface lg:col-span-8">
-              <div className="flex items-center justify-between gap-2 border-b border-border-soft px-6 py-3.5">
+            {/* 右 7 列：个性化培训计划、课件学习打卡与 AI 随堂测验 */}
+            <Card className="col-span-12 lg:col-span-7">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-mono text-[11px] text-muted">
-                    COURSEWORK & QUIZ · 个性化培训与课件打卡管控
-                  </div>
+                  <h2 className="text-sm font-semibold text-primary">
+                    个性化培训计划与课件打卡管控
+                  </h2>
                   <p className="mt-0.5 text-xs text-secondary">
-                    完成全部必修课件阅读打卡后解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
+                    完成全部必修课件阅读打卡后，解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
                   </p>
                 </div>
-                <GraduationCap className="h-4 w-4 text-muted" />
+                <GraduationCap className="h-4 w-4 text-accent" />
               </div>
 
-              <div className="divide-y divide-border">
+              <div className="mt-4 space-y-4">
                 {visiblePlans.length === 0 ? (
                   <EmptyState
                     title={`${diagnosis?.full_name ?? '当前员工'}暂无在途培训计划`}
@@ -454,11 +460,14 @@ export function TrainingPage() {
                           LEVEL_RANK_ORDER[planTargetLvl],
                     );
                     return (
-                      <div key={plan.id} className="px-6 py-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div
+                        key={plan.id}
+                        className="rounded-lg border border-border bg-elevated p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[15px] font-medium tracking-[-0.01em] text-primary">
+                              <span className="text-sm font-semibold text-primary">
                                 {plan.plan_title}
                               </span>
                               <Badge
@@ -467,28 +476,28 @@ export function TrainingPage() {
                                     ? 'success'
                                     : plan.status === 'overdue'
                                       ? 'danger'
-                                      : 'spectrum-thinking'
+                                      : 'accent'
                                 }
                               >
                                 {plan.status === 'completed'
-                                  ? 'COMPLETED · 已结业'
+                                  ? '已结业通过'
                                   : plan.status === 'overdue'
-                                    ? 'OVERDUE · 已逾期'
-                                    : 'IN_PROGRESS · 学习中'}
+                                    ? '已逾期滞后'
+                                    : '学习进行中'}
                               </Badge>
                               {levelAlreadyReached && currentTalentLevel && (
-                                <Badge tone="spectrum-grep">
-                                  当前职级 {currentTalentLevel} 已达标
+                                <Badge tone="success">
+                                  当前职级（{currentTalentLevel}）已晋升达标
                                 </Badge>
                               )}
                             </div>
                             <div className="mt-1 font-mono text-xs text-muted tabular-nums">
-                              progress: {plan.progress_pct}%
+                              学习进度 {plan.progress_pct}%
                               {plan.due_date
-                                ? ` · due: ${plan.due_date.slice(0, 10)}`
+                                ? ` · 截止日期 ${plan.due_date.slice(0, 10)}`
                                 : ''}
                               {plan.quiz_score !== null
-                                ? ` · quiz: ${plan.quiz_score}分`
+                                ? ` · 随堂测验 ${plan.quiz_score} 分`
                                 : ''}
                             </div>
                           </div>
@@ -518,25 +527,25 @@ export function TrainingPage() {
                         </div>
 
                         {levelAlreadyReached && currentTalentLevel && planTargetLvl && (
-                          <p className="mt-2.5 border-l-2 border-l-status-success bg-elevated px-3 py-1.5 text-xs leading-relaxed text-secondary">
-                            职级跃迁联动：该计划为晋升 {planTargetLvl} 前派发的在途课程（保留已修{' '}
-                            <span className="font-mono text-primary tabular-nums">
+                          <div className="mt-2.5 rounded-md border border-border bg-status-success-bg px-3 py-2 text-xs leading-relaxed text-status-success">
+                            职级联动提示：该计划为晋升 {planTargetLvl} 前派发的历史在途课程（保留已修{' '}
+                            <span className="font-mono tabular-nums">
                               {plan.progress_pct}%
                             </span>{' '}
-                            学时记录）。员工现已达 {currentTalentLevel}，可继续修完学时或按新职级重定制方案。
-                          </p>
+                            学时记录）。该员工现已晋升至 {currentTalentLevel}，可继续修完剩余学时，或点击右上角「AI 定制培训草稿」按新职级生成高阶方案。
+                          </div>
                         )}
 
-                        {/* 极简 4px 暖炭墨进度条 */}
-                        <div className="mt-3.5 h-1 w-full overflow-hidden rounded-full bg-subtle">
+                        {/* 进度条 */}
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-sm bg-subtle">
                           <div
-                            className="h-full bg-ink-solid transition-[width] duration-200"
+                            className="h-full bg-accent transition-[width] duration-200"
                             style={{ width: `${plan.progress_pct}%` }}
                           />
                         </div>
 
-                        {/* 无框 1px 极细横线分割课件清单 */}
-                        <div className="mt-3 divide-y divide-border-soft border-t border-border-soft">
+                        {/* 课件清单 */}
+                        <div className="mt-3 space-y-2">
                           {plan.course_items_json.map((c) => {
                             const matchedCourse = courses.find(
                               (item) => item.id === c.course_id,
@@ -546,7 +555,7 @@ export function TrainingPage() {
                             return (
                               <div
                                 key={c.course_id}
-                                className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5 text-xs"
                               >
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
@@ -558,26 +567,24 @@ export function TrainingPage() {
                                         href={matchedCourse.resource_url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-0.5 font-mono text-[11px] text-secondary underline hover:text-accent"
+                                        className="inline-flex items-center gap-0.5 text-accent underline"
                                       >
-                                        link
+                                        外部课件
                                         <ExternalLink className="h-3 w-3" />
                                       </a>
                                     )}
                                   </div>
                                   {matchedCourse && (
                                     <p className="mt-0.5 truncate text-[11px] text-muted">
-                                      <span className="font-mono">
-                                        {matchedCourse.target_dimension} ·{' '}
-                                        {matchedCourse.duration_hours}h
-                                      </span>{' '}
-                                      — {matchedCourse.course_summary}
+                                      提升维度：{matchedCourse.target_dimension} ·{' '}
+                                      {matchedCourse.duration_hours} 学时 —{' '}
+                                      {matchedCourse.course_summary}
                                     </p>
                                   )}
                                 </div>
 
                                 {c.checked_in ? (
-                                  <Badge tone="success" className="font-mono">
+                                  <Badge tone="success">
                                     <CheckCircle2 className="h-3 w-3" />
                                     已打卡
                                   </Badge>
@@ -604,82 +611,84 @@ export function TrainingPage() {
                   })
                 )}
               </div>
-            </div>
-          </section>
+            </Card>
+          </div>
 
-          {/* 第二屏：个人全周期成长轨迹可视化台账（贴边双栏无套娃面板） */}
-          <section className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-6 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <TrendingUp className="h-4 w-4 text-secondary" />
+          {/* 第二行：个人全周期成长轨迹可视化台账 (FR-404) */}
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-accent" />
                 <div>
-                  <h2 className="text-sm font-medium text-primary">
+                  <h2 className="text-sm font-semibold text-primary">
                     个人全周期成长轨迹可视化台账 — {timeline?.full_name ?? '-'}
                   </h2>
-                  <p className="text-xs text-muted">
+                  <p className="text-xs text-secondary">
                     聚合历次档案建模、能力测评、培训考核与职级跃迁里程碑
                   </p>
                 </div>
               </div>
               {timeline && (
-                <Badge tone="accent" className="tabular-nums">
-                  LEVEL · {timeline.current_level}
+                <Badge tone="accent" className="font-mono">
+                  当前职级 {timeline.current_level}
                 </Badge>
               )}
             </div>
 
-            <div className="grid grid-cols-12 divide-y divide-border lg:divide-x lg:divide-y-0">
-              {/* 左 5 列：趋势折线图与初/新雷达对比 */}
-              <div className="col-span-12 divide-y divide-border-soft bg-elevated/50 lg:col-span-5">
-                <div className="p-5">
-                  <div className="mb-1 font-mono text-[11px] text-muted">
-                    SCORE TRAJECTORY · 历次能力综合分曲线
+            <div className="mt-5 grid grid-cols-12 gap-5">
+              {/* 趋势折线图与初/新雷达对比 */}
+              <div className="col-span-12 space-y-4 lg:col-span-5">
+                <div className="rounded-lg border border-border bg-elevated p-4">
+                  <div className="mb-1 text-xs font-semibold text-primary">
+                    历次能力综合分成长曲线
                   </div>
-                  <EChartBox height={195} option={trendChartOption} />
+                  <EChartBox height={200} option={trendChartOption} />
                 </div>
 
                 {growthRadarComparison && (
-                  <div className="p-5">
-                    <div className="mb-1 font-mono text-[11px] text-muted">
-                      RADAR SHIFT · 入库基线 vs 最新能力对比
+                  <div className="rounded-lg border border-border bg-elevated p-4">
+                    <div className="mb-1 text-xs font-semibold text-primary">
+                      入库基线 vs 最新能力六维跃迁对比
                     </div>
-                    <EChartBox height={215} option={growthRadarComparison} />
+                    <EChartBox height={220} option={growthRadarComparison} />
                   </div>
                 )}
               </div>
 
-              {/* 右 7 列：无框 1px 时间轴里程碑行 */}
-              <div className="col-span-12 p-6 lg:col-span-7">
+              {/* 成长事件时间轴 */}
+              <div className="col-span-12 lg:col-span-7">
                 {!timeline || timeline.events.length === 0 ? (
                   <EmptyState
                     title="暂无历史成长事件记录"
                     description="完成首次测评或培训打卡后将自动记录个人能力跃迁轨迹。"
                   />
                 ) : (
-                  <ol className="relative ml-2 divide-y divide-border-soft border-l border-border-strong pl-6">
+                  <ol className="relative ml-3 space-y-5 border-l border-border-strong pl-6">
                     {timeline.events.map((ev) => (
-                      <li key={ev.id} className="relative py-3.5 first:pt-0 last:pb-0">
-                        <span className="absolute -left-[29px] top-5 first:top-1.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-ink-solid" />
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="text-[13.5px] font-medium text-primary">
-                            {ev.event_title}
-                          </span>
-                          <span className="font-mono text-[11px] text-muted tabular-nums">
-                            {ev.occurred_at.slice(0, 10)}
-                          </span>
+                      <li key={ev.id} className="relative">
+                        <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-surface bg-accent" />
+                        <div className="rounded-lg border border-border bg-surface p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-primary">
+                              {ev.event_title}
+                            </span>
+                            <span className="font-mono text-xs text-muted tabular-nums">
+                              {ev.occurred_at.slice(0, 10)}
+                            </span>
+                          </div>
+                          {ev.summary && (
+                            <p className="mt-1.5 text-xs leading-relaxed text-secondary">
+                              {ev.summary}
+                            </p>
+                          )}
                         </div>
-                        {ev.summary && (
-                          <p className="mt-1 text-xs leading-relaxed text-secondary">
-                            {ev.summary}
-                          </p>
-                        )}
                       </li>
                     ))}
                   </ol>
                 )}
               </div>
             </div>
-          </section>
+          </Card>
         </>
       )}
 

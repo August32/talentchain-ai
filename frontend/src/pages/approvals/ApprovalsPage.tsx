@@ -10,10 +10,10 @@ import { ModalDialog } from '@/components/ai/SSEComponents';
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorState,
   Input,
-  PageHeader,
   Select,
   SkeletonBlock,
   Textarea,
@@ -268,41 +268,45 @@ export function ApprovalsPage() {
   const activeSeparation = checkManualSeparationLock(activeItem, currentUser);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        trace="agent :: hitl_gate · pg_checkpointer · separation_of_duties"
-        title="人机协同与经办复核审批中心"
-        subtitle="AI 智能体提议事项由 HR/管理员人工把关；人工提报的职级调整实行“经办与复核分离”，须由管理决策层或系统管理员异人终审。"
-        actions={
-          <>
-            <Select
-              aria-label="按审批状态筛选"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as ApprovalStatus | '')}
-            >
-              <option value="pending">仅看待核准</option>
-              <option value="">全部状态</option>
-              <option value="approved">已批准生效</option>
-              <option value="rejected">已驳回取消</option>
-              <option value="superseded">已自动替代作废</option>
-            </Select>
-            <Select
-              aria-label="按审批事项类型筛选"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as ApprovalType | '')}
-            >
-              <option value="">全部三类事项</option>
-              <option value="archive_merge">重复档案合并</option>
-              <option value="level_change">能力等级调整</option>
-              <option value="task_dispatch">测评/培训派发</option>
-            </Select>
-          </>
-        }
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
+            人机协同与经办复核审批中心（HITL）
+          </h1>
+          <p className="mt-1 text-sm text-secondary">
+            AI 智能体提议事项由 HR/管理员人工把关；人工提报的职级调整实行“经办与复核分离”，须由管理决策层或系统管理员异人终审后唤醒落库。
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Select
+            aria-label="按审批状态筛选"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as ApprovalStatus | '')}
+          >
+            <option value="pending">仅看待 HR 核准</option>
+            <option value="">全部状态</option>
+            <option value="approved">已批准生效</option>
+            <option value="rejected">已驳回取消</option>
+            <option value="superseded">已自动替代作废</option>
+          </Select>
+          <Select
+            aria-label="按审批事项类型筛选"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as ApprovalType | '')}
+          >
+            <option value="">全部三类事项</option>
+            <option value="archive_merge">重复档案合并</option>
+            <option value="level_change">能力等级调整</option>
+            <option value="task_dispatch">测评/培训派发</option>
+          </Select>
+        </div>
+      </div>
 
       {toastMsg && (
-        <div className="flex items-center gap-2 rounded-sm border border-border border-l-2 border-l-status-success bg-surface px-4 py-3 text-xs text-primary">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-status-success" />
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-status-success-bg px-4 py-3 text-xs font-medium text-status-success">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
@@ -315,48 +319,43 @@ export function ApprovalsPage() {
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadApprovals()} />
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-border bg-surface">
-          <EmptyState
-            title="当前筛选条件下暂无审批事项"
-            description="当智能体检测到疑似重复简历、测评达标调级或生成定制培训计划时，将自动挂起并推送至此处等待把关。"
-            icon={<ShieldCheck className="h-4 w-4" />}
-          />
-        </div>
+        <EmptyState
+          title="当前筛选条件下暂无审批事项"
+          description="当智能体检测到疑似重复简历、测评达标调级或生成定制培训计划时，将自动挂起并推送至此处等待把关。"
+          icon={<ShieldCheck className="h-5 w-5" />}
+        />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {items.map((item) => {
             const tm = TYPE_META[item.approval_type];
             const sm = STATUS_META[item.status];
             const { beforeObj, afterObj } = extractApprovalDiff(item);
             const sep = checkManualSeparationLock(item, currentUser);
             return (
-              <div
-                key={item.id}
-                className="overflow-hidden rounded-lg border border-border bg-surface"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-4">
+              <Card key={item.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={tm.tone}>{tm.label}</Badge>
                       <Badge tone={sm.tone}>{sm.label}</Badge>
                       {sep.isManualLevel && (
-                        <Badge tone="spectrum-done">FOUR-EYES · 异人高阶复核</Badge>
+                        <Badge tone="warning">人工提报 · 异人高阶复核</Badge>
                       )}
                       <span className="font-mono text-[11px] text-muted">
                         thread: {item.thread_id}
                       </span>
                     </div>
-                    <h2 className="text-[15px] font-medium tracking-[-0.01em] text-primary">
+                    <h2 className="text-base font-semibold text-primary">
                       {item.title}
                     </h2>
                     <p className="max-w-4xl text-xs leading-relaxed text-secondary">
-                      <span className="font-mono text-[11px] text-muted">
-                        {sep.isManualLevel ? 'audit_note :: ' : 'agent_reason :: '}
+                      <span className="font-medium text-primary">
+                        {sep.isManualLevel ? '提报与内控说明：' : 'AI 判断依据：'}
                       </span>
                       {item.ai_reason}
                     </p>
                     {sep.blockedReason && (
-                      <p className="border-l-2 border-l-status-warning bg-elevated px-2.5 py-1 text-xs text-status-warning">
+                      <p className="text-xs font-medium text-status-warning">
                         {sep.blockedReason}
                       </p>
                     )}
@@ -368,7 +367,7 @@ export function ApprovalsPage() {
                         variant={sep.blockedReason ? 'secondary' : 'primary'}
                         onClick={() => openReviewModal(item)}
                       >
-                        <GitCompareArrows className="h-3.5 w-3.5" />
+                        <GitCompareArrows className="h-4 w-4" />
                         {sep.blockedReason
                           ? '查看详情（需管理层/管理员复核）'
                           : '核对差异并审批'}
@@ -385,28 +384,28 @@ export function ApprovalsPage() {
                   </div>
                 </div>
 
-                {/* Cursor Git-Diff 风格贴边左右分窗格（零卡片套娃） */}
-                <div className="grid grid-cols-1 divide-y divide-border border-t border-border md:grid-cols-2 md:divide-x md:divide-y-0">
-                  <div className="bg-elevated px-6 py-3.5">
-                    <div className="mb-1.5 font-mono text-[11px] text-muted">
-                      --- BEFORE · 当前在库快照
+                {/* 内联摘要前后差异双栏预览 */}
+                <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-3.5 md:grid-cols-2">
+                  <div className="rounded-md border border-border bg-elevated p-3">
+                    <div className="mb-1.5 text-[11px] font-semibold text-secondary">
+                      变更前（当前在库状态）
                     </div>
                     {renderKVEntries(beforeObj)}
                   </div>
-                  <div className="bg-surface px-6 py-3.5">
-                    <div className="mb-1.5 font-mono text-[11px] text-status-success">
-                      +++ AFTER · 拟生效草稿载荷
+                  <div className="rounded-md border border-accent bg-accent-subtle p-3">
+                    <div className="mb-1.5 text-[11px] font-semibold text-accent">
+                      变更后（AI 提议生效草稿）
                     </div>
                     {renderKVEntries(afterObj)}
                   </div>
                 </div>
 
                 {item.review_comment && (
-                  <div className="border-t border-border-soft bg-elevated px-6 py-2 font-mono text-[11px] text-muted">
-                    review_comment :: {item.review_comment}
+                  <div className="mt-3 text-xs text-muted">
+                    HR 复核意见：{item.review_comment}
                   </div>
                 )}
-              </div>
+              </Card>
             );
           })}
         </div>

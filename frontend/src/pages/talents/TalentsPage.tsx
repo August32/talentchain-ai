@@ -30,10 +30,10 @@ import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorState,
   Input,
-  PageHeader,
   Select,
   SkeletonBlock,
   Textarea,
@@ -513,131 +513,124 @@ export function TalentsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Cursor 杂志风页面头部 */}
-      <PageHeader
-        trace="agent :: archive_parser · milvus/col_talent_resumes (1024d)"
-        title="人才档案与向量数字画像"
-        subtitle={
-          <>
+      {/* 顶部标题与核心操作区 */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
+            人才档案与向量数字画像
+          </h1>
+          <p className="mt-1 text-sm text-secondary">
             当前在库{' '}
-            <span className="font-mono font-medium text-primary tabular-nums">
+            <span className="font-mono font-semibold text-primary tabular-nums">
               {total}
             </span>{' '}
-            份人才档案（在职{' '}
-            <span className="font-mono text-primary tabular-nums">{inServiceCount}</span>{' '}
-            / L3+ 核心骨干{' '}
-            <span className="font-mono text-primary tabular-nums">{backboneCount}</span>
-            ），列表联系方式已按角色域自动掩码。
-          </>
-        }
-        actions={
-          <>
-            {selectedIds.length > 0 && (
-              <Button
-                variant="ink"
-                onClick={() => handleOpenRag(selectedIds)}
-              >
-                <MessageSquareText className="h-3.5 w-3.5" />
-                多候选人对比研判（
-                <span className="font-mono tabular-nums">{selectedIds.length}</span>
-                ）
-              </Button>
-            )}
-            {canEdit && (
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setUploadProgress(null);
-                  setUploadError(null);
-                  setUploadOpen(true);
-                }}
-              >
-                <FileUp className="h-3.5 w-3.5" />
-                批量上传简历解析
-              </Button>
-            )}
-          </>
-        }
-      />
+            份数字化人才（在职{' '}
+            <span className="font-mono tabular-nums">{inServiceCount}</span> ·
+            L3+ 核心骨干{' '}
+            <span className="font-mono tabular-nums">{backboneCount}</span>），列表手机号已按隐私基线自动掩码。
+          </p>
+        </div>
 
-      {/* 贴边无套娃工作台主纸页：上方语义检索坞 + 中部筛选栏 + 下部高密度台账表合为一张纯净纸面 */}
-      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-        {/* 1. 自然语言语义搜人 Composer 检索区 */}
-        <div className="border-b border-border bg-elevated px-5 py-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[300px] flex-1">
-              <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted" />
-              <Input
-                value={semanticQuery}
-                onChange={(e) => setSemanticQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleSemanticSearch();
-                }}
-                placeholder="输入自然语言开展 Milvus 向量语义搜人，如：查找有 3 年以上政企 AI 落地经验的骨干..."
-                className="pl-9"
-              />
-            </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {selectedIds.length > 0 && (
             <Button
-              variant="ink"
-              loading={semanticLoading}
-              onClick={() => void handleSemanticSearch()}
+              variant="secondary"
+              onClick={() => handleOpenRag(selectedIds)}
             >
-              <Search className="h-3.5 w-3.5" />
-              语义搜人
+              <MessageSquareText className="h-4 w-4 text-accent" />
+              多候选人对比问答（已选{' '}
+              <span className="font-mono tabular-nums">{selectedIds.length}</span>
+              ）
             </Button>
-            {semanticHits !== null && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setSemanticQuery('');
-                  setSemanticHits(null);
-                  setSemanticError(null);
-                }}
-              >
-                <X className="h-3.5 w-3.5" />
-                退出语义结果
-              </Button>
-            )}
-          </div>
+          )}
+          {canEdit && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                setUploadProgress(null);
+                setUploadError(null);
+                setUploadOpen(true);
+              }}
+            >
+              <FileUp className="h-4 w-4" />
+              批量上传简历解析
+            </Button>
+          )}
+        </div>
+      </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-mono text-[11px] text-muted">examples ::</span>
-            {SEMANTIC_EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                onClick={() => void handleSemanticSearch(ex)}
-                className="cursor-pointer rounded-xs border border-border bg-surface px-2 py-0.5 text-xs text-secondary transition-colors duration-150 hover:border-border-strong hover:text-primary"
-              >
-                {ex}
-              </button>
-            ))}
+      {/* 自然语言语义搜人主检索坞 */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[300px] flex-1">
+            <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-accent" />
+            <Input
+              value={semanticQuery}
+              onChange={(e) => setSemanticQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleSemanticSearch();
+              }}
+              placeholder="输入自然语言指令开展 Milvus 向量语义搜人，如：查找有 3 年以上政企 AI 落地经验的骨干..."
+              className="pl-9"
+            />
           </div>
-
-          {semanticError && (
-            <div className="mt-3">
-              <ErrorState
-                message={semanticError}
-                onRetry={() => void handleSemanticSearch()}
-              />
-            </div>
+          <Button
+            variant="primary"
+            loading={semanticLoading}
+            onClick={() => void handleSemanticSearch()}
+          >
+            <Search className="h-4 w-4" />
+            语义搜人
+          </Button>
+          {semanticHits !== null && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSemanticQuery('');
+                setSemanticHits(null);
+                setSemanticError(null);
+              }}
+            >
+              <X className="h-4 w-4" />
+              退出语义结果
+            </Button>
           )}
         </div>
 
-        {/* 语义命中结果：采用贴边 1px 十字网格行，拒绝卡片套卡片 */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted">政企高频检索示例：</span>
+          {SEMANTIC_EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => void handleSemanticSearch(ex)}
+              className="cursor-pointer rounded-sm border border-border bg-elevated px-2.5 py-1 text-secondary transition-colors duration-150 hover:border-accent hover:bg-accent-subtle hover:text-accent"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+
+        {semanticError && (
+          <div className="mt-3">
+            <ErrorState
+              message={semanticError}
+              onRetry={() => void handleSemanticSearch()}
+            />
+          </div>
+        )}
+
+        {/* 语义命中高亮卡片区 */}
         {semanticHits !== null && (
-          <div className="border-b border-border bg-surface">
-            <div className="flex items-center justify-between border-b border-border-soft px-5 py-2 text-xs">
-              <div className="flex items-center gap-2">
-                <Badge tone="spectrum-read">VECTOR RECALL</Badge>
-                <span className="font-medium text-primary">
-                  按语义相似度降序召回{' '}
-                  <span className="font-mono tabular-nums">{semanticHits.length}</span>{' '}
-                  人
-                </span>
-              </div>
-              <span className="font-mono text-[11px] text-muted">
-                点击任意行打开全景画像抽屉
+          <div className="mt-4 border-t border-border pt-4">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-semibold text-primary">
+                Milvus 向量语义召回结果（按相似度降序 · 共{' '}
+                <span className="font-mono tabular-nums">{semanticHits.length}</span>{' '}
+                人）
+              </span>
+              <span className="text-xs text-muted">
+                点击卡片可直接查看六维雷达画像或发起对比研判
               </span>
             </div>
 
@@ -647,15 +640,15 @@ export function TalentsPage() {
                 description="可适当放宽学历或部门筛选条件，或上传新的候选人简历。"
               />
             ) : (
-              <div className="grid grid-cols-1 divide-y divide-border-soft lg:grid-cols-2 lg:divide-x">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {semanticHits.map((hit) => (
                   <div
                     key={hit.talent.id}
                     onClick={() => void handleOpenDetail(hit.talent.id)}
-                    className="cursor-pointer px-5 py-3.5 transition-colors duration-150 hover:bg-elevated"
+                    className="cursor-pointer rounded-md border border-border bg-elevated p-3.5 transition-colors duration-150 hover:border-accent hover:bg-surface"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-primary">
                           {hit.talent.full_name}
                         </span>
@@ -664,11 +657,11 @@ export function TalentsPage() {
                           {hit.talent.dept_name} · {hit.talent.job_name}
                         </span>
                       </div>
-                      <Badge tone="spectrum-grep" className="tabular-nums">
-                        {hit.similarity_score}%
+                      <Badge tone="success" className="font-mono tabular-nums">
+                        语义相关度 {hit.similarity_score}%
                       </Badge>
                     </div>
-                    <div className="mt-1.5 space-y-0.5 text-xs leading-relaxed text-secondary">
+                    <div className="mt-2 space-y-1 text-xs leading-relaxed text-secondary">
                       {hit.matched_highlights.map((hl, i) => (
                         <p key={i} className="line-clamp-2">
                           {hl}
@@ -681,9 +674,11 @@ export function TalentsPage() {
             )}
           </div>
         )}
+      </Card>
 
-        {/* 2. 结构化条件筛选栏 + 高密度人才台账表 */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
+      {/* 结构化条件筛选栏 + 高密度人才台账表 */}
+      <Card className="p-0 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-elevated px-4 py-3">
           <Input
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -786,10 +781,10 @@ export function TalentsPage() {
                 {table.getHeaderGroups().map((hg) => (
                   <tr
                     key={hg.id}
-                    className="border-b border-border bg-elevated font-mono text-[11px] font-medium text-muted"
+                    className="border-b border-border bg-subtle text-xs font-medium text-secondary"
                   >
                     {hg.headers.map((header) => (
-                      <th key={header.id} className="px-5 py-2.5 whitespace-nowrap">
+                      <th key={header.id} className="px-4 py-2.5 whitespace-nowrap">
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -801,7 +796,7 @@ export function TalentsPage() {
                   </tr>
                 ))}
               </thead>
-              <tbody className="divide-y divide-border-soft">
+              <tbody>
                 {table.getRowModel().rows.map((row) => {
                   const isChecked = selectedIds.includes(row.original.id);
                   return (
@@ -809,12 +804,12 @@ export function TalentsPage() {
                       key={row.id}
                       onClick={() => void handleOpenDetail(row.original.id)}
                       className={cn(
-                        'cursor-pointer transition-colors duration-150 hover:bg-elevated',
+                        'cursor-pointer border-b border-border last:border-b-0 transition-colors duration-150 hover:bg-elevated',
                         isChecked && 'bg-accent-subtle',
                       )}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-5 py-3 align-middle">
+                        <td key={cell.id} className="px-4 py-3 align-middle">
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext(),
@@ -828,7 +823,7 @@ export function TalentsPage() {
             </table>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* 右侧宽幅人才数字画像抽屉 */}
       <SlideOverDrawer
@@ -928,169 +923,167 @@ export function TalentsPage() {
               </div>
             )}
 
-            {/* 基础档案指标栏 + 六维雷达与标签：合并为贴边 1px 细线无套娃面板 */}
-            <div className="overflow-hidden rounded-md border border-border bg-surface">
-              <div className="grid grid-cols-2 divide-x divide-y divide-border-soft border-b border-border bg-elevated sm:grid-cols-4 sm:divide-y-0">
-                <div className="p-3.5">
-                  <div className="font-mono text-[11px] text-muted">STATUS · 身份状态</div>
-                  <div className="mt-1">
-                    <Badge
-                      tone={
-                        activeTalent.person_status === 'in_service'
-                          ? 'spectrum-grep'
-                          : 'neutral'
-                      }
+            {/* 基础档案指标栏 */}
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-elevated p-4 sm:grid-cols-4">
+              <div>
+                <div className="text-xs text-muted">身份状态</div>
+                <div className="mt-1">
+                  <Badge
+                    tone={
+                      activeTalent.person_status === 'in_service'
+                        ? 'accent'
+                        : 'neutral'
+                    }
+                  >
+                    {activeTalent.person_status === 'in_service'
+                      ? '在职正式员工'
+                      : '外部储备人才'}
+                  </Badge>
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">能力职级 / 潜力</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm font-semibold text-primary tabular-nums">
+                    {activeTalent.talent_level} / 潜力 {activeTalent.potential_grade}
+                  </span>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={handleOpenLevelModal}
+                      className="cursor-pointer rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors duration-150 hover:border-accent hover:bg-accent-subtle"
                     >
-                      {activeTalent.person_status === 'in_service'
-                        ? '在职正式员工'
-                        : '外部储备人才'}
-                    </Badge>
-                  </div>
-                </div>
-                <div className="p-3.5">
-                  <div className="font-mono text-[11px] text-muted">LEVEL · 职级潜力</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold text-primary tabular-nums">
-                      {activeTalent.talent_level} / 潜力 {activeTalent.potential_grade}
-                    </span>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        onClick={handleOpenLevelModal}
-                        className="cursor-pointer rounded-xs border border-border-strong bg-surface px-1.5 py-0.5 text-[11px] font-medium text-primary transition-colors duration-150 hover:border-accent hover:text-accent"
-                      >
-                        申请调级
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="p-3.5">
-                  <div className="font-mono text-[11px] text-muted">TENURE · 年限出生</div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-primary tabular-nums">
-                    {activeTalent.work_years} 年 / {activeTalent.birth_year ?? '-'}
-                  </div>
-                </div>
-                <div className="p-3.5">
-                  <div className="font-mono text-[11px] text-muted">
-                    PHONE · {canEdit ? 'HR全显' : '脱敏'}
-                  </div>
-                  <div className="mt-1 font-mono text-sm text-primary tabular-nums">
-                    {activeTalent.phone ?? '-'}
-                  </div>
+                      申请调级
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
-                <div className="p-4">
-                  <div className="mb-1 font-mono text-[11px] text-muted">
-                    CAPABILITY RADAR · 六维动态画像
-                  </div>
-                  <EChartBox
-                    height={230}
-                    option={buildCapabilityRadarOption(activeTalent.radar_scores)}
-                  />
-                </div>
-
-                <div className="space-y-3.5 p-4">
-                  <div className="font-mono text-[11px] text-muted">
-                    PROFILE TAGS · 百级多维标签
-                  </div>
-                  <div>
-                    <div className="mb-1.5 text-[11px] text-secondary">核心专业技能</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(activeTalent.profile_tags?.skills ?? []).map((sk) => (
-                        <Badge key={sk} tone="accent">
-                          {sk}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1.5 text-[11px] text-secondary">行业域与潜力特征</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(activeTalent.profile_tags?.domain_tags ?? []).map((tg) => (
-                        <Badge key={tg} tone="neutral">
-                          {tg}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1.5 text-[11px] text-secondary">AI 推荐适配岗位</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(activeTalent.profile_tags?.fit_positions ?? []).map((fp) => (
-                        <Badge key={fp} tone="spectrum-read">
-                          {fp}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
+              <div>
+                <div className="text-xs text-muted">累计年限 / 出生年</div>
+                <div className="mt-1 font-mono text-sm font-semibold text-primary tabular-nums">
+                  {activeTalent.work_years} 年 / {activeTalent.birth_year ?? '-'}
                 </div>
               </div>
-
-              {activeTalent.ai_summary && (
-                <div className="border-t border-border bg-elevated px-4 py-3.5">
-                  <div className="font-mono text-[11px] text-muted">
-                    AI SUMMARY · 综合研判小结
-                  </div>
-                  <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-secondary">
-                    {activeTalent.ai_summary}
-                  </p>
+              <div>
+                <div className="text-xs text-muted">
+                  联系电话（{canEdit ? 'HR全显' : '脱敏'}）
                 </div>
-              )}
+                <div className="mt-1 font-mono text-sm text-primary tabular-nums">
+                  {activeTalent.phone ?? '-'}
+                </div>
+              </div>
             </div>
 
-            {/* 工作履历与重点项目经历：采用无框 1px 细线列表替代嵌套盒子 */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
-                <h3 className="border-b border-border pb-2 font-mono text-[11px] text-muted">
-                  WORK EXPERIENCE · 结构化工作履历
-                </h3>
-                <div className="divide-y divide-border-soft">
-                  {activeTalent.work_experiences.map((w, idx) => (
-                    <div key={idx} className="py-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-primary">{w.company}</span>
-                        <span className="font-mono text-[11px] text-muted tabular-nums">
-                          {w.period}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 font-medium text-secondary">{w.title}</div>
-                      <p className="mt-1 leading-relaxed text-secondary">
-                        {w.highlights}
-                      </p>
-                    </div>
-                  ))}
+            {/* 六维能力雷达图 + 百级分类标签 */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <div className="mb-2 text-xs font-semibold text-primary">
+                  六维能力动态雷达画像
                 </div>
+                <EChartBox
+                  height={230}
+                  option={buildCapabilityRadarOption(activeTalent.radar_scores)}
+                />
               </div>
 
-              <div>
-                <h3 className="border-b border-border pb-2 font-mono text-[11px] text-muted">
-                  KEY PROJECTS · 重点项目与技术栈
-                </h3>
-                <div className="divide-y divide-border-soft">
-                  {activeTalent.project_experiences.map((p, idx) => (
-                    <div key={idx} className="py-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-primary">{p.name}</span>
-                        <Badge tone="neutral">{p.role}</Badge>
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {p.tech_stack.map((ts) => (
-                          <span
-                            key={ts}
-                            className="rounded-xs bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-secondary"
-                          >
-                            {ts}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="mt-1 leading-relaxed text-secondary">
-                        {p.summary}
-                      </p>
-                    </div>
-                  ))}
+              <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+                <div className="text-xs font-semibold text-primary">
+                  AI 多维分类标签体系
                 </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] text-muted">核心专业技能</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(activeTalent.profile_tags?.skills ?? []).map((sk) => (
+                      <Badge key={sk} tone="accent">
+                        {sk}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] text-muted">行业域与潜力特征</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(activeTalent.profile_tags?.domain_tags ?? []).map((tg) => (
+                      <Badge key={tg} tone="neutral">
+                        {tg}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] text-muted">AI 推荐适配岗位</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(activeTalent.profile_tags?.fit_positions ?? []).map((fp) => (
+                      <Badge key={fp} tone="success">
+                        {fp}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* AI 综合研判小结 */}
+            {activeTalent.ai_summary && (
+              <div className="rounded-lg border border-border bg-elevated p-4">
+                <div className="text-xs font-semibold text-primary">
+                  AI 综合研判小结
+                </div>
+                <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-secondary">
+                  {activeTalent.ai_summary}
+                </p>
+              </div>
+            )}
+
+            {/* 工作履历与重点项目经历 */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold text-primary">结构化工作履历</h3>
+                {activeTalent.work_experiences.map((w, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-md border border-border bg-surface p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-primary">{w.company}</span>
+                      <span className="font-mono text-[11px] text-muted tabular-nums">
+                        {w.period}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-accent">{w.title}</div>
+                    <p className="mt-1.5 leading-relaxed text-secondary">
+                      {w.highlights}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold text-primary">重点项目与技术栈</h3>
+                {activeTalent.project_experiences.map((p, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-md border border-border bg-surface p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-primary">{p.name}</span>
+                      <Badge tone="neutral">{p.role}</Badge>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {p.tech_stack.map((ts) => (
+                        <span
+                          key={ts}
+                          className="rounded-sm bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-secondary"
+                        >
+                          {ts}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-secondary">
+                      {p.summary}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
