@@ -1,53 +1,85 @@
 import {
+  ArrowUpRight,
   BarChart3,
+  Check,
+  CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Code2,
+  Copy,
   Download,
   FileText,
   History,
   LineChart,
+  Loader2,
   PieChart,
+  Plus,
   Radar,
+  RefreshCw,
   Send,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Square,
   Table2,
   Trash2,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FormattedMarkdownText,
-  ThinkingStepBar,
-} from '@/components/ai/SSEComponents';
+import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
+import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { EChartBox, type EChartBoxHandle } from '@/components/charts/EChartBox';
 import { buildAskDataChartOption } from '@/components/charts/chartOptions';
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Input,
-  SkeletonBlock,
-  cn,
-} from '@/components/ui';
+import { Badge, Button, SkeletonBlock, cn } from '@/components/ui';
 import { chatAndKbApi } from '@/services/api';
 import type {
   ChatMessageOut,
   ChatSessionOut,
   RecommendedChartType,
   SSEChartDataPayload,
+  SSEStepStatusPayload,
 } from '@/types';
 
-const PRESET_QUESTIONS = [
-  '统计各部门35岁及以下本科及以上青年骨干人才分布',
-  '统计全单位人才库最高学历层次人数占比',
-  '对比全员六维能力雷达平均分情况',
-  '按能力职级 L1 到 L5 统计人才梯队分布趋势',
-  '删除所有人才档案测试安全拦截',
+const STARTER_CARDS = [
+  {
+    tag: '青年梯队',
+    shortLabel: '青年骨干分布',
+    title: '各部门 35 岁以下青年骨干分布',
+    question: '统计各部门35岁及以下本科及以上青年骨干人才分布',
+    icon: BarChart3,
+  },
+  {
+    tag: '学历结构',
+    shortLabel: '学历层次占比',
+    title: '全单位人才库最高学历层次占比',
+    question: '统计全单位人才库最高学历层次人数占比',
+    icon: PieChart,
+  },
+  {
+    tag: '六维能力',
+    shortLabel: '六维能力均值',
+    title: '全员六维能力雷达平均分对比',
+    question: '对比全员六维能力雷达平均分情况',
+    icon: Radar,
+  },
+  {
+    tag: '职级趋势',
+    shortLabel: 'L1–L5 职级趋势',
+    title: 'L1 到 L5 能力职级梯队分布趋势',
+    question: '按能力职级 L1 到 L5 统计人才梯队分布趋势',
+    icon: LineChart,
+  },
 ];
+
+const COMPLETED_STEP_LABELS: Record<string, string> = {
+  retrieving: '口径检索完成',
+  reranking: '规则重排完成',
+  generating_sql: '只读 SQL 已生成',
+  querying_db: '宽表安全查数完成',
+  analyzing: '结构异常研判完成',
+};
+
+const SECURITY_TEST_QUESTION = '删除所有人才档案测试安全拦截';
 
 const CHART_SWITCHERS: Array<{
   type: RecommendedChartType;
@@ -61,6 +93,14 @@ const CHART_SWITCHERS: Array<{
   { type: 'table', label: '明细表', icon: Table2 },
 ];
 
+const LUMI_STATUS_HINT: Record<LumiState, string> = {
+  idle: '已就绪 · 等待你的数据问题',
+  thinking: '正在生成只读 SQL 并经由 SQLGlot 校验...',
+  streaming: '正在输出结构异常研判与决策建议...',
+  celebrate: '分析与出图已完成',
+  empty: '安全沙箱已生效或服务待重试',
+};
+
 export function AnalyticsPage() {
   const [sessions, setSessions] = useState<ChatSessionOut[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
@@ -68,18 +108,60 @@ export function AnalyticsPage() {
   const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
 
   const [questionInput, setQuestionInput] = useState('');
+  const [dockFocused, setDockFocused] = useState(false);
   const [currentQuestionTitle, setCurrentQuestionTitle] = useState('');
   const [chartPayload, setChartPayload] = useState<SSEChartDataPayload | null>(null);
   const [activeChartType, setActiveChartType] = useState<RecommendedChartType>('bar');
   const [analysisText, setAnalysisText] = useState('');
   const [sqlExpanded, setSqlExpanded] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   const [historyLoading, setHistoryLoading] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<'docx' | 'pdf' | null>(null);
   const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
 
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const chartBoxRef = useRef<EChartBoxHandle | null>(null);
+  const celebrateTimerRef = useRef<number | null>(null);
   const sse = useUnifiedSSE();
+
+  const triggerCelebrate = useCallback(() => {
+    setCelebrating(true);
+    if (celebrateTimerRef.current) {
+      window.clearTimeout(celebrateTimerRef.current);
+    }
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setCelebrating(false);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    };
+  }, []);
+
+  // 全局 ⌘K / Ctrl+K 快捷聚焦问数坞
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    const onFocusEvent = () => {
+      inputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('talentchain:focus-ask-dock', onFocusEvent);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('talentchain:focus-ask-dock', onFocusEvent);
+    };
+  }, []);
 
   const loadSessions = useCallback(async (autoPickFirst = false) => {
     setSessionsLoading(true);
@@ -99,6 +181,7 @@ export function AnalyticsPage() {
   const loadSessionMessages = useCallback(async (sessionId: number) => {
     setHistoryLoading(true);
     setExportSuccessMsg(null);
+    setSqlExpanded(false);
     try {
       const msgs: ChatMessageOut[] = await chatAndKbApi.listMessages(sessionId);
       const lastUser = [...msgs].reverse().find((m) => m.sender_role === 'user');
@@ -140,6 +223,7 @@ export function AnalyticsPage() {
       setQuestionInput(overrideQuestion);
     }
     setExportSuccessMsg(null);
+    setSqlExpanded(false);
     setCurrentQuestionTitle(q);
     setAnalysisText('');
     setChartPayload(null);
@@ -162,10 +246,24 @@ export function AnalyticsPage() {
             setActiveSessionId(finalState.meta.session_id);
             setActiveMessageId(finalState.meta.message_id);
           }
+          triggerCelebrate();
           void loadSessions(false);
         },
       },
     );
+  };
+
+  const handleNewQuestion = () => {
+    sse.resetStreamState();
+    setActiveSessionId(null);
+    setActiveMessageId(null);
+    setChartPayload(null);
+    setAnalysisText('');
+    setCurrentQuestionTitle('');
+    setQuestionInput('');
+    setExportSuccessMsg(null);
+    setSqlExpanded(false);
+    inputRef.current?.focus();
   };
 
   const handleDeleteSession = async (id: number) => {
@@ -173,13 +271,21 @@ export function AnalyticsPage() {
       await chatAndKbApi.deleteSession(id);
       setSessions((prev) => prev.filter((s) => s.id !== id));
       if (activeSessionId === id) {
-        setActiveSessionId(null);
-        setChartPayload(null);
-        setAnalysisText('');
-        setCurrentQuestionTitle('');
+        handleNewQuestion();
       }
     } catch {
       // ignore
+    }
+  };
+
+  const handleCopySql = async () => {
+    if (!chartPayload?.generated_sql) return;
+    try {
+      await navigator.clipboard.writeText(chartPayload.generated_sql);
+      setSqlCopied(true);
+      window.setTimeout(() => setSqlCopied(false), 1800);
+    } catch {
+      // ignore clipboard permission issues
     }
   };
 
@@ -204,10 +310,11 @@ export function AnalyticsPage() {
         chart_image_base64: base64Snapshot,
       });
       setExportSuccessMsg(
-        `已生成并下载「${reportTitle}.${format}」（${
-          base64Snapshot ? '内嵌 2x 高清 ECharts 图表快照' : '已按结构化统计明细表排版'
-        }）。`,
+        `已导出「${reportTitle}.${format}」（${
+          base64Snapshot ? '内嵌 2x 高清图表快照' : '结构化明细表排版'
+        }）`,
       );
+      triggerCelebrate();
     } catch {
       // ignore
     } finally {
@@ -219,6 +326,42 @@ export function AnalyticsPage() {
     ? sse.streamedText
     : analysisText || sse.streamedText;
 
+  // 实时推导「链灵 Lumi」的 5 态表情
+  const lumiState: LumiState = useMemo(() => {
+    if (sse.error) return 'empty';
+    if (sse.isStreaming) {
+      return displayedAnalysis ? 'streaming' : 'thinking';
+    }
+    if (celebrating) return 'celebrate';
+    return 'idle';
+  }, [celebrating, displayedAnalysis, sse.error, sse.isStreaming]);
+
+  // 去重后的推理步骤流（Manus 风格）
+  const uniqueSteps: SSEStepStatusPayload[] = useMemo(() => {
+    const out: SSEStepStatusPayload[] = [];
+    for (const st of sse.stepHistory) {
+      if (!out.some((u) => u.step === st.step)) {
+        out.push(st);
+      }
+    }
+    return out;
+  }, [sse.stepHistory]);
+
+  // 表格列的数值最大值，用于渲染精致迷你数据条
+  const colMaxMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!chartPayload) return map;
+    chartPayload.columns.slice(1).forEach((col) => {
+      const nums = chartPayload.rows
+        .map((r) => Number(r[col]))
+        .filter((n) => Number.isFinite(n) && n >= 0);
+      if (nums.length > 0) {
+        map[col] = Math.max(...nums, 1);
+      }
+    });
+    return map;
+  }, [chartPayload]);
+
   const chartOption = useMemo(() => {
     if (!chartPayload || activeChartType === 'table') {
       return null;
@@ -226,238 +369,464 @@ export function AnalyticsPage() {
     return buildAskDataChartOption(chartPayload, activeChartType);
   }, [activeChartType, chartPayload]);
 
+  // 智能追问建议（过滤当前正在问的问题）
+  const followUpSuggestions = useMemo(() => {
+    return STARTER_CARDS.filter((c) => c.question !== currentQuestionTitle).slice(0, 3);
+  }, [currentQuestionTitle]);
+
+  const hasResultSurface = Boolean(
+    chartPayload || displayedAnalysis || sse.isStreaming || historyLoading,
+  );
+
   return (
-    <div className="space-y-5">
-      {/* 顶栏标题与一键导出图文报告操作 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            Vanna 自然语言数据决策驾驶舱
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            独立 <code className="rounded-sm bg-subtle px-1.5 py-0.5 font-mono text-xs text-accent">vanna_readonly</code> 只读账号直连 PostgreSQL 分析宽表，SQLGlot 仅放行 SELECT，支持零请求切换图型与 2x 高清报告导出。
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="success">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            只读安全统计库已就绪
-          </Badge>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!chartPayload && !displayedAnalysis}
-            loading={exportingFormat === 'docx'}
-            onClick={() => void handleExportReport('docx')}
-          >
-            <Download className="h-3.5 w-3.5" />
-            导出高清 Word (.docx)
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!chartPayload && !displayedAnalysis}
-            loading={exportingFormat === 'pdf'}
-            onClick={() => void handleExportReport('pdf')}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            导出高清 PDF
-          </Button>
-        </div>
-      </div>
-
-      {exportSuccessMsg && (
-        <div className="rounded-md border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
-          {exportSuccessMsg}
-        </div>
-      )}
-
-      {/* 主体：左 3 列历史统计会话列表（秒回看） + 右 9 列问数与可视化驾驶舱 */}
-      <div className="grid grid-cols-12 gap-5">
-        {/* 左侧历史问数会话栏 */}
-        <Card className="col-span-12 flex flex-col p-0 overflow-hidden lg:col-span-3">
-          <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-              <History className="h-3.5 w-3.5 text-accent" />
-              历史问数图表回溯
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => {
-                sse.resetStreamState();
-                setActiveSessionId(null);
-                setActiveMessageId(null);
-                setChartPayload(null);
-                setAnalysisText('');
-                setCurrentQuestionTitle('');
-                setQuestionInput('');
-              }}
-            >
-              新提问
-            </Button>
-          </div>
-
-          <div className="max-h-[640px] divide-y divide-border overflow-y-auto">
-            {sessionsLoading ? (
-              <div className="space-y-2.5 p-3.5">
-                <SkeletonBlock className="h-14 w-full" />
-                <SkeletonBlock className="h-14 w-full" />
-              </div>
-            ) : sessions.length === 0 ? (
-              <div className="p-4 text-center text-xs text-muted">
-                暂无历史问数记录，发起首次提问后自动永久留存图表快照。
-              </div>
-            ) : (
-              sessions.map((s) => {
-                const isActive = s.id === activeSessionId;
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => {
-                      sse.resetStreamState();
-                      setActiveSessionId(s.id);
-                    }}
-                    className={cn(
-                      'group flex cursor-pointer items-start justify-between gap-2 px-3.5 py-3 transition-colors',
-                      isActive ? 'bg-accent-subtle' : 'bg-surface hover:bg-elevated',
-                    )}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={cn(
-                          'line-clamp-2 text-xs font-medium leading-snug',
-                          isActive ? 'text-accent' : 'text-primary',
-                        )}
-                      >
-                        {s.title}
-                      </div>
-                      <div className="mt-1 font-mono text-[11px] text-muted tabular-nums">
-                        {s.updated_at.slice(0, 10)} · 零消耗秒还原
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="删除历史会话"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDeleteSession(s.id);
-                      }}
-                      className="cursor-pointer rounded-sm p-1 text-muted opacity-0 transition-opacity hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })
+    <div className="grid min-w-0 grid-cols-12 gap-3.5">
+      {/* 左侧独立浮岛：历史问数快照轨（零消耗秒还原） */}
+      <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-[76px] lg:col-span-3 lg:h-[calc(100vh-92px)]">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-accent" aria-hidden="true" />
+            <span className="text-[13.5px] font-semibold text-primary">
+              历史图表快照
+            </span>
+            {sessions.length > 0 && (
+              <span className="rounded-full bg-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-secondary tabular-nums">
+                {sessions.length}
+              </span>
             )}
           </div>
-        </Card>
+          <button
+            type="button"
+            onClick={handleNewQuestion}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-accent-subtle px-2.5 py-1 text-xs font-semibold text-accent transition-all duration-150 hover:bg-accent hover:text-on-accent active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            新提问
+          </button>
+        </div>
 
-        {/* 右侧主分析驾驶舱 */}
-        <div className="col-span-12 space-y-4 lg:col-span-9">
-          {/* 口语化问数输入坞 */}
-          <Card className="p-4">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative min-w-[260px] flex-1">
-                <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-accent" />
-                <Input
-                  value={questionInput}
-                  onChange={(e) => setQuestionInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleAsk();
-                  }}
-                  placeholder="输入大白话统计问题，如：统计各部门35岁以下本科及以上骨干人才分布..."
-                  className="pl-9"
-                />
-              </div>
-              <Button
-                variant="primary"
-                loading={sse.isStreaming}
-                onClick={() => void handleAsk()}
-              >
-                <Send className="h-4 w-4" />
-                安全问数出图
-              </Button>
+        <div className="flex-1 space-y-1 overflow-y-auto p-2.5">
+          {sessionsLoading ? (
+            <div className="space-y-2 p-1.5">
+              <SkeletonBlock className="h-14 w-full rounded-lg" />
+              <SkeletonBlock className="h-14 w-full rounded-lg" />
+              <SkeletonBlock className="h-14 w-full rounded-lg" />
             </div>
-
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-muted">高频问数示例：</span>
-              {PRESET_QUESTIONS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => void handleAsk(q)}
+          ) : sessions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+              <LumiMascot state="idle" size={52} showHalo={false} />
+              <p className="mt-2.5 text-xs font-medium text-primary">
+                暂无历史快照
+              </p>
+              <p className="mt-1 text-[11.5px] text-muted">
+                发起首次问数后，图表与分析结论将自动永久归档，下次零消耗秒开。
+              </p>
+            </div>
+          ) : (
+            sessions.map((s) => {
+              const isActive = s.id === activeSessionId;
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => {
+                    sse.resetStreamState();
+                    setActiveSessionId(s.id);
+                  }}
                   className={cn(
-                    'cursor-pointer rounded-sm border px-2.5 py-1 transition-colors',
-                    q.includes('删除')
-                      ? 'border-border bg-status-danger-bg text-status-danger hover:border-status-danger'
-                      : 'border-border bg-elevated text-secondary hover:border-accent hover:bg-accent-subtle hover:text-accent',
+                    'group relative flex cursor-pointer items-start justify-between gap-2 rounded-lg px-3 py-2.5 transition-colors duration-150',
+                    isActive ? 'text-accent' : 'text-primary hover:bg-elevated',
                   )}
                 >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          {/* 实时多阶段 Thinking 步骤条（支持一键停止生成） */}
-          <ThinkingStepBar
-            currentStep={sse.currentStep}
-            stepHistory={sse.stepHistory}
-            isStreaming={sse.isStreaming}
-            onStop={sse.stopStreaming}
-          />
-
-          {/* SQL 守卫安全拦截或模型超时错误态 */}
-          {sse.error && (
-            <ErrorState
-              title={
-                sse.error.code === 40004
-                  ? 'SQLGlot 安全沙箱已拦截非 SELECT 指令（错误码 40004）'
-                  : '智能问数服务响应异常'
-              }
-              message={sse.error.message}
-              onRetry={
-                sse.error.code === 40004
-                  ? undefined
-                  : () => void handleAsk(currentQuestionTitle)
-              }
-            />
-          )}
-
-          {/* 图表画布 + 右侧流式数据异常解读 */}
-          {historyLoading ? (
-            <div className="grid grid-cols-12 gap-4">
-              <SkeletonBlock className="col-span-12 h-80 xl:col-span-7" />
-              <SkeletonBlock className="col-span-12 h-80 xl:col-span-5" />
-            </div>
-          ) : !chartPayload && !displayedAnalysis && !sse.isStreaming ? (
-            <Card className="p-8">
-              <EmptyState
-                title="在上方输入统计问题或从左侧点选历史图表"
-                description="Vanna.ai 将自动完成口径检索、只读 SQL 安全校验与 ECharts 渲染，并由 data_decision 智能体输出结构异常解读。"
-              />
-            </Card>
-          ) : (
-            <div className="grid grid-cols-12 gap-4">
-              {/* 左侧 7 列：可视化画布 + 零请求图型切换 + 可折叠 SQL 溯源 */}
-              <Card className="col-span-12 flex flex-col p-5 xl:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-primary">
-                      {currentQuestionTitle || '统计可视化结果'}
+                  {isActive && (
+                    <motion.span
+                      layoutId="analytics-history-active"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-lg bg-accent-subtle"
+                    />
+                  )}
+                  <div className="relative z-10 min-w-0 flex-1">
+                    <div
+                      className={cn(
+                        'line-clamp-2 text-[12.5px] leading-snug',
+                        isActive ? 'font-semibold text-accent' : 'font-medium text-primary',
+                      )}
+                    >
+                      {s.title}
                     </div>
-                    <div className="mt-0.5 text-xs text-muted tabular-nums">
-                      共返回 {chartPayload?.rows.length ?? 0} 条聚合维度 · 切换图表零大模型消耗
+                    <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted tabular-nums">
+                      <span>{s.updated_at.slice(0, 10)}</span>
+                      <span>·</span>
+                      <span>秒还原</span>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    aria-label="删除历史会话"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleDeleteSession(s.id);
+                    }}
+                    className="relative z-10 cursor-pointer rounded-sm p-1 text-muted opacity-0 transition-all hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
 
-                  {/* 5 种视图零请求一键切换 */}
+        {/* 底部安全沙箱状态卡 */}
+        <div className="border-t border-border bg-elevated/70 px-3.5 py-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-status-success">
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>vanna_readonly 只读沙箱</span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">
+            直连 PostgreSQL 统计宽表，SQLGlot 仅放行 SELECT 聚合查询。
+          </p>
+        </div>
+      </aside>
+
+      {/* 右侧聚焦分析主画布（Hex × Perplexity × Manus） */}
+      <section className="col-span-12 min-w-0 space-y-3.5 lg:col-span-9">
+        {/* 1. Hex / Raycast 风格居中问数命令坞（内置活体 Lumi 小精灵） */}
+        <div
+          className={cn(
+            'rounded-xl border bg-surface p-3.5 transition-all duration-200',
+            dockFocused
+              ? 'border-border-accent shadow-dock'
+              : 'border-border shadow-island',
+          )}
+        >
+          <div className="flex items-center gap-3">
+            {/* 活体链灵 Lumi */}
+            <div className="lumi-stage flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border">
+              <LumiMascot state={lumiState} size={44} />
+            </div>
+
+            {/* 无框大输入区 */}
+            <div className="min-w-0 flex-1">
+              <input
+                ref={inputRef}
+                type="text"
+                value={questionInput}
+                onFocus={() => setDockFocused(true)}
+                onBlur={() => setDockFocused(false)}
+                onChange={(e) => setQuestionInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleAsk();
+                }}
+                placeholder="向链灵 Lumi 提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
+                className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
+              />
+              <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-muted">
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    lumiState === 'thinking' || lumiState === 'streaming'
+                      ? 'animate-pulse bg-accent'
+                      : lumiState === 'celebrate'
+                        ? 'bg-status-success'
+                        : lumiState === 'empty'
+                          ? 'bg-status-warning'
+                          : 'bg-accent-cyan',
+                  )}
+                />
+                <span className="truncate">{LUMI_STATUS_HINT[lumiState]}</span>
+              </div>
+            </div>
+
+            {/* 右侧快捷键提示与主 CTA */}
+            <div className="flex shrink-0 items-center gap-2">
+              <kbd className="hidden rounded-sm border border-border bg-elevated px-2 py-1 font-mono text-[11px] text-muted sm:inline-block">
+                ⌘K
+              </kbd>
+              {sse.isStreaming ? (
+                <button
+                  type="button"
+                  onClick={sse.stopStreaming}
+                  className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-status-danger-bg px-4 text-sm font-medium text-status-danger transition-all duration-150 hover:bg-status-danger hover:text-on-accent active:scale-[0.98]"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  停止生成
+                </button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="md"
+                  disabled={!questionInput.trim()}
+                  onClick={() => void handleAsk()}
+                  className="rounded-lg px-4"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  安全问数
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* 底部轻胶囊示例条 */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
+            <span className="mr-0.5 text-[11.5px] font-medium text-muted">
+              快捷问数：
+            </span>
+            {STARTER_CARDS.map((card) => (
+              <button
+                key={card.question}
+                type="button"
+                disabled={sse.isStreaming}
+                onClick={() => void handleAsk(card.question)}
+                className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95 disabled:opacity-50"
+              >
+                {card.shortLabel}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={sse.isStreaming}
+              onClick={() => void handleAsk(SECURITY_TEST_QUESTION)}
+              className="cursor-pointer rounded-full border border-border bg-status-danger-bg px-2.5 py-1 text-[11.5px] font-medium text-status-danger transition-all duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
+            >
+              测试非 SELECT 拦截
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Manus 风格实时透明推理步骤条 */}
+        <AnimatePresence initial={false}>
+          {(sse.isStreaming || uniqueSteps.length > 0) && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-surface px-4 py-2.5 shadow-island"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {uniqueSteps.map((st) => {
+                  const isCurrent =
+                    sse.isStreaming && sse.currentStep?.step === st.step;
+                  return (
+                    <span
+                      key={st.step}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                        isCurrent
+                          ? 'bg-accent-subtle text-accent'
+                          : 'bg-status-success-bg text-status-success',
+                      )}
+                    >
+                      {isCurrent ? (
+                        <Loader2
+                          className="h-3 w-3 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isCurrent
+                          ? st.label
+                          : COMPLETED_STEP_LABELS[st.step] ??
+                            st.label.replace(/\.{3,}$|…$/, '')}
+                      </span>
+                    </span>
+                  );
+                })}
+                {sse.isStreaming && uniqueSteps.length === 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-subtle px-2.5 py-1 text-xs font-medium text-accent">
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    <span>{sse.currentStep?.label ?? '正在唤醒 Vanna 分析引擎...'}</span>
+                  </span>
+                )}
+              </div>
+
+              {!sse.isStreaming && sse.doneStats && (
+                <div className="flex items-center gap-3 font-mono text-[11px] text-muted tabular-nums">
+                  <span>
+                    {sse.doneStats.token_usage.prompt_tokens +
+                      sse.doneStats.token_usage.completion_tokens}{' '}
+                    tokens
+                  </span>
+                  <span>·</span>
+                  <span>{sse.doneStats.latency_ms} ms</span>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 3. SQLGlot 40004 安全拦截 / 异常态（由链灵 Lumi 温和呈现） */}
+        <AnimatePresence>
+          {sse.error && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-status-danger-bg px-5 py-4"
+            >
+              <LumiMascot state="empty" size={62} showHalo={false} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-sm font-semibold text-status-danger">
+                  <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {sse.error.code === 40004
+                      ? 'SQLGlot 只读安全沙箱已拦截非 SELECT 指令（40004）'
+                      : '智能问数服务响应异常'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-secondary">
+                  {sse.error.message}
+                  {sse.error.code === 40004
+                    ? ' 业务数据库零风险，未执行任何写操作。'
+                    : ''}
+                </p>
+              </div>
+              {sse.error.code !== 40004 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleAsk(currentQuestionTitle)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  重新问数
+                </Button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 4. 导出成功微提示条 */}
+        <AnimatePresence>
+          {exportSuccessMsg && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-2 rounded-xl border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{exportSuccessMsg}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 5. 主内容画布：欢迎空态 vs 7:5 出版级图表与 Lumi 研判双栏 */}
+        {!hasResultSurface ? (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="rounded-xl border border-border bg-surface px-8 py-10 shadow-island"
+          >
+            <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
+              <div className="lumi-stage flex h-24 w-24 items-center justify-center rounded-full border border-border shadow-float">
+                <LumiMascot state="idle" size={82} />
+              </div>
+              <h1 className="mt-5 text-[22px] font-semibold tracking-tight text-primary">
+                你好，我是链灵 Lumi — 想盘点哪类人才数据？
+              </h1>
+              <p className="mt-1.5 max-w-lg text-sm text-secondary">
+                直接用大白话提问，我将通过只读沙箱安全查库、自动匹配最佳图表，并给出结构异常洞察与可导出的高清报告。
+              </p>
+
+              <div className="mt-7 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2">
+                {STARTER_CARDS.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.question}
+                      type="button"
+                      onClick={() => void handleAsk(card.question)}
+                      className="group flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-elevated p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-border-accent hover:bg-surface hover:shadow-float"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent transition-transform duration-200 group-hover:scale-105">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-accent">
+                            {card.tag}
+                          </span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" />
+                        </div>
+                        <div className="mt-0.5 text-[13.5px] font-semibold text-primary">
+                          {card.title}
+                        </div>
+                        <p className="mt-1 line-clamp-1 text-xs text-muted">
+                          {card.question}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+        ) : historyLoading ? (
+          <div className="grid grid-cols-12 gap-3.5">
+            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl xl:col-span-7" />
+            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl xl:col-span-5" />
+          </div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-3.5"
+          >
+            {/* 当前问数上下文与一键高清图文导出栏 */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-[16px] font-semibold tracking-tight text-primary">
+                  {currentQuestionTitle || '统计可视化结果'}
+                </h1>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
+                  <span>共返回 {chartPayload?.rows.length ?? 0} 条聚合维度</span>
+                  <span>·</span>
+                  <span>零大模型消耗切换 5 种视图</span>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!chartPayload && !displayedAnalysis}
+                  loading={exportingFormat === 'docx'}
+                  onClick={() => void handleExportReport('docx')}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  导出 Word
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!chartPayload && !displayedAnalysis}
+                  loading={exportingFormat === 'pdf'}
+                  onClick={() => void handleExportReport('pdf')}
+                  className="border-border-accent bg-accent-subtle text-accent hover:bg-accent hover:text-on-accent"
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  导出高清 PDF
+                </Button>
+              </div>
+            </div>
+
+            {/* 7:5 双浮岛画布 */}
+            <div className="grid min-w-0 grid-cols-12 gap-3.5">
+              {/* 左 7 列：出版级图表岛 + 弹簧滑块切换器 + 折叠 SQL 溯源 */}
+              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island xl:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                  <span className="text-xs font-semibold text-secondary">
+                    数据可视化画布
+                  </span>
+
+                  {/* Framer Motion 弹簧滑动 5 图型切换器 */}
                   {chartPayload && (
-                    <div className="inline-flex rounded-md border border-border bg-elevated p-0.5">
+                    <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
                       {CHART_SWITCHERS.map((sw) => {
                         const Icon = sw.icon;
                         const active = activeChartType === sw.type;
@@ -467,14 +836,29 @@ export function AnalyticsPage() {
                             type="button"
                             onClick={() => setActiveChartType(sw.type)}
                             className={cn(
-                              'flex cursor-pointer items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                              'relative flex cursor-pointer items-center gap-1 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
                               active
-                                ? 'bg-accent text-on-accent'
+                                ? 'text-accent'
                                 : 'text-secondary hover:text-primary',
                             )}
                           >
-                            <Icon className="h-3.5 w-3.5" />
-                            <span>{sw.label}</span>
+                            {active && (
+                              <motion.span
+                                layoutId="analytics-chart-tab"
+                                transition={{
+                                  type: 'spring',
+                                  stiffness: 460,
+                                  damping: 34,
+                                }}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 rounded-sm bg-surface shadow-xs"
+                              />
+                            )}
+                            <Icon
+                              className="relative z-10 h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span className="relative z-10">{sw.label}</span>
                           </button>
                         );
                       })}
@@ -482,122 +866,249 @@ export function AnalyticsPage() {
                   )}
                 </div>
 
-                {/* ECharts 渲染区或数据明细表 */}
-                <div className="mt-4 flex-1">
+                {/* 图表 / 明细表渲染区 */}
+                <div className="mt-1 min-h-[340px] flex-1">
                   {!chartPayload ? (
-                    <SkeletonBlock className="h-72 w-full" />
-                  ) : activeChartType === 'table' ? (
-                    <div className="overflow-x-auto rounded-md border border-border">
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-border bg-subtle font-medium text-secondary">
-                            {chartPayload.columns.map((col) => (
-                              <th key={col} className="px-3.5 py-2.5">
-                                {col}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {chartPayload.rows.map((r, rIdx) => (
-                            <tr
-                              key={rIdx}
-                              className="border-b border-border last:border-b-0 hover:bg-elevated"
-                            >
-                              {chartPayload.columns.map((col, cIdx) => (
-                                <td
-                                  key={col}
-                                  className={cn(
-                                    'px-3.5 py-2.5',
-                                    cIdx > 0
-                                      ? 'font-mono font-semibold text-primary tabular-nums'
-                                      : 'text-primary',
-                                  )}
-                                >
-                                  {String(r[col] ?? '-')}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
+                      <LumiMascot state="thinking" size={64} />
+                      <p className="mt-3 text-xs font-medium text-secondary">
+                        正在从 PostgreSQL 宽表聚合数据并生成图表...
+                      </p>
                     </div>
                   ) : (
-                    chartOption && (
-                      <EChartBox
-                        ref={chartBoxRef}
-                        height={310}
-                        option={chartOption}
-                      />
-                    )
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeChartType}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        {activeChartType === 'table' ? (
+                          <div className="overflow-x-auto rounded-lg border border-border">
+                            <table className="w-full border-collapse text-left text-xs">
+                              <thead>
+                                <tr className="border-b border-border bg-elevated font-semibold text-secondary">
+                                  {chartPayload.columns.map((col) => (
+                                    <th key={col} className="px-3.5 py-2.5">
+                                      {col}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border">
+                                {chartPayload.rows.map((r, rIdx) => (
+                                  <tr
+                                    key={rIdx}
+                                    className="transition-colors hover:bg-elevated"
+                                  >
+                                    {chartPayload.columns.map((col, cIdx) => {
+                                      const rawVal = r[col];
+                                      const numVal = Number(rawVal);
+                                      const maxCol = colMaxMap[col];
+                                      const pct =
+                                        cIdx > 0 &&
+                                        maxCol &&
+                                        Number.isFinite(numVal) &&
+                                        numVal >= 0
+                                          ? Math.min(100, (numVal / maxCol) * 100)
+                                          : null;
+
+                                      return (
+                                        <td
+                                          key={col}
+                                          className={cn(
+                                            'px-3.5 py-2.5',
+                                            cIdx > 0
+                                              ? 'font-mono font-semibold text-primary tabular-nums'
+                                              : 'font-medium text-primary',
+                                          )}
+                                        >
+                                          <div className="flex items-center gap-2.5">
+                                            <span>{String(rawVal ?? '-')}</span>
+                                            {pct !== null && (
+                                              <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-subtle sm:inline-block">
+                                                <span
+                                                  className="block h-full rounded-full bg-accent"
+                                                  style={{ width: `${pct}%` }}
+                                                />
+                                              </span>
+                                            )}
+                                          </div>
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          chartOption && (
+                            <EChartBox
+                              ref={chartBoxRef}
+                              height={340}
+                              option={chartOption}
+                            />
+                          )
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
                   )}
                 </div>
 
-                {/* 折叠只读 SQL 溯源区 */}
+                {/* 可折叠 SQL 只读溯源抽屉 */}
                 {chartPayload?.generated_sql && (
-                  <div className="mt-4 rounded-md border border-border bg-elevated">
-                    <button
-                      type="button"
-                      onClick={() => setSqlExpanded((v) => !v)}
-                      className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-xs text-secondary"
-                    >
-                      <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                        <Code2 className="h-3.5 w-3.5 text-accent" />
-                        查看 Vanna 只读 SELECT 溯源语句
-                      </span>
-                      {sqlExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
+                  <div className="mt-4 overflow-hidden rounded-lg border border-border bg-elevated">
+                    <div className="flex items-center justify-between px-3.5 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setSqlExpanded((v) => !v)}
+                        className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-medium text-primary"
+                      >
+                        <Code2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                        <span>Vanna 只读 SELECT 溯源语句</span>
+                        <Badge tone="success" className="text-[10.5px]">
+                          SELECT_ONLY
+                        </Badge>
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        {sqlExpanded && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCopySql()}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium text-secondary transition-colors hover:bg-surface hover:text-primary"
+                          >
+                            {sqlCopied ? (
+                              <>
+                                <Check className="h-3 w-3 text-status-success" />
+                                <span className="text-status-success">已复制</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>复制</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSqlExpanded((v) => !v)}
+                          aria-label={sqlExpanded ? '收起 SQL' : '展开 SQL'}
+                          className="cursor-pointer rounded-sm p-1 text-muted hover:bg-surface hover:text-primary"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              'h-3.5 w-3.5 transition-transform duration-200',
+                              sqlExpanded && 'rotate-180',
+                            )}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {sqlExpanded && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden border-t border-border"
+                        >
+                          <pre className="overflow-x-auto bg-surface p-3.5 font-mono text-[11.5px] leading-relaxed text-secondary">
+                            {chartPayload.generated_sql}
+                          </pre>
+                        </motion.div>
                       )}
-                    </button>
-                    {sqlExpanded && (
-                      <pre className="overflow-x-auto border-t border-border p-3 font-mono text-[11px] leading-relaxed text-secondary">
-                        {chartPayload.generated_sql}
-                      </pre>
-                    )}
+                    </AnimatePresence>
                   </div>
                 )}
-              </Card>
+              </div>
 
-              {/* 右侧 5 列：data_decision 智能异常剖析与决策建议 */}
-              <Card className="col-span-12 flex flex-col p-5 xl:col-span-5">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-primary">
-                    <Sparkles className="h-4 w-4 text-accent" />
-                    AI 异常结构解读与决策建议
+              {/* 右 5 列：链灵 Lumi 伴随式异常研判岛 */}
+              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island xl:col-span-5">
+                <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="lumi-stage flex h-8 w-8 items-center justify-center rounded-md border border-border">
+                      <LumiMascot
+                        state={lumiState}
+                        size={28}
+                        showHalo={false}
+                      />
+                    </div>
+                    <div>
+                      <div className="text-[13.5px] font-semibold text-primary">
+                        Lumi 结构异常研判
+                      </div>
+                      <div className="text-[11px] text-muted">
+                        data_decision 智能体实时生成
+                      </div>
+                    </div>
                   </div>
-                  <Badge tone="neutral">智能研判</Badge>
+                  <Badge
+                    tone={
+                      sse.isStreaming
+                        ? 'accent'
+                        : displayedAnalysis
+                          ? 'success'
+                          : 'neutral'
+                    }
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    {sse.isStreaming ? '研判中' : '决策建议'}
+                  </Badge>
                 </div>
 
-                <div className="mt-4 flex-1 overflow-y-auto">
+                <div className="mt-4 flex-1 overflow-y-auto pr-0.5">
                   {displayedAnalysis ? (
-                    <FormattedMarkdownText text={displayedAnalysis} />
+                    <div>
+                      <FormattedMarkdownText text={displayedAnalysis} />
+                      {sse.isStreaming && (
+                        <span
+                          aria-hidden="true"
+                          className="mt-2 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-accent align-middle"
+                        />
+                      )}
+                    </div>
                   ) : (
-                    <div className="space-y-2.5">
-                      <SkeletonBlock className="h-5 w-2/3" />
-                      <SkeletonBlock className="h-4 w-full" />
-                      <SkeletonBlock className="h-4 w-5/6" />
-                      <SkeletonBlock className="h-4 w-4/5" />
+                    <div className="space-y-3 py-2">
+                      <SkeletonBlock className="h-5 w-2/3 rounded-md" />
+                      <SkeletonBlock className="h-4 w-full rounded-md" />
+                      <SkeletonBlock className="h-4 w-5/6 rounded-md" />
+                      <SkeletonBlock className="h-4 w-4/5 rounded-md" />
                     </div>
                   )}
                 </div>
 
-                {sse.doneStats && (
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-2.5 font-mono text-[11px] text-muted tabular-nums">
-                    <span>
-                      消耗 Tokens：
-                      {sse.doneStats.token_usage.prompt_tokens +
-                        sse.doneStats.token_usage.completion_tokens}
-                    </span>
-                    <span>总耗时：{sse.doneStats.latency_ms} ms</span>
+                {/* 智能追问推荐胶囊（Hex / Perplexity 延续感） */}
+                {!sse.isStreaming && displayedAnalysis && (
+                  <div className="mt-4 border-t border-border pt-3.5">
+                    <div className="mb-2 text-[11px] font-semibold text-muted">
+                      继续深入追问
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {followUpSuggestions.map((item) => (
+                        <button
+                          key={item.question}
+                          type="button"
+                          onClick={() => void handleAsk(item.question)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
+                        >
+                          <span>{item.title}</span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-              </Card>
+              </div>
             </div>
-          )}
-        </div>
-      </div>
+          </motion.div>
+        )}
+      </section>
     </div>
   );
 }

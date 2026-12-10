@@ -1,57 +1,110 @@
 /* ==========================================================================
- * TalentChain AI 2026 — 唯一设计令牌真理源 (Single Source of Truth)
- * 视觉定调：雅致暖灰深蓝风 (Warm Linen & Slate Navy Precision · 对齐 DESIGN.md)
- * 红线：业务组件与页面严禁硬编码 Hex/RGB/HSL，必须全部引用本文件定义的语义变量。
+ * TalentChain Optical Desk — 唯一设计令牌真理源 (Single Source of Truth)
+ * 视觉定调：Figma UI3 × Linear × Stripe × macOS 三层通透光学空间（对齐 DESIGN.md）
+ * 红线：业务组件与 SVG 严禁硬编码 Hex/RGB/HSL，必须全部引用本文件语义变量。
  * ========================================================================== */
 
 :root {
-  /* 1. 表面与画布层次 (60-30-10 中性暖灰基底) */
-  --bg-canvas: #f6f5f1;
+  /* 1. 三层光学空间表面 */
+  --bg-canvas: #f4f6fa;
   --bg-surface: #ffffff;
-  --bg-subtle: #efece6;
-  --bg-elevated: #faf9f6;
+  --bg-elevated: #f8fafc;
+  --bg-subtle: #eef2f6;
+  --bg-inverse: #0f172a;
 
-  /* 2. 文字对比层级 (满足 WCAG AA/AAA 温润深炭墨阶) */
-  --text-primary: #1c1b18;
-  --text-secondary: #57534e;
-  --text-muted: #78716c;
+  /* 2. 文字对比层级（深海墨阶，全链路满足 WCAG AA） */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
   --text-on-accent: #ffffff;
+  --text-on-inverse: #f8fafc;
 
-  /* 3. 极细边框与焦点环 */
-  --border-default: #e4e0d8;
-  --border-strong: #cfc9be;
-  --focus-ring: rgba(30, 58, 95, 0.18);
+  /* 3. 光学半透明微细边与焦点光环 */
+  --border-default: rgba(15, 23, 42, 0.07);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --border-accent: rgba(37, 99, 235, 0.24);
+  --focus-ring: rgba(37, 99, 235, 0.18);
 
-  /* 4. 品牌主强调色 (沉稳藏青蓝 Slate Navy · 严格限用 <= 10% 面积) */
-  --accent-primary: #1e3a5f;
-  --accent-hover: #162c49;
-  --accent-subtle: #ebf0f5;
+  /* 4. 品牌主强调色（光学钴蓝 + 晴空微光 · 严格克制 <= 8% 面积） */
+  --accent-primary: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-cyan: #0ea5e9;
+  --accent-subtle: #eff6ff;
 
-  /* 5. 语义状态色 */
-  --status-success: #15803d;
-  --status-success-bg: #ecfdf3;
+  /* 5. 语义状态色（均通过 @google/design.md WCAG AA 4.5:1 校验） */
+  --status-success: #047857;
+  --status-success-bg: #ecfdf5;
   --status-warning: #b45309;
-  --status-warning-bg: #fef3c7;
+  --status-warning-bg: #fffbeb;
   --status-danger: #b91c1c;
   --status-danger-bg: #fef2f2;
 
-  /* 6. ECharts 色盲友好政企六色序列 (运行时通过 readCssToken 动态注入) */
-  --chart-1: #1e3a5f;
-  --chart-2: #2a6f68;
-  --chart-3: #c27828;
-  --chart-4: #4b6b94;
-  --chart-5: #6b7f5e;
-  --chart-6: #8c5a4b;
+  /* 6. 品牌定制 App-Icon Logo 与 链灵 Lumi 光学吉祥物专用变量 */
+  --brand-grad-start: #1d4ed8;
+  --brand-grad-mid: #2563eb;
+  --brand-grad-end: #0ea5e9;
+  --brand-link-start: #ffffff;
+  --brand-link-end: #bae6fd;
+  --brand-rim: rgba(255, 255, 255, 0.32);
 
-  /* 7. 字体栈、圆角与浮层轻阴影 */
+  --lumi-halo-start: #38bdf8;
+  --lumi-halo-mid: #2563eb;
+  --lumi-halo-end: #0284c7;
+  --lumi-shell-start: #ffffff;
+  --lumi-shell-end: #e8f0fe;
+  --lumi-shell-stroke: rgba(37, 99, 235, 0.22);
+  --lumi-visor-start: #0f172a;
+  --lumi-visor-end: #1e293b;
+  --lumi-visor-sheen: rgba(255, 255, 255, 0.16);
+  --lumi-eye-core: #7dd3fc;
+  --lumi-eye-outer: #38bdf8;
+  --lumi-stage-bg: radial-gradient(
+    circle at 50% 40%,
+    #eff6ff 0%,
+    #f8fafc 64%,
+    #eef2f6 100%
+  );
+  --lumi-drop-shadow: drop-shadow(0 8px 12px rgba(37, 99, 235, 0.18));
+
+  /* 7. 出版级 ECharts 定制调色盘（运行时由 readCssToken 动态注入） */
+  --chart-1: #2563eb;
+  --chart-2: #0ea5e9;
+  --chart-3: #059669;
+  --chart-4: #d97706;
+  --chart-5: #475569;
+  --chart-6: #0284c7;
+  --chart-bar-top: #3b82f6;
+  --chart-bar-bottom: #bfdbfe;
+  --chart-bar-hi-top: #1d4ed8;
+  --chart-bar-hi-bottom: #38bdf8;
+  --chart-grid-line: rgba(15, 23, 42, 0.06);
+  --chart-tooltip-bg: rgba(15, 23, 42, 0.94);
+  --chart-tooltip-border: rgba(255, 255, 255, 0.08);
+  --chart-tooltip-text: #f8fafc;
+
+  /* 8. 字体栈、圆角家族与双层柔和环境影 */
   --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI',
     system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-overlay: 0 12px 32px -8px rgba(28, 27, 24, 0.12);
-  --backdrop-mask: rgba(28, 27, 24, 0.36);
+  --shadow-island: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -6px rgba(15, 23, 42, 0.07);
+  --shadow-float: 0 2px 6px rgba(15, 23, 42, 0.05),
+    0 14px 32px -10px rgba(37, 99, 235, 0.14);
+  --shadow-dock: 0 4px 20px -6px rgba(37, 99, 235, 0.16),
+    0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-btn-primary: inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 8px -2px rgba(37, 99, 235, 0.36);
+  --shadow-icon: inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 14px -4px rgba(37, 99, 235, 0.42);
+  --shadow-overlay: 0 20px 50px -12px rgba(15, 23, 42, 0.2);
+  --backdrop-mask: rgba(15, 23, 42, 0.32);
+
+  /* 9. 物理弹簧曲线 */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
