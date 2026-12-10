@@ -317,15 +317,15 @@ export function buildAskDataChartOption(
       return {
         name: mCol,
         type: 'bar',
-        barMaxWidth: 40,
+        barMaxWidth: 44,
         label: singleMetric
           ? {
               show: true,
               position: 'top',
               distance: 8,
               color: textPrimary,
-              fontSize: 12,
-              fontWeight: 600,
+              fontSize: 12.5,
+              fontWeight: 700,
               fontFamily: readCssToken('--font-mono'),
             }
           : undefined,

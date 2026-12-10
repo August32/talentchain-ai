@@ -39,11 +39,39 @@
   --radius-xl: var(--radius-xl);
 
   --shadow-island: var(--shadow-island);
+  --shadow-sidebar: var(--shadow-sidebar);
   --shadow-float: var(--shadow-float);
   --shadow-dock: var(--shadow-dock);
   --shadow-btn-primary: var(--shadow-btn-primary);
   --shadow-icon: var(--shadow-icon);
   --shadow-overlay: var(--shadow-overlay);
+}
+
+/* ── 深曜石浮岛侧栏与精密代码终端材质 ── */
+.sidebar-obsidian {
+  background: linear-gradient(180deg, var(--sidebar-bg-start) 0%, var(--sidebar-bg-end) 100%);
+  border-color: var(--sidebar-border);
+  box-shadow: var(--shadow-sidebar);
+  color: var(--sidebar-text);
+}
+.sidebar-nav-pill {
+  background-color: var(--sidebar-active-bg);
+  border: 1px solid var(--sidebar-active-border);
+}
+.sidebar-user-card {
+  background-color: var(--sidebar-surface);
+  border: 1px solid var(--sidebar-border);
+}
+.sidebar-btn-subtle {
+  color: var(--sidebar-text-secondary);
+}
+.sidebar-btn-subtle:hover {
+  background-color: var(--sidebar-surface-hover);
+  color: var(--sidebar-text);
+}
+.sql-terminal {
+  background-color: var(--bg-inverse);
+  color: var(--sql-code-text);
 }
 
 @layer base {
@@ -70,11 +98,11 @@
 
 /* ── Optical Brand Primary Gradient Button ── */
 .btn-optical-primary {
-  background: linear-gradient(135deg, var(--brand-grad-mid) 0%, var(--accent-cyan) 100%);
+  background: linear-gradient(135deg, var(--brand-grad-start) 0%, var(--brand-grad-mid) 55%, var(--brand-grad-end) 100%);
   box-shadow: var(--shadow-btn-primary);
 }
 .btn-optical-primary:hover {
-  background: linear-gradient(135deg, var(--brand-grad-start) 0%, var(--brand-grad-mid) 100%);
+  background: linear-gradient(135deg, var(--bg-inverse) 0%, var(--brand-grad-start) 65%, var(--brand-grad-mid) 100%);
 }
 
 /* ── Lumi Optical Geometric Sprite Animations ── */

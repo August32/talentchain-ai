@@ -280,14 +280,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
-      {/* 左侧 Figma UI3 × Arc 浮岛导航栏：展开 236px / 折叠 68px */}
+      {/* 左侧深曜石浮岛导航栏：展开 236px / 折叠 68px，赋予整站建筑级重量感 */}
       <aside
         className={cn(
-          'sticky top-3 flex h-[calc(100vh-24px)] shrink-0 flex-col rounded-xl border border-border bg-surface shadow-island transition-[width] duration-200 ease-out',
+          'sidebar-obsidian sticky top-3 flex h-[calc(100vh-24px)] shrink-0 flex-col rounded-xl border transition-[width] duration-200 ease-out',
           sidebarCollapsed ? 'w-[68px]' : 'w-[236px]',
         )}
       >
-        <div className="flex h-16 items-center justify-between px-3.5">
+        <div
+          className="flex h-16 items-center justify-between border-b px-3.5"
+          style={{ borderColor: 'var(--sidebar-border)' }}
+        >
           <Link
             to={roleMeta.homePath}
             className="group flex min-w-0 items-center gap-2.5 overflow-hidden"
@@ -295,10 +298,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BrandLogo size={36} />
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div className="truncate text-[15px] font-semibold tracking-tight text-primary">
+                <div
+                  className="truncate text-[15px] font-semibold tracking-tight"
+                  style={{ color: 'var(--sidebar-text)' }}
+                >
                   TalentChain
                 </div>
-                <div className="truncate text-[11px] text-muted">
+                <div
+                  className="truncate text-[11px]"
+                  style={{ color: 'var(--sidebar-text-muted)' }}
+                >
                   数智人才工作台
                 </div>
               </div>
@@ -308,7 +317,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="主业务导航"
-          className="flex-1 space-y-1 overflow-y-auto px-2.5 py-2"
+          className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
         >
           {visibleNavItems.map((item) => {
             const isActive =
@@ -322,11 +331,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.path}
                 to={item.path}
                 title={sidebarCollapsed ? item.label : undefined}
+                style={{
+                  color: isActive
+                    ? 'var(--sidebar-active-text)'
+                    : undefined,
+                }}
                 className={cn(
                   'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium transition-colors duration-150',
-                  isActive
-                    ? 'text-accent'
-                    : 'text-secondary hover:bg-elevated hover:text-primary',
+                  !isActive && 'sidebar-btn-subtle',
                   sidebarCollapsed && 'justify-center px-0',
                 )}
               >
@@ -335,7 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     layoutId="sidebar-active-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-md bg-accent-subtle"
+                    className="sidebar-nav-pill pointer-events-none absolute inset-0 rounded-md"
                   />
                 )}
                 <span className="relative z-10 flex items-center justify-center">
@@ -358,18 +370,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-border p-2.5">
+        <div
+          className="border-t p-2.5"
+          style={{ borderColor: 'var(--sidebar-border)' }}
+        >
           {!sidebarCollapsed && (
-            <div className="mb-2 rounded-lg bg-elevated px-3 py-2.5">
+            <div className="sidebar-user-card mb-2 rounded-lg px-3 py-2.5">
               <div className="flex items-center justify-between gap-1.5 text-xs">
-                <span className="truncate font-semibold text-primary">
+                <span
+                  className="truncate font-semibold"
+                  style={{ color: 'var(--sidebar-text)' }}
+                >
                   {user.display_name}
                 </span>
-                <Badge tone="accent" className="shrink-0 text-[11px]">
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--sidebar-active-bg)',
+                    color: 'var(--sidebar-active-text)',
+                  }}
+                >
                   {roleMeta.label}
-                </Badge>
+                </span>
               </div>
-              <div className="mt-0.5 truncate font-mono text-[11px] text-muted">
+              <div
+                className="mt-0.5 truncate font-mono text-[11px]"
+                style={{ color: 'var(--sidebar-text-muted)' }}
+              >
                 @{user.username} · {user.data_scope}
               </div>
             </div>
@@ -378,7 +405,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={toggleSidebar}
-            className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs text-secondary transition-colors duration-150 hover:bg-subtle hover:text-primary"
+            className="sidebar-btn-subtle flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs transition-colors duration-150"
             aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
           >
             {sidebarCollapsed ? (

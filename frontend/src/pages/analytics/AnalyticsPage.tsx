@@ -362,6 +362,33 @@ export function AnalyticsPage() {
     return map;
   }, [chartPayload]);
 
+  // 提炼关键统计读数（赋予数据画布高管级信息重量感）
+  const kpiSummary = useMemo(() => {
+    if (!chartPayload || chartPayload.rows.length === 0) return null;
+    const labelCol = chartPayload.columns[0];
+    const metricCol = chartPayload.columns[1];
+    if (!labelCol || !metricCol) return null;
+    const pairs = chartPayload.rows
+      .map((r) => ({ label: String(r[labelCol] ?? '-'), val: Number(r[metricCol]) }))
+      .filter((p) => Number.isFinite(p.val));
+    if (pairs.length === 0) return null;
+    const total = pairs.reduce((acc, p) => acc + p.val, 0);
+    const peak = pairs.reduce((best, cur) => (cur.val > best.val ? cur : best), pairs[0]);
+    const isScoreLike = /分|率|占比|均值/.test(metricCol);
+    const formattedTotal = Number.isInteger(total)
+      ? String(total)
+      : total.toFixed(1);
+    const formattedAvg = (total / pairs.length).toFixed(1);
+    return {
+      metricCol,
+      primaryLabel: isScoreLike ? '全维均值' : '统计合计',
+      primaryValue: isScoreLike ? formattedAvg : formattedTotal,
+      peakLabel: peak.label,
+      peakValue: Number.isInteger(peak.val) ? String(peak.val) : peak.val.toFixed(1),
+      dimCount: chartPayload.rows.length,
+    };
+  }, [chartPayload]);
+
   const chartOption = useMemo(() => {
     if (!chartPayload || activeChartType === 'table') {
       return null;
@@ -382,7 +409,7 @@ export function AnalyticsPage() {
     <div className="grid min-w-0 grid-cols-12 gap-3.5">
       {/* 左侧独立浮岛：历史问数快照轨（零消耗秒还原） */}
       <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-[76px] lg:col-span-3 lg:h-[calc(100vh-92px)]">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+        <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3.5">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-accent" aria-hidden="true" />
             <span className="text-[13.5px] font-semibold text-primary">
@@ -816,8 +843,8 @@ export function AnalyticsPage() {
             </div>
 
             {/* 7:5 双浮岛画布 */}
-            <div className="grid min-w-0 grid-cols-12 gap-3.5">
-              {/* 左 7 列：出版级图表岛 + 弹簧滑块切换器 + 折叠 SQL 溯源 */}
+            <div className="grid min-w-0 grid-cols-12 items-start gap-3.5">
+              {/* 左 7 列：出版级图表岛 + 关键指标读数带 + 弹簧滑块切换器 + 深色终端 SQL 溯源 */}
               <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island xl:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                   <span className="text-xs font-semibold text-secondary">
@@ -866,8 +893,46 @@ export function AnalyticsPage() {
                   )}
                 </div>
 
+                {/* 高管级三栏核心统计读数带 */}
+                {kpiSummary && (
+                  <div className="mb-3.5 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-lg border border-border bg-elevated px-3.5 py-2.5">
+                      <div className="text-[11px] font-medium text-muted">
+                        {kpiSummary.primaryLabel}
+                      </div>
+                      <div className="mt-0.5 font-mono text-lg font-bold tracking-tight text-primary tabular-nums">
+                        {kpiSummary.primaryValue}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border bg-elevated px-3.5 py-2.5">
+                      <div className="text-[11px] font-medium text-muted">
+                        最高值维度
+                      </div>
+                      <div className="mt-0.5 flex items-baseline gap-1.5">
+                        <span className="truncate text-sm font-semibold text-primary">
+                          {kpiSummary.peakLabel}
+                        </span>
+                        <span className="font-mono text-sm font-bold text-accent tabular-nums">
+                          {kpiSummary.peakValue}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-border bg-elevated px-3.5 py-2.5">
+                      <div className="text-[11px] font-medium text-muted">
+                        覆盖维度数
+                      </div>
+                      <div className="mt-0.5 font-mono text-lg font-bold tracking-tight text-primary tabular-nums">
+                        {kpiSummary.dimCount}
+                        <span className="ml-1 font-sans text-xs font-normal text-muted">
+                          项
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* 图表 / 明细表渲染区 */}
-                <div className="mt-1 min-h-[340px] flex-1">
+                <div className="mt-1 min-h-[340px]">
                   {!chartPayload ? (
                     <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
                       <LumiMascot state="thinking" size={64} />
@@ -1018,7 +1083,7 @@ export function AnalyticsPage() {
                           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                           className="overflow-hidden border-t border-border"
                         >
-                          <pre className="overflow-x-auto bg-surface p-3.5 font-mono text-[11.5px] leading-relaxed text-secondary">
+                          <pre className="sql-terminal overflow-x-auto whitespace-pre-wrap break-words p-4 font-mono text-[11.5px] leading-relaxed">
                             {chartPayload.generated_sql}
                           </pre>
                         </motion.div>
