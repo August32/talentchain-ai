@@ -7,16 +7,28 @@ import {
 import {
   ArrowUpRight,
   Award,
+  Briefcase,
   CheckCircle2,
   FileUp,
+  Layers,
+  Loader2,
   MessageSquareText,
   Search,
   Sparkles,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FormattedMarkdownText,
@@ -25,12 +37,13 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
+import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
+import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
@@ -57,11 +70,33 @@ const columnHelper = createColumnHelper<TalentListItemOut>();
 const EDUCATION_OPTIONS: EducationLevel[] = ['博士', '硕士', '本科', '大专', '其他'];
 const LEVEL_OPTIONS: TalentLevel[] = ['L1', 'L2', 'L3', 'L4', 'L5'];
 
-const SEMANTIC_EXAMPLES = [
-  '查找有政企大模型与 LangGraph 项目落地经验的骨干人才',
-  '寻找具备政务数据治理与敏感字段脱敏经验的资深专家',
-  '筛选硕士及以上学历且擅长 RAG 向量检索的青年高潜',
+const STATUS_TABS: Array<{ value: string; label: string }> = [
+  { value: '', label: '全部人才' },
+  { value: 'in_service', label: '在职员工' },
+  { value: 'candidate_pool', label: '外部储备' },
 ];
+
+const SEMANTIC_EXAMPLES = [
+  {
+    short: 'LangGraph 政企大模型骨干',
+    query: '查找有政企大模型与 LangGraph 项目落地经验的骨干人才',
+  },
+  {
+    short: '政务数据治理专家',
+    query: '寻找具备政务数据治理与敏感字段脱敏经验的资深专家',
+  },
+  {
+    short: '硕士以上 RAG 青年高潜',
+    query: '筛选硕士及以上学历且擅长 RAG 向量检索的青年高潜',
+  },
+];
+
+function computeAvgRadar(scores?: Record<string, number> | null): number {
+  if (!scores) return 0;
+  const vals = Object.values(scores).filter((v) => Number.isFinite(v));
+  if (vals.length === 0) return 0;
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
 
 export function TalentsPage() {
   const navigate = useNavigate();
@@ -85,9 +120,15 @@ export function TalentsPage() {
 
   // Semantic search state
   const [semanticQuery, setSemanticQuery] = useState('');
-  const [semanticHits, setSemanticHits] = useState<SemanticSearchHitItem[] | null>(null);
+  const [dockFocused, setDockFocused] = useState(false);
+  const [semanticHits, setSemanticHits] = useState<SemanticSearchHitItem[] | null>(
+    null,
+  );
   const [semanticLoading, setSemanticLoading] = useState(false);
   const [semanticError, setSemanticError] = useState<string | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Selected rows for multi-candidate RAG comparison
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -97,6 +138,8 @@ export function TalentsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeTalent, setActiveTalent] = useState<TalentDetailOut | null>(null);
   const [converting, setConverting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingTalent, setDeletingTalent] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionHasApprovalJump, setActionHasApprovalJump] = useState(false);
 
@@ -112,7 +155,8 @@ export function TalentsPage() {
   const [uploadDeptId, setUploadDeptId] = useState<string>('2');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<UploadTaskProgressData | null>(null);
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadTaskProgressData | null>(null);
 
   // Single / Multi candidate RAG comparison drawer
   const [ragOpen, setRagOpen] = useState(false);
@@ -121,6 +165,24 @@ export function TalentsPage() {
     '请客观对比所选人才的技术优势、政企项目适配度与潜在培养风险',
   );
   const ragSSE = useUnifiedSSE();
+
+  const triggerCelebrate = useCallback(() => {
+    setCelebrating(true);
+    if (celebrateTimerRef.current) {
+      window.clearTimeout(celebrateTimerRef.current);
+    }
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setCelebrating(false);
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    };
+  }, []);
 
   const fetchTalents = useCallback(async () => {
     setLoading(true);
@@ -133,7 +195,9 @@ export function TalentsPage() {
           page_size: 50,
           dept_id: deptId ? Number(deptId) : undefined,
           person_status: (personStatus || undefined) as PersonStatus | undefined,
-          highest_education: (education || undefined) as EducationLevel | undefined,
+          highest_education: (education || undefined) as
+            | EducationLevel
+            | undefined,
           talent_level: (level || undefined) as TalentLevel | undefined,
           keyword: keyword.trim() || undefined,
         }),
@@ -142,7 +206,9 @@ export function TalentsPage() {
       setTalents(listRes.items);
       setTotal(listRes.total);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '加载人才档案列表失败');
+      setErrorMsg(
+        err instanceof Error ? err.message : '加载人才档案列表失败',
+      );
     } finally {
       setLoading(false);
     }
@@ -155,6 +221,7 @@ export function TalentsPage() {
   const handleOpenDetail = useCallback(async (talentId: number) => {
     setDetailOpen(true);
     setDetailLoading(true);
+    setConfirmDeleteOpen(false);
     setActionNotice(null);
     setActionHasApprovalJump(false);
     try {
@@ -186,8 +253,13 @@ export function TalentsPage() {
         dept_id: deptId ? Number(deptId) : null,
       });
       setSemanticHits(res.items);
+      if (res.items.length > 0) {
+        triggerCelebrate();
+      }
     } catch (err) {
-      setSemanticError(err instanceof Error ? err.message : '语义检索服务异常');
+      setSemanticError(
+        err instanceof Error ? err.message : '语义检索服务异常',
+      );
     } finally {
       setSemanticLoading(false);
     }
@@ -227,7 +299,9 @@ export function TalentsPage() {
         user_id: activeTalent.user_id ?? 200 + activeTalent.id,
       });
       setActiveTalent(updated);
-      setActionNotice('已转为在职正式员工并绑定内部账号，向量标量元数据同步完成。');
+      setActionNotice(
+        '已转为在职正式员工并绑定内部账号，向量标量元数据同步完成。',
+      );
       void fetchTalents();
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : '转正操作失败');
@@ -265,7 +339,6 @@ export function TalentsPage() {
           ? `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按政企“经办与复核分离”门禁，原档案保持 ${prevLevel} 不变，需切换【管理决策层（exec_demo）】或【系统管理员（admin_demo）】账号复核批准后生效。`
           : `已提交「${activeTalent.full_name}」职级调整申请（${prevLevel} → ${targetLevel}）。按“经办与复核分离（禁止自审自批）”门禁，请切换【管理决策层（exec_demo）】账号完成异人复核批准。`,
       );
-      // 同步刷新左侧菜单待审批角标与顶栏小铃铛计数
       try {
         const [pendingRes, notifRes] = await Promise.all([
           skillsHitlAdminApi.listApprovals({ status: 'pending' }),
@@ -277,23 +350,26 @@ export function TalentsPage() {
         // ignore badge sync error
       }
     } catch (err) {
-      setActionNotice(err instanceof Error ? err.message : '提交职级调整申请失败');
+      setActionNotice(
+        err instanceof Error ? err.message : '提交职级调整申请失败',
+      );
     } finally {
       setSubmittingLevel(false);
     }
   };
 
-  const handleSoftDelete = async (talentId: number, name: string) => {
-    if (!window.confirm(`确认将「${name}」档案移入软删除台账并同步移除 Milvus 检索向量？`)) {
-      return;
-    }
+  const handleSoftDelete = async (talentId: number) => {
+    setDeletingTalent(true);
     try {
       await talentApi.remove(talentId);
+      setConfirmDeleteOpen(false);
       setDetailOpen(false);
       setSelectedIds((prev) => prev.filter((i) => i !== talentId));
       void fetchTalents();
     } catch {
       // ignore
+    } finally {
+      setDeletingTalent(false);
     }
   };
 
@@ -309,7 +385,9 @@ export function TalentsPage() {
 
   const handleUploadSubmit = async () => {
     if (uploadFiles.length === 0) {
-      setUploadError('请先选择至少 1 份简历文件（PDF / Word / TXT / 扫描图片）');
+      setUploadError(
+        '请先选择至少 1 份简历文件（PDF / Word / TXT / 扫描图片）',
+      );
       return;
     }
     setUploading(true);
@@ -322,7 +400,6 @@ export function TalentsPage() {
       if (uploadDeptId) fd.append('dept_id', uploadDeptId);
 
       const init = await talentApi.uploadResumes(fd);
-      // 轮询异步解析任务进度
       for (let attempt = 0; attempt < 8; attempt += 1) {
         const prog = await talentApi.getUploadTask(init.task_id);
         setUploadProgress(prog);
@@ -340,7 +417,7 @@ export function TalentsPage() {
     }
   };
 
-  const handleSimulateDuplicateUpload = async () => {
+  const handleSimulateDuplicateUpload = () => {
     const fakeDupFile = new File(
       ['张伟 数字化研发部 高级工程师 6.5年经验'],
       '张伟_2026最新履历补充版.pdf',
@@ -349,6 +426,15 @@ export function TalentsPage() {
     setUploadFiles([fakeDupFile]);
     setUploadError(null);
   };
+
+  const lumiState: LumiState = useMemo(() => {
+    if (semanticError || (semanticHits !== null && semanticHits.length === 0)) {
+      return 'empty';
+    }
+    if (semanticLoading) return 'thinking';
+    if (celebrating) return 'celebrate';
+    return 'idle';
+  }, [celebrating, semanticError, semanticHits, semanticLoading]);
 
   const columns = useMemo(
     () => [
@@ -365,65 +451,97 @@ export function TalentsPage() {
               checked={checked}
               onClick={(e) => e.stopPropagation()}
               onChange={() => toggleSelectRow(id)}
-              className="h-3.5 w-3.5 cursor-pointer rounded-sm border-border accent-accent"
+              className="h-4 w-4 cursor-pointer rounded-sm border-border accent-accent"
             />
           );
         },
       }),
       columnHelper.accessor('full_name', {
-        header: '姓名与身份',
+        header: '人才档案',
         cell: ({ row }) => {
           const t = row.original;
           const age = t.birth_year ? 2026 - t.birth_year : null;
+          const isIn = t.person_status === 'in_service';
+          const suggested = t.profile_tags?.suggested_level;
+          const hasLevelDiff = Boolean(suggested && suggested !== t.talent_level);
+
           return (
-            <div className="min-w-[130px]">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-primary">{t.full_name}</span>
-                <Badge
-                  tone={t.person_status === 'in_service' ? 'accent' : 'neutral'}
-                >
-                  {t.person_status === 'in_service' ? '在职员工' : '外部储备'}
-                </Badge>
+            <div className="flex min-w-[168px] items-center gap-3">
+              <div
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold',
+                  isIn
+                    ? 'bg-accent-subtle text-accent'
+                    : 'border border-dashed border-border-strong bg-elevated text-secondary',
+                )}
+              >
+                {t.full_name.slice(-2)}
               </div>
-              <div className="mt-0.5 text-xs text-muted tabular-nums">
-                {t.highest_education} · {t.work_years}年
-                {age ? ` · ${age}岁` : ''}
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-primary">
+                    {t.full_name}
+                  </span>
+                  <Badge
+                    tone={isIn ? 'success' : 'neutral'}
+                    className="px-2 py-0 text-[10.5px]"
+                  >
+                    {isIn ? '在职' : '储备'}
+                  </Badge>
+                  {hasLevelDiff && (
+                    <Badge
+                      tone="warning"
+                      className="px-1.5 py-0 text-[10px]"
+                      title={`AI 建议定级 ${suggested}，与当前 ${t.talent_level} 不一致`}
+                    >
+                      建议 {suggested}
+                    </Badge>
+                  )}
+                </div>
+                <div className="mt-0.5 text-xs text-muted tabular-nums">
+                  {t.highest_education} · {t.work_years} 年
+                  {age ? ` · ${age} 岁` : ''}
+                </div>
               </div>
             </div>
           );
         },
       }),
       columnHelper.accessor('dept_name', {
-        header: '部门与岗位快照',
+        header: '部门与在岗岗位',
         cell: ({ row }) => (
-          <div className="min-w-[150px]">
-            <div className="text-sm text-primary">
-              {row.original.dept_name ?? '未分配部门'}
-            </div>
-            <div className="text-xs text-secondary">
+          <div className="min-w-[152px]">
+            <div className="text-[13.5px] font-medium text-primary">
               {row.original.job_name ?? '待定岗'}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">
+              {row.original.dept_name ?? '未分配部门'}
             </div>
           </div>
         ),
       }),
       columnHelper.accessor('talent_level', {
-        header: '能力职级 / 潜力',
+        header: '职级 / 潜力',
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5 tabular-nums">
-            <Badge
-              tone={
+            <span
+              className={cn(
+                'inline-flex h-6 items-center rounded-md px-2 font-mono text-xs font-bold',
                 row.original.talent_level === 'L4' ||
-                row.original.talent_level === 'L5'
-                  ? 'success'
+                  row.original.talent_level === 'L5'
+                  ? 'bg-inverse text-on-inverse'
                   : row.original.talent_level === 'L3'
-                    ? 'accent'
-                    : 'neutral'
-              }
+                    ? 'bg-accent-subtle text-accent'
+                    : 'bg-subtle text-secondary',
+              )}
             >
               {row.original.talent_level}
-            </Badge>
+            </span>
             <Badge
-              tone={row.original.potential_grade === 'A' ? 'warning' : 'neutral'}
+              tone={
+                row.original.potential_grade === 'A' ? 'warning' : 'neutral'
+              }
+              className="text-[11px]"
             >
               潜力 {row.original.potential_grade}
             </Badge>
@@ -431,22 +549,45 @@ export function TalentsPage() {
         ),
       }),
       columnHelper.display({
+        id: 'radar_avg',
+        header: '六维均分',
+        cell: ({ row }) => {
+          const avg = computeAvgRadar(row.original.radar_scores);
+          return (
+            <div className="flex min-w-[116px] items-center gap-2.5">
+              <span className="w-7 font-mono text-xs font-bold text-primary tabular-nums">
+                {avg}
+              </span>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-subtle">
+                <div
+                  className={cn(
+                    'h-full rounded-full',
+                    avg >= 85 ? 'table-bar-grad-hi' : 'table-bar-grad',
+                  )}
+                  style={{ width: `${Math.min(100, avg)}%` }}
+                />
+              </div>
+            </div>
+          );
+        },
+      }),
+      columnHelper.display({
         id: 'skills',
-        header: '核心 AI 画像技能标签',
+        header: 'AI 核心技能标签',
         cell: ({ row }) => {
           const skills = row.original.profile_tags?.skills ?? [];
           return (
-            <div className="flex max-w-[260px] flex-wrap gap-1">
+            <div className="flex max-w-[230px] flex-wrap gap-1">
               {skills.slice(0, 3).map((s) => (
                 <span
                   key={s}
-                  className="rounded-sm bg-subtle px-1.5 py-0.5 text-[11px] text-secondary"
+                  className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-secondary"
                 >
                   {s}
                 </span>
               ))}
               {skills.length > 3 && (
-                <span className="px-1 text-[11px] text-muted tabular-nums">
+                <span className="px-1 font-mono text-[11px] text-muted tabular-nums">
                   +{skills.length - 3}
                 </span>
               )}
@@ -455,28 +596,29 @@ export function TalentsPage() {
         },
       }),
       columnHelper.accessor('phone', {
-        header: '脱敏联系方式',
+        header: '脱敏联系',
         cell: (info) => (
-          <span className="font-mono text-xs text-secondary tabular-nums">
+          <span className="font-mono text-xs text-muted tabular-nums">
             {info.getValue() ?? '-'}
           </span>
         ),
       }),
       columnHelper.display({
         id: 'actions',
-        header: () => <span className="block text-right">操作</span>,
+        header: () => <span className="block text-right">画像</span>,
         cell: ({ row }) => (
-          <div className="flex justify-end gap-1.5">
-            <Button
-              variant="secondary"
-              size="sm"
+          <div className="flex justify-end">
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 void handleOpenDetail(row.original.id);
               }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
             >
-              数字画像
-            </Button>
+              <span>全景画像</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </button>
           </div>
         ),
       }),
@@ -490,20 +632,18 @@ export function TalentsPage() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const inServiceCount = useMemo(
-    () => talents.filter((t) => t.person_status === 'in_service').length,
-    [talents],
-  );
-  const backboneCount = useMemo(
-    () =>
-      talents.filter(
-        (t) =>
-          t.talent_level === 'L3' ||
-          t.talent_level === 'L4' ||
-          t.talent_level === 'L5',
-      ).length,
-    [talents],
-  );
+  const kpiStats = useMemo(() => {
+    const inService = talents.filter((t) => t.person_status === 'in_service').length;
+    const candidates = talents.length - inService;
+    const backbone = talents.filter(
+      (t) =>
+        t.talent_level === 'L3' ||
+        t.talent_level === 'L4' ||
+        t.talent_level === 'L5',
+    ).length;
+    const highPot = talents.filter((t) => t.potential_grade === 'A').length;
+    return { inService, candidates, backbone, highPot };
+  }, [talents]);
 
   const ragTargetNames = useMemo(() => {
     return ragTargetIds
@@ -511,102 +651,174 @@ export function TalentsPage() {
       .join('、');
   }, [ragTargetIds, talents]);
 
-  return (
-    <div className="space-y-5">
-      {/* 顶部标题与核心操作区 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            人才档案与向量数字画像
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            当前在库{' '}
-            <span className="font-mono font-semibold text-primary tabular-nums">
-              {total}
-            </span>{' '}
-            份数字化人才（在职{' '}
-            <span className="font-mono tabular-nums">{inServiceCount}</span> ·
-            L3+ 核心骨干{' '}
-            <span className="font-mono tabular-nums">{backboneCount}</span>），列表手机号已按隐私基线自动掩码。
-          </p>
-        </div>
+  const activeFilterCount = [keyword, deptId, personStatus, education, level].filter(
+    Boolean,
+  ).length;
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {selectedIds.length > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => handleOpenRag(selectedIds)}
+  return (
+    <div className="min-w-0 space-y-3.5">
+      {/* 1. 高管四栏 KPI 浮岛读数带 */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: '在库数字人才',
+            value: total,
+            unit: '人',
+            sub: `覆盖 ${departments.length || 5} 个核心部门`,
+            icon: Users,
+            tone: 'accent' as const,
+          },
+          {
+            label: '内部在职员工',
+            value: kpiStats.inService,
+            unit: '人',
+            sub: '已绑定内部身份与成长台账',
+            icon: UserCheck,
+            tone: 'success' as const,
+          },
+          {
+            label: '外部储备候选池',
+            value: kpiStats.candidates,
+            unit: '人',
+            sub: '已完成 AI 简历建模入库',
+            icon: Briefcase,
+            tone: 'neutral' as const,
+          },
+          {
+            label: 'L3+ 核心与高潜',
+            value: kpiStats.backbone,
+            unit: '人',
+            sub: `其中 A 级高潜骨干 ${kpiStats.highPot} 人`,
+            icon: Layers,
+            tone: 'warning' as const,
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-island"
             >
-              <MessageSquareText className="h-4 w-4 text-accent" />
-              多候选人对比问答（已选{' '}
-              <span className="font-mono tabular-nums">{selectedIds.length}</span>
-              ）
-            </Button>
-          )}
-          {canEdit && (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setUploadProgress(null);
-                setUploadError(null);
-                setUploadOpen(true);
-              }}
-            >
-              <FileUp className="h-4 w-4" />
-              批量上传简历解析
-            </Button>
-          )}
-        </div>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-muted">
+                  {item.label}
+                </div>
+                <div className="mt-1 flex items-baseline gap-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums">
+                  <span>{item.value}</span>
+                  <span className="font-sans text-xs font-normal text-muted">
+                    {item.unit}
+                  </span>
+                </div>
+                <div className="mt-1 truncate text-[11.5px] text-secondary">
+                  {item.sub}
+                </div>
+              </div>
+              <span
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                  item.tone === 'accent' && 'bg-accent-subtle text-accent',
+                  item.tone === 'success' &&
+                    'bg-status-success-bg text-status-success',
+                  item.tone === 'warning' &&
+                    'bg-status-warning-bg text-status-warning',
+                  item.tone === 'neutral' && 'bg-subtle text-secondary',
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+          );
+        })}
       </div>
 
-      {/* 自然语言语义搜人主检索坞 */}
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[300px] flex-1">
-            <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-accent" />
-            <Input
+      {/* 2. Lumi 伴随式语义搜人命令坞 + 批量简历解析入口 */}
+      <div
+        className={cn(
+          'rounded-xl border bg-surface p-3.5 transition-all duration-200',
+          dockFocused
+            ? 'border-border-accent shadow-dock'
+            : 'border-border shadow-island',
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="lumi-stage flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border">
+            <LumiMascot state={lumiState} size={40} />
+          </div>
+
+          <div className="min-w-[240px] flex-1">
+            <input
+              ref={searchInputRef}
+              type="text"
               value={semanticQuery}
+              onFocus={() => setDockFocused(true)}
+              onBlur={() => setDockFocused(false)}
               onChange={(e) => setSemanticQuery(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleSemanticSearch();
               }}
-              placeholder="输入自然语言指令开展 Milvus 向量语义搜人，如：查找有 3 年以上政企 AI 落地经验的骨干..."
-              className="pl-9"
+              placeholder="用自然语言向 Lumi 搜人，如：查找有政企大模型与 LangGraph 落地经验的骨干..."
+              className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
             />
+            <div className="mt-0.5 text-[11.5px] text-muted">
+              Milvus 1024 维向量语义召回 + 标量权限隔离，列表手机号已按隐私基线自动掩码
+            </div>
           </div>
-          <Button
-            variant="primary"
-            loading={semanticLoading}
-            onClick={() => void handleSemanticSearch()}
-          >
-            <Search className="h-4 w-4" />
-            语义搜人
-          </Button>
-          {semanticHits !== null && (
+
+          <div className="flex shrink-0 items-center gap-2">
+            {semanticHits !== null && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSemanticQuery('');
+                  setSemanticHits(null);
+                  setSemanticError(null);
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+                退出语义结果
+              </Button>
+            )}
             <Button
-              variant="ghost"
-              onClick={() => {
-                setSemanticQuery('');
-                setSemanticHits(null);
-                setSemanticError(null);
-              }}
+              variant="primary"
+              size="md"
+              loading={semanticLoading}
+              onClick={() => void handleSemanticSearch()}
+              className="rounded-lg"
             >
-              <X className="h-4 w-4" />
-              退出语义结果
+              <Search className="h-3.5 w-3.5" />
+              语义搜人
             </Button>
-          )}
+            {canEdit && (
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  setUploadProgress(null);
+                  setUploadError(null);
+                  setUploadOpen(true);
+                }}
+                className="rounded-lg"
+              >
+                <FileUp className="h-3.5 w-3.5 text-accent" />
+                批量上传简历
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted">政企高频检索示例：</span>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
+          <span className="mr-0.5 text-[11.5px] font-medium text-muted">
+            高频语义示例：
+          </span>
           {SEMANTIC_EXAMPLES.map((ex) => (
             <button
-              key={ex}
+              key={ex.query}
               type="button"
-              onClick={() => void handleSemanticSearch(ex)}
-              className="cursor-pointer rounded-sm border border-border bg-elevated px-2.5 py-1 text-secondary transition-colors duration-150 hover:border-accent hover:bg-accent-subtle hover:text-accent"
+              onClick={() => void handleSemanticSearch(ex.query)}
+              className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
             >
-              {ex}
+              {ex.short}
             </button>
           ))}
         </div>
@@ -620,150 +832,256 @@ export function TalentsPage() {
           </div>
         )}
 
-        {/* 语义命中高亮卡片区 */}
-        {semanticHits !== null && (
-          <div className="mt-4 border-t border-border pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-semibold text-primary">
-                Milvus 向量语义召回结果（按相似度降序 · 共{' '}
-                <span className="font-mono tabular-nums">{semanticHits.length}</span>{' '}
-                人）
-              </span>
-              <span className="text-xs text-muted">
-                点击卡片可直接查看六维雷达画像或发起对比研判
-              </span>
+        {/* 语义召回高质感卡片区（带光学圆环相似度） */}
+        <AnimatePresence>
+          {semanticHits !== null && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-3.5 border-t border-border pt-3.5"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                  <Sparkles className="h-3.5 w-3.5 text-accent" />
+                  <span>
+                    Milvus 向量语义召回（按相关度降序 · 共{' '}
+                    <span className="font-mono text-accent tabular-nums">
+                      {semanticHits.length}
+                    </span>{' '}
+                    人）
+                  </span>
+                </div>
+                <span className="text-xs text-muted">
+                  点击卡片查看全景画像
+                </span>
+              </div>
+
+              {semanticHits.length === 0 ? (
+                <EmptyState
+                  title="未检索到符合该语义条件的人才"
+                  description="可适当放宽学历或部门筛选条件，或上传新的候选人简历。"
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {semanticHits.map((hit, idx) => (
+                    <motion.div
+                      key={hit.talent.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.24,
+                        delay: idx * 0.05,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      onClick={() => void handleOpenDetail(hit.talent.id)}
+                      className="group flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-elevated p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-border-accent hover:bg-surface hover:shadow-float"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-primary group-hover:text-accent">
+                            {hit.talent.full_name}
+                          </span>
+                          <span className="rounded-md bg-inverse px-1.5 py-0.5 font-mono text-[11px] font-bold text-on-inverse">
+                            {hit.talent.talent_level}
+                          </span>
+                          <span className="truncate text-xs text-secondary">
+                            {hit.talent.dept_name} · {hit.talent.job_name}
+                          </span>
+                        </div>
+                        <div className="mt-2 space-y-1 text-xs leading-relaxed text-secondary">
+                          {hit.matched_highlights.slice(0, 2).map((hl, i) => (
+                            <p key={i} className="line-clamp-2">
+                              {hl}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                      <ScoreRing
+                        score={hit.similarity_score}
+                        size={58}
+                        strokeWidth={5}
+                        label="相关度"
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* 3. 高工艺人才台账浮岛（弹簧状态分段 + 多选批量 RAG 操作条 + 舒展表格） */}
+      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
+        {/* 筛选顶栏 */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-elevated px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* 弹簧滑块身份筛选器 */}
+            <div className="inline-flex rounded-lg border border-border bg-subtle p-0.5">
+              {STATUS_TABS.map((tab) => {
+                const active = personStatus === tab.value;
+                return (
+                  <button
+                    key={tab.value || 'all'}
+                    type="button"
+                    onClick={() => setPersonStatus(tab.value)}
+                    className={cn(
+                      'relative cursor-pointer rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+                      active
+                        ? 'text-accent'
+                        : 'text-secondary hover:text-primary',
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="talent-status-pill"
+                        transition={{
+                          type: 'spring',
+                          stiffness: 460,
+                          damping: 34,
+                        }}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 rounded-sm bg-surface shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {semanticHits.length === 0 ? (
-              <EmptyState
-                title="未检索到符合该语义条件的人才"
-                description="可适当放宽学历或部门筛选条件，或上传新的候选人简历。"
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {semanticHits.map((hit) => (
-                  <div
-                    key={hit.talent.id}
-                    onClick={() => void handleOpenDetail(hit.talent.id)}
-                    className="cursor-pointer rounded-md border border-border bg-elevated p-3.5 transition-colors duration-150 hover:border-accent hover:bg-surface"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-primary">
-                          {hit.talent.full_name}
-                        </span>
-                        <Badge tone="accent">{hit.talent.talent_level}</Badge>
-                        <span className="text-xs text-secondary">
-                          {hit.talent.dept_name} · {hit.talent.job_name}
-                        </span>
-                      </div>
-                      <Badge tone="success" className="font-mono tabular-nums">
-                        语义相关度 {hit.similarity_score}%
-                      </Badge>
-                    </div>
-                    <div className="mt-2 space-y-1 text-xs leading-relaxed text-secondary">
-                      {hit.matched_highlights.map((hl, i) => (
-                        <p key={i} className="line-clamp-2">
-                          {hl}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <Input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="筛选姓名 / 院校 / 技能..."
+              className="h-8 w-48 text-xs"
+            />
+            <Select
+              aria-label="按部门筛选"
+              value={deptId}
+              onChange={(e) => setDeptId(e.target.value)}
+              className="h-8 text-xs"
+            >
+              <option value="">全部部门</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.dept_name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="按学历筛选"
+              value={education}
+              onChange={(e) => setEducation(e.target.value)}
+              className="h-8 text-xs"
+            >
+              <option value="">全部学历</option>
+              {EDUCATION_OPTIONS.map((edu) => (
+                <option key={edu} value={edu}>
+                  {edu}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="按职级筛选"
+              value={level}
+              onChange={(e) => setLevel(e.target.value)}
+              className="h-8 text-xs"
+            >
+              <option value="">全部职级</option>
+              {LEVEL_OPTIONS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </Select>
+
+            {activeFilterCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setKeyword('');
+                  setDeptId('');
+                  setPersonStatus('');
+                  setEducation('');
+                  setLevel('');
+                }}
+              >
+                重置（{activeFilterCount}）
+              </Button>
             )}
           </div>
-        )}
-      </Card>
 
-      {/* 结构化条件筛选栏 + 高密度人才台账表 */}
-      <Card className="p-0 overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-elevated px-4 py-3">
-          <Input
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="关键词筛选姓名 / 院校 / 技能..."
-            className="w-56"
-          />
-          <Select
-            aria-label="按在职状态筛选"
-            value={personStatus}
-            onChange={(e) => setPersonStatus(e.target.value)}
-          >
-            <option value="">全部人才状态</option>
-            <option value="in_service">在职正式员工</option>
-            <option value="candidate_pool">外部储备候选人</option>
-          </Select>
-          <Select
-            aria-label="按部门筛选"
-            value={deptId}
-            onChange={(e) => setDeptId(e.target.value)}
-          >
-            <option value="">全部所属部门</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.dept_name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="按学历筛选"
-            value={education}
-            onChange={(e) => setEducation(e.target.value)}
-          >
-            <option value="">全部学历</option>
-            {EDUCATION_OPTIONS.map((edu) => (
-              <option key={edu} value={edu}>
-                {edu}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="按职级筛选"
-            value={level}
-            onChange={(e) => setLevel(e.target.value)}
-          >
-            <option value="">全部职级</option>
-            {LEVEL_OPTIONS.map((lvl) => (
-              <option key={lvl} value={lvl}>
-                {lvl}
-              </option>
-            ))}
-          </Select>
-
-          {(keyword || deptId || personStatus || education || level) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setKeyword('');
-                setDeptId('');
-                setPersonStatus('');
-                setEducation('');
-                setLevel('');
-              }}
-            >
-              重置条件
-            </Button>
-          )}
+          <span className="font-mono text-xs text-muted tabular-nums">
+            共 {talents.length} 条记录
+          </span>
         </div>
 
+        {/* 勾选后的动态批量对比操作条 */}
+        <AnimatePresence initial={false}>
+          {selectedIds.length > 0 && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden border-b border-border-accent bg-accent-subtle"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-accent">
+                  <span>
+                    已勾选{' '}
+                    <span className="font-mono tabular-nums">
+                      {selectedIds.length}
+                    </span>{' '}
+                    位人才
+                  </span>
+                  <span className="font-normal text-secondary">
+                    · 可直接基于真实履历与测评雷达发起多候选人事实对比
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedIds([])}
+                  >
+                    取消勾选
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleOpenRag(selectedIds)}
+                  >
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    多候选人 RAG 对比研判
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 人才台账数据表 */}
         {loading ? (
-          <div className="space-y-3 p-5">
-            <SkeletonBlock className="h-10 w-full" />
-            <SkeletonBlock className="h-12 w-full" />
-            <SkeletonBlock className="h-12 w-full" />
-            <SkeletonBlock className="h-12 w-full" />
+          <div className="space-y-2.5 p-5">
+            <SkeletonBlock className="h-11 w-full rounded-lg" />
+            <SkeletonBlock className="h-14 w-full rounded-lg" />
+            <SkeletonBlock className="h-14 w-full rounded-lg" />
+            <SkeletonBlock className="h-14 w-full rounded-lg" />
           </div>
         ) : errorMsg ? (
           <div className="p-5">
             <ErrorState message={errorMsg} onRetry={() => void fetchTalents()} />
           </div>
         ) : talents.length === 0 ? (
-          <div className="p-6">
+          <div className="p-8">
             <EmptyState
               title="当前筛选条件下暂无人才档案"
-              description="请尝试调整部门/职级筛选，或点击右上角批量上传简历进行 AI 自动建模入库。"
+              description="请尝试调整部门/职级筛选，或点击上方批量上传简历进行 AI 自动建模入库。"
               actionLabel="重置全部筛选"
               onAction={() => {
                 setKeyword('');
@@ -781,10 +1099,13 @@ export function TalentsPage() {
                 {table.getHeaderGroups().map((hg) => (
                   <tr
                     key={hg.id}
-                    className="border-b border-border bg-subtle text-xs font-medium text-secondary"
+                    className="border-b border-border bg-elevated/60 text-xs font-semibold text-secondary"
                   >
                     {hg.headers.map((header) => (
-                      <th key={header.id} className="px-4 py-2.5 whitespace-nowrap">
+                      <th
+                        key={header.id}
+                        className="px-4 py-3 whitespace-nowrap"
+                      >
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -796,7 +1117,7 @@ export function TalentsPage() {
                   </tr>
                 ))}
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {table.getRowModel().rows.map((row) => {
                   const isChecked = selectedIds.includes(row.original.id);
                   return (
@@ -804,12 +1125,15 @@ export function TalentsPage() {
                       key={row.id}
                       onClick={() => void handleOpenDetail(row.original.id)}
                       className={cn(
-                        'cursor-pointer border-b border-border last:border-b-0 transition-colors duration-150 hover:bg-elevated',
-                        isChecked && 'bg-accent-subtle',
+                        'cursor-pointer transition-colors duration-150 hover:bg-elevated',
+                        isChecked && 'bg-accent-subtle/60',
                       )}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-4 py-3 align-middle">
+                        <td
+                          key={cell.id}
+                          className="px-4 py-3.5 align-middle"
+                        >
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext(),
@@ -823,12 +1147,15 @@ export function TalentsPage() {
             </table>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* 右侧宽幅人才数字画像抽屉 */}
       <SlideOverDrawer
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={() => {
+          setConfirmDeleteOpen(false);
+          setDetailOpen(false);
+        }}
         title={
           activeTalent
             ? `${activeTalent.full_name} · 数字化人才全景画像`
@@ -874,18 +1201,46 @@ export function TalentsPage() {
                   </Button>
                 )}
               </div>
+
               {canEdit && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-status-danger hover:bg-status-danger-bg hover:text-status-danger"
-                  onClick={() =>
-                    void handleSoftDelete(activeTalent.id, activeTalent.full_name)
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  软删归档
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  {confirmDeleteOpen ? (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-status-danger/30 bg-status-danger-bg px-2.5 py-1">
+                      <span className="text-[11px] font-medium text-status-danger">
+                        确认移入软删并清理向量？
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingTalent}
+                        onClick={() => setConfirmDeleteOpen(false)}
+                        className="cursor-pointer rounded-sm bg-surface px-2 py-0.5 text-[11px] text-secondary hover:text-primary"
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingTalent}
+                        onClick={() => void handleSoftDelete(activeTalent.id)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm bg-status-danger px-2 py-0.5 text-[11px] font-semibold text-on-accent"
+                      >
+                        {deletingTalent && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
+                        确认软删
+                      </button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-status-danger hover:bg-status-danger-bg hover:text-status-danger"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      软删归档
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           ) : undefined
@@ -893,16 +1248,16 @@ export function TalentsPage() {
       >
         {detailLoading ? (
           <div className="space-y-4">
-            <SkeletonBlock className="h-24 w-full" />
-            <SkeletonBlock className="h-64 w-full" />
-            <SkeletonBlock className="h-32 w-full" />
+            <SkeletonBlock className="h-24 w-full rounded-xl" />
+            <SkeletonBlock className="h-64 w-full rounded-xl" />
+            <SkeletonBlock className="h-32 w-full rounded-xl" />
           </div>
         ) : !activeTalent ? (
           <ErrorState message="无法加载该人才详细画像，请关闭重试。" />
         ) : (
           <div className="space-y-5">
             {actionNotice && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-status-success-bg px-3.5 py-2.5 text-xs font-medium text-status-success">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-success-bg px-4 py-3 text-xs font-medium text-status-success">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>{actionNotice}</span>
@@ -923,15 +1278,15 @@ export function TalentsPage() {
               </div>
             )}
 
-            {/* 基础档案指标栏 */}
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-elevated p-4 sm:grid-cols-4">
-              <div>
-                <div className="text-xs text-muted">身份状态</div>
-                <div className="mt-1">
+            {/* 基础档案四格指标卡 */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-border bg-elevated p-3.5">
+                <div className="text-[11px] font-medium text-muted">身份状态</div>
+                <div className="mt-1.5">
                   <Badge
                     tone={
                       activeTalent.person_status === 'in_service'
-                        ? 'accent'
+                        ? 'success'
                         : 'neutral'
                     }
                   >
@@ -941,57 +1296,84 @@ export function TalentsPage() {
                   </Badge>
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-muted">能力职级 / 潜力</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-primary tabular-nums">
-                    {activeTalent.talent_level} / 潜力 {activeTalent.potential_grade}
+              <div className="rounded-xl border border-border bg-elevated p-3.5">
+                <div className="text-[11px] font-medium text-muted">
+                  能力职级 / 潜力
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-sm font-bold text-primary tabular-nums">
+                    {activeTalent.talent_level} · {activeTalent.potential_grade} 潜
                   </span>
                   {canEdit && (
                     <button
                       type="button"
                       onClick={handleOpenLevelModal}
-                      className="cursor-pointer rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-accent transition-colors duration-150 hover:border-accent hover:bg-accent-subtle"
+                      className="cursor-pointer rounded-md bg-accent-subtle px-1.5 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-on-accent"
                     >
-                      申请调级
+                      调级
                     </button>
                   )}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-muted">累计年限 / 出生年</div>
-                <div className="mt-1 font-mono text-sm font-semibold text-primary tabular-nums">
+              <div className="rounded-xl border border-border bg-elevated p-3.5">
+                <div className="text-[11px] font-medium text-muted">
+                  累计年限 / 出生年
+                </div>
+                <div className="mt-1.5 font-mono text-sm font-bold text-primary tabular-nums">
                   {activeTalent.work_years} 年 / {activeTalent.birth_year ?? '-'}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-muted">
+              <div className="rounded-xl border border-border bg-elevated p-3.5">
+                <div className="text-[11px] font-medium text-muted">
                   联系电话（{canEdit ? 'HR全显' : '脱敏'}）
                 </div>
-                <div className="mt-1 font-mono text-sm text-primary tabular-nums">
+                <div className="mt-1.5 font-mono text-sm font-medium text-primary tabular-nums">
                   {activeTalent.phone ?? '-'}
                 </div>
               </div>
             </div>
 
-            {/* 六维能力雷达图 + 百级分类标签 */}
+            {/* Lumi AI 综合研判小结 */}
+            {activeTalent.ai_summary && (
+              <div className="flex items-start gap-3.5 rounded-xl border border-border-accent bg-accent-subtle/50 p-4">
+                <div className="lumi-stage flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border">
+                  <LumiMascot state="idle" size={34} showHalo={false} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-accent">
+                    Lumi AI 全景画像研判
+                  </div>
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-primary">
+                    {activeTalent.ai_summary}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 六维能力动态雷达 + AI 多维标签 */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-border bg-surface p-4">
-                <div className="mb-2 text-xs font-semibold text-primary">
-                  六维能力动态雷达画像
+              <div className="rounded-xl border border-border bg-surface p-4">
+                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-primary">
+                  <span>六维能力动态雷达画像</span>
+                  <span className="font-mono text-accent tabular-nums">
+                    均分 {computeAvgRadar(activeTalent.radar_scores)}
+                  </span>
                 </div>
                 <EChartBox
-                  height={230}
+                  key={`talent-radar-${activeTalent.id}`}
+                  height={235}
                   option={buildCapabilityRadarOption(activeTalent.radar_scores)}
                 />
               </div>
 
-              <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+              <div className="space-y-3.5 rounded-xl border border-border bg-surface p-4">
                 <div className="text-xs font-semibold text-primary">
                   AI 多维分类标签体系
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] text-muted">核心专业技能</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted">
+                    核心专业技能
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(activeTalent.profile_tags?.skills ?? []).map((sk) => (
                       <Badge key={sk} tone="accent">
@@ -1001,7 +1383,9 @@ export function TalentsPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] text-muted">行业域与潜力特征</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted">
+                    行业域与潜力特征
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(activeTalent.profile_tags?.domain_tags ?? []).map((tg) => (
                       <Badge key={tg} tone="neutral">
@@ -1011,46 +1395,44 @@ export function TalentsPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[11px] text-muted">AI 推荐适配岗位</div>
+                  <div className="mb-1.5 text-[11px] font-medium text-muted">
+                    AI 推荐适配岗位
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(activeTalent.profile_tags?.fit_positions ?? []).map((fp) => (
-                      <Badge key={fp} tone="success">
-                        {fp}
-                      </Badge>
-                    ))}
+                    {(activeTalent.profile_tags?.fit_positions ?? []).map(
+                      (fp) => (
+                        <Badge key={fp} tone="success">
+                          {fp}
+                        </Badge>
+                      ),
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* AI 综合研判小结 */}
-            {activeTalent.ai_summary && (
-              <div className="rounded-lg border border-border bg-elevated p-4">
-                <div className="text-xs font-semibold text-primary">
-                  AI 综合研判小结
-                </div>
-                <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-secondary">
-                  {activeTalent.ai_summary}
-                </p>
-              </div>
-            )}
-
-            {/* 工作履历与重点项目经历 */}
+            {/* 工作履历与重点项目时间轴 */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-primary">结构化工作履历</h3>
+                <h3 className="text-xs font-semibold text-primary">
+                  结构化工作履历
+                </h3>
                 {activeTalent.work_experiences.map((w, idx) => (
                   <div
                     key={idx}
-                    className="rounded-md border border-border bg-surface p-3 text-xs"
+                    className="rounded-xl border border-border bg-elevated/70 p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-primary">{w.company}</span>
+                      <span className="font-semibold text-primary">
+                        {w.company}
+                      </span>
                       <span className="font-mono text-[11px] text-muted tabular-nums">
                         {w.period}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-accent">{w.title}</div>
+                    <div className="mt-0.5 font-medium text-accent">
+                      {w.title}
+                    </div>
                     <p className="mt-1.5 leading-relaxed text-secondary">
                       {w.highlights}
                     </p>
@@ -1059,21 +1441,25 @@ export function TalentsPage() {
               </div>
 
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-primary">重点项目与技术栈</h3>
+                <h3 className="text-xs font-semibold text-primary">
+                  重点项目与技术栈
+                </h3>
                 {activeTalent.project_experiences.map((p, idx) => (
                   <div
                     key={idx}
-                    className="rounded-md border border-border bg-surface p-3 text-xs"
+                    className="rounded-xl border border-border bg-elevated/70 p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-primary">{p.name}</span>
+                      <span className="font-semibold text-primary">
+                        {p.name}
+                      </span>
                       <Badge tone="neutral">{p.role}</Badge>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
+                    <div className="mt-2 flex flex-wrap gap-1">
                       {p.tech_stack.map((ts) => (
                         <span
                           key={ts}
-                          className="rounded-sm bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-secondary"
+                          className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-secondary"
                         >
                           {ts}
                         </span>
@@ -1121,7 +1507,9 @@ export function TalentsPage() {
               <Select
                 className="w-full"
                 value={uploadStatus}
-                onChange={(e) => setUploadStatus(e.target.value as PersonStatus)}
+                onChange={(e) =>
+                  setUploadStatus(e.target.value as PersonStatus)
+                }
               >
                 <option value="candidate_pool">外部储备候选人</option>
                 <option value="in_service">在职员工档案更新</option>
@@ -1145,15 +1533,15 @@ export function TalentsPage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-dashed border-border-strong bg-elevated p-5 text-center">
+          <div className="rounded-xl border border-dashed border-border-strong bg-elevated p-6 text-center">
             <FileUp className="mx-auto h-7 w-7 text-accent" />
-            <div className="mt-2 text-sm font-medium text-primary">
+            <div className="mt-2 text-sm font-semibold text-primary">
               选择本地多格式简历文件（支持多选）
             </div>
             <p className="mt-1 text-xs text-secondary">
               发现与在库档案高度相似或同名履历时，LangGraph 将自动挂起生成合并审批草稿，绝不静默覆盖原记录。
             </p>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
               <label className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle">
                 浏览本地文件
                 <input
@@ -1167,7 +1555,7 @@ export function TalentsPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => void handleSimulateDuplicateUpload()}
+                onClick={handleSimulateDuplicateUpload}
               >
                 装填演示样本（触发张伟查重挂起）
               </Button>
@@ -1175,9 +1563,13 @@ export function TalentsPage() {
           </div>
 
           {uploadFiles.length > 0 && (
-            <div className="space-y-1.5 rounded-md border border-border bg-surface p-3">
+            <div className="space-y-1.5 rounded-xl border border-border bg-surface p-3.5">
               <div className="text-xs font-medium text-secondary">
-                待上传队列（<span className="font-mono tabular-nums">{uploadFiles.length}</span> 份）
+                待上传队列（
+                <span className="font-mono tabular-nums">
+                  {uploadFiles.length}
+                </span>{' '}
+                份）
               </div>
               {uploadFiles.map((f, idx) => (
                 <div
@@ -1198,21 +1590,23 @@ export function TalentsPage() {
           )}
 
           {uploadProgress && (
-            <div className="space-y-2.5 rounded-lg border border-border bg-elevated p-4">
+            <div className="space-y-2.5 rounded-xl border border-border bg-elevated p-4">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-primary">
-                  异步解析进度（{uploadProgress.status === 'completed' ? '已完成' : '解析中'}）
+                  异步解析进度（
+                  {uploadProgress.status === 'completed' ? '已完成' : '解析中'}
+                  ）
                 </span>
                 <span className="font-mono text-secondary tabular-nums">
-                  入库 {uploadProgress.done} / 待审批查重 {uploadProgress.hitl_count} / 失败{' '}
-                  {uploadProgress.failed}
+                  入库 {uploadProgress.done} / 待审批查重{' '}
+                  {uploadProgress.hitl_count} / 失败 {uploadProgress.failed}
                 </span>
               </div>
               <div className="space-y-1.5">
                 {uploadProgress.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
                   >
                     <span className="truncate font-medium text-primary">
                       {item.filename}
@@ -1220,7 +1614,9 @@ export function TalentsPage() {
                     <div className="flex shrink-0 items-center gap-2">
                       {item.result_status === 'awaiting_approval' ? (
                         <>
-                          <Badge tone="warning">疑似重复 · 待 HR 确认合并</Badge>
+                          <Badge tone="warning">
+                            疑似重复 · 待 HR 确认合并
+                          </Badge>
                           <Button
                             variant="secondary"
                             size="sm"
@@ -1235,7 +1631,9 @@ export function TalentsPage() {
                       ) : item.result_status === 'completed' ? (
                         <Badge tone="success">已建档入库</Badge>
                       ) : (
-                        <Badge tone="danger">{item.error_msg ?? '解析失败'}</Badge>
+                        <Badge tone="danger">
+                          {item.error_msg ?? '解析失败'}
+                        </Badge>
                       )}
                     </div>
                   </div>
@@ -1267,23 +1665,25 @@ export function TalentsPage() {
               onChange={(e) => setRagQuestion(e.target.value)}
               rows={3}
             />
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5 text-xs">
                 <button
                   type="button"
                   onClick={() =>
                     setRagQuestion('总结核心技术优势、短板弱项及近期培养重点')
                   }
-                  className="cursor-pointer rounded-sm border border-border bg-elevated px-2 py-0.5 text-secondary hover:border-accent hover:text-accent"
+                  className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-secondary hover:border-border-accent hover:text-accent"
                 >
                   优劣势与培养重点
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    setRagQuestion('若需立即顶岗 AI智能体架构师，谁的综合匹配风险更低？')
+                    setRagQuestion(
+                      '若需立即顶岗 AI智能体架构师，谁的综合匹配风险更低？',
+                    )
                   }
-                  className="cursor-pointer rounded-sm border border-border bg-elevated px-2 py-0.5 text-secondary hover:border-accent hover:text-accent"
+                  className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-secondary hover:border-border-accent hover:text-accent"
                 >
                   关键岗位顶岗风险比选
                 </button>
@@ -1314,7 +1714,7 @@ export function TalentsPage() {
           )}
 
           {ragSSE.streamedText ? (
-            <div className="rounded-lg border border-border bg-elevated p-5">
+            <div className="rounded-xl border border-border bg-elevated p-5">
               <FormattedMarkdownText text={ragSSE.streamedText} />
               {ragSSE.doneStats && (
                 <div className="mt-4 flex items-center gap-4 border-t border-border pt-2.5 font-mono text-[11px] text-muted tabular-nums">
@@ -1353,7 +1753,9 @@ export function TalentsPage() {
             <Button
               variant="primary"
               loading={submittingLevel}
-              disabled={!activeTalent || targetLevel === activeTalent.talent_level}
+              disabled={
+                !activeTalent || targetLevel === activeTalent.talent_level
+              }
               onClick={() => void handleSubmitLevelChange()}
             >
               提交职级调整审批
@@ -1363,7 +1765,7 @@ export function TalentsPage() {
       >
         {activeTalent && (
           <div className="space-y-4">
-            <div className="rounded-md border border-border bg-elevated p-3.5 text-xs">
+            <div className="rounded-xl border border-border bg-elevated p-3.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-primary">
                   {activeTalent.full_name}
@@ -1401,12 +1803,12 @@ export function TalentsPage() {
                       disabled={isCurrent}
                       onClick={() => setTargetLevel(lvl)}
                       className={cn(
-                        'flex flex-col items-center justify-center rounded-md border px-2 py-2.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150',
+                        'flex flex-col items-center justify-center rounded-lg border px-2 py-2.5 font-mono text-xs font-semibold tabular-nums transition-all duration-150',
                         isCurrent
                           ? 'cursor-not-allowed border-border bg-subtle text-muted'
                           : isSelected
-                            ? 'cursor-pointer border-accent bg-accent-subtle text-accent'
-                            : 'cursor-pointer border-border bg-surface text-primary hover:border-accent hover:bg-elevated',
+                            ? 'cursor-pointer border-accent bg-accent-subtle text-accent shadow-xs'
+                            : 'cursor-pointer border-border bg-surface text-primary hover:border-border-accent hover:bg-elevated',
                       )}
                     >
                       <span>{lvl}</span>
