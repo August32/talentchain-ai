@@ -92,10 +92,41 @@
   --chart-bar-bottom: #60a5fa;
   --chart-bar-hi-top: #172554;
   --chart-bar-hi-bottom: #2563eb;
+  --chart-bar-track: rgba(15, 23, 42, 0.04);
+  --chart-markline: #0284c7;
+  --chart-markline-bg: #e0f2fe;
   --chart-grid-line: rgba(15, 23, 42, 0.08);
   --chart-tooltip-bg: rgba(15, 23, 42, 0.96);
   --chart-tooltip-border: rgba(255, 255, 255, 0.12);
   --chart-tooltip-text: #f8fafc;
+
+  /* 7.5 全局鼠标微光源、流动在线态与定制铃铛光学令牌 */
+  --cursor-glow: radial-gradient(
+    circle,
+    rgba(37, 99, 235, 0.11) 0%,
+    rgba(14, 165, 233, 0.06) 36%,
+    rgba(14, 165, 233, 0) 70%
+  );
+  --live-flow-grad: linear-gradient(
+    110deg,
+    #e6f7f0 0%,
+    #ccfbf1 28%,
+    #e0f2fe 54%,
+    #d1fae5 80%,
+    #e6f7f0 100%
+  );
+  --live-flow-border: rgba(4, 120, 87, 0.24);
+  --live-ping-ring: rgba(16, 185, 129, 0.45);
+  --preview-flow-grad: linear-gradient(
+    110deg,
+    #fef3c7 0%,
+    #fde68a 35%,
+    #fffbeb 65%,
+    #fef3c7 100%
+  );
+  --preview-flow-border: rgba(180, 83, 9, 0.24);
+  --bell-dome-fill: rgba(29, 78, 216, 0.11);
+  --bell-dome-fill-active: rgba(29, 78, 216, 0.2);
 
   /* 8. 字体栈、圆角家族与扎实多层材质阴影 */
   --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI',

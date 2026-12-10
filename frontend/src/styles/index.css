@@ -74,6 +74,121 @@
   color: var(--sql-code-text);
 }
 
+/* ── 全局鼠标跟随微光源 ── */
+.cursor-spotlight {
+  background: var(--cursor-glow);
+  will-change: transform, opacity;
+}
+
+/* ── 渐变流动在线状态胶囊 ── */
+.live-pill-flow {
+  background: var(--live-flow-grad);
+  background-size: 240% 100%;
+  border: 1px solid var(--live-flow-border);
+  animation: statusFlow 5.5s linear infinite;
+}
+.preview-pill-flow {
+  background: var(--preview-flow-grad);
+  background-size: 240% 100%;
+  border: 1px solid var(--preview-flow-border);
+  animation: statusFlow 6.5s linear infinite;
+}
+.live-pill-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    var(--brand-rim) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: statusSheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.live-ping-halo {
+  background-color: var(--live-ping-ring);
+  animation: livePing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes statusFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 240% 50%;
+  }
+}
+@keyframes statusSheen {
+  0%,
+  65% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+@keyframes livePing {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* ── 精雕铃铛物理摇摆微动效 ── */
+.bell-tactile-btn:hover .bell-svg-body,
+.bell-tactile-btn[data-has-unread='true'] .bell-svg-body {
+  animation: bellSwing 0.9s var(--ease-spring);
+  transform-origin: 12px 4px;
+}
+.bell-tactile-btn:hover .bell-svg-clapper {
+  animation: bellClapper 0.9s var(--ease-spring);
+  transform-origin: 12px 17px;
+}
+@keyframes bellSwing {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(13deg);
+  }
+  42% {
+    transform: rotate(-10deg);
+  }
+  65% {
+    transform: rotate(6deg);
+  }
+  84% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes bellClapper {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(1.6px);
+  }
+  50% {
+    transform: translateX(-1.4px);
+  }
+  75% {
+    transform: translateX(0.8px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
 @layer base {
   html,
   body {

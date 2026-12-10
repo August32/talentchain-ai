@@ -117,6 +117,8 @@ export function AnalyticsPage() {
   const [sqlCopied, setSqlCopied] = useState(false);
 
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [exportingFormat, setExportingFormat] = useState<'docx' | 'pdf' | null>(null);
   const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
@@ -267,14 +269,18 @@ export function AnalyticsPage() {
   };
 
   const handleDeleteSession = async (id: number) => {
+    setDeletingId(id);
     try {
       await chatAndKbApi.deleteSession(id);
       setSessions((prev) => prev.filter((s) => s.id !== id));
+      setConfirmDeleteId(null);
       if (activeSessionId === id) {
         handleNewQuestion();
       }
     } catch {
       // ignore
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -449,57 +455,138 @@ export function AnalyticsPage() {
               </p>
             </div>
           ) : (
-            sessions.map((s) => {
-              const isActive = s.id === activeSessionId;
-              return (
-                <div
-                  key={s.id}
-                  onClick={() => {
-                    sse.resetStreamState();
-                    setActiveSessionId(s.id);
-                  }}
-                  className={cn(
-                    'group relative flex cursor-pointer items-start justify-between gap-2 rounded-lg px-3 py-2.5 transition-colors duration-150',
-                    isActive ? 'text-accent' : 'text-primary hover:bg-elevated',
-                  )}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="analytics-history-active"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-lg bg-accent-subtle"
-                    />
-                  )}
-                  <div className="relative z-10 min-w-0 flex-1">
+            <AnimatePresence initial={false}>
+              {sessions.map((s) => {
+                const isActive = s.id === activeSessionId;
+                const isConfirming = confirmDeleteId === s.id;
+                const isDeleting = deletingId === s.id;
+                return (
+                  <motion.div
+                    key={s.id}
+                    layout
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: -20, height: 0, marginBottom: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
                     <div
+                      onClick={() => {
+                        if (isConfirming) return;
+                        setConfirmDeleteId(null);
+                        sse.resetStreamState();
+                        setActiveSessionId(s.id);
+                      }}
                       className={cn(
-                        'line-clamp-2 text-[12.5px] leading-snug',
-                        isActive ? 'font-semibold text-accent' : 'font-medium text-primary',
+                        'group relative rounded-lg px-3 py-2.5 transition-colors duration-150',
+                        isConfirming
+                          ? 'border border-status-danger/25 bg-status-danger-bg'
+                          : isActive
+                            ? 'cursor-pointer text-accent'
+                            : 'cursor-pointer text-primary hover:bg-elevated',
                       )}
                     >
-                      {s.title}
+                      {isActive && !isConfirming && (
+                        <motion.span
+                          layoutId="analytics-history-active"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 420,
+                            damping: 34,
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-lg bg-accent-subtle"
+                        />
+                      )}
+                      <div className="relative z-10 flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={cn(
+                              'line-clamp-2 text-[12.5px] leading-snug',
+                              isConfirming
+                                ? 'font-semibold text-status-danger'
+                                : isActive
+                                  ? 'font-semibold text-accent'
+                                  : 'font-medium text-primary',
+                            )}
+                          >
+                            {s.title}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted tabular-nums">
+                            <span>{s.updated_at.slice(0, 10)}</span>
+                            <span>·</span>
+                            <span>秒还原</span>
+                          </div>
+                        </div>
+
+                        {!isConfirming && (
+                          <button
+                            type="button"
+                            aria-label="删除历史会话"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteId(s.id);
+                            }}
+                            className="relative z-10 cursor-pointer rounded-md p-1.5 text-muted opacity-0 transition-all duration-150 hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100 active:scale-90"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* 内联弹簧确认删除条（告别生硬浏览器弹窗） */}
+                      <AnimatePresence initial={false}>
+                        {isConfirming && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0, y: -4 }}
+                            animate={{ opacity: 1, height: 'auto', y: 0 }}
+                            exit={{ opacity: 0, height: 0, y: -4 }}
+                            transition={{
+                              duration: 0.18,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className="relative z-10 overflow-hidden"
+                          >
+                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-status-danger/20 pt-2">
+                              <span className="text-[11px] font-medium text-status-danger">
+                                确认删除该快照？
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setConfirmDeleteId(null);
+                                  }}
+                                  className="cursor-pointer rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:bg-elevated hover:text-primary"
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleDeleteSession(s.id);
+                                  }}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-status-danger px-2.5 py-0.5 text-[11px] font-semibold text-on-accent transition-opacity hover:opacity-90 active:scale-95 disabled:opacity-60"
+                                >
+                                  {isDeleting && (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  )}
+                                  确认删除
+                                </button>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted tabular-nums">
-                      <span>{s.updated_at.slice(0, 10)}</span>
-                      <span>·</span>
-                      <span>秒还原</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="删除历史会话"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDeleteSession(s.id);
-                    }}
-                    className="relative z-10 cursor-pointer rounded-sm p-1 text-muted opacity-0 transition-all hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            })
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           )}
         </div>
 
@@ -963,8 +1050,15 @@ export function AnalyticsPage() {
                               </thead>
                               <tbody className="divide-y divide-border">
                                 {chartPayload.rows.map((r, rIdx) => (
-                                  <tr
+                                  <motion.tr
                                     key={rIdx}
+                                    initial={{ opacity: 0, x: -8 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{
+                                      duration: 0.24,
+                                      delay: rIdx * 0.045,
+                                      ease: [0.22, 1, 0.36, 1],
+                                    }}
                                     className="transition-colors hover:bg-elevated"
                                   >
                                     {chartPayload.columns.map((col, cIdx) => {
@@ -993,9 +1087,15 @@ export function AnalyticsPage() {
                                             <span>{String(rawVal ?? '-')}</span>
                                             {pct !== null && (
                                               <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-subtle sm:inline-block">
-                                                <span
+                                                <motion.span
+                                                  initial={{ width: 0 }}
+                                                  animate={{ width: `${pct}%` }}
+                                                  transition={{
+                                                    duration: 0.55,
+                                                    delay: 0.08 + rIdx * 0.05,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                  }}
                                                   className="block h-full rounded-full bg-accent"
-                                                  style={{ width: `${pct}%` }}
                                                 />
                                               </span>
                                             )}
@@ -1003,7 +1103,7 @@ export function AnalyticsPage() {
                                         </td>
                                       );
                                     })}
-                                  </tr>
+                                  </motion.tr>
                                 ))}
                               </tbody>
                             </table>
@@ -1011,6 +1111,7 @@ export function AnalyticsPage() {
                         ) : (
                           chartOption && (
                             <EChartBox
+                              key={`echart-${activeChartType}-${currentQuestionTitle}-${chartPayload.rows.length}`}
                               ref={chartBoxRef}
                               height={340}
                               option={chartOption}

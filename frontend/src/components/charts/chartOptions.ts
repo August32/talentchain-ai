@@ -128,6 +128,10 @@ export function buildAskDataChartOption(
   const barBottom = readCssToken('--chart-bar-bottom');
   const barHiTop = readCssToken('--chart-bar-hi-top');
   const barHiBottom = readCssToken('--chart-bar-hi-bottom');
+  const barTrack = readCssToken('--chart-bar-track');
+  const markLineColor = readCssToken('--chart-markline');
+  const markLineBg = readCssToken('--chart-markline-bg');
+  const fontMono = readCssToken('--font-mono');
 
   const cols = payload.columns;
   const rows = payload.rows;
@@ -137,10 +141,33 @@ export function buildAskDataChartOption(
 
   if (chartType === 'pie') {
     const firstMetric = metricCols[0] ?? labelCol;
+    const totalVal = rows.reduce((sum, r) => sum + (Number(r[firstMetric]) || 0), 0);
+    const totalFormatted = Number.isInteger(totalVal)
+      ? String(totalVal)
+      : totalVal.toFixed(1);
     return {
-      animationDuration: 520,
+      animation: true,
+      animationDuration: 820,
       animationEasing: 'cubicOut',
       color: palette,
+      title: {
+        text: totalFormatted,
+        subtext: firstMetric,
+        left: 'center',
+        top: '36%',
+        itemGap: 4,
+        textStyle: {
+          color: textPrimary,
+          fontSize: 26,
+          fontWeight: 700,
+          fontFamily: fontMono,
+        },
+        subtextStyle: {
+          color: textSecondary,
+          fontSize: 11.5,
+          fontWeight: 500,
+        },
+      },
       tooltip: buildOpticalTooltip('item'),
       legend: {
         bottom: 0,
@@ -154,9 +181,13 @@ export function buildAskDataChartOption(
         {
           name: firstMetric,
           type: 'pie',
-          radius: ['42%', '64%'],
+          radius: ['46%', '68%'],
           center: ['50%', '43%'],
           avoidLabelOverlap: true,
+          animationType: 'expansion',
+          animationDuration: 820,
+          animationEasing: 'cubicOut',
+          animationDelay: (idx: number) => idx * 75,
           itemStyle: {
             borderColor: surfaceBg,
             borderWidth: 3,
@@ -172,7 +203,7 @@ export function buildAskDataChartOption(
             length2: 12,
           },
           emphasis: {
-            scaleSize: 6,
+            scaleSize: 7,
             label: {
               fontWeight: 600,
               color: textPrimary,
@@ -192,7 +223,8 @@ export function buildAskDataChartOption(
     const vals = rows.map((r) => Number(r[firstMetric] ?? 0));
     const maxVal = Math.max(10, ...vals) * 1.15;
     return {
-      animationDuration: 520,
+      animation: true,
+      animationDuration: 780,
       animationEasing: 'cubicOut',
       tooltip: buildOpticalTooltip('item'),
       radar: {
@@ -202,7 +234,7 @@ export function buildAskDataChartOption(
           name,
           max: Math.ceil(maxVal),
         })),
-        axisNameGap: 10,
+        axisNameGap: 12,
         axisName: { color: textSecondary, fontSize: 11.5, fontWeight: 500 },
         splitLine: { lineStyle: { color: gridLine } },
         axisLine: { lineStyle: { color: gridLine } },
@@ -215,15 +247,24 @@ export function buildAskDataChartOption(
       series: [
         {
           type: 'radar',
+          animationDuration: 780,
+          animationEasing: 'cubicOut',
           data: [
             {
               name: firstMetric,
               value: vals,
               symbol: 'circle',
-              symbolSize: 7,
+              symbolSize: 8,
+              label: {
+                show: true,
+                color: textPrimary,
+                fontSize: 11,
+                fontWeight: 600,
+                fontFamily: fontMono,
+              },
               itemStyle: { color: palette[0], borderColor: surfaceBg, borderWidth: 2 },
-              areaStyle: { color: palette[0], opacity: 0.16 },
-              lineStyle: { color: palette[0], width: 2.2 },
+              areaStyle: { color: palette[0], opacity: 0.18 },
+              lineStyle: { color: palette[0], width: 2.5 },
             },
           ],
         },
@@ -235,9 +276,11 @@ export function buildAskDataChartOption(
   const singleMetric = activeMetrics.length === 1;
   const firstVals = rows.map((r) => Number(r[activeMetrics[0]] ?? 0));
   const maxSingleVal = singleMetric ? Math.max(...firstVals) : -Infinity;
+  const showAvgLine = singleMetric && firstVals.length >= 2;
 
   return {
-    animationDuration: 520,
+    animation: true,
+    animationDuration: 760,
     animationEasing: 'cubicOut',
     color: palette,
     tooltip: {
@@ -260,9 +303,9 @@ export function buildAskDataChartOption(
           }
         : undefined,
     grid: {
-      top: activeMetrics.length > 1 ? 40 : 28,
+      top: activeMetrics.length > 1 ? 42 : 34,
       left: 12,
-      right: 16,
+      right: showAvgLine ? 48 : 16,
       bottom: 12,
       containLabel: true,
     },
@@ -293,23 +336,53 @@ export function buildAskDataChartOption(
           type: 'line',
           smooth: 0.35,
           symbol: 'circle',
-          symbolSize: 8,
+          symbolSize: 9,
+          animationDuration: 880,
+          animationEasing: 'cubicInOut',
+          label: singleMetric
+            ? {
+                show: true,
+                position: 'top',
+                distance: 8,
+                color: textPrimary,
+                fontSize: 11.5,
+                fontWeight: 600,
+                fontFamily: fontMono,
+              }
+            : undefined,
           itemStyle: {
             color: seriesColor,
             borderColor: surfaceBg,
-            borderWidth: 2,
+            borderWidth: 2.5,
           },
           lineStyle: {
             color: seriesColor,
-            width: 2.5,
+            width: 2.8,
           },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
               { offset: 0, color: seriesColor },
               { offset: 1, color: surfaceBg },
             ]),
-            opacity: 0.18,
+            opacity: 0.22,
           },
+          markLine: showAvgLine
+            ? {
+                symbol: ['none', 'none'],
+                silent: true,
+                lineStyle: { color: markLineColor, type: 'dashed', width: 1.4 },
+                label: {
+                  formatter: '均值 {c}',
+                  color: markLineColor,
+                  backgroundColor: markLineBg,
+                  padding: [3, 6],
+                  borderRadius: 6,
+                  fontSize: 10.5,
+                  fontFamily: fontMono,
+                },
+                data: [{ type: 'average', name: '均值' }],
+              }
+            : undefined,
           data: rows.map((r) => Number(r[mCol] ?? 0)),
         };
       }
@@ -318,6 +391,16 @@ export function buildAskDataChartOption(
         name: mCol,
         type: 'bar',
         barMaxWidth: 44,
+        showBackground: singleMetric,
+        backgroundStyle: singleMetric
+          ? {
+              color: barTrack,
+              borderRadius: [8, 8, 4, 4],
+            }
+          : undefined,
+        animationDuration: 760,
+        animationEasing: 'cubicOut',
+        animationDelay: (dataIdx: number) => dataIdx * 95,
         label: singleMetric
           ? {
               show: true,
@@ -326,7 +409,24 @@ export function buildAskDataChartOption(
               color: textPrimary,
               fontSize: 12.5,
               fontWeight: 700,
-              fontFamily: readCssToken('--font-mono'),
+              fontFamily: fontMono,
+            }
+          : undefined,
+        markLine: showAvgLine
+          ? {
+              symbol: ['none', 'none'],
+              silent: true,
+              lineStyle: { color: markLineColor, type: 'dashed', width: 1.4 },
+              label: {
+                formatter: '均值 {c}',
+                color: markLineColor,
+                backgroundColor: markLineBg,
+                padding: [3, 6],
+                borderRadius: 6,
+                fontSize: 10.5,
+                fontFamily: fontMono,
+              },
+              data: [{ type: 'average', name: '均值' }],
             }
           : undefined,
         itemStyle: {

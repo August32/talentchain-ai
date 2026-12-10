@@ -1,6 +1,5 @@
 import {
   BarChart3,
-  Bell,
   Blocks,
   BookOpenCheck,
   CheckCheck,
@@ -21,6 +20,11 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { CursorSpotlight } from '@/components/brand/CursorSpotlight';
+import {
+  FlowingStatusPill,
+  TactileBellButton,
+} from '@/components/brand/OpticalHeaderWidgets';
 import { Badge, Button, cn, EmptyState, SkeletonBlock } from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
 import { probeBackendHealth } from '@/services/apiClient';
@@ -279,7 +283,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roleMeta = ROLE_DISPLAY_META[user.role_code];
 
   return (
-    <div className="flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
+    <div className="relative flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
+      <CursorSpotlight />
       {/* 左侧深曜石浮岛导航栏：展开 236px / 折叠 68px，赋予整站建筑级重量感 */}
       <aside
         className={cn(
@@ -448,38 +453,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             )}
 
-            <Badge
-              tone={backendMode === 'live' ? 'success' : 'neutral'}
-              title={
-                backendMode === 'live'
-                  ? '已连接 FastAPI 真实后端服务 (/api/v1)'
-                  : '后端 :8000 未启动，已自动切换高保真种子仿真服务'
-              }
-            >
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  backendMode === 'live'
-                    ? 'bg-status-success'
-                    : 'bg-status-warning',
-                )}
-              />
-              <span>{backendMode === 'live' ? '实时在线' : '仿真预览'}</span>
-            </Badge>
+            <FlowingStatusPill mode={backendMode} />
 
-            <button
-              type="button"
+            <TactileBellButton
+              unreadCount={unreadCount}
               onClick={handleOpenBell}
-              aria-label="打开站内消息中心"
-              className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-secondary transition-colors duration-150 hover:border-border-strong hover:bg-elevated hover:text-primary"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-status-danger px-1 font-mono text-[10px] font-semibold text-on-accent tabular-nums">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </button>
+            />
 
             <Button
               variant="secondary"
