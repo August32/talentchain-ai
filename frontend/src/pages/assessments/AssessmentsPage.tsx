@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
+import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -368,6 +369,7 @@ export function AssessmentsPage() {
       );
       return {
         name,
+        jobName: matched?.job_name ?? null,
         meta: metaParts.length > 0 ? metaParts.join(' · ') : null,
       };
     },
@@ -993,9 +995,12 @@ export function AssessmentsPage() {
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-secondary tabular-nums">
                       <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-elevated px-2.5 py-0.5 font-medium text-primary">
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent-subtle text-[9.5px] font-bold text-accent">
-                          {examinee.name.slice(-1)}
-                        </span>
+                        <PersonaAvatar
+                          name={examinee.name}
+                          jobName={examinee.jobName}
+                          size="xs"
+                          showPip={false}
+                        />
                         <span>被测人：{examinee.name}</span>
                         {examinee.meta && (
                           <span className="text-[11px] font-normal text-muted">

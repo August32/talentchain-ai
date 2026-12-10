@@ -39,6 +39,7 @@ import {
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
+import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -578,16 +579,12 @@ export function TalentsPage() {
 
           return (
             <div className="flex min-w-[168px] items-center gap-3">
-              <div
-                className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold',
-                  isIn
-                    ? 'bg-accent-subtle text-accent'
-                    : 'border border-dashed border-border-strong bg-elevated text-secondary',
-                )}
-              >
-                {t.full_name.slice(-2)}
-              </div>
+              <PersonaAvatar
+                name={t.full_name}
+                jobName={t.job_name}
+                personStatus={t.person_status}
+                size="md"
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-primary">

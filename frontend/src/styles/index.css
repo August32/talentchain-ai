@@ -97,6 +97,31 @@
   background: linear-gradient(90deg, var(--chart-bar-hi-top) 0%, var(--chart-bar-hi-bottom) 100%);
 }
 
+/* ── 岗位 / 角色差异化光学头像胶囊 ── */
+.avatar-tone-admin {
+  background: var(--avatar-admin-bg);
+  color: var(--avatar-admin-fg);
+}
+.avatar-tone-exec {
+  background: var(--avatar-exec-bg);
+  color: var(--avatar-exec-fg);
+}
+.avatar-tone-hr {
+  background: var(--avatar-hr-bg);
+  color: var(--avatar-hr-fg);
+}
+.avatar-tone-emp {
+  background: var(--avatar-emp-bg);
+  color: var(--avatar-emp-fg);
+}
+.avatar-tone-frontend {
+  background: var(--avatar-frontend-bg);
+  color: var(--avatar-frontend-fg);
+}
+.avatar-pip-badge {
+  box-shadow: 0 0 0 1.5px var(--avatar-pip-ring);
+}
+
 /* ── 渐变流动在线状态胶囊 ── */
 .live-pill-flow {
   background: var(--live-flow-grad);

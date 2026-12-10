@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { FlowingStatusPill } from '@/components/brand/OpticalHeaderWidgets';
+import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import { Badge, Button, Input, SkeletonBlock } from '@/components/ui';
 import { authOrgApi } from '@/services/api';
 import { probeBackendHealth } from '@/services/apiClient';
@@ -333,16 +334,25 @@ export function LoginPage() {
                           }
                           className="kpi-card-hover group flex cursor-pointer flex-col rounded-xl border border-border bg-elevated p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-xs font-semibold text-primary group-hover:text-accent">
-                              {acc.role_label}
-                            </span>
-                            <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-muted group-hover:text-accent">
-                              {isThisLoading ? '登录中...' : acc.display_name}
-                              {!isThisLoading && (
-                                <ArrowUpRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
-                              )}
-                            </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PersonaAvatar
+                                name={acc.display_name}
+                                role={acc.role_code}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-primary group-hover:text-accent">
+                                  {acc.role_label}
+                                </div>
+                                <div className="truncate font-mono text-[10.5px] text-muted">
+                                  {isThisLoading ? '登录中...' : acc.display_name}
+                                </div>
+                              </div>
+                            </div>
+                            {!isThisLoading && (
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-accent opacity-0 transition-opacity group-hover:opacity-100" />
+                            )}
                           </div>
                           <span className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-secondary">
                             {ROLE_BRIEF[acc.role_code]}

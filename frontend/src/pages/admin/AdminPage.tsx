@@ -16,6 +16,7 @@ import {
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { ModalDialog } from '@/components/ai/SSEComponents';
+import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import {
   Badge,
   Button,
@@ -43,6 +44,16 @@ const ROLE_LABELS: Record<UserRole, string> = {
   hr: 'HR 专员',
   executive: '管理决策层',
   employee: '普通员工',
+};
+
+const ROLE_BADGE_TONES: Record<
+  UserRole,
+  'neutral' | 'accent' | 'warning' | 'success'
+> = {
+  admin: 'neutral',
+  executive: 'warning',
+  hr: 'accent',
+  employee: 'success',
 };
 
 export function AdminPage() {
@@ -719,10 +730,12 @@ export function AdminPage() {
                       className="transition-colors hover:bg-elevated"
                     >
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-[11px] font-bold text-accent">
-                            {u.display_name.slice(-2)}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <PersonaAvatar
+                            name={u.display_name}
+                            role={u.role_code}
+                            size="sm"
+                          />
                           <div>
                             <div className="font-semibold text-primary">
                               {u.display_name}
@@ -734,7 +747,7 @@ export function AdminPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone="accent">
+                        <Badge tone={ROLE_BADGE_TONES[u.role_code] ?? 'accent'}>
                           {ROLE_LABELS[u.role_code] ?? u.role_code}
                         </Badge>
                       </td>

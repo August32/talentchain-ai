@@ -122,6 +122,20 @@
   --bell-dome-fill: rgba(29, 78, 216, 0.11);
   --bell-dome-fill-active: rgba(29, 78, 216, 0.2);
 
+  /* 7.6 岗位与系统角色差异化光学头像令牌 */
+  --avatar-admin-bg: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+  --avatar-admin-fg: #f8fafc;
+  --avatar-exec-bg: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+  --avatar-exec-fg: #fffbeb;
+  --avatar-hr-bg: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+  --avatar-hr-fg: #ffffff;
+  --avatar-emp-bg: linear-gradient(135deg, #047857 0%, #0d9488 100%);
+  --avatar-emp-fg: #ecfdf5;
+  --avatar-frontend-bg: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
+  --avatar-frontend-fg: #eef2ff;
+  --avatar-pool-ring: rgba(15, 23, 42, 0.28);
+  --avatar-pip-ring: #ffffff;
+
   /* 8. 字体栈、圆角家族与扎实多层材质阴影 */
   --font-sans: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI',
     system-ui, -apple-system, sans-serif;
