@@ -2,23 +2,27 @@ import type { EChartsOption } from 'echarts';
 import {
   Award,
   BookOpen,
+  Check,
   CheckCircle2,
   ClipboardList,
   ExternalLink,
   GraduationCap,
+  Loader2,
   Plus,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
+import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
+import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
@@ -70,9 +74,13 @@ export function TrainingPage() {
   const [courses, setCourses] = useState<TrainingCourseOut[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
 
   // Course Check-in & Quiz Modal
   const [checkingKey, setCheckingKey] = useState<string | null>(null);
@@ -89,6 +97,24 @@ export function TrainingPage() {
   const [newCourseSummary, setNewCourseSummary] = useState('');
   const [creatingCourse, setCreatingCourse] = useState(false);
 
+  const triggerCelebrate = useCallback(() => {
+    setCelebrating(true);
+    if (celebrateTimerRef.current) {
+      window.clearTimeout(celebrateTimerRef.current);
+    }
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setCelebrating(false);
+    }, 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!isHrOrAdmin) {
       setSelectedTalentId(user?.bound_talent_id ?? 1);
@@ -98,7 +124,10 @@ export function TrainingPage() {
       .list({ page: 1, page_size: 50, person_status: 'in_service' })
       .then((res) => {
         setTalents(res.items);
-        if (res.items.length > 0 && !res.items.some((t) => t.id === selectedTalentId)) {
+        if (
+          res.items.length > 0 &&
+          !res.items.some((t) => t.id === selectedTalentId)
+        ) {
           setSelectedTalentId(res.items[0].id);
         }
       })
@@ -108,7 +137,11 @@ export function TrainingPage() {
   }, [isHrOrAdmin, selectedTalentId, user?.bound_talent_id]);
 
   const loadTrainingData = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
     setErrorMsg(null);
     try {
       const [diagRes, plansRes, timelineRes, coursesRes] = await Promise.all([
@@ -121,10 +154,14 @@ export function TrainingPage() {
       setPlans(plansRes);
       setTimeline(timelineRes);
       setCourses(coursesRes);
+      hasLoadedRef.current = true;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '加载培训赋能与成长台账失败');
+      setErrorMsg(
+        err instanceof Error ? err.message : '加载培训赋能与成长台账失败',
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [isHrOrAdmin, selectedTalentId]);
 
@@ -152,6 +189,7 @@ export function TrainingPage() {
       setNoticeMsg(
         '已基于岗位雷达短板生成千人千面培训草稿并推送至【AI 待办审批中心】，HR 确认后立即激活。',
       );
+      triggerCelebrate();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '生成定制培训草稿失败');
     } finally {
@@ -167,6 +205,7 @@ export function TrainingPage() {
         course_id: courseId,
       });
       setPlans((prev) => prev.map((p) => (p.id === planId ? updated : p)));
+      triggerCelebrate();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '课件打卡失败');
     } finally {
@@ -184,8 +223,11 @@ export function TrainingPage() {
         ...res,
         quiz_questions_json:
           res.quiz_questions_json ??
-          (res as unknown as { questions?: TrainingPlanOut['quiz_questions_json'] })
-            .questions ??
+          (
+            res as unknown as {
+              questions?: TrainingPlanOut['quiz_questions_json'];
+            }
+          ).questions ??
           plan.quiz_questions_json,
       };
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? mergedPlan : p)));
@@ -209,6 +251,9 @@ export function TrainingPage() {
       const updated = await trainingApi.submitQuiz(quizPlan.id, { answers });
       setPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       setQuizPlan(updated);
+      if (updated.quiz_passed) {
+        triggerCelebrate();
+      }
       void loadTrainingData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '提交随堂测验失败');
@@ -239,20 +284,42 @@ export function TrainingPage() {
     }
   };
 
-  // Growth score trend chart option (strictly CSS token driven)
+  const lumiState: LumiState = useMemo(() => {
+    if (generatingPlan || generatingQuizPlanId !== null) return 'thinking';
+    if (celebrating) return 'celebrate';
+    if (diagnosis && diagnosis.weaknesses.length === 0) return 'celebrate';
+    return 'idle';
+  }, [celebrating, diagnosis, generatingPlan, generatingQuizPlanId]);
+
+  // Growth score trend chart option (strictly CSS token driven + smooth area)
   const trendChartOption = useMemo<EChartsOption>(() => {
     const events = timeline?.events ?? [];
     const palette = getChartColorPalette();
     const borderColor = readCssToken('--border-default');
     const textSecondary = readCssToken('--text-secondary');
+    const tooltipBg = readCssToken('--chart-tooltip-bg');
+    const tooltipBorder = readCssToken('--chart-tooltip-border');
+    const tooltipText = readCssToken('--chart-tooltip-text');
+    const barTop = readCssToken('--chart-bar-top');
+    const barBottom = readCssToken('--chart-bar-bottom');
 
     return {
-      tooltip: { trigger: 'axis' },
-      grid: { top: 20, left: 14, right: 18, bottom: 16, containLabel: true },
+      animation: true,
+      animationDuration: 920,
+      animationEasing: 'cubicOut',
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: tooltipBg,
+        borderColor: tooltipBorder,
+        borderWidth: 1,
+        textStyle: { color: tooltipText, fontSize: 12 },
+      },
+      grid: { top: 26, left: 12, right: 18, bottom: 16, containLabel: true },
       xAxis: {
         type: 'category',
         data: events.map((e) => e.occurred_at.slice(0, 10)),
         axisLine: { lineStyle: { color: borderColor } },
+        axisTick: { show: false },
         axisLabel: { color: textSecondary, fontSize: 11 },
       },
       yAxis: {
@@ -267,9 +334,21 @@ export function TrainingPage() {
           name: '能力综合分',
           type: 'line',
           smooth: true,
+          symbol: 'circle',
           symbolSize: 8,
+          label: {
+            show: true,
+            position: 'top',
+            fontSize: 11,
+            fontWeight: 600,
+            color: barTop,
+          },
           itemStyle: { color: palette[0] },
           lineStyle: { width: 2.5, color: palette[0] },
+          areaStyle: {
+            opacity: 0.16,
+            color: barBottom,
+          },
           data: events.map((e) => {
             const snap = e.snapshot_json as { score?: number } | null;
             return snap?.score ?? 80;
@@ -282,12 +361,16 @@ export function TrainingPage() {
   // First vs Latest radar comparison for Growth Ledger
   const growthRadarComparison = useMemo(() => {
     const events = timeline?.events ?? [];
-    const firstSnap = (events[0]?.snapshot_json as {
-      radar_scores?: Record<string, number>;
-    } | null)?.radar_scores;
-    const latestSnap = (events[events.length - 1]?.snapshot_json as {
-      radar_scores?: Record<string, number>;
-    } | null)?.radar_scores;
+    const firstSnap = (
+      events[0]?.snapshot_json as {
+        radar_scores?: Record<string, number>;
+      } | null
+    )?.radar_scores;
+    const latestSnap = (
+      events[events.length - 1]?.snapshot_json as {
+        radar_scores?: Record<string, number>;
+      } | null
+    )?.radar_scores;
     if (!latestSnap) return null;
     return buildCapabilityRadarOption(
       latestSnap,
@@ -298,24 +381,35 @@ export function TrainingPage() {
   }, [timeline]);
 
   return (
-    <div className="space-y-5">
-      {/* 顶部标题与角色切换 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            {isHrOrAdmin ? '短板诊断、千人千面培训与成长台账' : '我的能力短板赋能与成长轨迹'}
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
+    <div className="min-w-0 space-y-4">
+      {/* 1. 顶部培养工作台指挥条 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[18px] font-semibold tracking-tight text-primary">
+              {isHrOrAdmin
+                ? '短板诊断、千人千面培训与成长台账'
+                : '我的能力短板赋能与成长轨迹'}
+            </h1>
+            {refreshing && (
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin text-accent"
+                aria-label="切换员工成长数据"
+              />
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-secondary">
             对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {isHrOrAdmin && talents.length > 0 && (
             <Select
               aria-label="切换查看员工成长档案"
               value={selectedTalentId}
               onChange={(e) => setSelectedTalentId(Number(e.target.value))}
+              className="h-9 text-xs font-medium"
             >
               {talents.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -330,15 +424,16 @@ export function TrainingPage() {
                 variant="secondary"
                 onClick={() => setCourseDrawerOpen(true)}
               >
-                <BookOpen className="h-4 w-4" />
-                课程资源库（<span className="font-mono tabular-nums">{courses.length}</span>）
+                <BookOpen className="h-3.5 w-3.5 text-accent" />
+                课程资源库（
+                <span className="font-mono tabular-nums">{courses.length}</span>）
               </Button>
               <Button
                 variant="primary"
                 loading={generatingPlan}
                 onClick={() => void handleGeneratePlan()}
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-3.5 w-3.5" />
                 AI 定制培训草稿
               </Button>
             </>
@@ -346,94 +441,155 @@ export function TrainingPage() {
         </div>
       </div>
 
-      {noticeMsg && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-status-success-bg px-4 py-3 text-xs text-status-success">
-          <span className="font-medium">{noticeMsg}</span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/approvals')}
+      {/* 生成草稿提示条 */}
+      <AnimatePresence>
+        {noticeMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-success-bg px-4 py-3 text-xs text-status-success shadow-xs"
           >
-            前往审批中心确认派发
-          </Button>
-        </div>
-      )}
+            <div className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{noticeMsg}</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/approvals')}
+            >
+              前往审批中心确认派发
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {loading ? (
-        <div className="grid grid-cols-12 gap-5">
-          <SkeletonBlock className="col-span-12 h-56 lg:col-span-5" />
-          <SkeletonBlock className="col-span-12 h-56 lg:col-span-7" />
+        <div className="grid grid-cols-12 gap-4">
+          <SkeletonBlock className="col-span-12 h-72 rounded-xl lg:col-span-4" />
+          <SkeletonBlock className="col-span-12 h-72 rounded-xl lg:col-span-8" />
         </div>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadTrainingData()} />
       ) : (
-        <>
-          {/* 第一行：能力短板智能诊断 + 在途培训计划打卡 */}
-          <div className="grid grid-cols-12 gap-5">
-            {/* 左 5 列：能力缺口智能诊断 */}
-            <Card className="col-span-12 flex flex-col lg:col-span-5">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-primary">
-                    岗位能力短板智能诊断
+        <div
+          className={cn(
+            'space-y-4 transition-opacity duration-200',
+            refreshing && 'opacity-65',
+          )}
+        >
+          {/* 2. 4:8 空间工作台：左深曜石短板诊断锚点 + 右 Things 3 质感打卡计划 */}
+          <div className="grid grid-cols-12 items-start gap-4">
+            {/* 左 4 列：深曜石岗位能力短板锚点卡 */}
+            <aside className="sidebar-obsidian col-span-12 min-w-0 rounded-xl border p-5 lg:col-span-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md bg-accent/25 px-2 py-0.5 text-[10.5px] font-semibold text-on-inverse">
+                      岗位对标诊断
+                    </span>
+                    {currentTalentLevel && (
+                      <span className="rounded-md bg-surface/15 px-2 py-0.5 font-mono text-[11px] font-bold text-on-inverse tabular-nums">
+                        {currentTalentLevel}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2.5 text-lg font-semibold tracking-tight text-on-inverse">
+                    {diagnosis?.full_name ?? '-'}
                   </h2>
-                  <p className="mt-0.5 text-xs text-secondary">
-                    {diagnosis?.full_name ?? '-'} · 对标岗位《
-                    {diagnosis?.job_name ?? '-'}》
+                  <p className="mt-0.5 text-xs text-on-inverse/70">
+                    对标岗位《{diagnosis?.job_name ?? '-'}》
                   </p>
                 </div>
-                <Badge tone="accent">岗位对标诊断</Badge>
+                <div className="sidebar-user-card shrink-0 rounded-xl p-1.5">
+                  <LumiMascot state={lumiState} size={40} />
+                </div>
               </div>
 
-              <div className="mt-4 flex-1 space-y-3">
+              <div className="mt-4 space-y-2.5">
                 {!diagnosis || diagnosis.weaknesses.length === 0 ? (
-                  <EmptyState
-                    title="当前六维能力已全部达到岗位标准"
-                    description="该员工各项实测分均高于或等于当前岗位标准分，可纳入高阶梯队培养。"
-                    icon={<Award className="h-5 w-5" />}
-                  />
+                  <div className="sidebar-user-card rounded-xl p-4 text-center">
+                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-status-success-bg text-status-success">
+                      <Award className="h-5 w-5" />
+                    </div>
+                    <div className="mt-2.5 text-sm font-semibold text-on-inverse">
+                      六维能力已全部达到岗位标准
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-on-inverse/70">
+                      该员工各项实测分均高于或等于当前岗位达标线，可纳入高阶梯队拔高培养。
+                    </p>
+                  </div>
                 ) : (
-                  diagnosis.weaknesses.map((w) => (
-                    <div
+                  diagnosis.weaknesses.map((w, idx) => (
+                    <motion.div
                       key={w.dimension}
-                      className="rounded-md border border-border bg-elevated p-3.5"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, delay: idx * 0.05 }}
+                      className="sidebar-user-card rounded-xl p-3.5"
                     >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-primary">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-on-inverse">
                           {w.dimension}
                         </span>
                         <Badge tone="warning" className="font-mono tabular-nums">
                           缺口 -{w.gap} 分
                         </Badge>
                       </div>
-                      <div className="mt-2 flex items-center justify-between font-mono text-xs text-secondary tabular-nums">
-                        <span>当前实测：{w.actual_score} 分</span>
-                        <span>岗位达标线：{w.standard_score} 分</span>
+
+                      <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-on-inverse/75 tabular-nums">
+                        <span>当前实测 {w.actual_score}</span>
+                        <span>达标线 {w.standard_score}</span>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-subtle">
-                        <div
-                          className="h-full bg-status-warning"
-                          style={{ width: `${Math.min(100, w.actual_score)}%` }}
+
+                      <div className="relative mt-2 h-2 w-full overflow-hidden rounded-full bg-surface/15">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{
+                            width: `${Math.min(100, w.actual_score)}%`,
+                          }}
+                          transition={{
+                            duration: 0.65,
+                            delay: idx * 0.08,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className="h-full rounded-full bg-status-warning"
+                        />
+                        <span
+                          aria-hidden="true"
+                          title={`岗位达标线 ${w.standard_score}`}
+                          style={{
+                            left: `${Math.min(98, w.standard_score)}%`,
+                          }}
+                          className="absolute inset-y-0 w-0.5 bg-on-inverse/90"
                         />
                       </div>
-                    </div>
+                    </motion.div>
                   ))
                 )}
               </div>
-            </Card>
+            </aside>
 
-            {/* 右 7 列：个性化培训计划、课件学习打卡与 AI 随堂测验 */}
-            <Card className="col-span-12 lg:col-span-7">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-primary">
-                    个性化培训计划与课件打卡管控
-                  </h2>
-                  <p className="mt-0.5 text-xs text-secondary">
-                    完成全部必修课件阅读打卡后，解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
-                  </p>
+            {/* 右 8 列：Things 3 质感个性化培训计划与打卡管控 */}
+            <section className="col-span-12 min-w-0 rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-8">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-subtle text-accent">
+                    <GraduationCap className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h2 className="text-sm font-semibold text-primary">
+                      个性化培训计划与课件打卡管控
+                    </h2>
+                    <p className="text-xs text-secondary">
+                      完成全部必修课件阅读打卡后解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
+                    </p>
+                  </div>
                 </div>
-                <GraduationCap className="h-4 w-4 text-accent" />
+                <Badge tone="neutral" className="font-mono tabular-nums">
+                  {visiblePlans.length} 项计划
+                </Badge>
               </div>
 
               <div className="mt-4 space-y-4">
@@ -459,17 +615,21 @@ export function TrainingPage() {
                         LEVEL_RANK_ORDER[currentTalentLevel] >=
                           LEVEL_RANK_ORDER[planTargetLvl],
                     );
+                    const doneCount = plan.course_items_json.filter(
+                      (c) => c.checked_in,
+                    ).length;
+
                     return (
                       <div
                         key={plan.id}
-                        className="rounded-lg border border-border bg-elevated p-4"
+                        className="rounded-xl border border-border bg-elevated p-4"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-primary">
+                              <h3 className="text-[15px] font-semibold text-primary">
                                 {plan.plan_title}
-                              </span>
+                              </h3>
                               <Badge
                                 tone={
                                   plan.status === 'completed'
@@ -491,14 +651,20 @@ export function TrainingPage() {
                                 </Badge>
                               )}
                             </div>
-                            <div className="mt-1 font-mono text-xs text-muted tabular-nums">
-                              学习进度 {plan.progress_pct}%
-                              {plan.due_date
-                                ? ` · 截止日期 ${plan.due_date.slice(0, 10)}`
-                                : ''}
-                              {plan.quiz_score !== null
-                                ? ` · 随堂测验 ${plan.quiz_score} 分`
-                                : ''}
+
+                            <div className="mt-1 flex flex-wrap items-center gap-2.5 font-mono text-xs text-muted tabular-nums">
+                              <span>
+                                打卡进度 {doneCount}/{plan.course_items_json.length}（
+                                {plan.progress_pct}%）
+                              </span>
+                              {plan.due_date && (
+                                <span>· 截止 {plan.due_date.slice(0, 10)}</span>
+                              )}
+                              {plan.quiz_score !== null && (
+                                <span className="font-semibold text-accent">
+                                  · 随堂测验 {plan.quiz_score} 分
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -521,66 +687,114 @@ export function TrainingPage() {
                               </Button>
                             ) : (
                               <Badge tone="neutral">
-                                {allChecked ? '待员工随堂测验' : '待员工完课后测验'}
+                                {allChecked
+                                  ? '待员工随堂测验'
+                                  : '待员工完课后测验'}
                               </Badge>
                             ))}
                         </div>
 
-                        {levelAlreadyReached && currentTalentLevel && planTargetLvl && (
-                          <div className="mt-2.5 rounded-md border border-border bg-status-success-bg px-3 py-2 text-xs leading-relaxed text-status-success">
-                            职级联动提示：该计划为晋升 {planTargetLvl} 前派发的历史在途课程（保留已修{' '}
-                            <span className="font-mono tabular-nums">
-                              {plan.progress_pct}%
-                            </span>{' '}
-                            学时记录）。该员工现已晋升至 {currentTalentLevel}，可继续修完剩余学时，或点击右上角「AI 定制培训草稿」按新职级生成高阶方案。
-                          </div>
-                        )}
+                        {levelAlreadyReached &&
+                          currentTalentLevel &&
+                          planTargetLvl && (
+                            <div className="mt-3 rounded-lg border border-border bg-status-success-bg px-3.5 py-2.5 text-xs leading-relaxed text-status-success">
+                              职级联动提示：该计划为晋升 {planTargetLvl} 前派发的历史在途课程（保留已修{' '}
+                              <span className="font-mono font-semibold tabular-nums">
+                                {plan.progress_pct}%
+                              </span>{' '}
+                              学时记录）。该员工现已晋升至 {currentTalentLevel}，可继续修完剩余学时，或点击右上角「AI 定制培训草稿」按新职级生成高阶方案。
+                            </div>
+                          )}
 
-                        {/* 进度条 */}
-                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-sm bg-subtle">
-                          <div
-                            className="h-full bg-accent transition-[width] duration-200"
-                            style={{ width: `${plan.progress_pct}%` }}
+                        {/* 平滑光学渐变进度条 */}
+                        <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${plan.progress_pct}%` }}
+                            transition={{
+                              duration: 0.7,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className={cn(
+                              'h-full rounded-full',
+                              plan.progress_pct >= 100
+                                ? 'table-bar-grad-hi'
+                                : 'table-bar-grad',
+                            )}
                           />
                         </div>
 
-                        {/* 课件清单 */}
-                        <div className="mt-3 space-y-2">
+                        {/* Things 3 质感课件清单 */}
+                        <div className="mt-3.5 space-y-2">
                           {plan.course_items_json.map((c) => {
                             const matchedCourse = courses.find(
                               (item) => item.id === c.course_id,
                             );
                             const isChecking =
                               checkingKey === `${plan.id}-${c.course_id}`;
+
                             return (
                               <div
                                 key={c.course_id}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3.5 py-2.5 text-xs"
+                                className={cn(
+                                  'flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-xs transition-all duration-150',
+                                  c.checked_in
+                                    ? 'border-border bg-surface/80'
+                                    : 'border-border bg-surface hover:border-border-accent hover:shadow-xs',
+                                )}
                               >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-medium text-primary">
-                                      {c.course_title}
-                                    </span>
-                                    {matchedCourse?.content_type === 'link' && (
-                                      <a
-                                        href={matchedCourse.resource_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-0.5 text-accent underline"
+                                <div className="flex min-w-0 flex-1 items-start gap-3">
+                                  <span
+                                    className={cn(
+                                      'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-200',
+                                      c.checked_in
+                                        ? 'border-status-success bg-status-success text-on-accent'
+                                        : 'border-border-strong bg-elevated',
+                                    )}
+                                  >
+                                    {c.checked_in && (
+                                      <Check
+                                        className="h-3 w-3 stroke-[2.75]"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={cn(
+                                          'font-semibold',
+                                          c.checked_in
+                                            ? 'text-secondary'
+                                            : 'text-primary',
+                                        )}
                                       >
-                                        外部课件
-                                        <ExternalLink className="h-3 w-3" />
-                                      </a>
+                                        {c.course_title}
+                                      </span>
+                                      {matchedCourse && (
+                                        <span className="rounded-md bg-elevated px-1.5 py-0.5 font-mono text-[10.5px] text-muted tabular-nums">
+                                          {matchedCourse.target_dimension} ·{' '}
+                                          {matchedCourse.duration_hours}h
+                                        </span>
+                                      )}
+                                      {matchedCourse?.content_type === 'link' && (
+                                        <a
+                                          href={matchedCourse.resource_url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-0.5 font-medium text-accent underline"
+                                        >
+                                          外部课件
+                                          <ExternalLink className="h-3 w-3" />
+                                        </a>
+                                      )}
+                                    </div>
+                                    {matchedCourse && (
+                                      <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                                        {matchedCourse.course_summary}
+                                      </p>
                                     )}
                                   </div>
-                                  {matchedCourse && (
-                                    <p className="mt-0.5 truncate text-[11px] text-muted">
-                                      提升维度：{matchedCourse.target_dimension} ·{' '}
-                                      {matchedCourse.duration_hours} 学时 —{' '}
-                                      {matchedCourse.course_summary}
-                                    </p>
-                                  )}
                                 </div>
 
                                 {c.checked_in ? (
@@ -611,14 +825,16 @@ export function TrainingPage() {
                   })
                 )}
               </div>
-            </Card>
+            </section>
           </div>
 
-          {/* 第二行：个人全周期成长轨迹可视化台账 (FR-404) */}
-          <Card className="p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-accent" />
+          {/* 3. 个人全周期成长轨迹可视化台账 (FR-404) */}
+          <div className="rounded-xl border border-border bg-surface p-5 shadow-island">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-subtle text-accent">
+                  <TrendingUp className="h-4 w-4" />
+                </span>
                 <div>
                   <h2 className="text-sm font-semibold text-primary">
                     个人全周期成长轨迹可视化台账 — {timeline?.full_name ?? '-'}
@@ -629,67 +845,111 @@ export function TrainingPage() {
                 </div>
               </div>
               {timeline && (
-                <Badge tone="accent" className="font-mono">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1 font-mono text-xs font-bold text-on-inverse tabular-nums">
                   当前职级 {timeline.current_level}
-                </Badge>
+                </span>
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-12 gap-5">
-              {/* 趋势折线图与初/新雷达对比 */}
-              <div className="col-span-12 space-y-4 lg:col-span-5">
-                <div className="rounded-lg border border-border bg-elevated p-4">
-                  <div className="mb-1 text-xs font-semibold text-primary">
-                    历次能力综合分成长曲线
+            <div className="mt-4 grid grid-cols-12 items-start gap-5">
+              {/* 左 5 列：趋势折线图与初/新雷达对比 */}
+              <div className="col-span-12 min-w-0 space-y-4 lg:col-span-5">
+                <div className="rounded-xl border border-border bg-elevated p-4">
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-primary">
+                      历次能力综合分成长曲线
+                    </span>
+                    <span className="font-mono text-[11px] text-muted tabular-nums">
+                      {timeline?.events.length ?? 0} 个里程碑
+                    </span>
                   </div>
-                  <EChartBox height={200} option={trendChartOption} />
+                  <EChartBox
+                    key={`trend-${selectedTalentId}`}
+                    height={200}
+                    option={trendChartOption}
+                  />
                 </div>
 
                 {growthRadarComparison && (
-                  <div className="rounded-lg border border-border bg-elevated p-4">
-                    <div className="mb-1 text-xs font-semibold text-primary">
+                  <div className="rounded-xl border border-border bg-elevated p-4">
+                    <div className="mb-1.5 text-xs font-semibold text-primary">
                       入库基线 vs 最新能力六维跃迁对比
                     </div>
-                    <EChartBox height={220} option={growthRadarComparison} />
+                    <EChartBox
+                      key={`radar-${selectedTalentId}`}
+                      height={224}
+                      option={growthRadarComparison}
+                    />
                   </div>
                 )}
               </div>
 
-              {/* 成长事件时间轴 */}
-              <div className="col-span-12 lg:col-span-7">
+              {/* 右 7 列：成长事件里程碑时间轴 */}
+              <div className="col-span-12 min-w-0 lg:col-span-7">
                 {!timeline || timeline.events.length === 0 ? (
                   <EmptyState
                     title="暂无历史成长事件记录"
                     description="完成首次测评或培训打卡后将自动记录个人能力跃迁轨迹。"
                   />
                 ) : (
-                  <ol className="relative ml-3 space-y-5 border-l border-border-strong pl-6">
-                    {timeline.events.map((ev) => (
-                      <li key={ev.id} className="relative">
-                        <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-surface bg-accent" />
-                        <div className="rounded-lg border border-border bg-surface p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-primary">
-                              {ev.event_title}
-                            </span>
-                            <span className="font-mono text-xs text-muted tabular-nums">
-                              {ev.occurred_at.slice(0, 10)}
-                            </span>
+                  <ol className="relative ml-3 space-y-3.5 border-l-2 border-border-strong pl-6">
+                    {timeline.events.map((ev, idx) => {
+                      const snapScore = (
+                        ev.snapshot_json as { score?: number } | null
+                      )?.score;
+                      const isLatest = idx === timeline.events.length - 1;
+                      return (
+                        <motion.li
+                          key={ev.id}
+                          initial={{ opacity: 0, x: -6 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{
+                            duration: 0.25,
+                            delay: idx * 0.04,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className="relative"
+                        >
+                          <span
+                            className={cn(
+                              'absolute -left-[31px] top-3.5 h-3 w-3 rounded-full border-2 border-surface',
+                              isLatest ? 'bg-accent ring-4 ring-accent-subtle' : 'bg-border-strong',
+                            )}
+                          />
+                          <div className="rounded-xl border border-border bg-elevated/70 p-4 transition-colors duration-150 hover:border-border-accent hover:bg-surface">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-primary">
+                                  {ev.event_title}
+                                </span>
+                                {snapScore !== undefined && (
+                                  <Badge
+                                    tone="accent"
+                                    className="font-mono text-[11px] tabular-nums"
+                                  >
+                                    {snapScore} 分
+                                  </Badge>
+                                )}
+                              </div>
+                              <span className="font-mono text-xs text-muted tabular-nums">
+                                {ev.occurred_at.slice(0, 10)}
+                              </span>
+                            </div>
+                            {ev.summary && (
+                              <p className="mt-1.5 text-xs leading-relaxed text-secondary">
+                                {ev.summary}
+                              </p>
+                            )}
                           </div>
-                          {ev.summary && (
-                            <p className="mt-1.5 text-xs leading-relaxed text-secondary">
-                              {ev.summary}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    ))}
+                        </motion.li>
+                      );
+                    })}
                   </ol>
                 )}
               </div>
             </div>
-          </Card>
-        </>
+          </div>
+        </div>
       )}
 
       {/* AI 课后随堂测验弹窗 */}
@@ -724,15 +984,27 @@ export function TrainingPage() {
             {quizPlan.quiz_score !== null && (
               <div
                 className={cn(
-                  'rounded-lg border p-4 text-sm',
+                  'flex items-center gap-4 rounded-xl border p-4',
                   quizPlan.quiz_passed
                     ? 'border-border bg-status-success-bg text-status-success'
                     : 'border-border bg-status-warning-bg text-status-warning',
                 )}
               >
-                <div className="font-semibold tabular-nums">
-                  测验得分：{quizPlan.quiz_score} 分（
-                  {quizPlan.quiz_passed ? '考核通过，已记入成长台账' : '未达 60 分及格线，可复习后重测'}）
+                <ScoreRing
+                  score={quizPlan.quiz_score}
+                  size={60}
+                  strokeWidth={5}
+                  label="测验分"
+                />
+                <div className="min-w-0 flex-1 text-sm">
+                  <div className="font-semibold">
+                    {quizPlan.quiz_passed
+                      ? '考核通过，已记入个人成长台账'
+                      : '未达 60 分及格线，可复习课件后重测'}
+                  </div>
+                  <div className="mt-0.5 text-xs opacity-85">
+                    本次随堂测验结果已自动同步至全周期成长轨迹与培训计划状态。
+                  </div>
                 </div>
               </div>
             )}
@@ -742,10 +1014,15 @@ export function TrainingPage() {
               return (
                 <div
                   key={q.question_idx}
-                  className="rounded-md border border-border bg-elevated p-4"
+                  className="rounded-xl border border-border bg-elevated p-4"
                 >
-                  <div className="text-xs font-semibold text-accent">
-                    第 {idx + 1} 题 · {q.capability_dim}（{q.score_weight} 分）
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-accent">
+                      第 {idx + 1} 题 · {q.capability_dim}
+                    </span>
+                    <span className="font-mono text-muted tabular-nums">
+                      {q.score_weight} 分
+                    </span>
                   </div>
                   <p className="mt-1.5 text-sm font-medium text-primary">
                     {q.stem}
@@ -765,13 +1042,23 @@ export function TrainingPage() {
                             }))
                           }
                           className={cn(
-                            'w-full cursor-pointer rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                            'flex w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs transition-all duration-150',
                             active
-                              ? 'border-accent bg-accent-subtle font-medium text-accent'
-                              : 'border-border bg-surface text-secondary hover:bg-subtle',
+                              ? 'border-accent bg-accent-subtle font-medium text-accent shadow-xs'
+                              : 'border-border bg-surface text-secondary hover:border-border-strong hover:text-primary',
                           )}
                         >
-                          {opt}
+                          <span
+                            className={cn(
+                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-sm font-mono text-[11px] font-bold',
+                              active
+                                ? 'bg-accent text-on-accent'
+                                : 'bg-elevated text-muted',
+                            )}
+                          >
+                            {letter}
+                          </span>
+                          <span>{opt.replace(/^[A-Z]\.\s*/, '')}</span>
                         </button>
                       );
                     })}
@@ -792,8 +1079,10 @@ export function TrainingPage() {
         widthClass="max-w-xl"
       >
         <div className="space-y-5">
-          <div className="space-y-3 rounded-lg border border-border bg-elevated p-4">
-            <div className="text-xs font-semibold text-primary">新增内部课件资源</div>
+          <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
+            <div className="text-xs font-semibold text-primary">
+              新增内部课件资源
+            </div>
             <Input
               value={newCourseTitle}
               onChange={(e) => setNewCourseTitle(e.target.value)}
@@ -804,13 +1093,18 @@ export function TrainingPage() {
                 value={newCourseDim}
                 onChange={(e) => setNewCourseDim(e.target.value)}
               >
-                {['专业技术', '数智应用', '业务理解', '项目管理', '协同沟通', '创新潜力'].map(
-                  (d) => (
-                    <option key={d} value={d}>
-                      提升维度：{d}
-                    </option>
-                  ),
-                )}
+                {[
+                  '专业技术',
+                  '数智应用',
+                  '业务理解',
+                  '项目管理',
+                  '协同沟通',
+                  '创新潜力',
+                ].map((d) => (
+                  <option key={d} value={d}>
+                    提升维度：{d}
+                  </option>
+                ))}
               </Select>
               <Input
                 type="number"
@@ -842,7 +1136,7 @@ export function TrainingPage() {
             {courses.map((c) => (
               <div
                 key={c.id}
-                className="rounded-md border border-border bg-surface p-3.5 text-xs"
+                className="rounded-xl border border-border bg-surface p-3.5 text-xs transition-colors hover:border-border-accent"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-primary">

@@ -1,16 +1,24 @@
 import {
+  AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  ClipboardList,
   Edit3,
   GitCompareArrows,
+  GitMerge,
+  Inbox,
+  Layers,
+  Loader2,
+  ShieldAlert,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { ModalDialog } from '@/components/ai/SSEComponents';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
@@ -19,7 +27,7 @@ import {
   Textarea,
   cn,
 } from '@/components/ui';
-import { skillsHitlAdminApi } from '@/services/api';
+import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   ApprovalStatus,
@@ -31,21 +39,82 @@ import type {
 
 const TYPE_META: Record<
   ApprovalType,
-  { label: string; tone: 'warning' | 'accent' | 'neutral' }
+  {
+    label: string;
+    short: string;
+    tone: 'warning' | 'accent' | 'neutral';
+    icon: typeof GitMerge;
+  }
 > = {
-  archive_merge: { label: '重复档案合并', tone: 'warning' },
-  level_change: { label: '能力等级调整', tone: 'accent' },
-  task_dispatch: { label: '测评/培训派发', tone: 'neutral' },
+  archive_merge: {
+    label: '重复档案合并',
+    short: '档案合并',
+    tone: 'warning',
+    icon: GitMerge,
+  },
+  level_change: {
+    label: '能力等级调整',
+    short: '职级调整',
+    tone: 'accent',
+    icon: Layers,
+  },
+  task_dispatch: {
+    label: '测评/培训派发',
+    short: '任务派发',
+    tone: 'neutral',
+    icon: ClipboardList,
+  },
 };
 
 const STATUS_META: Record<
   ApprovalStatus,
   { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }
 > = {
-  pending: { label: '待 HR 核准', tone: 'warning' },
+  pending: { label: '待核准', tone: 'warning' },
   approved: { label: '已批准生效', tone: 'success' },
   rejected: { label: '已驳回取消', tone: 'danger' },
-  superseded: { label: '已被新草稿替代作废', tone: 'neutral' },
+  superseded: { label: '已替代作废', tone: 'neutral' },
+};
+
+const STATUS_TABS: Array<{ value: ApprovalStatus | ''; label: string }> = [
+  { value: 'pending', label: '待核准' },
+  { value: 'approved', label: '已批准' },
+  { value: 'rejected', label: '已驳回' },
+  { value: 'superseded', label: '已作废' },
+  { value: '', label: '全部记录' },
+];
+
+const TYPE_PILLS: Array<{ value: ApprovalType | ''; label: string }> = [
+  { value: '', label: '全部三类' },
+  { value: 'level_change', label: '职级调整' },
+  { value: 'archive_merge', label: '档案合并' },
+  { value: 'task_dispatch', label: '测评/培训派发' },
+];
+
+const FIELD_LABELS: Record<string, string> = {
+  talent_id: '人才档案编号',
+  primary_talent_id: '主档案编号',
+  duplicate_talent_id: '疑似重复档案编号',
+  assessment_id: '关联测评单号',
+  source_assessment_id: '来源测评单号',
+  plan_id: '培训计划编号',
+  dispatch_kind: '派发任务类型',
+  full_name: '人才姓名',
+  old_level: '调整前职级',
+  current_level: '当前职级',
+  new_level: '拟调整职级',
+  talent_level: '能力职级',
+  potential_grade: '潜力分级',
+  highest_education: '最高学历',
+  work_years: '工作年限',
+  skills: '核心技能标签',
+  paper_title: '测评试卷名称',
+  plan_title: '培训计划名称',
+  course_ids: '配置课程编号',
+  course_titles: '配置课程清单',
+  due_date: '要求完成日期',
+  similarity_score: '档案相似度',
+  reason: '变更事由',
 };
 
 const IMMUTABLE_DRAFT_KEYS = new Set([
@@ -71,8 +140,8 @@ function extractApprovalDiff(item: HITLApprovalOut | null): {
     ('after' in dp && typeof dp.after === 'object' && dp.after !== null)
   ) {
     return {
-      beforeObj: ((dp.before ?? {}) as Record<string, unknown>),
-      afterObj: ((dp.after ?? {}) as Record<string, unknown>),
+      beforeObj: (dp.before ?? {}) as Record<string, unknown>,
+      afterObj: (dp.after ?? {}) as Record<string, unknown>,
     };
   }
   const beforeObj: Record<string, unknown> = {};
@@ -87,20 +156,59 @@ function extractApprovalDiff(item: HITLApprovalOut | null): {
   return { beforeObj, afterObj };
 }
 
-function renderKVEntries(obj: Record<string, unknown> | undefined) {
+function renderKVEntries(
+  obj: Record<string, unknown> | undefined,
+  highlightKeys?: Set<string>,
+) {
   if (!obj || Object.keys(obj).length === 0) {
-    return <div className="text-xs text-muted">暂无前置记录</div>;
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface/60 px-3 py-4 text-center text-xs text-muted">
+        暂无前置快照字段
+      </div>
+    );
   }
   return (
-    <dl className="space-y-2 text-xs">
-      {Object.entries(obj).map(([k, v]) => (
-        <div key={k} className="flex flex-col gap-0.5">
-          <dt className="font-mono text-[11px] text-muted">{k}</dt>
-          <dd className="leading-relaxed text-primary">
-            {Array.isArray(v) ? v.join('、') : String(v ?? '-')}
-          </dd>
-        </div>
-      ))}
+    <dl className="space-y-2.5 text-xs">
+      {Object.entries(obj).map(([k, v]) => {
+        const label = FIELD_LABELS[k];
+        const isChanged = highlightKeys?.has(k);
+        return (
+          <div
+            key={k}
+            className={cn(
+              'rounded-lg border px-3 py-2',
+              isChanged
+                ? 'border-border-accent bg-surface shadow-xs'
+                : 'border-border bg-surface/75',
+            )}
+          >
+            <dt className="flex items-center justify-between gap-2">
+              <span className="font-medium text-secondary">
+                {label ?? k}
+              </span>
+              {label && (
+                <span className="font-mono text-[10px] text-muted">{k}</span>
+              )}
+            </dt>
+            <dd className="mt-1 leading-relaxed font-semibold text-primary">
+              {Array.isArray(v) ? (
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {v.map((el, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-primary"
+                    >
+                      {String(el)}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="break-words">{String(v ?? '-')}</span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -145,39 +253,92 @@ function checkManualSeparationLock(
 export function ApprovalsPage() {
   const currentUser = useAuthStore((s) => s.user);
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
+  const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
 
   const [items, setItems] = useState<HITLApprovalOut[]>([]);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [statusFilter, setStatusFilter] = useState<ApprovalStatus | ''>('pending');
   const [typeFilter, setTypeFilter] = useState<ApprovalType | ''>('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Review Modal (Left/Right Diff + Inline Edit before Approve)
-  const [activeItem, setActiveItem] = useState<HITLApprovalOut | null>(null);
+  // Selected inbox item for right-side split triage canvas
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [enableInlineEdit, setEnableInlineEdit] = useState(false);
   const [editedAfter, setEditedAfter] = useState<Record<string, unknown>>({});
-  const [reviewComment, setReviewComment] = useState('核对无误，同意唤醒工作流正式生效');
+  const [reviewComment, setReviewComment] = useState(
+    '核对无误，同意唤醒工作流正式生效',
+  );
   const [submitting, setSubmitting] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
+
+  const triggerCelebrate = useCallback(() => {
+    setCelebrating(true);
+    if (celebrateTimerRef.current) {
+      window.clearTimeout(celebrateTimerRef.current);
+    }
+    celebrateTimerRef.current = window.setTimeout(() => {
+      setCelebrating(false);
+    }, 1900);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    };
+  }, []);
 
   const loadApprovals = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
     setErrorMsg(null);
     try {
-      const [listRes, pendingRes] = await Promise.all([
+      const [listRes, allRes] = await Promise.all([
         skillsHitlAdminApi.listApprovals({
           status: statusFilter,
           approval_type: typeFilter,
         }),
-        skillsHitlAdminApi.listApprovals({ status: 'pending' }),
+        skillsHitlAdminApi.listApprovals({}),
       ]);
       setItems(listRes.items);
-      setPendingApprovalCount(pendingRes.total);
+      hasLoadedRef.current = true;
+
+      const counts: Record<string, number> = {
+        '': allRes.items.length,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        superseded: 0,
+      };
+      allRes.items.forEach((it) => {
+        counts[it.status] = (counts[it.status] ?? 0) + 1;
+      });
+      setStatusCounts(counts);
+      setPendingApprovalCount(counts.pending ?? 0);
+
+      setSelectedId((prev) => {
+        if (prev && listRes.items.some((x) => x.id === prev)) {
+          return prev;
+        }
+        return listRes.items[0]?.id ?? null;
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '加载 HITL 待办审批列表失败');
+      setErrorMsg(
+        err instanceof Error ? err.message : '加载 HITL 待办审批列表失败',
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [setPendingApprovalCount, statusFilter, typeFilter]);
 
@@ -185,19 +346,32 @@ export function ApprovalsPage() {
     void loadApprovals();
   }, [loadApprovals]);
 
-  const openReviewModal = (item: HITLApprovalOut) => {
-    setActiveItem(item);
+  const activeItem = useMemo(() => {
+    return items.find((it) => it.id === selectedId) ?? items[0] ?? null;
+  }, [items, selectedId]);
+
+  useEffect(() => {
+    if (!activeItem) return;
     setEnableInlineEdit(false);
-    setModalError(null);
+    setActionError(null);
     setReviewComment('核对无误，同意唤醒工作流正式生效');
-    const { afterObj } = extractApprovalDiff(item);
+    const { afterObj } = extractApprovalDiff(activeItem);
     setEditedAfter(structuredClone(afterObj));
-  };
+  }, [activeItem]);
+
+  const syncNotificationsAfterAction = useCallback(async () => {
+    try {
+      const notifRes = await authOrgApi.listNotifications(true);
+      setUnreadCount(notifRes.unread_count);
+    } catch {
+      // ignore
+    }
+  }, [setUnreadCount]);
 
   const handleApprove = async () => {
     if (!activeItem) return;
     setSubmitting(true);
-    setModalError(null);
+    setActionError(null);
     try {
       let modifiedPayload: Record<string, unknown> | null = null;
       if (enableInlineEdit) {
@@ -227,15 +401,15 @@ export function ApprovalsPage() {
         modified_payload: modifiedPayload,
         review_comment: reviewComment.trim() || '同意执行',
       });
-      setActiveItem(null);
       setToastMsg(
         `已批准「${activeItem.title}」${
-          modifiedPayload ? '（含 HR 微调载荷）' : ''
+          modifiedPayload ? '（含原位微调载荷）' : ''
         }，LangGraph 挂起线程已恢复落库并推送站内通知。`,
       );
-      void loadApprovals();
+      triggerCelebrate();
+      await Promise.all([loadApprovals(), syncNotificationsAfterAction()]);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : '审批操作失败');
+      setActionError(err instanceof Error ? err.message : '审批操作失败');
     } finally {
       setSubmitting(false);
     }
@@ -244,383 +418,616 @@ export function ApprovalsPage() {
   const handleReject = async () => {
     if (!activeItem) return;
     if (!reviewComment.trim()) {
-      setModalError('驳回取消时请填写具体复核意见');
+      setActionError('驳回取消时请填写具体复核意见');
       return;
     }
     setSubmitting(true);
-    setModalError(null);
+    setActionError(null);
     try {
       await skillsHitlAdminApi.rejectHitl(activeItem.id, {
         review_comment: reviewComment.trim(),
       });
-      setActiveItem(null);
       setToastMsg(`已驳回「${activeItem.title}」，目标原数据保持不变。`);
-      void loadApprovals();
+      await Promise.all([loadApprovals(), syncNotificationsAfterAction()]);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : '驳回操作失败');
+      setActionError(err instanceof Error ? err.message : '驳回操作失败');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const { beforeObj: activeBefore, afterObj: activeAfter } =
-    extractApprovalDiff(activeItem);
-  const activeSeparation = checkManualSeparationLock(activeItem, currentUser);
+  const { beforeObj: activeBefore, afterObj: activeAfter } = useMemo(
+    () => extractApprovalDiff(activeItem),
+    [activeItem],
+  );
+  const changedKeys = useMemo(() => {
+    const keys = new Set<string>();
+    Object.entries(activeAfter).forEach(([k, v]) => {
+      if (JSON.stringify(activeBefore[k]) !== JSON.stringify(v)) {
+        keys.add(k);
+      }
+    });
+    return keys;
+  }, [activeAfter, activeBefore]);
+
+  const activeSeparation = useMemo(
+    () => checkManualSeparationLock(activeItem, currentUser),
+    [activeItem, currentUser],
+  );
+
+  const lumiState: LumiState = useMemo(() => {
+    if (celebrating) return 'celebrate';
+    if (submitting) return 'thinking';
+    if (!activeItem) return 'empty';
+    if (activeItem.status === 'pending') return 'thinking';
+    if (activeItem.status === 'approved') return 'celebrate';
+    return 'idle';
+  }, [activeItem, celebrating, submitting]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            人机协同与经办复核审批中心（HITL）
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            AI 智能体提议事项由 HR/管理员人工把关；人工提报的职级调整实行“经办与复核分离”，须由管理决策层或系统管理员异人终审后唤醒落库。
-          </p>
+    <div className="min-w-0 space-y-3.5">
+      {/* 1. 顶部极速分诊控制带（状态弹簧滑块 + 三类事项快捷胶囊） */}
+      <div className="rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-[18px] font-semibold tracking-tight text-primary">
+                人机协同与经办复核分诊台（HITL）
+              </h1>
+              {refreshing && (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin text-accent"
+                  aria-label="刷新审批队列"
+                />
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-secondary">
+              AI 敏感写操作挂起把关 + 人工职级调整“经办复核分离”，左侧极速点选、右侧差异核对与原位边改边批。
+            </p>
+          </div>
+
+          <LayoutGroup id="approval-status-tabs">
+            <div className="inline-flex flex-wrap rounded-lg border border-border bg-subtle p-1">
+              {STATUS_TABS.map((tab) => {
+                const active = statusFilter === tab.value;
+                const cnt = statusCounts[tab.value] ?? 0;
+                return (
+                  <button
+                    key={tab.value || 'all'}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.value)}
+                    className={cn(
+                      'relative inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
+                      active
+                        ? 'text-on-accent'
+                        : 'text-secondary hover:text-primary',
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="approval-status-pill"
+                        transition={{
+                          type: 'spring',
+                          stiffness: 320,
+                          damping: 23,
+                          mass: 0.9,
+                        }}
+                        aria-hidden="true"
+                        className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                    <span
+                      className={cn(
+                        'relative z-10 rounded-full px-1.5 font-mono text-[10.5px] tabular-nums',
+                        active
+                          ? 'bg-surface/20 text-on-accent'
+                          : 'bg-surface/80 text-muted',
+                      )}
+                    >
+                      {cnt}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Select
-            aria-label="按审批状态筛选"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as ApprovalStatus | '')}
-          >
-            <option value="pending">仅看待 HR 核准</option>
-            <option value="">全部状态</option>
-            <option value="approved">已批准生效</option>
-            <option value="rejected">已驳回取消</option>
-            <option value="superseded">已自动替代作废</option>
-          </Select>
-          <Select
-            aria-label="按审批事项类型筛选"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as ApprovalType | '')}
-          >
-            <option value="">全部三类事项</option>
-            <option value="archive_merge">重复档案合并</option>
-            <option value="level_change">能力等级调整</option>
-            <option value="task_dispatch">测评/培训派发</option>
-          </Select>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11.5px] font-medium text-muted">
+              事项类型：
+            </span>
+            {TYPE_PILLS.map((pill) => {
+              const active = typeFilter === pill.value;
+              return (
+                <button
+                  key={pill.value || 'all-types'}
+                  type="button"
+                  onClick={() => setTypeFilter(pill.value)}
+                  className={cn(
+                    'cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-all duration-150 active:scale-95',
+                    active
+                      ? 'border-border-accent bg-accent-subtle text-accent'
+                      : 'border-border bg-elevated text-secondary hover:border-border-strong hover:text-primary',
+                  )}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="font-mono text-[11.5px] text-muted tabular-nums">
+            当前视图 {items.length} 条 · 全站待核准 {statusCounts.pending ?? 0} 条
+          </span>
         </div>
       </div>
 
-      {toastMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-status-success-bg px-4 py-3 text-xs font-medium text-status-success">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      {/* 操作反馈横幅 */}
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="flex items-center justify-between gap-3 rounded-xl border border-border bg-status-success-bg px-4 py-3 text-xs font-medium text-status-success shadow-xs"
+          >
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{toastMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastMsg(null)}
+              className="cursor-pointer text-[11px] underline opacity-80 hover:opacity-100"
+            >
+              关闭
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
+      {/* 2. Linear 风格 4:8 分屏收件箱与差异审批工作台 */}
       {loading ? (
-        <div className="space-y-3">
-          <SkeletonBlock className="h-36 w-full" />
-          <SkeletonBlock className="h-36 w-full" />
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12 space-y-2.5 lg:col-span-4">
+            <SkeletonBlock className="h-24 w-full rounded-xl" />
+            <SkeletonBlock className="h-24 w-full rounded-xl" />
+            <SkeletonBlock className="h-24 w-full rounded-xl" />
+          </div>
+          <div className="col-span-12 lg:col-span-8">
+            <SkeletonBlock className="h-[460px] w-full rounded-xl" />
+          </div>
         </div>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadApprovals()} />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="当前筛选条件下暂无审批事项"
-          description="当智能体检测到疑似重复简历、测评达标调级或生成定制培训计划时，将自动挂起并推送至此处等待把关。"
-          icon={<ShieldCheck className="h-5 w-5" />}
-        />
+        <div className="rounded-xl border border-border bg-surface p-10 shadow-island">
+          <EmptyState
+            title="当前筛选条件下暂无审批事项"
+            description="当智能体检测到疑似重复简历、测评达标调级或生成定制培训计划时，将自动挂起并推送至此处等待把关。"
+            icon={<ShieldCheck className="h-5 w-5" />}
+          />
+        </div>
       ) : (
-        <div className="space-y-3.5">
-          {items.map((item) => {
-            const tm = TYPE_META[item.approval_type];
-            const sm = STATUS_META[item.status];
-            const { beforeObj, afterObj } = extractApprovalDiff(item);
-            const sep = checkManualSeparationLock(item, currentUser);
-            return (
-              <Card key={item.id} className="p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={tm.tone}>{tm.label}</Badge>
-                      <Badge tone={sm.tone}>{sm.label}</Badge>
-                      {sep.isManualLevel && (
-                        <Badge tone="warning">人工提报 · 异人高阶复核</Badge>
+        <div className="grid grid-cols-12 items-start gap-4">
+          {/* 左 4 列：待办分诊队列 */}
+          <aside className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-4">
+            <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <Inbox className="h-3.5 w-3.5 text-accent" />
+                <span>审批收件箱</span>
+              </div>
+              <span className="font-mono text-[11px] text-muted tabular-nums">
+                {items.length} 项
+              </span>
+            </div>
+
+            <div className="max-h-[680px] divide-y divide-border overflow-y-auto">
+              <LayoutGroup id="approval-inbox-list">
+                {items.map((item) => {
+                  const tm = TYPE_META[item.approval_type];
+                  const sm = STATUS_META[item.status];
+                  const Icon = tm.icon;
+                  const sep = checkManualSeparationLock(item, currentUser);
+                  const isSelected = activeItem?.id === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedId(item.id)}
+                      className={cn(
+                        'relative block w-full cursor-pointer px-4 py-3.5 text-left transition-colors duration-150',
+                        isSelected
+                          ? 'bg-accent-subtle/75'
+                          : 'bg-surface hover:bg-elevated',
                       )}
-                      <span className="font-mono text-[11px] text-muted">
-                        thread: {item.thread_id}
-                      </span>
+                    >
+                      {isSelected && (
+                        <motion.span
+                          layoutId="approval-inbox-rail"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 380,
+                            damping: 30,
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-2 left-0 w-1 rounded-r-full bg-accent"
+                        />
+                      )}
+
+                      <div className="flex items-start gap-3">
+                        <span
+                          className={cn(
+                            'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                            tm.tone === 'accent' && 'bg-accent-subtle text-accent',
+                            tm.tone === 'warning' &&
+                              'bg-status-warning-bg text-status-warning',
+                            tm.tone === 'neutral' && 'bg-subtle text-secondary',
+                          )}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="text-[11px] font-medium text-muted">
+                              {tm.short}
+                            </span>
+                            <Badge
+                              tone={sm.tone}
+                              className="px-2 py-0 text-[10.5px]"
+                            >
+                              {sm.label}
+                            </Badge>
+                          </div>
+
+                          <div
+                            className={cn(
+                              'mt-1 line-clamp-2 text-[13.5px] leading-snug font-semibold',
+                              isSelected ? 'text-accent' : 'text-primary',
+                            )}
+                          >
+                            {item.title}
+                          </div>
+
+                          <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-secondary">
+                            {item.ai_reason}
+                          </p>
+
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            {sep.isManualLevel && (
+                              <Badge
+                                tone="warning"
+                                className="px-1.5 py-0 text-[10px]"
+                              >
+                                经办复核分离
+                              </Badge>
+                            )}
+                            <span className="truncate font-mono text-[10.5px] text-muted">
+                              #{item.id} · {item.thread_id.slice(0, 14)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </LayoutGroup>
+            </div>
+          </aside>
+
+          {/* 右 8 列：深曜石研判顶栏 + 前后差异比对 + 边改边批工作台 */}
+          <section className="col-span-12 min-w-0 lg:col-span-8">
+            {activeItem && (
+              <motion.div
+                key={activeItem.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden rounded-xl border border-border bg-surface shadow-island"
+              >
+                {/* 深曜石研判锚点头 */}
+                <div className="sidebar-obsidian px-5 py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={TYPE_META[activeItem.approval_type].tone}>
+                          {TYPE_META[activeItem.approval_type].label}
+                        </Badge>
+                        <Badge tone={STATUS_META[activeItem.status].tone}>
+                          {STATUS_META[activeItem.status].label}
+                        </Badge>
+                        {activeSeparation.isManualLevel && (
+                          <Badge tone="warning">人工提报 · 异人高阶复核</Badge>
+                        )}
+                      </div>
+
+                      <h2 className="mt-2 text-lg font-semibold tracking-tight text-on-inverse">
+                        {activeItem.title}
+                      </h2>
+
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-on-inverse/70">
+                        <span>单号 #{activeItem.id}</span>
+                        <span>·</span>
+                        <span>挂起线程 {activeItem.thread_id}</span>
+                      </div>
                     </div>
-                    <h2 className="text-base font-semibold text-primary">
-                      {item.title}
-                    </h2>
-                    <p className="max-w-4xl text-xs leading-relaxed text-secondary">
-                      <span className="font-medium text-primary">
-                        {sep.isManualLevel ? '提报与内控说明：' : 'AI 判断依据：'}
-                      </span>
-                      {item.ai_reason}
-                    </p>
-                    {sep.blockedReason && (
-                      <p className="text-xs font-medium text-status-warning">
-                        {sep.blockedReason}
-                      </p>
-                    )}
+
+                    <div className="sidebar-user-card flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2">
+                      <LumiMascot state={lumiState} size={36} />
+                      <div className="text-[11px] leading-snug text-on-inverse/85">
+                        <div className="font-semibold text-on-inverse">
+                          链灵 · HITL 护栏
+                        </div>
+                        <div className="text-on-inverse/65">
+                          {activeItem.status === 'pending'
+                            ? '线程挂起待确认'
+                            : '已完成归档留痕'}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    {item.status === 'pending' ? (
-                      <Button
-                        variant={sep.blockedReason ? 'secondary' : 'primary'}
-                        onClick={() => openReviewModal(item)}
-                      >
-                        <GitCompareArrows className="h-4 w-4" />
-                        {sep.blockedReason
-                          ? '查看详情（需管理层/管理员复核）'
-                          : '核对差异并审批'}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openReviewModal(item)}
-                      >
-                        查看归档详情
-                      </Button>
-                    )}
+                  {/* AI 推理说明 / 提报说明 */}
+                  <div className="sidebar-user-card mt-3.5 rounded-lg px-3.5 py-2.5 text-xs leading-relaxed text-on-inverse/90">
+                    <span className="font-semibold text-on-inverse">
+                      {activeSeparation.isManualLevel
+                        ? '提报与内控说明：'
+                        : 'AI 研判依据：'}
+                    </span>
+                    {activeItem.ai_reason}
                   </div>
                 </div>
 
-                {/* 内联摘要前后差异双栏预览 */}
-                <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-3.5 md:grid-cols-2">
-                  <div className="rounded-md border border-border bg-elevated p-3">
-                    <div className="mb-1.5 text-[11px] font-semibold text-secondary">
-                      变更前（当前在库状态）
+                {/* 主体核对与原位微调区 */}
+                <div className="space-y-4 p-5">
+                  {activeSeparation.blockedReason && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs leading-relaxed font-medium text-status-warning">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{activeSeparation.blockedReason}</span>
                     </div>
-                    {renderKVEntries(beforeObj)}
-                  </div>
-                  <div className="rounded-md border border-accent bg-accent-subtle p-3">
-                    <div className="mb-1.5 text-[11px] font-semibold text-accent">
-                      变更后（AI 提议生效草稿）
-                    </div>
-                    {renderKVEntries(afterObj)}
-                  </div>
-                </div>
+                  )}
 
-                {item.review_comment && (
-                  <div className="mt-3 text-xs text-muted">
-                    HR 复核意见：{item.review_comment}
+                  {/* 边改边批开关条 */}
+                  {activeItem.status === 'pending' &&
+                    !activeSeparation.blockedReason && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-elevated px-4 py-2.5">
+                        <div className="flex items-center gap-2 text-xs font-medium text-primary">
+                          <Edit3 className="h-3.5 w-3.5 text-accent" />
+                          <span>
+                            边改边批模式（开启后可直接覆盖 AI 建议草稿参数再唤醒落库）
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enableInlineEdit}
+                          onClick={() => setEnableInlineEdit((v) => !v)}
+                          className={cn(
+                            'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-150',
+                            enableInlineEdit
+                              ? 'border-accent bg-accent text-on-accent shadow-xs'
+                              : 'border-border-strong bg-surface text-secondary hover:border-border-accent hover:text-accent',
+                          )}
+                        >
+                          <span>
+                            {enableInlineEdit ? '已开启原位微调' : '开启原位微调'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                  {/* 左右双栏可视化 Diff 比对 */}
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="rounded-xl border border-border bg-elevated p-4">
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-secondary">
+                          变更前（当前在库基线）
+                        </span>
+                        <Badge tone="neutral" className="text-[10.5px]">
+                          只读快照
+                        </Badge>
+                      </div>
+                      {renderKVEntries(activeBefore)}
+                    </div>
+
+                    <div
+                      className={cn(
+                        'rounded-xl border p-4 transition-colors duration-150',
+                        enableInlineEdit
+                          ? 'border-accent bg-surface shadow-dock'
+                          : 'border-border-accent bg-accent-subtle/60',
+                      )}
+                    >
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-accent">
+                          <GitCompareArrows className="h-3.5 w-3.5" />
+                          {enableInlineEdit
+                            ? '变更后（原位微调态）'
+                            : '变更后（AI 提议生效草稿）'}
+                        </span>
+                        <Badge tone="accent" className="text-[10.5px]">
+                          {enableInlineEdit ? '可编辑' : `${Object.keys(activeAfter).length} 项字段`}
+                        </Badge>
+                      </div>
+
+                      {!enableInlineEdit ? (
+                        renderKVEntries(activeAfter, changedKeys)
+                      ) : (
+                        <div className="space-y-3">
+                          {Object.entries(editedAfter).map(([k, v]) => {
+                            const label = FIELD_LABELS[k];
+                            if (k === 'talent_level' || k === 'new_level') {
+                              return (
+                                <div key={k}>
+                                  <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
+                                    <span>{label ?? k}（目标职级微调）</span>
+                                    <span className="font-mono text-[10px] text-muted">
+                                      {k}
+                                    </span>
+                                  </label>
+                                  <Select
+                                    className="w-full"
+                                    value={String(v)}
+                                    onChange={(e) =>
+                                      setEditedAfter((prev) => ({
+                                        ...prev,
+                                        [k]: e.target.value as TalentLevel,
+                                      }))
+                                    }
+                                  >
+                                    {(
+                                      ['L1', 'L2', 'L3', 'L4', 'L5'] as TalentLevel[]
+                                    ).map((lvl) => (
+                                      <option key={lvl} value={lvl}>
+                                        {lvl}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </div>
+                              );
+                            }
+
+                            if (Array.isArray(v)) {
+                              const isNumericArr = v.every(
+                                (el) => typeof el === 'number',
+                              );
+                              return (
+                                <div key={k}>
+                                  <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
+                                    <span>{label ?? k}（逗号分隔列表）</span>
+                                    <span className="font-mono text-[10px] text-muted">
+                                      {k}
+                                    </span>
+                                  </label>
+                                  <Textarea
+                                    rows={2}
+                                    value={v.join('，')}
+                                    onChange={(e) =>
+                                      setEditedAfter((prev) => ({
+                                        ...prev,
+                                        [k]: e.target.value
+                                          .split(/[，,]/)
+                                          .map((s) => s.trim())
+                                          .filter(Boolean)
+                                          .map((s) =>
+                                            isNumericArr ? Number(s) : s,
+                                          )
+                                          .filter((el) =>
+                                            isNumericArr
+                                              ? !Number.isNaN(el as number)
+                                              : true,
+                                          ),
+                                      }))
+                                    }
+                                  />
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div key={k}>
+                                <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
+                                  <span>{label ?? k}</span>
+                                  {label && (
+                                    <span className="font-mono text-[10px] text-muted">
+                                      {k}
+                                    </span>
+                                  )}
+                                </label>
+                                <Input
+                                  value={String(v ?? '')}
+                                  onChange={(e) =>
+                                    setEditedAfter((prev) => ({
+                                      ...prev,
+                                      [k]:
+                                        typeof v === 'number'
+                                          ? Number(e.target.value) || 0
+                                          : e.target.value,
+                                    }))
+                                  }
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
-              </Card>
-            );
-          })}
+
+                  {/* 已归档单据的复核意见回显 */}
+                  {activeItem.status !== 'pending' && activeItem.review_comment && (
+                    <div className="rounded-xl border border-border bg-elevated px-4 py-3 text-xs text-secondary">
+                      <span className="font-semibold text-primary">
+                        终审复核留痕：
+                      </span>
+                      {activeItem.review_comment}
+                    </div>
+                  )}
+
+                  {actionError && <ErrorState message={actionError} />}
+
+                  {/* 待核准单据的底栏审批操作坞 */}
+                  {activeItem.status === 'pending' && (
+                    <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-secondary">
+                          复核意见（批准或驳回均实时写入安全审计日志）
+                        </label>
+                        <Input
+                          value={reviewComment}
+                          disabled={Boolean(activeSeparation.blockedReason)}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="输入核对意见或驳回原因..."
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          loading={submitting}
+                          disabled={Boolean(activeSeparation.blockedReason)}
+                          onClick={() => void handleReject()}
+                        >
+                          <XCircle className="h-4 w-4" />
+                          驳回并取消变更
+                        </Button>
+
+                        <div className="flex items-center gap-2">
+                          {activeSeparation.blockedReason && (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-status-warning">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              需异人高阶复核
+                            </span>
+                          )}
+                          <Button
+                            variant="primary"
+                            loading={submitting}
+                            disabled={Boolean(activeSeparation.blockedReason)}
+                            onClick={() => void handleApprove()}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span>
+                              {enableInlineEdit
+                                ? '保存微调并批准生效'
+                                : '一键批准唤醒落库'}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </section>
         </div>
       )}
-
-      {/* 左右差异对比 + 边改边批弹窗 */}
-      <ModalDialog
-        open={Boolean(activeItem)}
-        onClose={() => setActiveItem(null)}
-        title={activeItem?.title ?? 'HITL 审批核对'}
-        subtitle={
-          activeItem
-            ? `工作流挂起线程：${activeItem.thread_id} · 支持直接批准或开启「原位微调」后唤醒落库`
-            : undefined
-        }
-        maxWidthClass="max-w-3xl"
-        footer={
-          activeItem?.status === 'pending' ? (
-            <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <Button
-                variant="destructive"
-                size="sm"
-                loading={submitting}
-                disabled={Boolean(activeSeparation.blockedReason)}
-                onClick={() => void handleReject()}
-              >
-                <XCircle className="h-4 w-4" />
-                驳回并取消变更
-              </Button>
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={() => setActiveItem(null)}>
-                  暂存关闭
-                </Button>
-                <Button
-                  variant="primary"
-                  loading={submitting}
-                  disabled={Boolean(activeSeparation.blockedReason)}
-                  onClick={() => void handleApprove()}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {enableInlineEdit
-                    ? '保存微调并批准生效'
-                    : '一键批准唤醒落库'}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="secondary" onClick={() => setActiveItem(null)}>
-              关闭
-            </Button>
-          )
-        }
-      >
-        {activeItem && (
-          <div className="space-y-4">
-            {activeSeparation.blockedReason && (
-              <div className="rounded-md border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs font-medium text-status-warning">
-                {activeSeparation.blockedReason}
-              </div>
-            )}
-
-            <div className="rounded-md border border-border bg-elevated p-3.5 text-xs leading-relaxed text-secondary">
-              <span className="font-semibold text-primary">
-                {activeSeparation.isManualLevel ? '提报与内控说明：' : 'AI 推理说明：'}
-              </span>
-              {activeItem.ai_reason}
-            </div>
-
-            {activeItem.status === 'pending' && !activeSeparation.blockedReason && (
-              <div className="flex items-center justify-between rounded-md border border-border bg-surface px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-medium text-primary">
-                  <Edit3 className="h-3.5 w-3.5 text-accent" />
-                  <span>边改边批模式（传入 modified_payload 覆盖 AI 草稿参数）</span>
-                </div>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-accent">
-                  <input
-                    type="checkbox"
-                    checked={enableInlineEdit}
-                    onChange={(e) => setEnableInlineEdit(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-accent"
-                  />
-                  启用原位微调
-                </label>
-              </div>
-            )}
-
-            {/* 左右双栏对比 */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-border bg-elevated p-4">
-                <div className="mb-2 text-xs font-semibold text-secondary">
-                  变更前（原始在库快照）
-                </div>
-                {renderKVEntries(activeBefore)}
-              </div>
-
-              <div
-                className={cn(
-                  'rounded-lg border p-4',
-                  enableInlineEdit
-                    ? 'border-accent bg-surface'
-                    : 'border-accent bg-accent-subtle',
-                )}
-              >
-                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-accent">
-                  <span>
-                    {enableInlineEdit ? '变更后（HR 原位微调态）' : '变更后（AI 建议草稿）'}
-                  </span>
-                </div>
-
-                {!enableInlineEdit ? (
-                  renderKVEntries(activeAfter)
-                ) : (
-                  <div className="space-y-3">
-                    {Object.entries(editedAfter).map(([k, v]) => {
-                      if (k === 'talent_level' || k === 'new_level') {
-                        return (
-                          <div key={k}>
-                            <label className="mb-1 block font-mono text-[11px] text-secondary">
-                              {k}（目标职级微调）
-                            </label>
-                            <Select
-                              className="w-full"
-                              value={String(v)}
-                              onChange={(e) =>
-                                setEditedAfter((prev) => ({
-                                  ...prev,
-                                  [k]: e.target.value as TalentLevel,
-                                }))
-                              }
-                            >
-                              {(['L1', 'L2', 'L3', 'L4', 'L5'] as TalentLevel[]).map(
-                                (lvl) => (
-                                  <option key={lvl} value={lvl}>
-                                    {lvl}
-                                  </option>
-                                ),
-                              )}
-                            </Select>
-                          </div>
-                        );
-                      }
-
-                      if (Array.isArray(v)) {
-                        const isNumericArr = v.every((el) => typeof el === 'number');
-                        return (
-                          <div key={k}>
-                            <label className="mb-1 block font-mono text-[11px] text-secondary">
-                              {k}（逗号分隔编辑列表）
-                            </label>
-                            <Textarea
-                              rows={2}
-                              value={v.join('，')}
-                              onChange={(e) =>
-                                setEditedAfter((prev) => ({
-                                  ...prev,
-                                  [k]: e.target.value
-                                    .split(/[，,]/)
-                                    .map((s) => s.trim())
-                                    .filter(Boolean)
-                                    .map((s) =>
-                                      isNumericArr ? Number(s) : s,
-                                    )
-                                    .filter((el) =>
-                                      isNumericArr
-                                        ? !Number.isNaN(el as number)
-                                        : true,
-                                    ),
-                                }))
-                              }
-                            />
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div key={k}>
-                          <label className="mb-1 block font-mono text-[11px] text-secondary">
-                            {k}
-                          </label>
-                          <Input
-                            value={String(v ?? '')}
-                            onChange={(e) =>
-                              setEditedAfter((prev) => ({
-                                ...prev,
-                                [k]:
-                                  typeof v === 'number'
-                                    ? Number(e.target.value) || 0
-                                    : e.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {activeItem.status === 'pending' && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-secondary">
-                  HR 复核意见（批准或驳回均计入安全审计日志）
-                </label>
-                <Input
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                />
-              </div>
-            )}
-
-            {modalError && <ErrorState message={modalError} />}
-          </div>
-        )}
-      </ModalDialog>
     </div>
   );
 }
