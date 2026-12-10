@@ -18,7 +18,14 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
-import { Badge, Button, cn, EmptyState, SkeletonBlock } from '@/components/ui';
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  cn,
+  EmptyState,
+  SkeletonBlock,
+} from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
 import { probeBackendHealth } from '@/services/apiClient';
 import {
@@ -30,7 +37,7 @@ import {
 import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
 
 function renderNavIcon(name: NavItemConfig['iconName']) {
-  const cls = 'h-4 w-4 shrink-0';
+  const cls = 'h-4 w-4 shrink-0 stroke-[1.75]';
   switch (name) {
     case 'users':
       return <Users className={cls} aria-hidden="true" />;
@@ -53,17 +60,17 @@ function renderNavIcon(name: NavItemConfig['iconName']) {
   }
 }
 
-const NOTIFY_META: Record<NotifyType, { label: string; tone: 'accent' | 'warning' | 'danger' | 'neutral' }> = {
+const NOTIFY_META: Record<NotifyType, { label: string; tone: BadgeTone }> = {
   hitl_pending: { label: '待审批', tone: 'warning' },
-  exam_assigned: { label: '新测评', tone: 'accent' },
-  training_assigned: { label: '新培训', tone: 'accent' },
+  exam_assigned: { label: '新测评', tone: 'spectrum-read' },
+  training_assigned: { label: '新培训', tone: 'spectrum-grep' },
   overdue_alert: { label: '预警提醒', tone: 'danger' },
 };
 
 function resolveNotificationBadge(
   item: NotificationOut,
   approvals: HITLApprovalOut[],
-): { label: string; tone: 'accent' | 'warning' | 'danger' | 'neutral' | 'success' } {
+): { label: string; tone: BadgeTone } {
   if (item.notify_type !== 'hitl_pending') {
     return (
       NOTIFY_META[item.notify_type] ?? {
@@ -88,9 +95,12 @@ function resolveNotificationBadge(
   if (idMatch) {
     const matchedById = approvals.find((a) => a.id === Number(idMatch[1]));
     if (matchedById) {
-      if (matchedById.status === 'approved') return { label: '已批准办结', tone: 'success' };
-      if (matchedById.status === 'rejected') return { label: '已驳回办结', tone: 'neutral' };
-      if (matchedById.status === 'superseded') return { label: '已被新单替代', tone: 'neutral' };
+      if (matchedById.status === 'approved')
+        return { label: '已批准办结', tone: 'success' };
+      if (matchedById.status === 'rejected')
+        return { label: '已驳回办结', tone: 'neutral' };
+      if (matchedById.status === 'superseded')
+        return { label: '已被新单替代', tone: 'neutral' };
       return { label: '待审批', tone: 'warning' };
     }
   }
@@ -274,29 +284,31 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-canvas text-primary">
-      {/* 左侧暖白固定导航栏：展开 232px / 折叠 64px */}
+      {/* 极静暖纸无框左侧导航轨：直接融于 #f7f7f4 画布，仅靠 1px 细线分隔 */}
       <aside
         className={cn(
-          'sticky top-0 flex h-screen shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 ease-out',
-          sidebarCollapsed ? 'w-16' : 'w-[232px]',
+          'sticky top-0 flex h-screen shrink-0 flex-col border-r border-border bg-canvas transition-[width] duration-200 ease-out',
+          sidebarCollapsed ? 'w-[60px]' : 'w-[224px]',
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-border px-3.5">
+        <div className="flex h-12 items-center justify-between border-b border-border px-3.5">
           <Link
             to={roleMeta.homePath}
             className="flex min-w-0 items-center gap-2.5 overflow-hidden"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold text-on-accent tracking-tight">
-              TC
+            <div className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-xs bg-ink-solid font-mono text-[11px] font-medium text-canvas">
+              T
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-accent"
+              />
             </div>
             {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold tracking-tight text-primary">
-                  数字化人才平台
-                </div>
-                <div className="truncate text-[11px] text-muted">
-                  TalentChain AI 2026
-                </div>
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate text-[14px] font-medium tracking-[-0.02em] text-primary">
+                  TalentChain
+                </span>
+                <span className="font-mono text-[10px] text-muted">2026</span>
               </div>
             )}
           </Link>
@@ -304,7 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="主业务导航"
-          className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
+          className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3"
         >
           {visibleNavItems.map((item) => {
             const isActive =
@@ -319,27 +331,28 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={item.path}
                 title={sidebarCollapsed ? item.label : undefined}
                 className={cn(
-                  'relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-150',
+                  'relative flex items-center gap-2.5 rounded-sm border px-2.5 py-1.5 text-[13px] transition-colors duration-150',
                   isActive
-                    ? 'bg-accent-subtle text-accent'
-                    : 'text-secondary hover:bg-subtle hover:text-primary',
+                    ? 'border-border bg-surface font-medium text-primary'
+                    : 'border-transparent text-secondary hover:bg-subtle hover:text-primary',
                   sidebarCollapsed && 'justify-center px-0',
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-sm bg-accent"
-                  />
-                )}
                 {renderNavIcon(item.iconName)}
                 {!sidebarCollapsed && (
                   <>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {showApprovalBadge && (
-                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-status-warning-bg px-1.5 font-mono text-[11px] font-semibold text-status-warning tabular-nums">
+                    {showApprovalBadge ? (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-[10px] font-medium text-on-accent tabular-nums">
                         {pendingApprovalCount}
                       </span>
+                    ) : (
+                      isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                        />
+                      )
                     )}
                   </>
                 )}
@@ -348,19 +361,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-border p-2.5">
+        <div className="border-t border-border p-2.5 space-y-2">
           {!sidebarCollapsed && (
-            <div className="mb-2 rounded-md border border-border bg-elevated px-2.5 py-2">
+            <div className="px-1.5 py-1">
               <div className="flex items-center justify-between gap-1 text-xs">
                 <span className="truncate font-medium text-primary">
                   {user.display_name}
                 </span>
-                <Badge tone="accent" className="shrink-0">
+                <span className="shrink-0 font-mono text-[10px] text-muted">
                   {roleMeta.label}
-                </Badge>
+                </span>
               </div>
               <div className="mt-0.5 truncate font-mono text-[11px] text-muted">
-                @{user.username} · scope:{user.data_scope}
+                @{user.username} · {user.data_scope}
               </div>
             </div>
           )}
@@ -368,17 +381,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={toggleSidebar}
-            className={cn(
-              'flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface text-xs text-secondary transition-colors duration-150 hover:bg-subtle hover:text-primary',
-            )}
+            className="flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-border bg-elevated text-xs text-secondary transition-colors duration-150 hover:border-border-strong hover:bg-surface hover:text-primary"
             aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
           >
             {sidebarCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             ) : (
               <>
-                <ChevronLeft className="h-4 w-4" />
-                <span>收起导航栏</span>
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>收起导航轨</span>
               </>
             )}
           </button>
@@ -387,24 +398,28 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* 右侧主内容列 */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* 顶部 56px 状态顶栏 */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-6">
-          <div className="flex min-w-0 items-center gap-2.5 text-sm">
-            <span className="text-muted">工作台</span>
+        {/* 顶部 48px 通透编辑台状态栏 */}
+        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-canvas/95 px-6 backdrop-blur-xs xl:px-8">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-xs">
+            <span className="text-muted">talentchain</span>
             <span className="text-border-strong">/</span>
-            <span className="truncate font-semibold text-primary">
-              {activeNav?.label ?? '业务总览'}
+            <span className="truncate text-secondary">
+              {activeNav?.path.replace('/', '') ?? 'workspace'}
+            </span>
+            <span className="hidden text-border-strong sm:inline">·</span>
+            <span className="hidden truncate font-sans text-xs font-medium text-primary sm:inline">
+              {activeNav?.label ?? '工作台'}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            {/* 运行连接态指示 */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* 运行连接态光谱胶囊 */}
             <Badge
-              tone={backendMode === 'live' ? 'success' : 'neutral'}
+              tone={backendMode === 'live' ? 'spectrum-grep' : 'spectrum-done'}
               title={
                 backendMode === 'live'
-                  ? '已连接 FastAPI 真实后端服务 (/api/v1)'
-                  : '后端 :8000 未启动，已自动切换高保真种子仿真服务，启动后端即自动恢复真实联调'
+                  ? '已连接 FastAPI 真实后端服务 (/api/v1) 与阿里云百炼'
+                  : '后端 :8000 未启动，已自动切换高保真种子仿真服务'
               }
             >
               <span
@@ -418,7 +433,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span>
                 {backendMode === 'live'
                   ? '实时接口已就绪'
-                  : '仿真预览态（自动切换）'}
+                  : '仿真预览态'}
               </span>
             </Badge>
 
@@ -427,11 +442,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={handleOpenBell}
               aria-label="打开站内消息中心"
-              className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-secondary transition-colors duration-150 hover:border-border-strong hover:bg-subtle hover:text-primary"
+              className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm border border-border-strong bg-surface text-secondary transition-colors duration-150 hover:bg-subtle hover:text-primary"
             >
-              <Bell className="h-4 w-4" aria-hidden="true" />
+              <Bell className="h-3.5 w-3.5" aria-hidden="true" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-sm bg-status-danger px-1 font-mono text-[10px] font-semibold text-on-accent tabular-nums">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-medium text-on-accent tabular-nums">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -449,13 +464,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* 页面主工作区：最大宽度 1440px 居中，min-w-0 杜绝 1280px 横向溢出 */}
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-6 py-5 xl:px-8 xl:py-6">
+        {/* 页面主工作区：最大宽度 1400px 居中，min-w-0 杜绝 1280px 横向溢出 */}
+        <main className="mx-auto w-full max-w-[1400px] min-w-0 flex-1 px-6 py-6 xl:px-8">
           {children}
         </main>
       </div>
 
-      {/* 站内消息小铃铛抽屉 */}
+      {/* 站内消息小铃铛抽屉（去卡片套娃：采用 1px 细线信息流） */}
       <SlideOverDrawer
         open={bellOpen}
         onClose={() => setBellOpen(false)}
@@ -473,7 +488,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   setUnreadOnly(next);
                   void fetchNotifications(next, false);
                 }}
-                className="h-3.5 w-3.5 rounded-sm border-border accent-accent"
+                className="h-3.5 w-3.5 rounded-xs border-border accent-accent"
               />
               仅查看未读消息
             </label>
@@ -491,17 +506,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {notifLoading ? (
           <div className="space-y-3">
-            <SkeletonBlock className="h-20 w-full" />
-            <SkeletonBlock className="h-20 w-full" />
-            <SkeletonBlock className="h-20 w-full" />
+            <SkeletonBlock className="h-16 w-full" />
+            <SkeletonBlock className="h-16 w-full" />
+            <SkeletonBlock className="h-16 w-full" />
           </div>
         ) : notifications.length === 0 ? (
           <EmptyState
             title="暂无站内消息通知"
-            description="当有新的测评派发、短板培训任务或待 HR 审批草稿时，系统将第一时间在此提醒。"
+            description="当有新的测评派发、短板培训任务或待审批草稿时，系统将在此实时提醒。"
           />
         ) : (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-border-soft overflow-hidden rounded-md border border-border bg-surface">
             {notifications.map((item) => {
               const meta = resolveNotificationBadge(item, recentApprovals);
               const isUnread = item.is_read === 0;
@@ -515,27 +530,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => void handleClickNotification(item)}
                   className={cn(
-                    'w-full cursor-pointer rounded-md border p-3.5 text-left transition-colors duration-150',
-                    isUnread
-                      ? 'border-border-strong bg-elevated hover:bg-subtle'
-                      : 'border-border bg-surface opacity-75 hover:bg-subtle',
+                    'w-full cursor-pointer px-4 py-3.5 text-left transition-colors duration-150 hover:bg-elevated',
+                    isUnread ? 'bg-surface' : 'bg-elevated/60 opacity-80',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge tone={meta.tone}>{meta.label}</Badge>
                       {isUnread && (
-                        <span className="h-2 w-2 rounded-full bg-accent" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                       )}
                     </div>
                     <span className="font-mono text-[11px] text-muted tabular-nums">
                       {formatShortTime(item.created_at)}
                     </span>
                   </div>
-                  <div className="mt-2 text-sm font-medium text-primary">
+                  <div className="mt-1.5 text-[13px] font-medium text-primary">
                     {item.title}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-secondary">
+                  <p className="mt-0.5 text-xs leading-relaxed text-secondary">
                     {cleanedContent}
                   </p>
                 </button>
@@ -556,17 +569,17 @@ export function ForbiddenPage() {
   return (
     <div className="mx-auto max-w-lg py-16">
       <div className="rounded-lg border border-border bg-surface p-8 text-center">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-md bg-status-danger-bg text-status-danger">
-          <ShieldAlert className="h-5 w-5" />
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-status-danger-bg text-status-danger">
+          <ShieldAlert className="h-4 w-4" />
         </div>
-        <h2 className="text-base font-semibold text-primary">
-          当前账号角色无权访问该业务模块
+        <h2 className="text-lg font-normal tracking-[-0.02em] text-primary">
+          当前角色无权访问该工作区
         </h2>
-        <p className="mt-1.5 text-sm text-secondary">
-          系统严格执行四角色 RBAC 菜单与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应演示身份。
+        <p className="mt-1.5 text-xs leading-relaxed text-secondary">
+          系统执行四角色 RBAC 菜单与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应身份。
         </p>
         <Button
-          variant="primary"
+          variant="ink"
           size="md"
           className="mt-5"
           onClick={() => navigate(homePath, { replace: true })}

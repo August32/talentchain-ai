@@ -6,6 +6,7 @@
   --color-surface: var(--bg-surface);
   --color-subtle: var(--bg-subtle);
   --color-elevated: var(--bg-elevated);
+  --color-strong: var(--bg-strong);
 
   --color-primary: var(--text-primary);
   --color-secondary: var(--text-secondary);
@@ -13,11 +14,35 @@
   --color-on-accent: var(--text-on-accent);
 
   --color-border: var(--border-default);
+  --color-border-soft: var(--border-soft);
   --color-border-strong: var(--border-strong);
 
   --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-hover);
   --color-accent-subtle: var(--accent-subtle);
+
+  --color-ink-solid: var(--ink-solid);
+  --color-ink-solid-hover: var(--ink-solid-hover);
+
+  --color-spectrum-thinking: var(--spectrum-thinking);
+  --color-spectrum-thinking-bg: var(--spectrum-thinking-bg);
+  --color-spectrum-thinking-ink: var(--spectrum-thinking-ink);
+
+  --color-spectrum-read: var(--spectrum-read);
+  --color-spectrum-read-bg: var(--spectrum-read-bg);
+  --color-spectrum-read-ink: var(--spectrum-read-ink);
+
+  --color-spectrum-edit: var(--spectrum-edit);
+  --color-spectrum-edit-bg: var(--spectrum-edit-bg);
+  --color-spectrum-edit-ink: var(--spectrum-edit-ink);
+
+  --color-spectrum-grep: var(--spectrum-grep);
+  --color-spectrum-grep-bg: var(--spectrum-grep-bg);
+  --color-spectrum-grep-ink: var(--spectrum-grep-ink);
+
+  --color-spectrum-done: var(--spectrum-done);
+  --color-spectrum-done-bg: var(--spectrum-done-bg);
+  --color-spectrum-done-ink: var(--spectrum-done-ink);
 
   --color-status-success: var(--status-success);
   --color-status-success-bg: var(--status-success-bg);
@@ -43,19 +68,31 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.65;
+    line-height: 1.62;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
+  /* Cursor Magazine-Voice Display Discipline: all page-level h1 titles default to weight 400 + negative tracking */
+  h1 {
+    font-weight: 400;
+    letter-spacing: -0.025em;
+  }
+
   *:focus-visible {
-    outline: 2px solid var(--accent-primary);
+    outline: 1.5px solid var(--text-primary);
     outline-offset: 2px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.editorial-display {
+  font-weight: 400;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,10 +11,10 @@ import { ModalDialog } from '@/components/ai/SSEComponents';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
+  PageHeader,
   SkeletonBlock,
   Textarea,
   cn,
@@ -167,45 +167,59 @@ export function SkillsPage() {
     }
   };
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            可编排 Skills 技能超市与 Dify 扩展中台
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            底层防崩 Prompt 锁定在后端 YAML 中，通过下方安全「业务偏好补充槽」按政企年度导向柔性调优，支持一键启停与 Dify 自定义工作流挂载。
-          </p>
-        </div>
+  const activeCount = skills.filter((s) => s.is_enabled === 1).length;
 
-        {isAdmin && (
-          <Button
-            variant="primary"
-            onClick={() => {
-              setDifyError(null);
-              setDifyOpen(true);
-            }}
-          >
-            <PlugZap className="h-4 w-4" />
-            挂载 Dify 低代码工作流
-          </Button>
-        )}
-      </div>
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        trace="orchestrator :: skill_registry · yaml_preference_slot · dify_bridge"
+        title="可编排 AI 技能中心与业务规则槽"
+        subtitle={
+          <>
+            底层防崩 Prompt 锁定在后端 YAML 中，仅开放安全{' '}
+            <code className="rounded-xs border border-border bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-primary">
+              &lt;business_preference&gt;
+            </code>{' '}
+            补充槽按政企年度导向柔性调优，支持一键启停与 Dify 低代码工作流挂载。
+          </>
+        }
+        actions={
+          <>
+            <Badge tone="accent" className="tabular-nums">
+              ENABLED {activeCount} / {skills.length}
+            </Badge>
+            {isAdmin && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setDifyError(null);
+                  setDifyOpen(true);
+                }}
+              >
+                <PlugZap className="h-3.5 w-3.5" />
+                挂载 Dify 低代码工作流
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {toastMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
+        <div className="flex items-center gap-2 rounded-sm border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
 
       {execResult && (
-        <div className="rounded-lg border border-accent bg-accent-subtle p-4 text-xs">
-          <div className="font-semibold text-accent">
-            手动执行回显 · {execResult.skill_code}
+        <div className="rounded-md border border-border bg-elevated px-4 py-3.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Badge tone="spectrum-done">EXEC_OK</Badge>
+            <span className="font-mono font-medium text-primary">
+              {execResult.skill_code}
+            </span>
           </div>
-          <p className="mt-1.5 leading-relaxed text-primary">
+          <p className="mt-2 leading-relaxed text-secondary">
             {execResult.output_summary}
           </p>
         </div>
@@ -214,123 +228,146 @@ export function SkillsPage() {
       {errorMsg && <ErrorState message={errorMsg} onRetry={() => void loadSkills()} />}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <SkeletonBlock className="h-48 w-full" />
-          <SkeletonBlock className="h-48 w-full" />
-          <SkeletonBlock className="h-48 w-full" />
-          <SkeletonBlock className="h-48 w-full" />
+        <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="p-5">
+            <SkeletonBlock className="h-40 w-full" />
+          </div>
+          <div className="p-5">
+            <SkeletonBlock className="h-40 w-full" />
+          </div>
         </div>
       ) : skills.length === 0 ? (
-        <EmptyState
-          title="暂无已注册技能组件"
-          description="请确认数据库初始化种子或通过右上角注册新的 Dify 扩展工作流。"
-          icon={<Blocks className="h-5 w-5" />}
-        />
+        <div className="rounded-lg border border-border bg-surface p-10">
+          <EmptyState
+            title="暂无已注册技能组件"
+            description="请确认数据库初始化种子或通过右上角注册新的 Dify 扩展工作流。"
+            icon={<Blocks className="h-4 w-4" />}
+          />
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {skills.map((sk) => {
-            const enabled = sk.is_enabled === 1;
-            const isSaving = savingCode === sk.skill_code;
-            const isRunning = runningCode === sk.skill_code;
+        /* 一体化 1px 细线矩阵工作纸页（消除零散漂浮卡片） */
+        <section className="overflow-hidden rounded-lg border border-border bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-elevated px-5 py-2.5 font-mono text-[11px] text-muted">
+            <span>SKILL_MATRIX :: REDIS_HOT_RELOAD_ENABLED</span>
+            <span>PROVIDERS: LANGGRAPH_BUILTIN | DIFY_WORKFLOW</span>
+          </div>
 
-            return (
-              <Card
-                key={sk.skill_code}
-                className={cn(
-                  'flex flex-col justify-between p-5',
-                  !enabled && 'bg-elevated opacity-80',
-                )}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold text-primary">
-                          {sk.skill_name}
-                        </h2>
-                        <Badge
-                          tone={sk.provider_type === 'dify' ? 'warning' : 'accent'}
-                        >
-                          {sk.provider_type === 'dify'
-                            ? 'Dify 低代码扩展'
-                            : '内置 LangGraph'}
-                        </Badge>
+          <div className="grid grid-cols-1 lg:grid-cols-2">
+            {skills.map((sk, idx) => {
+              const enabled = sk.is_enabled === 1;
+              const isSaving = savingCode === sk.skill_code;
+              const isRunning = runningCode === sk.skill_code;
+              const isOddTotalPenultimate =
+                skills.length % 2 === 1 && idx === skills.length - 2;
+
+              return (
+                <div
+                  key={sk.skill_code}
+                  className={cn(
+                    'flex flex-col justify-between p-5 transition-colors',
+                    idx > 0 && 'max-lg:border-t max-lg:border-border',
+                    idx >= 2 && 'lg:border-t lg:border-border',
+                    idx % 2 === 0 && 'lg:border-r lg:border-border',
+                    isOddTotalPenultimate && 'lg:border-b lg:border-border',
+                    !enabled && 'bg-elevated/75',
+                  )}
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] text-muted tabular-nums">
+                            /{String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <h2 className="text-[15px] font-medium tracking-[-0.01em] text-primary">
+                            {sk.skill_name}
+                          </h2>
+                          <Badge
+                            tone={
+                              sk.provider_type === 'dify'
+                                ? 'spectrum-edit'
+                                : 'spectrum-read'
+                            }
+                          >
+                            {sk.provider_type === 'dify' ? 'DIFY_FLOW' : 'LANGGRAPH'}
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
+                          <span>{sk.skill_code}</span>
+                          <span>·</span>
+                          <span>CALLS: {sk.call_count}</span>
+                        </div>
                       </div>
-                      <div className="mt-1 flex items-center gap-2.5 font-mono text-[11px] text-muted tabular-nums">
-                        <span>{sk.skill_code}</span>
-                        <span>·</span>
-                        <span>累计调用 {sk.call_count} 次</span>
-                      </div>
+
+                      {/* 启停热切换开关胶囊 */}
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => void handleToggleEnabled(sk)}
+                        aria-label={enabled ? '停用技能' : '启用技能'}
+                        className={cn(
+                          'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-xs border px-2.5 font-mono text-[11px] font-medium transition-colors',
+                          enabled
+                            ? 'border-status-success/25 bg-status-success-bg text-status-success hover:opacity-90'
+                            : 'border-border-strong bg-surface text-muted hover:bg-subtle hover:text-primary',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'h-1.5 w-1.5 rounded-full',
+                            enabled ? 'bg-status-success' : 'bg-muted',
+                          )}
+                        />
+                        {enabled ? 'ENABLED' : 'DISABLED'}
+                      </button>
                     </div>
 
-                    {/* 启停开关按钮 */}
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => void handleToggleEnabled(sk)}
-                      aria-label={enabled ? '停用技能' : '启用技能'}
-                      className={cn(
-                        'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
-                        enabled
-                          ? 'border-transparent bg-status-success-bg text-status-success hover:opacity-90'
-                          : 'border-border bg-surface text-secondary hover:bg-subtle',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'h-2 w-2 rounded-full',
-                          enabled ? 'bg-status-success' : 'bg-muted',
-                        )}
+                    {/* 业务偏好安全补充槽 */}
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                        <Sliders className="h-3 w-3 text-secondary" />
+                        <span>custom_preference_rule :: 业务导向补充槽</span>
+                      </label>
+                      <Textarea
+                        rows={2}
+                        value={prefDrafts[sk.skill_code] ?? ''}
+                        onChange={(e) =>
+                          setPrefDrafts((prev) => ({
+                            ...prev,
+                            [sk.skill_code]: e.target.value,
+                          }))
+                        }
+                        placeholder="输入年度业务侧重偏好，安全注入 <business_preference> 标签..."
+                        className="min-h-16 text-xs"
                       />
-                      {enabled ? '已启用' : '已停用'}
-                    </button>
+                    </div>
                   </div>
 
-                  {/* 业务偏好安全补充槽 */}
-                  <div>
-                    <label className="mb-1 flex items-center gap-1 text-xs font-medium text-secondary">
-                      <Sliders className="h-3 w-3 text-accent" />
-                      业务偏好补充槽（custom_preference_rule）
-                    </label>
-                    <Textarea
-                      rows={2}
-                      value={prefDrafts[sk.skill_code] ?? ''}
-                      onChange={(e) =>
-                        setPrefDrafts((prev) => ({
-                          ...prev,
-                          [sk.skill_code]: e.target.value,
-                        }))
-                      }
-                      placeholder="输入今年业务侧重偏好，安全注入 <business_preference> 标签..."
-                      className="min-h-16 text-xs"
-                    />
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-border-soft pt-3">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={isRunning}
+                      onClick={() => void handleExecuteSkill(sk)}
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      试运行测试
+                    </Button>
+                    <Button
+                      variant="ink"
+                      size="sm"
+                      loading={isSaving}
+                      onClick={() => void handleSavePreference(sk)}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      保存业务偏好
+                    </Button>
                   </div>
                 </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    loading={isRunning}
-                    onClick={() => void handleExecuteSkill(sk)}
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    试运行测试
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    loading={isSaving}
-                    onClick={() => void handleSavePreference(sk)}
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    保存业务偏好
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* 管理员专属：注册 Dify 扩展工作流弹窗 */}
@@ -368,7 +405,7 @@ export function SkillsPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary">
-                卡片展示名称
+                技能展示名称
               </label>
               <Input
                 value={difyName}

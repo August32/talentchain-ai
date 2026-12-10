@@ -5,9 +5,9 @@ import {
   Code2,
   Download,
   FileText,
-  History,
   LineChart,
   PieChart,
+  Plus,
   Radar,
   Send,
   ShieldCheck,
@@ -26,10 +26,10 @@ import { buildAskDataChartOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
+  PageHeader,
   SkeletonBlock,
   cn,
 } from '@/components/ui';
@@ -227,61 +227,63 @@ export function AnalyticsPage() {
   }, [activeChartType, chartPayload]);
 
   return (
-    <div className="space-y-5">
-      {/* 顶栏标题与一键导出图文报告操作 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            Vanna 自然语言数据决策驾驶舱
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            独立 <code className="rounded-sm bg-subtle px-1.5 py-0.5 font-mono text-xs text-accent">vanna_readonly</code> 只读账号直连 PostgreSQL 分析宽表，SQLGlot 仅放行 SELECT，支持零请求切换图型与 2x 高清报告导出。
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="success">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            只读安全统计库已就绪
-          </Badge>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!chartPayload && !displayedAnalysis}
-            loading={exportingFormat === 'docx'}
-            onClick={() => void handleExportReport('docx')}
-          >
-            <Download className="h-3.5 w-3.5" />
-            导出高清 Word (.docx)
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!chartPayload && !displayedAnalysis}
-            loading={exportingFormat === 'pdf'}
-            onClick={() => void handleExportReport('pdf')}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            导出高清 PDF
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        trace="agent :: data_decision · vanna_nl2sql -> pg_readonly (sqlglot_guard)"
+        title="自然语言安全问数与图表决策台"
+        subtitle={
+          <>
+            独立{' '}
+            <code className="rounded-xs border border-border bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-primary">
+              vanna_readonly
+            </code>{' '}
+            只读账号直连 PostgreSQL 分析宽表，SQLGlot 语法树仅放行 SELECT，支持零请求切换图型与 2x 高清报告导出。
+          </>
+        }
+        actions={
+          <>
+            <Badge tone="spectrum-grep">
+              <ShieldCheck className="h-3 w-3" />
+              PG_READONLY · SELECT
+            </Badge>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!chartPayload && !displayedAnalysis}
+              loading={exportingFormat === 'docx'}
+              onClick={() => void handleExportReport('docx')}
+            >
+              <Download className="h-3.5 w-3.5" />
+              导出 Word (.docx)
+            </Button>
+            <Button
+              variant="ink"
+              size="sm"
+              disabled={!chartPayload && !displayedAnalysis}
+              loading={exportingFormat === 'pdf'}
+              onClick={() => void handleExportReport('pdf')}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              导出高清 PDF
+            </Button>
+          </>
+        }
+      />
 
       {exportSuccessMsg && (
-        <div className="rounded-md border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
+        <div className="rounded-sm border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
           {exportSuccessMsg}
         </div>
       )}
 
-      {/* 主体：左 3 列历史统计会话列表（秒回看） + 右 9 列问数与可视化驾驶舱 */}
-      <div className="grid grid-cols-12 gap-5">
-        {/* 左侧历史问数会话栏 */}
-        <Card className="col-span-12 flex flex-col p-0 overflow-hidden lg:col-span-3">
-          <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-              <History className="h-3.5 w-3.5 text-accent" />
-              历史问数图表回溯
-            </div>
+      {/* 一体化贴边分栏 IDE 问数工作纸页（零卡片套娃） */}
+      <section className="grid min-h-[620px] grid-cols-12 overflow-hidden rounded-lg border border-border bg-surface">
+        {/* 左 3 列：历史问数快照侧栏（#fafaf7 Soft IDE Sub-Pane） */}
+        <aside className="col-span-12 flex flex-col border-b border-border bg-elevated lg:col-span-3 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between border-b border-border-soft px-4 py-3">
+            <span className="font-mono text-[11px] font-medium tracking-[0.04em] text-muted">
+              HISTORY · 图表快照
+            </span>
             <Button
               variant="ghost"
               size="sm"
@@ -296,19 +298,20 @@ export function AnalyticsPage() {
                 setQuestionInput('');
               }}
             >
+              <Plus className="h-3.5 w-3.5" />
               新提问
             </Button>
           </div>
 
-          <div className="max-h-[640px] divide-y divide-border overflow-y-auto">
+          <div className="max-h-[620px] flex-1 divide-y divide-border-soft overflow-y-auto">
             {sessionsLoading ? (
-              <div className="space-y-2.5 p-3.5">
-                <SkeletonBlock className="h-14 w-full" />
-                <SkeletonBlock className="h-14 w-full" />
+              <div className="space-y-2.5 p-4">
+                <SkeletonBlock className="h-12 w-full" />
+                <SkeletonBlock className="h-12 w-full" />
               </div>
             ) : sessions.length === 0 ? (
-              <div className="p-4 text-center text-xs text-muted">
-                暂无历史问数记录，发起首次提问后自动永久留存图表快照。
+              <div className="p-5 text-xs leading-relaxed text-muted">
+                暂无历史问数记录，发起首次统计提问后自动留存图表快照。
               </div>
             ) : (
               sessions.map((s) => {
@@ -321,21 +324,25 @@ export function AnalyticsPage() {
                       setActiveSessionId(s.id);
                     }}
                     className={cn(
-                      'group flex cursor-pointer items-start justify-between gap-2 px-3.5 py-3 transition-colors',
-                      isActive ? 'bg-accent-subtle' : 'bg-surface hover:bg-elevated',
+                      'group flex cursor-pointer items-start justify-between gap-2 border-l-2 px-3.5 py-3 transition-colors',
+                      isActive
+                        ? 'border-l-accent bg-surface'
+                        : 'border-l-transparent hover:bg-subtle/60',
                     )}
                   >
                     <div className="min-w-0 flex-1">
                       <div
                         className={cn(
-                          'line-clamp-2 text-xs font-medium leading-snug',
-                          isActive ? 'text-accent' : 'text-primary',
+                          'line-clamp-2 text-xs leading-snug',
+                          isActive
+                            ? 'font-semibold text-primary'
+                            : 'font-medium text-secondary group-hover:text-primary',
                         )}
                       >
                         {s.title}
                       </div>
                       <div className="mt-1 font-mono text-[11px] text-muted tabular-nums">
-                        {s.updated_at.slice(0, 10)} · 零消耗秒还原
+                        {s.updated_at.slice(0, 10)} · SNAPSHOT
                       </div>
                     </div>
                     <button
@@ -345,7 +352,7 @@ export function AnalyticsPage() {
                         e.stopPropagation();
                         void handleDeleteSession(s.id);
                       }}
-                      className="cursor-pointer rounded-sm p-1 text-muted opacity-0 transition-opacity hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100"
+                      className="cursor-pointer rounded-xs p-1 text-muted opacity-0 transition-opacity hover:bg-status-danger-bg hover:text-status-danger group-hover:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -354,15 +361,15 @@ export function AnalyticsPage() {
               })
             )}
           </div>
-        </Card>
+        </aside>
 
-        {/* 右侧主分析驾驶舱 */}
-        <div className="col-span-12 space-y-4 lg:col-span-9">
-          {/* 口语化问数输入坞 */}
-          <Card className="p-4">
+        {/* 右 9 列：输入坞 + 五色 AI 光谱条 + 贴边双栏图表与研判画布 */}
+        <div className="col-span-12 flex flex-col bg-surface lg:col-span-9">
+          {/* 顶部口语化问数 Composer Dock */}
+          <div className="border-b border-border px-5 py-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative min-w-[260px] flex-1">
-                <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-accent" />
+                <Sparkles className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
                 <Input
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
@@ -378,32 +385,32 @@ export function AnalyticsPage() {
                 loading={sse.isStreaming}
                 onClick={() => void handleAsk()}
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-3.5 w-3.5" />
                 安全问数出图
               </Button>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-muted">高频问数示例：</span>
+              <span className="font-mono text-[11px] text-muted">PRESETS ::</span>
               {PRESET_QUESTIONS.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => void handleAsk(q)}
                   className={cn(
-                    'cursor-pointer rounded-sm border px-2.5 py-1 transition-colors',
+                    'cursor-pointer rounded-xs border px-2.5 py-1 text-xs transition-colors',
                     q.includes('删除')
-                      ? 'border-border bg-status-danger-bg text-status-danger hover:border-status-danger'
-                      : 'border-border bg-elevated text-secondary hover:border-accent hover:bg-accent-subtle hover:text-accent',
+                      ? 'border-status-danger/30 bg-status-danger-bg text-status-danger hover:border-status-danger'
+                      : 'border-border bg-elevated text-secondary hover:border-border-strong hover:text-primary',
                   )}
                 >
                   {q}
                 </button>
               ))}
             </div>
-          </Card>
+          </div>
 
-          {/* 实时多阶段 Thinking 步骤条（支持一键停止生成） */}
+          {/* 实时多阶段 AI 光谱步骤条 */}
           <ThinkingStepBar
             currentStep={sse.currentStep}
             stepHistory={sse.stepHistory}
@@ -411,53 +418,59 @@ export function AnalyticsPage() {
             onStop={sse.stopStreaming}
           />
 
-          {/* SQL 守卫安全拦截或模型超时错误态 */}
+          {/* SQLGlot 安全沙箱拦截或异常提示 */}
           {sse.error && (
-            <ErrorState
-              title={
-                sse.error.code === 40004
-                  ? 'SQLGlot 安全沙箱已拦截非 SELECT 指令（错误码 40004）'
-                  : '智能问数服务响应异常'
-              }
-              message={sse.error.message}
-              onRetry={
-                sse.error.code === 40004
-                  ? undefined
-                  : () => void handleAsk(currentQuestionTitle)
-              }
-            />
+            <div className="border-b border-border px-5 py-3.5">
+              <ErrorState
+                title={
+                  sse.error.code === 40004
+                    ? 'SQLGlot 安全沙箱已拦截非 SELECT 指令（错误码 40004）'
+                    : '智能问数服务响应异常'
+                }
+                message={sse.error.message}
+                onRetry={
+                  sse.error.code === 40004
+                    ? undefined
+                    : () => void handleAsk(currentQuestionTitle)
+                }
+              />
+            </div>
           )}
 
-          {/* 图表画布 + 右侧流式数据异常解读 */}
+          {/* 下方图表与智能解读分栏区 */}
           {historyLoading ? (
-            <div className="grid grid-cols-12 gap-4">
-              <SkeletonBlock className="col-span-12 h-80 xl:col-span-7" />
-              <SkeletonBlock className="col-span-12 h-80 xl:col-span-5" />
+            <div className="grid flex-1 grid-cols-12 divide-y divide-border xl:divide-x xl:divide-y-0">
+              <div className="col-span-12 p-6 xl:col-span-7">
+                <SkeletonBlock className="h-72 w-full" />
+              </div>
+              <div className="col-span-12 p-6 xl:col-span-5">
+                <SkeletonBlock className="h-72 w-full" />
+              </div>
             </div>
           ) : !chartPayload && !displayedAnalysis && !sse.isStreaming ? (
-            <Card className="p-8">
+            <div className="flex flex-1 items-center justify-center p-10">
               <EmptyState
-                title="在上方输入统计问题或从左侧点选历史图表"
+                title="在上方输入统计问题或从左侧点选历史快照"
                 description="Vanna.ai 将自动完成口径检索、只读 SQL 安全校验与 ECharts 渲染，并由 data_decision 智能体输出结构异常解读。"
               />
-            </Card>
+            </div>
           ) : (
-            <div className="grid grid-cols-12 gap-4">
-              {/* 左侧 7 列：可视化画布 + 零请求图型切换 + 可折叠 SQL 溯源 */}
-              <Card className="col-span-12 flex flex-col p-5 xl:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div className="grid flex-1 grid-cols-12 divide-y divide-border xl:divide-x xl:divide-y-0">
+              {/* 左 7 列：可视化画布 + 零请求图型切换 + 只读 SQL 溯源 */}
+              <div className="col-span-12 flex flex-col p-5 xl:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border-soft pb-3.5">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-primary">
+                    <h2 className="truncate text-[15px] font-medium tracking-[-0.01em] text-primary">
                       {currentQuestionTitle || '统计可视化结果'}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted tabular-nums">
-                      共返回 {chartPayload?.rows.length ?? 0} 条聚合维度 · 切换图表零大模型消耗
+                    </h2>
+                    <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
+                      ROWS: {chartPayload?.rows.length ?? 0} · ZERO_TOKEN_CHART_SWITCH
                     </div>
                   </div>
 
-                  {/* 5 种视图零请求一键切换 */}
+                  {/* 5 种视图零请求切换（使用暖炭墨激活态，拒绝橙色泛滥） */}
                   {chartPayload && (
-                    <div className="inline-flex rounded-md border border-border bg-elevated p-0.5">
+                    <div className="inline-flex rounded-sm border border-border bg-elevated p-0.5">
                       {CHART_SWITCHERS.map((sw) => {
                         const Icon = sw.icon;
                         const active = activeChartType === sw.type;
@@ -467,9 +480,9 @@ export function AnalyticsPage() {
                             type="button"
                             onClick={() => setActiveChartType(sw.type)}
                             className={cn(
-                              'flex cursor-pointer items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors',
+                              'flex cursor-pointer items-center gap-1 rounded-xs px-2 py-1 text-xs font-medium transition-colors',
                               active
-                                ? 'bg-accent text-on-accent'
+                                ? 'bg-ink-solid text-canvas'
                                 : 'text-secondary hover:text-primary',
                             )}
                           >
@@ -487,10 +500,10 @@ export function AnalyticsPage() {
                   {!chartPayload ? (
                     <SkeletonBlock className="h-72 w-full" />
                   ) : activeChartType === 'table' ? (
-                    <div className="overflow-x-auto rounded-md border border-border">
+                    <div className="overflow-x-auto border border-border">
                       <table className="w-full border-collapse text-left text-xs">
                         <thead>
-                          <tr className="border-b border-border bg-subtle font-medium text-secondary">
+                          <tr className="border-b border-border bg-subtle font-mono text-[11px] font-medium text-secondary">
                             {chartPayload.columns.map((col) => (
                               <th key={col} className="px-3.5 py-2.5">
                                 {col}
@@ -498,11 +511,11 @@ export function AnalyticsPage() {
                             ))}
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-border-soft">
                           {chartPayload.rows.map((r, rIdx) => (
                             <tr
                               key={rIdx}
-                              className="border-b border-border last:border-b-0 hover:bg-elevated"
+                              className="transition-colors hover:bg-elevated"
                             >
                               {chartPayload.columns.map((col, cIdx) => (
                                 <td
@@ -510,7 +523,7 @@ export function AnalyticsPage() {
                                   className={cn(
                                     'px-3.5 py-2.5',
                                     cIdx > 0
-                                      ? 'font-mono font-semibold text-primary tabular-nums'
+                                      ? 'font-mono font-medium text-primary tabular-nums'
                                       : 'text-primary',
                                   )}
                                 >
@@ -533,17 +546,18 @@ export function AnalyticsPage() {
                   )}
                 </div>
 
-                {/* 折叠只读 SQL 溯源区 */}
+                {/* 可折叠只读 SQL 溯源条 */}
                 {chartPayload?.generated_sql && (
-                  <div className="mt-4 rounded-md border border-border bg-elevated">
+                  <div className="mt-4 border-t border-border-soft pt-3">
                     <button
                       type="button"
                       onClick={() => setSqlExpanded((v) => !v)}
-                      className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-xs text-secondary"
+                      className="flex w-full cursor-pointer items-center justify-between rounded-sm border border-border-soft bg-elevated px-3 py-2 text-xs text-secondary transition-colors hover:border-border-strong hover:text-primary"
                     >
-                      <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                        <Code2 className="h-3.5 w-3.5 text-accent" />
-                        查看 Vanna 只读 SELECT 溯源语句
+                      <span className="inline-flex items-center gap-2 font-medium text-primary">
+                        <Code2 className="h-3.5 w-3.5 text-secondary" />
+                        <span>查看 Vanna 生成只读 SQL 溯源</span>
+                        <Badge tone="spectrum-grep">SELECT_ONLY</Badge>
                       </span>
                       {sqlExpanded ? (
                         <ChevronDown className="h-3.5 w-3.5" />
@@ -552,22 +566,21 @@ export function AnalyticsPage() {
                       )}
                     </button>
                     {sqlExpanded && (
-                      <pre className="overflow-x-auto border-t border-border p-3 font-mono text-[11px] leading-relaxed text-secondary">
+                      <pre className="mt-2 overflow-x-auto rounded-sm border border-border-soft bg-elevated p-3 font-mono text-[11px] leading-relaxed text-primary">
                         {chartPayload.generated_sql}
                       </pre>
                     )}
                   </div>
                 )}
-              </Card>
+              </div>
 
-              {/* 右侧 5 列：data_decision 智能异常剖析与决策建议 */}
-              <Card className="col-span-12 flex flex-col p-5 xl:col-span-5">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-primary">
-                    <Sparkles className="h-4 w-4 text-accent" />
-                    AI 异常结构解读与决策建议
-                  </div>
-                  <Badge tone="neutral">智能研判</Badge>
+              {/* 右 5 列：data_decision 结构异常解读与决策建议（软纸底色区分） */}
+              <div className="col-span-12 flex flex-col bg-elevated/60 p-5 xl:col-span-5">
+                <div className="flex items-center justify-between border-b border-border-soft pb-3.5">
+                  <span className="text-[15px] font-medium tracking-[-0.01em] text-primary">
+                    AI 结构异常解读与决策建议
+                  </span>
+                  <Badge tone="spectrum-thinking">INSIGHT</Badge>
                 </div>
 
                 <div className="mt-4 flex-1 overflow-y-auto">
@@ -584,20 +597,20 @@ export function AnalyticsPage() {
                 </div>
 
                 {sse.doneStats && (
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-2.5 font-mono text-[11px] text-muted tabular-nums">
+                  <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-2.5 font-mono text-[11px] text-muted tabular-nums">
                     <span>
-                      消耗 Tokens：
+                      TOKENS:{' '}
                       {sse.doneStats.token_usage.prompt_tokens +
                         sse.doneStats.token_usage.completion_tokens}
                     </span>
-                    <span>总耗时：{sse.doneStats.latency_ms} ms</span>
+                    <span>LATENCY: {sse.doneStats.latency_ms} ms</span>
                   </div>
                 )}
-              </Card>
+              </div>
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

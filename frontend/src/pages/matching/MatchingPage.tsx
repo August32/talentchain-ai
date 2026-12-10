@@ -14,10 +14,10 @@ import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
+  PageHeader,
   Select,
   SkeletonBlock,
   Textarea,
@@ -178,86 +178,87 @@ export function MatchingPage() {
   );
 
   return (
-    <div className="space-y-5">
-      {/* 顶部标题与双视角切换 */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            人岗精准匹配与编制缺口预警
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            硬性门槛（学历/年限）刚性过滤 + Milvus 双向向量语义打分，自动识别关键岗位编制断层并推荐内部补位人选。
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* Cursor 杂志风页面头部 */}
+      <PageHeader
+        trace="agent :: job_matcher · milvus/col_job_models <-> col_talent_resumes"
+        title="人岗精准匹配与编制缺口预警"
+        subtitle="硬性门槛（学历/年限）刚性过滤 + 双向向量相似度与并发大模型可解释打分，自动预警关键岗位断层。"
+        actions={
+          <>
+            <div className="inline-flex rounded-sm border border-border-strong bg-surface p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode('job-to-talents')}
+                className={cn(
+                  'flex cursor-pointer items-center gap-1.5 rounded-xs px-3 py-1 text-xs font-medium transition-colors',
+                  mode === 'job-to-talents'
+                    ? 'bg-ink-solid text-canvas'
+                    : 'text-secondary hover:text-primary',
+                )}
+              >
+                <Briefcase className="h-3.5 w-3.5" />
+                按岗选人
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('talent-to-jobs')}
+                className={cn(
+                  'flex cursor-pointer items-center gap-1.5 rounded-xs px-3 py-1 text-xs font-medium transition-colors',
+                  mode === 'talent-to-jobs'
+                    ? 'bg-ink-solid text-canvas'
+                    : 'text-secondary hover:text-primary',
+                )}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                为人荐岗
+              </button>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-            <button
-              type="button"
-              onClick={() => setMode('job-to-talents')}
-              className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors',
-                mode === 'job-to-talents'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-secondary hover:text-primary',
-              )}
-            >
-              <Briefcase className="h-3.5 w-3.5" />
-              按岗选人（正向）
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('talent-to-jobs')}
-              className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors',
-                mode === 'talent-to-jobs'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-secondary hover:text-primary',
-              )}
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              为人荐岗（反向）
-            </button>
-          </div>
+            {canEditJob && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setJdError(null);
+                  setJdModalOpen(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                AI 解析新岗位 JD
+              </Button>
+            )}
+          </>
+        }
+      />
 
-          {canEditJob && (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setJdError(null);
-                setJdModalOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              AI 解析新岗位 JD
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* 关键岗位编制缺口与梯队断层预警横幅看板 (FR-304) */}
+      {/* 关键岗位编制缺口与梯队断层预警带（去卡片套娃：单张贴边 1px 十字分割预警纸页） */}
       {loading ? (
-        <SkeletonBlock className="h-32 w-full" />
+        <SkeletonBlock className="h-28 w-full" />
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadBaseData()} />
       ) : (
         alerts.length > 0 && (
-          <section aria-label="关键岗位缺口预警" className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-                <AlertTriangle className="h-4 w-4 text-status-danger" />
+          <section
+            aria-label="关键岗位缺口预警"
+            className="overflow-hidden rounded-lg border border-border bg-surface"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-elevated px-5 py-2.5">
+              <div className="flex items-center gap-2 text-xs font-medium text-primary">
+                <AlertTriangle className="h-3.5 w-3.5 text-status-danger" />
+                <span className="font-mono text-[11px] text-muted">
+                  SHORTAGE ALERT ::
+                </span>
                 <span>
-                  关键岗位编制缺口与梯队断层预警（共{' '}
-                  <span className="font-mono tabular-nums">{alerts.length}</span>{' '}
-                  个岗位触发预警）
+                  共 <span className="font-mono tabular-nums">{alerts.length}</span>{' '}
+                  个关键岗位存在编制断层
                 </span>
               </div>
-              <span className="text-xs text-muted">
-                点击预警岗位可直接切换右侧匹配排行榜核验 Top 3 补位人选
+              <span className="font-mono text-[11px] text-muted">
+                点击岗位直接定位右侧匹配榜核验补位梯队
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {alerts.map((al) => {
                 const isHigh = al.risk_level === 'high';
                 return (
@@ -267,49 +268,38 @@ export function MatchingPage() {
                       setMode('job-to-talents');
                       setSelectedJobId(al.job_id);
                     }}
-                    className={cn(
-                      'cursor-pointer rounded-lg border p-4 transition-colors duration-150',
-                      isHigh
-                        ? 'border-border bg-status-danger-bg hover:border-status-danger'
-                        : 'border-border bg-status-warning-bg hover:border-status-warning',
-                    )}
+                    className="cursor-pointer p-4 transition-colors duration-150 hover:bg-elevated"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-semibold text-primary">
                           {al.job_name}
                         </div>
-                        <div className="text-xs text-secondary">{al.dept_name}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-muted">
+                          {al.dept_name} · 编制 {al.target_headcount} / 在岗{' '}
+                          {al.current_qualified_count}
+                        </div>
                       </div>
                       <Badge tone={isHigh ? 'danger' : 'warning'} className="tabular-nums">
-                        {isHigh ? '高危缺口' : '中度缺口'} -{al.shortage_gap}人
+                        缺口 -{al.shortage_gap}
                       </Badge>
                     </div>
 
-                    <div className="mt-2.5 flex items-center gap-3 font-mono text-xs text-secondary tabular-nums">
-                      <span>目标编制 {al.target_headcount} 人</span>
-                      <span>·</span>
-                      <span>在岗达标 {al.current_qualified_count} 人</span>
-                    </div>
-
-                    <div className="mt-3 space-y-1.5 border-t border-border pt-2.5">
-                      <div className="text-[11px] font-medium text-secondary">
-                        AI 推荐 Top 3 补位人选：
-                      </div>
+                    <div className="mt-3 divide-y divide-border-soft border-t border-border-soft pt-1">
                       {al.recommended_backups.map((bk) => (
                         <div
                           key={bk.talent_id}
-                          className="flex items-center justify-between gap-2 rounded-sm bg-surface px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 py-1.5 text-xs"
                         >
-                          <span className="truncate font-medium text-primary">
-                            {bk.full_name}
-                            <span className="ml-1.5 text-[11px] font-normal text-muted">
+                          <span className="truncate text-primary">
+                            <span className="font-medium">{bk.full_name}</span>
+                            <span className="ml-1.5 font-mono text-[11px] text-muted">
                               {bk.talent_level} ·{' '}
-                              {bk.person_status === 'in_service' ? '内部在职' : '外部储备'}
+                              {bk.person_status === 'in_service' ? '在职' : '储备'}
                             </span>
                           </span>
-                          <span className="shrink-0 font-mono font-semibold text-accent tabular-nums">
-                            {bk.match_score}分
+                          <span className="shrink-0 font-mono font-medium text-primary tabular-nums">
+                            {bk.match_score}
                           </span>
                         </div>
                       ))}
@@ -322,24 +312,22 @@ export function MatchingPage() {
         )
       )}
 
-      {/* 下方双栏核心匹配工作区：左栏岗位/人才选择列表 + 右栏可解释匹配排行榜 */}
-      <div className="grid grid-cols-12 gap-5">
+      {/* 核心匹配工作区：单张贴边 12 列 IDE 分栏纸页（左 4 列软纸选择器 + 右 8 列纯白无套娃排行榜） */}
+      <div className="grid grid-cols-12 overflow-hidden rounded-lg border border-border bg-surface">
         {/* 左栏 4 列：岗位模型列表 或 人才列表 */}
-        <Card className="col-span-12 flex flex-col p-0 overflow-hidden lg:col-span-4">
-          <div className="border-b border-border bg-elevated px-4 py-3">
-            <div className="text-xs font-semibold text-primary">
+        <div className="col-span-12 flex flex-col border-b border-border bg-elevated lg:col-span-4 lg:border-b-0 lg:border-r">
+          <div className="border-b border-border-soft px-4 py-3">
+            <div className="font-mono text-[11px] text-muted">
+              {mode === 'job-to-talents' ? 'JOB MODELS' : 'TALENT POOL'}
+            </div>
+            <div className="mt-0.5 text-xs font-medium text-primary">
               {mode === 'job-to-talents'
                 ? `岗位数字模型库（${positions.length}）`
                 : `待荐岗人才列表（${talents.length}）`}
             </div>
-            <p className="mt-0.5 text-[11px] text-secondary">
-              {mode === 'job-to-talents'
-                ? '已由 AI 拆解学历/年限硬门槛与六维达标雷达'
-                : '选择任意人才，反向检索全单位最适配岗位'}
-            </p>
           </div>
 
-          <div className="max-h-[560px] divide-y divide-border overflow-y-auto">
+          <div className="max-h-[600px] divide-y divide-border-soft overflow-y-auto">
             {mode === 'job-to-talents'
               ? positions.map((pos) => {
                   const active = pos.id === selectedJobId;
@@ -350,17 +338,14 @@ export function MatchingPage() {
                       type="button"
                       onClick={() => setSelectedJobId(pos.id)}
                       className={cn(
-                        'w-full cursor-pointer p-4 text-left transition-colors duration-150',
-                        active ? 'bg-accent-subtle' : 'bg-surface hover:bg-elevated',
+                        'w-full cursor-pointer px-4 py-3.5 text-left transition-colors duration-150',
+                        active
+                          ? 'bg-surface border-l-2 border-l-accent'
+                          : 'hover:bg-surface/60',
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={cn(
-                            'text-sm font-semibold',
-                            active ? 'text-accent' : 'text-primary',
-                          )}
-                        >
+                        <span className="text-[13.5px] font-medium text-primary">
                           {pos.job_name}
                         </span>
                         {gap > 0 ? (
@@ -371,14 +356,14 @@ export function MatchingPage() {
                           <Badge tone="success">满编</Badge>
                         )}
                       </div>
-                      <div className="mt-1 text-xs text-secondary tabular-nums">
-                        {pos.dept_name} · {pos.min_education}及以上 · {pos.min_work_years}年+
+                      <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
+                        {pos.dept_name} · &gt;={pos.min_education} · {pos.min_work_years}y+
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1">
                         {pos.required_skills_json.slice(0, 4).map((sk) => (
                           <span
                             key={sk}
-                            className="rounded-sm bg-subtle px-1.5 py-0.5 text-[11px] text-secondary"
+                            className="rounded-xs bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-secondary"
                           >
                             {sk}
                           </span>
@@ -395,31 +380,33 @@ export function MatchingPage() {
                       type="button"
                       onClick={() => setSelectedTalentId(t.id)}
                       className={cn(
-                        'w-full cursor-pointer p-3.5 text-left transition-colors duration-150',
-                        active ? 'bg-accent-subtle' : 'bg-surface hover:bg-elevated',
+                        'w-full cursor-pointer px-4 py-3 text-left transition-colors duration-150',
+                        active
+                          ? 'bg-surface border-l-2 border-l-accent'
+                          : 'hover:bg-surface/60',
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-primary">
+                        <span className="text-[13.5px] font-medium text-primary">
                           {t.full_name}
                         </span>
                         <Badge tone="accent">{t.talent_level}</Badge>
                       </div>
-                      <div className="mt-0.5 text-xs text-secondary tabular-nums">
+                      <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
                         {t.dept_name} · {t.highest_education} · {t.work_years}年
                       </div>
                     </button>
                   );
                 })}
           </div>
-        </Card>
+        </div>
 
-        {/* 右栏 8 列：匹配结果排行榜与可解释概览 */}
-        <Card className="col-span-12 flex flex-col p-0 overflow-hidden lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-5 py-3.5">
+        {/* 右栏 8 列：匹配结果排行榜与可解释概览（1px 细线行，零卡片套娃） */}
+        <div className="col-span-12 flex flex-col bg-surface lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3.5">
             <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <Sparkles className="h-4 w-4 text-accent" />
+              <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                <Sparkles className="h-3.5 w-3.5 text-muted" />
                 {mode === 'job-to-talents' ? (
                   <span>
                     《{selectedJob?.job_name ?? '请选择岗位'}》双向匹配候选人排行榜
@@ -431,9 +418,9 @@ export function MatchingPage() {
                 )}
               </div>
               {mode === 'job-to-talents' && selectedJob && (
-                <div className="mt-0.5 text-xs text-secondary tabular-nums">
-                  硬性过滤门槛：最低学历「{selectedJob.min_education}」 · 最低经验{' '}
-                  {selectedJob.min_work_years} 年（不符合硬门槛人员已自动剔除）
+                <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
+                  hard_filter :: edu &gt;= {selectedJob.min_education} · exp &gt;={' '}
+                  {selectedJob.min_work_years}y
                 </div>
               )}
             </div>
@@ -462,119 +449,123 @@ export function MatchingPage() {
             )}
           </div>
 
-          <div className="flex-1 p-5">
+          <div className="flex-1">
             {matchLoading ? (
-              <div className="space-y-3">
-                <SkeletonBlock className="h-24 w-full" />
-                <SkeletonBlock className="h-24 w-full" />
-                <SkeletonBlock className="h-24 w-full" />
+              <div className="space-y-3 p-6">
+                <SkeletonBlock className="h-20 w-full" />
+                <SkeletonBlock className="h-20 w-full" />
+                <SkeletonBlock className="h-20 w-full" />
               </div>
             ) : matchError ? (
-              <ErrorState message={matchError} onRetry={() => void runMatching()} />
+              <div className="p-6">
+                <ErrorState message={matchError} onRetry={() => void runMatching()} />
+              </div>
             ) : matches.length === 0 ? (
               <EmptyState
                 title="暂无满足硬性学历/年限门槛的匹配结果"
                 description="请勾选同时包含内部在职与外部储备库，或调整目标岗位硬门槛要求。"
-                icon={<Users className="h-5 w-5" />}
+                icon={<Users className="h-4 w-4" />}
               />
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-border-soft">
                 {matches.map((m, idx) => {
                   const matchedPos =
                     mode === 'talent-to-jobs'
                       ? positions.find((p) => p.id === m.job_id)
                       : undefined;
                   return (
-                  <div
-                    key={m.id}
-                    onClick={() => setActiveMatch(m)}
-                    className="cursor-pointer rounded-lg border border-border bg-surface p-4 transition-colors duration-150 hover:border-accent hover:bg-elevated"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-subtle font-mono text-xs font-semibold text-primary tabular-nums">
-                          {idx + 1}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-primary">
+                    <div
+                      key={m.id}
+                      onClick={() => setActiveMatch(m)}
+                      className="cursor-pointer px-6 py-4 transition-colors duration-150 hover:bg-elevated"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="mt-0.5 font-mono text-xs text-muted tabular-nums">
+                            0{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold text-primary">
+                                {mode === 'job-to-talents'
+                                  ? m.talent_name
+                                  : m.job_name}
+                              </span>
+                              {m.talent_level && (
+                                <Badge tone="accent">{m.talent_level}</Badge>
+                              )}
+                              {m.person_status && (
+                                <Badge
+                                  tone={
+                                    m.person_status === 'in_service'
+                                      ? 'spectrum-grep'
+                                      : 'neutral'
+                                  }
+                                >
+                                  {m.person_status === 'in_service'
+                                    ? '内部在职'
+                                    : '外部储备'}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
                               {mode === 'job-to-talents'
-                                ? m.talent_name
-                                : m.job_name}
-                            </span>
-                            {m.talent_level && (
-                              <Badge tone="accent">{m.talent_level}</Badge>
-                            )}
-                            {m.person_status && (
-                              <Badge
-                                tone={
-                                  m.person_status === 'in_service'
-                                    ? 'success'
-                                    : 'neutral'
-                                }
-                              >
-                                {m.person_status === 'in_service'
-                                  ? '内部在职'
-                                  : '外部储备'}
-                              </Badge>
-                            )}
+                                ? `${m.dept_name ?? '-'} · ${m.highest_education ?? '-'} · ${m.work_years ?? '-'}年 · vec:${m.vector_score}`
+                                : `${matchedPos?.dept_name ?? m.dept_name ?? '核心岗位'} · 门槛:${matchedPos?.min_education ?? '本科'}/${matchedPos?.min_work_years ?? 0}年 · vec:${m.vector_score}`}
+                            </div>
                           </div>
-                          <div className="mt-0.5 text-xs text-secondary tabular-nums">
-                            {mode === 'job-to-talents'
-                              ? `${m.dept_name ?? '-'} · ${m.highest_education ?? '-'} · ${m.work_years ?? '-'}年经验 · 向量基准 ${m.vector_score}`
-                              : `${matchedPos?.dept_name ?? m.dept_name ?? '核心岗位'} · 门槛：${matchedPos?.min_education ?? '本科'} / ${matchedPos?.min_work_years ?? 0}年经验 · 向量基准 ${m.vector_score}`}
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <div className="font-mono text-[10px] text-muted">SCORE</div>
+                            <div className="font-mono text-lg font-semibold text-primary tabular-nums">
+                              {m.total_score}
+                            </div>
                           </div>
+                          <Button variant="secondary" size="sm">
+                            可解释报告
+                          </Button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <div className="text-[11px] text-muted">综合匹配分</div>
-                          <div className="font-mono text-xl font-semibold text-accent tabular-nums">
-                            {m.total_score}
+                      {/* 三大分项得分极简细线标尺 */}
+                      <div className="mt-3 grid grid-cols-3 gap-4 pl-6 text-xs">
+                        {[
+                          { label: '技能向量契合', val: m.dimension_scores.skill_fit ?? 82 },
+                          { label: '履历年限匹配', val: m.dimension_scores.experience_fit ?? 80 },
+                          { label: '测评胜任度', val: m.dimension_scores.assessment_fit ?? 84 },
+                        ].map((sub) => (
+                          <div key={sub.label}>
+                            <div className="flex items-center justify-between text-[11px] text-secondary">
+                              <span>{sub.label}</span>
+                              <span className="font-mono text-primary tabular-nums">
+                                {sub.val}
+                              </span>
+                            </div>
+                            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-subtle">
+                              <div
+                                className="h-full bg-ink-solid"
+                                style={{ width: `${Math.min(100, sub.val)}%` }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                        <Button variant="secondary" size="sm">
-                          可解释报告
-                        </Button>
+                        ))}
                       </div>
-                    </div>
 
-                    {/* 三大分项得分进度指示 */}
-                    <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
-                      {[
-                        { label: '技能向量契合', val: m.dimension_scores.skill_fit ?? 82 },
-                        { label: '履历年限匹配', val: m.dimension_scores.experience_fit ?? 80 },
-                        { label: '测评胜任度', val: m.dimension_scores.assessment_fit ?? 84 },
-                      ].map((sub) => (
-                        <div key={sub.label}>
-                          <div className="flex items-center justify-between text-secondary">
-                            <span>{sub.label}</span>
-                            <span className="font-mono font-medium text-primary tabular-nums">
-                              {sub.val}
-                            </span>
-                          </div>
-                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-sm bg-subtle">
-                            <div
-                              className="h-full bg-accent"
-                              style={{ width: `${Math.min(100, sub.val)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
+                      <p className="mt-2.5 pl-6 text-xs leading-relaxed text-secondary">
+                        <span className="font-mono text-[11px] text-primary">
+                          [{m.explanation_json.recommendation}]
+                        </span>{' '}
+                        {m.explanation_json.explanation}
+                      </p>
                     </div>
-
-                    <p className="mt-2.5 text-xs text-secondary">
-                      <span className="font-medium text-primary">AI 建议：</span>
-                      {m.explanation_json.recommendation} — {m.explanation_json.explanation}
-                    </p>
-                  </div>
                   );
                 })}
               </div>
             )}
           </div>
-        </Card>
+        </div>
       </div>
 
       {/* 可解释匹配报告右侧抽屉 */}

@@ -1,10 +1,10 @@
 import {
-  Activity,
   Building2,
   CheckCircle2,
   Cpu,
   Edit2,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -13,10 +13,10 @@ import { ModalDialog } from '@/components/ai/SSEComponents';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Input,
+  PageHeader,
   Select,
   SkeletonBlock,
   cn,
@@ -181,49 +181,50 @@ export function AdminPage() {
   };
 
   const summary = aiPageData?.summary;
+  const normalizedErrorPct = summary
+    ? summary.error_rate > 0 && summary.error_rate <= 1
+      ? summary.error_rate * 100
+      : summary.error_rate
+    : null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
-            组织架构、RBAC 权限与 AI 安全审计看板
-          </h1>
-          <p className="mt-1 text-sm text-secondary">
-            统一管理部门树（改名事务联动刷写 PostgreSQL 宽表快照）、四角色账号数据范围，并实时监控全链路 AI Token 消耗与操作审计。
-          </p>
-        </div>
-
-        <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-          {[
-            { id: 'ai_monitor' as const, label: 'AI 调用与 Token 监控', icon: Cpu },
-            { id: 'audit' as const, label: '业务安全审计日志', icon: ShieldCheck },
-            { id: 'org' as const, label: '部门组织与角色账号', icon: Building2 },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-accent text-on-accent'
-                    : 'text-secondary hover:text-primary',
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        trace="system :: rbac_org · security_audit · llm_token_telemetry"
+        title="组织权限、安全审计与大模型可观测台"
+        subtitle="统一管理部门树（改名事务联动刷写 PostgreSQL 宽表快照）、四角色数据范围，并实时审计全链路 AI Token 消耗与敏感操作。"
+        actions={
+          <div className="inline-flex rounded-sm border border-border bg-surface p-0.5">
+            {[
+              { id: 'ai_monitor' as const, label: 'AI 调用与 Token 监控', icon: Cpu },
+              { id: 'audit' as const, label: '业务安全审计日志', icon: ShieldCheck },
+              { id: 'org' as const, label: '部门组织与角色账号', icon: Building2 },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-1.5 rounded-xs px-3 py-1.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-ink-solid text-canvas'
+                      : 'text-secondary hover:text-primary',
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       {orgNotice && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
+        <div className="flex items-center gap-2 rounded-sm border border-border bg-status-success-bg px-4 py-2.5 text-xs font-medium text-status-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{orgNotice}</span>
         </div>
@@ -231,158 +232,165 @@ export function AdminPage() {
 
       {errorMsg && <ErrorState message={errorMsg} />}
 
-      {/* Tab 1: AI 调用与 Token 审计监控看板 */}
+      {/* Tab 1: AI 调用与 Token 可观测一体化纸页（贴边四栏等宽读数带 + 明细台账） */}
       {tab === 'ai_monitor' && (
-        <div className="space-y-4">
-          {/* 顶部 4 项聚合指标（严格 tabular-nums 等宽对齐） */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Card className="p-4">
-              <div className="flex items-center justify-between text-xs text-secondary">
-                <span>AI 累计调用次数</span>
-                <Activity className="h-4 w-4 text-accent" />
+        <section className="overflow-hidden rounded-lg border border-border bg-surface">
+          {/* 顶部 4 栏贴边等宽读数带（替代四个笨重独立统计卡） */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-border border-b border-border bg-elevated lg:grid-cols-4 lg:divide-y-0">
+            <div className="px-5 py-4">
+              <div className="font-mono text-[11px] tracking-[0.03em] text-muted">
+                TOTAL_CALLS · 累计调用
               </div>
-              <div className="mt-2 font-mono text-2xl font-semibold text-primary tabular-nums">
+              <div className="mt-1.5 font-mono text-[26px] font-normal tracking-[-0.02em] text-primary tabular-nums">
                 {summary ? summary.total_calls.toLocaleString() : '-'}
               </div>
-            </Card>
-            <Card className="p-4">
-              <div className="text-xs text-secondary">累计消耗 Token 总量</div>
-              <div className="mt-2 font-mono text-2xl font-semibold text-accent tabular-nums">
+            </div>
+            <div className="px-5 py-4">
+              <div className="font-mono text-[11px] tracking-[0.03em] text-muted">
+                TOKEN_USAGE · 累计消耗
+              </div>
+              <div className="mt-1.5 font-mono text-[26px] font-normal tracking-[-0.02em] text-primary tabular-nums">
                 {summary ? summary.total_tokens.toLocaleString() : '-'}
               </div>
-            </Card>
-            <Card className="p-4">
-              <div className="text-xs text-secondary">平均推理响应耗时</div>
-              <div className="mt-2 font-mono text-2xl font-semibold text-primary tabular-nums">
+            </div>
+            <div className="px-5 py-4">
+              <div className="font-mono text-[11px] tracking-[0.03em] text-muted">
+                AVG_LATENCY · 平均推理耗时
+              </div>
+              <div className="mt-1.5 font-mono text-[26px] font-normal tracking-[-0.02em] text-primary tabular-nums">
                 {summary ? `${summary.avg_latency_ms} ms` : '-'}
               </div>
-            </Card>
-            <Card className="p-4">
-              <div className="text-xs text-secondary">异常错误率</div>
-              <div className="mt-2 font-mono text-2xl font-semibold text-status-success tabular-nums">
-                {summary
-                  ? `${(summary.error_rate > 0 && summary.error_rate <= 1
-                      ? summary.error_rate * 100
-                      : summary.error_rate
-                    ).toFixed(2)}%`
-                  : '-'}
+            </div>
+            <div className="px-5 py-4">
+              <div className="font-mono text-[11px] tracking-[0.03em] text-muted">
+                ERROR_RATE · 异常错误率
               </div>
-            </Card>
+              <div
+                className={cn(
+                  'mt-1.5 font-mono text-[26px] font-normal tracking-[-0.02em] tabular-nums',
+                  normalizedErrorPct !== null && normalizedErrorPct > 5
+                    ? 'text-status-warning'
+                    : 'text-status-success',
+                )}
+              >
+                {normalizedErrorPct !== null ? `${normalizedErrorPct.toFixed(2)}%` : '-'}
+              </div>
+            </div>
           </div>
 
-          <Card className="p-0 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-elevated px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={aiAgentFilter}
-                  onChange={(e) => setAiAgentFilter(e.target.value)}
-                >
-                  <option value="">全部五大智能体 / RAG</option>
-                  <option value="archive_parser">archive_parser（档案解析）</option>
-                  <option value="job_matcher">job_matcher（人岗匹配）</option>
-                  <option value="assessment_analyst">assessment_analyst（测评分析）</option>
-                  <option value="training_coach">training_coach（培训赋能）</option>
-                  <option value="data_decision">data_decision（问数决策）</option>
-                  <option value="policy_rag">policy_rag（制度问答）</option>
-                </Select>
-                <Select
-                  value={aiStatusFilter}
-                  onChange={(e) => setAiStatusFilter(e.target.value)}
-                >
-                  <option value="">全部调用状态</option>
-                  <option value="success">success（成功）</option>
-                  <option value="fallback">fallback（降级）</option>
-                  <option value="error">error（失败）</option>
-                </Select>
-              </div>
-              <Button variant="secondary" size="sm" onClick={() => void loadAiMonitor()}>
-                刷新监控数据
-              </Button>
+          {/* 过滤控制条 */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-surface px-5 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={aiAgentFilter}
+                onChange={(e) => setAiAgentFilter(e.target.value)}
+              >
+                <option value="">全部五大智能体 / RAG</option>
+                <option value="archive_parser">archive_parser（档案解析）</option>
+                <option value="job_matcher">job_matcher（人岗匹配）</option>
+                <option value="assessment_analyst">assessment_analyst（测评分析）</option>
+                <option value="training_coach">training_coach（培训赋能）</option>
+                <option value="data_decision">data_decision（问数决策）</option>
+                <option value="policy_rag">policy_rag（制度问答）</option>
+              </Select>
+              <Select
+                value={aiStatusFilter}
+                onChange={(e) => setAiStatusFilter(e.target.value)}
+              >
+                <option value="">全部调用状态</option>
+                <option value="success">success（成功）</option>
+                <option value="fallback">fallback（降级）</option>
+                <option value="error">error（失败）</option>
+              </Select>
             </div>
+            <Button variant="secondary" size="sm" onClick={() => void loadAiMonitor()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              刷新监控数据
+            </Button>
+          </div>
 
-            {aiLoading ? (
-              <div className="space-y-2.5 p-5">
-                <SkeletonBlock className="h-10 w-full" />
-                <SkeletonBlock className="h-10 w-full" />
-              </div>
-            ) : !aiPageData || aiPageData.items.length === 0 ? (
-              <div className="p-6">
-                <EmptyState
-                  title="暂无符合条件的 AI 调用日志"
-                  description="触发简历解析、语义搜人、自然语言问数或制度问答后，系统自动记录模型耗时与 Token 用量。"
-                />
-              </div>
-            ) : (
-              <div className="w-full overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-subtle font-medium text-secondary">
-                      <th className="px-4 py-2.5">调用时间</th>
-                      <th className="px-4 py-2.5">智能体 / 技能</th>
-                      <th className="px-4 py-2.5">模型引擎</th>
-                      <th className="px-4 py-2.5">Prompt / Completion</th>
-                      <th className="px-4 py-2.5">耗时</th>
-                      <th className="px-4 py-2.5">状态</th>
+          {aiLoading ? (
+            <div className="space-y-2.5 p-5">
+              <SkeletonBlock className="h-10 w-full" />
+              <SkeletonBlock className="h-10 w-full" />
+            </div>
+          ) : !aiPageData || aiPageData.items.length === 0 ? (
+            <div className="p-8">
+              <EmptyState
+                title="暂无符合条件的 AI 调用日志"
+                description="触发简历解析、语义搜人、自然语言问数或制度问答后，系统自动记录模型耗时与 Token 用量。"
+              />
+            </div>
+          ) : (
+            <div className="w-full overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-subtle font-mono text-[11px] font-medium text-secondary">
+                    <th className="px-5 py-2.5">TIMESTAMP</th>
+                    <th className="px-4 py-2.5">AGENT / SKILL</th>
+                    <th className="px-4 py-2.5">MODEL</th>
+                    <th className="px-4 py-2.5">PROMPT / COMPLETION</th>
+                    <th className="px-4 py-2.5">LATENCY</th>
+                    <th className="px-5 py-2.5">STATUS</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-soft">
+                  {aiPageData.items.map((log) => (
+                    <tr
+                      key={log.id}
+                      className="transition-colors hover:bg-elevated"
+                    >
+                      <td className="whitespace-nowrap px-5 py-3 font-mono text-muted tabular-nums">
+                        {log.created_at.slice(0, 19).replace('T', ' ')}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-mono font-medium text-primary">
+                          {log.agent_type}
+                        </div>
+                        <div className="font-mono text-[11px] text-muted">
+                          {log.skill_code}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone="spectrum-read">{log.model_name}</Badge>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-primary tabular-nums">
+                        {log.prompt_tokens} / {log.completion_tokens}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-primary tabular-nums">
+                        {log.latency_ms} ms
+                      </td>
+                      <td className="px-5 py-3">
+                        <Badge
+                          tone={
+                            log.status === 'success'
+                              ? 'success'
+                              : log.status === 'fallback'
+                                ? 'warning'
+                                : 'danger'
+                          }
+                        >
+                          {log.status}
+                        </Badge>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {aiPageData.items.map((log) => (
-                      <tr
-                        key={log.id}
-                        className="border-b border-border last:border-b-0 hover:bg-elevated"
-                      >
-                        <td className="px-4 py-2.5 font-mono text-muted tabular-nums whitespace-nowrap">
-                          {log.created_at.slice(0, 19).replace('T', ' ')}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="font-semibold text-primary">
-                            {log.agent_type}
-                          </div>
-                          <div className="font-mono text-[11px] text-muted">
-                            {log.skill_code}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-secondary">
-                          {log.model_name}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-primary tabular-nums">
-                          {log.prompt_tokens} / {log.completion_tokens}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-primary tabular-nums">
-                          {log.latency_ms} ms
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <Badge
-                            tone={
-                              log.status === 'success'
-                                ? 'success'
-                                : log.status === 'fallback'
-                                  ? 'warning'
-                                  : 'danger'
-                            }
-                          >
-                            {log.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Tab 2: 业务安全审计日志 */}
       {tab === 'audit' && (
-        <Card className="p-0 overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-elevated px-4 py-3">
+        <section className="overflow-hidden rounded-lg border border-border bg-surface">
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-border bg-elevated px-5 py-3">
             <Input
               value={auditUserFilter}
               onChange={(e) => setAuditUserFilter(e.target.value)}
               placeholder="按操作人账号筛选..."
-              className="w-52"
+              className="w-56"
             />
             <Select
               value={auditActionFilter}
@@ -396,7 +404,7 @@ export function AdminPage() {
               <option value="toggle_skill">toggle_skill（技能配置变更）</option>
               <option value="delete_archive">delete_archive（档案软删除）</option>
             </Select>
-            <Button variant="secondary" size="sm" onClick={() => void loadAudit()}>
+            <Button variant="ink" size="sm" onClick={() => void loadAudit()}>
               查询审计轨迹
             </Button>
           </div>
@@ -407,7 +415,7 @@ export function AdminPage() {
               <SkeletonBlock className="h-10 w-full" />
             </div>
           ) : auditLogs.length === 0 ? (
-            <div className="p-6">
+            <div className="p-8">
               <EmptyState
                 title="暂无匹配的业务审计记录"
                 description="可清空操作人或动作筛选条件查看全部审计轨迹。"
@@ -417,42 +425,40 @@ export function AdminPage() {
             <div className="w-full overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-subtle font-medium text-secondary">
-                    <th className="px-4 py-2.5">时间</th>
-                    <th className="px-4 py-2.5">操作人 / 角色</th>
-                    <th className="px-4 py-2.5">动作类型</th>
-                    <th className="px-4 py-2.5">目标资源</th>
-                    <th className="px-4 py-2.5">变更明细</th>
-                    <th className="px-4 py-2.5">来源 IP</th>
+                  <tr className="border-b border-border bg-subtle font-mono text-[11px] font-medium text-secondary">
+                    <th className="px-5 py-2.5">TIMESTAMP</th>
+                    <th className="px-4 py-2.5">ACTOR / ROLE</th>
+                    <th className="px-4 py-2.5">ACTION</th>
+                    <th className="px-4 py-2.5">RESOURCE</th>
+                    <th className="px-4 py-2.5">DETAIL_PAYLOAD</th>
+                    <th className="px-5 py-2.5">CLIENT_IP</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border-soft">
                   {auditLogs.map((log) => (
                     <tr
                       key={log.id}
-                      className="border-b border-border last:border-b-0 hover:bg-elevated"
+                      className="transition-colors hover:bg-elevated"
                     >
-                      <td className="px-4 py-2.5 font-mono text-muted tabular-nums whitespace-nowrap">
+                      <td className="whitespace-nowrap px-5 py-3 font-mono text-muted tabular-nums">
                         {log.created_at.slice(0, 19).replace('T', ' ')}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <span className="font-semibold text-primary">
                           {log.username}
                         </span>{' '}
                         <Badge tone="neutral">{log.role_code}</Badge>
                       </td>
-                      <td className="px-4 py-2.5">
-                        <Badge tone="accent" className="font-mono">
-                          {log.action}
-                        </Badge>
+                      <td className="px-4 py-3">
+                        <Badge tone="accent">{log.action}</Badge>
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-secondary">
+                      <td className="px-4 py-3 font-mono text-secondary">
                         {log.resource_type}#{log.resource_id ?? '-'}
                       </td>
-                      <td className="max-w-xs truncate px-4 py-2.5 font-mono text-[11px] text-secondary">
+                      <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-secondary">
                         {JSON.stringify(log.detail_json ?? {})}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-muted tabular-nums">
+                      <td className="px-5 py-3 font-mono text-muted tabular-nums">
                         {log.ip_address ?? '-'}
                       </td>
                     </tr>
@@ -461,21 +467,24 @@ export function AdminPage() {
               </table>
             </div>
           )}
-        </Card>
+        </section>
       )}
 
-      {/* Tab 3: 组织部门与 RBAC 账号 */}
+      {/* Tab 3: 一体化贴边分栏组织部门与 RBAC 账号工作纸页 */}
       {tab === 'org' && (
-        <div className="grid grid-cols-12 gap-5">
-          {/* 左 5 列：组织部门树 */}
-          <Card className="col-span-12 p-0 overflow-hidden lg:col-span-5">
-            <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                <Building2 className="h-4 w-4 text-accent" />
-                单位组织部门（{departments.length}）
+        <section className="grid grid-cols-12 overflow-hidden rounded-lg border border-border bg-surface">
+          {/* 左 5 列：组织部门树（软纸底色） */}
+          <div className="col-span-12 border-b border-border bg-elevated lg:col-span-5 lg:border-b-0 lg:border-r">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <Building2 className="h-3.5 w-3.5 text-secondary" />
+                <span>单位组织部门</span>
+                <span className="font-mono text-muted tabular-nums">
+                  ({departments.length})
+                </span>
               </div>
               <Button
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   setEditingDept(null);
@@ -490,21 +499,21 @@ export function AdminPage() {
             </div>
 
             {orgLoading ? (
-              <div className="space-y-2.5 p-4">
+              <div className="space-y-2.5 p-5">
                 <SkeletonBlock className="h-12 w-full" />
                 <SkeletonBlock className="h-12 w-full" />
               </div>
             ) : (
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-border-soft">
                 {departments.map((d) => (
                   <div
                     key={d.id}
-                    className="flex items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-elevated"
+                    className="flex items-center justify-between gap-2 px-5 py-3.5 text-sm transition-colors hover:bg-subtle/60"
                   >
                     <div>
                       <div className="font-medium text-primary">{d.dept_name}</div>
-                      <div className="font-mono text-[11px] text-muted">
-                        编码：{d.dept_code} · ID {d.id}
+                      <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">
+                        {d.dept_code} · ID #{d.id}
                       </div>
                     </div>
                     <Button
@@ -524,14 +533,17 @@ export function AdminPage() {
                 ))}
               </div>
             )}
-          </Card>
+          </div>
 
-          {/* 右 7 列：系统角色账号表 */}
-          <Card className="col-span-12 p-0 overflow-hidden lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                <Users className="h-4 w-4 text-accent" />
-                四角色 RBAC 账号与数据范围（{users.length}）
+          {/* 右 7 列：四角色 RBAC 账号表 */}
+          <div className="col-span-12 bg-surface lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                <Users className="h-3.5 w-3.5 text-secondary" />
+                <span>四角色 RBAC 账号与数据范围</span>
+                <span className="font-mono text-muted tabular-nums">
+                  ({users.length})
+                </span>
               </div>
               <Button
                 variant="primary"
@@ -546,20 +558,20 @@ export function AdminPage() {
             <div className="w-full overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-subtle font-medium text-secondary">
-                    <th className="px-4 py-2.5">账号 / 姓名</th>
-                    <th className="px-4 py-2.5">系统角色</th>
-                    <th className="px-4 py-2.5">数据可见范围</th>
-                    <th className="px-4 py-2.5">状态</th>
+                  <tr className="border-b border-border bg-subtle font-mono text-[11px] font-medium text-secondary">
+                    <th className="px-5 py-2.5">ACCOUNT / NAME</th>
+                    <th className="px-4 py-2.5">ROLE</th>
+                    <th className="px-4 py-2.5">DATA_SCOPE</th>
+                    <th className="px-5 py-2.5">STATUS</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border-soft">
                   {users.map((u) => (
                     <tr
                       key={u.id}
-                      className="border-b border-border last:border-b-0 hover:bg-elevated"
+                      className="transition-colors hover:bg-elevated"
                     >
-                      <td className="px-4 py-2.5">
+                      <td className="px-5 py-3">
                         <div className="font-semibold text-primary">
                           {u.display_name}
                         </div>
@@ -567,13 +579,13 @@ export function AdminPage() {
                           @{u.username}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <Badge tone="accent">{u.role_code}</Badge>
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-secondary">
+                      <td className="px-4 py-3 font-mono text-secondary">
                         {u.data_scope}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-5 py-3">
                         <Badge tone={u.is_active === 1 ? 'success' : 'danger'}>
                           {u.is_active === 1 ? '正常启用' : '已停用'}
                         </Badge>
@@ -583,8 +595,8 @@ export function AdminPage() {
                 </tbody>
               </table>
             </div>
-          </Card>
-        </div>
+          </div>
+        </section>
       )}
 
       {/* 部门新增/改名弹窗 */}

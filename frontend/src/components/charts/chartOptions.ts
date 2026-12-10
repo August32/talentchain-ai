@@ -12,8 +12,8 @@ export function buildCapabilityRadarOption(
   standardLabel = '岗位达标线',
 ): EChartsOption {
   const palette = getChartColorPalette();
-  const primaryColor = palette[0] || readCssToken('--accent-primary');
-  const secondaryColor = palette[2] || readCssToken('--status-warning');
+  const primaryColor = palette[1] || readCssToken('--accent-primary');
+  const secondaryColor = palette[0] || readCssToken('--text-primary');
   const borderColor = readCssToken('--border-default');
   const subtleBg = readCssToken('--bg-elevated');
   const textSecondary = readCssToken('--text-secondary');
@@ -192,10 +192,10 @@ export function buildAskDataChartOption(
       name: mCol,
       type: chartType === 'line' ? 'line' : 'bar',
       smooth: chartType === 'line',
-      barMaxWidth: 36,
+      barMaxWidth: 32,
       itemStyle: {
         color: palette[idx % Math.max(1, palette.length)],
-        borderRadius: chartType === 'bar' ? [4, 4, 0, 0] : 0,
+        borderRadius: chartType === 'bar' ? [2, 2, 0, 0] : 0,
       },
       data: rows.map((r) => Number(r[mCol] ?? 0)),
     })),
