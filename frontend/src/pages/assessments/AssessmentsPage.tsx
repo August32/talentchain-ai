@@ -347,6 +347,33 @@ export function AssessmentsPage() {
     };
   }, [assessments]);
 
+  const talentMap = useMemo(() => {
+    const map = new Map<number, TalentListItemOut>();
+    talents.forEach((t) => map.set(t.id, t));
+    return map;
+  }, [talents]);
+
+  const resolveExaminee = useCallback(
+    (paper: AssessmentOut) => {
+      const matched = talentMap.get(paper.talent_id);
+      const name =
+        paper.talent_name ??
+        matched?.full_name ??
+        (user?.bound_talent_id === paper.talent_id
+          ? user.display_name
+          : null) ??
+        `档案 #${paper.talent_id}`;
+      const metaParts = [matched?.dept_name, matched?.talent_level].filter(
+        Boolean,
+      );
+      return {
+        name,
+        meta: metaParts.length > 0 ? metaParts.join(' · ') : null,
+      };
+    },
+    [talentMap, user?.bound_talent_id, user?.display_name],
+  );
+
   const visibleAssessments = useMemo(() => {
     if (!statusFilter) return assessments;
     return assessments.filter((a) => a.status === statusFilter);
@@ -937,6 +964,7 @@ export function AssessmentsPage() {
               label: paper.status,
               tone: 'neutral' as const,
             };
+            const examinee = resolveExaminee(paper);
             return (
               <motion.div
                 key={paper.id}
@@ -964,8 +992,16 @@ export function AssessmentsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-secondary tabular-nums">
-                      <span className="rounded-md bg-elevated px-2 py-0.5 font-medium text-primary">
-                        被测人：{paper.talent_name ?? `ID ${paper.talent_id}`}
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-elevated px-2.5 py-0.5 font-medium text-primary">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent-subtle text-[9.5px] font-bold text-accent">
+                          {examinee.name.slice(-1)}
+                        </span>
+                        <span>被测人：{examinee.name}</span>
+                        {examinee.meta && (
+                          <span className="text-[11px] font-normal text-muted">
+                            （{examinee.meta}）
+                          </span>
+                        )}
                       </span>
                       <span className="rounded-md bg-elevated px-2 py-0.5">
                         题量：{paper.questions_snapshot.length} 题
@@ -1046,7 +1082,10 @@ export function AssessmentsPage() {
         title={reportPaper?.paper_title ?? '能力测评研判报告'}
         subtitle={
           reportPaper
-            ? `被测人：${reportPaper.talent_name ?? `ID ${reportPaper.talent_id}`} · 建议职级 ${reportPaper.suggested_level ?? '维持现级'}`
+            ? (() => {
+                const ex = resolveExaminee(reportPaper);
+                return `被测人：${ex.name}${ex.meta ? `（${ex.meta}）` : ''} · 建议职级 ${reportPaper.suggested_level ?? '维持现级'}`;
+              })()
             : undefined
         }
         widthClass="max-w-2xl"

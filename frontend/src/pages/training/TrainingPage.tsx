@@ -1,16 +1,20 @@
 import type { EChartsOption } from 'echarts';
 import {
+  ArrowRight,
   Award,
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   ExternalLink,
   GraduationCap,
   Loader2,
   Plus,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
+  UserPlus,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -33,7 +37,12 @@ import {
   getChartColorPalette,
   readCssToken,
 } from '@/components/ui';
-import { talentApi, trainingApi } from '@/services/api';
+import {
+  authOrgApi,
+  skillsHitlAdminApi,
+  talentApi,
+  trainingApi,
+} from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   CapabilityDiagnosisData,
@@ -57,9 +66,28 @@ function parsePlanTargetLevel(planTitle: string): TalentLevel | null {
   return m ? (m[1].toUpperCase() as TalentLevel) : null;
 }
 
+function getMilestoneVisual(title: string): {
+  tag: string;
+  tone: 'accent' | 'success' | 'warning' | 'neutral';
+  icon: typeof Award;
+} {
+  if (title.includes('测评') || title.includes('考核')) {
+    return { tag: '能力测评', tone: 'accent', icon: ClipboardCheck };
+  }
+  if (title.includes('培训') || title.includes('结业') || title.includes('课程')) {
+    return { tag: '培训赋能', tone: 'success', icon: GraduationCap };
+  }
+  if (title.includes('晋升') || title.includes('等级') || title.includes('职级')) {
+    return { tag: '职级跃迁', tone: 'warning', icon: Award };
+  }
+  return { tag: '档案建模', tone: 'neutral', icon: UserPlus };
+}
+
 export function TrainingPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
+  const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
   const isEmployee = user?.role_code === 'employee';
 
@@ -78,6 +106,12 @@ export function TrainingPage() {
   const hasLoadedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [genModalOpen, setGenModalOpen] = useState(false);
+  const [genResult, setGenResult] = useState<{
+    approvalId: number;
+    talentName: string;
+  } | null>(null);
+  const [genModalError, setGenModalError] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const celebrateTimerRef = useRef<number | null>(null);
@@ -181,17 +215,44 @@ export function TrainingPage() {
     return plans.filter((p) => p.talent_id === selectedTalentId);
   }, [isHrOrAdmin, plans, selectedTalentId]);
 
-  const handleGeneratePlan = async () => {
+  const handleOpenGenerateModal = () => {
+    setGenResult(null);
+    setGenModalError(null);
+    setGenModalOpen(true);
+  };
+
+  const handleConfirmGeneratePlan = async () => {
     setGeneratingPlan(true);
+    setGenModalError(null);
     setNoticeMsg(null);
     try {
-      await trainingApi.generatePlan(selectedTalentId);
+      const res = await trainingApi.generatePlan(selectedTalentId);
+      const tName =
+        diagnosis?.full_name ??
+        talents.find((t) => t.id === selectedTalentId)?.full_name ??
+        '当前员工';
+      setGenResult({
+        approvalId: res.approval_id,
+        talentName: tName,
+      });
       setNoticeMsg(
-        '已基于岗位雷达短板生成千人千面培训草稿并推送至【AI 待办审批中心】，HR 确认后立即激活。',
+        `已为「${tName}」生成千人千面培训草稿（审批单 #${res.approval_id}），并挂起至【AI 待办审批中心】等待核准派发。`,
       );
       triggerCelebrate();
+      try {
+        const [pendingRes, notifRes] = await Promise.all([
+          skillsHitlAdminApi.listApprovals({ status: 'pending' }),
+          authOrgApi.listNotifications(true),
+        ]);
+        setPendingApprovalCount(pendingRes.total);
+        setUnreadCount(notifRes.unread_count);
+      } catch {
+        // ignore badge sync error
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '生成定制培训草稿失败');
+      setGenModalError(
+        err instanceof Error ? err.message : '生成定制培训草稿失败',
+      );
     } finally {
       setGeneratingPlan(false);
     }
@@ -430,8 +491,7 @@ export function TrainingPage() {
               </Button>
               <Button
                 variant="primary"
-                loading={generatingPlan}
-                onClick={() => void handleGeneratePlan()}
+                onClick={handleOpenGenerateModal}
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 AI 定制培训草稿
@@ -884,7 +944,7 @@ export function TrainingPage() {
                 )}
               </div>
 
-              {/* 右 7 列：成长事件里程碑时间轴 */}
+              {/* 右 7 列：全新精密居中里程碑成长时间轴 */}
               <div className="col-span-12 min-w-0 lg:col-span-7">
                 {!timeline || timeline.events.length === 0 ? (
                   <EmptyState
@@ -892,54 +952,108 @@ export function TrainingPage() {
                     description="完成首次测评或培训打卡后将自动记录个人能力跃迁轨迹。"
                   />
                 ) : (
-                  <ol className="relative ml-3 space-y-3.5 border-l-2 border-border-strong pl-6">
+                  <ol className="space-y-0">
                     {timeline.events.map((ev, idx) => {
                       const snapScore = (
                         ev.snapshot_json as { score?: number } | null
                       )?.score;
+                      const isFirst = idx === 0;
                       const isLatest = idx === timeline.events.length - 1;
+                      const visual = getMilestoneVisual(ev.event_title);
+                      const MilestoneIcon = visual.icon;
+
                       return (
                         <motion.li
                           key={ev.id}
-                          initial={{ opacity: 0, x: -6 }}
-                          animate={{ opacity: 1, x: 0 }}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
                           transition={{
-                            duration: 0.25,
-                            delay: idx * 0.04,
+                            duration: 0.26,
+                            delay: idx * 0.05,
                             ease: [0.22, 1, 0.36, 1],
                           }}
-                          className="relative"
+                          className="group grid grid-cols-[40px_1fr] gap-3"
                         >
-                          <span
-                            className={cn(
-                              'absolute -left-[31px] top-3.5 h-3 w-3 rounded-full border-2 border-surface',
-                              isLatest ? 'bg-accent ring-4 ring-accent-subtle' : 'bg-border-strong',
-                            )}
-                          />
-                          <div className="rounded-xl border border-border bg-elevated/70 p-4 transition-colors duration-150 hover:border-border-accent hover:bg-surface">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-semibold text-primary">
-                                  {ev.event_title}
-                                </span>
-                                {snapScore !== undefined && (
-                                  <Badge
-                                    tone="accent"
-                                    className="font-mono text-[11px] tabular-nums"
-                                  >
-                                    {snapScore} 分
-                                  </Badge>
-                                )}
-                              </div>
-                              <span className="font-mono text-xs text-muted tabular-nums">
-                                {ev.occurred_at.slice(0, 10)}
-                              </span>
+                          {/* 左侧精确居中轨道与语义图标徽章 */}
+                          <div className="flex flex-col items-center">
+                            <div
+                              className={cn(
+                                'w-[2px] h-3.5',
+                                isFirst ? 'bg-transparent' : 'bg-border-strong',
+                              )}
+                            />
+                            <div
+                              className={cn(
+                                'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-transform duration-200 group-hover:scale-110',
+                                isLatest
+                                  ? 'btn-optical-primary border-transparent text-on-accent ring-4 ring-accent-subtle'
+                                  : visual.tone === 'accent'
+                                    ? 'border-border-accent bg-accent-subtle text-accent'
+                                    : visual.tone === 'success'
+                                      ? 'border-border bg-status-success-bg text-status-success'
+                                      : visual.tone === 'warning'
+                                        ? 'border-border bg-status-warning-bg text-status-warning'
+                                        : 'border-border-strong bg-surface text-secondary',
+                              )}
+                            >
+                              <MilestoneIcon
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
                             </div>
-                            {ev.summary && (
-                              <p className="mt-1.5 text-xs leading-relaxed text-secondary">
-                                {ev.summary}
-                              </p>
-                            )}
+                            <div
+                              className={cn(
+                                'w-[2px] flex-1 min-h-4',
+                                isLatest ? 'bg-transparent' : 'bg-border-strong',
+                              )}
+                            />
+                          </div>
+
+                          {/* 右侧里程碑卡片 */}
+                          <div className={cn('min-w-0', !isLatest && 'pb-3.5')}>
+                            <div
+                              className={cn(
+                                'rounded-xl border px-4 py-3.5 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-border-accent group-hover:bg-surface group-hover:shadow-xs',
+                                isLatest
+                                  ? 'border-border-accent bg-accent-subtle/40'
+                                  : 'border-border bg-elevated/75',
+                              )}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-[10.5px] font-bold text-muted tabular-nums">
+                                    #{String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <Badge
+                                    tone={isLatest ? 'accent' : visual.tone}
+                                    className="px-2 py-0 text-[10.5px]"
+                                  >
+                                    {isLatest ? '最新里程碑' : visual.tag}
+                                  </Badge>
+                                  {snapScore !== undefined && (
+                                    <Badge
+                                      tone="accent"
+                                      className="font-mono text-[10.5px] tabular-nums"
+                                    >
+                                      {snapScore} 分
+                                    </Badge>
+                                  )}
+                                </div>
+                                <span className="rounded-md bg-surface/90 px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums">
+                                  {ev.occurred_at.slice(0, 10)}
+                                </span>
+                              </div>
+
+                              <div className="mt-1.5 text-sm font-semibold text-primary">
+                                {ev.event_title}
+                              </div>
+
+                              {ev.summary && (
+                                <p className="mt-1 text-xs leading-relaxed text-secondary">
+                                  {ev.summary}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </motion.li>
                       );
@@ -951,6 +1065,144 @@ export function TrainingPage() {
           </div>
         </div>
       )}
+
+      {/* AI 定制千人千面培训草稿确认与结果引导弹窗 */}
+      <ModalDialog
+        open={genModalOpen}
+        onClose={() => setGenModalOpen(false)}
+        title={
+          genResult
+            ? 'AI 定制培训草稿已生成并挂起审批'
+            : '确认生成 AI 定制培训方案草稿'
+        }
+        subtitle={
+          genResult
+            ? `审批单号 #${genResult.approvalId} · 已同步推送至审批中心并点亮顶部待办提醒`
+            : '由 training_coach 依据当前员工岗位短板与课程库智能配课，经人工审批后正式下发'
+        }
+        footer={
+          genResult ? (
+            <>
+              <Button variant="secondary" onClick={() => setGenModalOpen(false)}>
+                留在成长台账
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setGenModalOpen(false);
+                  navigate('/approvals');
+                }}
+              >
+                <span>立即前往审批中心核准</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={() => setGenModalOpen(false)}>
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                loading={generatingPlan}
+                onClick={() => void handleConfirmGeneratePlan()}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                确认生成并推送审批
+              </Button>
+            </>
+          )
+        }
+      >
+        {genResult ? (
+          <div className="space-y-4">
+            <div className="sidebar-obsidian flex items-center gap-4 rounded-xl border p-4">
+              <div className="sidebar-user-card shrink-0 rounded-xl p-1.5">
+                <LumiMascot state="celebrate" size={44} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="success">
+                    <CheckCircle2 className="h-3 w-3" />
+                    草稿已入审批队列
+                  </Badge>
+                  <span className="font-mono text-xs text-on-inverse/75 tabular-nums">
+                    审批单 #{genResult.approvalId}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-sm font-semibold text-on-inverse">
+                  已为「{genResult.talentName}」定制专属赋能培训草稿
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-on-inverse/75">
+                  按照 HITL 人工把关规则，新方案暂未直接下发员工；请前往【AI 待办审批中心】核对配置课程（支持原位增删微调），批准后即刻激活学习计划。
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-elevated p-4">
+              <div className="lumi-stage flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border">
+                <LumiMascot
+                  state={generatingPlan ? 'thinking' : 'idle'}
+                  size={40}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-primary">
+                    目标学员：{diagnosis?.full_name ?? '-'}
+                  </span>
+                  {currentTalentLevel && (
+                    <span className="rounded-md bg-inverse px-2 py-0.5 font-mono text-[11px] font-bold text-on-inverse">
+                      {currentTalentLevel}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-secondary">
+                  对标岗位《{diagnosis?.job_name ?? '-'}》 · 课程库可用{' '}
+                  <span className="font-mono font-semibold text-primary tabular-nums">
+                    {courses.length}
+                  </span>{' '}
+                  门内部课件
+                </p>
+              </div>
+            </div>
+
+            {diagnosis && diagnosis.weaknesses.length > 0 ? (
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <div className="text-xs font-semibold text-primary">
+                  本次 AI 将重点补齐以下短板维度：
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {diagnosis.weaknesses.map((w) => (
+                    <Badge
+                      key={w.dimension}
+                      tone="warning"
+                      className="font-mono tabular-nums"
+                    >
+                      {w.dimension}（缺口 -{w.gap} 分）
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border bg-status-success-bg px-3.5 py-3 text-xs leading-relaxed text-status-success">
+                当前员工六维实测能力已全部达到岗位标准。点击确认后，AI 将按当前职级定向匹配高阶拔高与管理进阶课程草稿。
+              </div>
+            )}
+
+            <div className="flex items-start gap-2 rounded-xl border border-border-accent bg-accent-subtle px-3.5 py-2.5 text-xs text-accent">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                人机协同护栏：草稿生成后不会直接覆盖现有在途课程，需经【AI 待办审批中心】人工确认后方正式生效。
+              </span>
+            </div>
+
+            {genModalError && <ErrorState message={genModalError} />}
+          </div>
+        )}
+      </ModalDialog>
 
       {/* AI 课后随堂测验弹窗 */}
       <ModalDialog
