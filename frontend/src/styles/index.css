@@ -73,6 +73,12 @@
   background-color: var(--bg-inverse);
   color: var(--sql-code-text);
 }
+.table-bar-grad {
+  background: linear-gradient(90deg, var(--chart-bar-top) 0%, var(--chart-bar-bottom) 100%);
+}
+.table-bar-grad-hi {
+  background: linear-gradient(90deg, var(--chart-bar-hi-top) 0%, var(--chart-bar-hi-bottom) 100%);
+}
 
 /* ── 渐变流动在线状态胶囊 ── */
 .live-pill-flow {

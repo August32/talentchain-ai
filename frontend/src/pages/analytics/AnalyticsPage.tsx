@@ -93,6 +93,43 @@ const CHART_SWITCHERS: Array<{
   { type: 'table', label: '明细表', icon: Table2 },
 ];
 
+const COLUMN_LABEL_MAP: Record<string, string> = {
+  highest_education: '最高学历',
+  dept_name: '所属部门',
+  department: '所属部门',
+  talent_level: '能力职级',
+  job_name: '岗位名称',
+  dimension: '能力维度',
+  cnt: '人数',
+  count: '人数',
+  total_count: '总人数',
+  talent_count: '人才数',
+  youth_backbone_count: '青年骨干数',
+  ratio_pct: '占比 (%)',
+  ratio: '占比 (%)',
+  pct: '占比 (%)',
+  percentage: '占比 (%)',
+  avg_score: '平均分',
+  score: '得分',
+};
+
+const STACK_SEGMENT_BG = [
+  'bg-accent',
+  'bg-accent-cyan',
+  'bg-status-success',
+  'bg-status-warning',
+  'bg-secondary',
+];
+
+function formatColumnLabel(col: string): string {
+  const key = col.trim().toLowerCase();
+  return COLUMN_LABEL_MAP[key] ?? col;
+}
+
+function isPercentColumn(col: string): boolean {
+  return /pct|ratio|rate|占比|率/i.test(col);
+}
+
 const LUMI_STATUS_HINT: Record<LumiState, string> = {
   idle: '已就绪 · 等待你的数据问题',
   thinking: '正在生成只读 SQL 并经由 SQLGlot 校验...',
@@ -353,19 +390,39 @@ export function AnalyticsPage() {
     return out;
   }, [sse.stepHistory]);
 
-  // 表格列的数值最大值，用于渲染精致迷你数据条
-  const colMaxMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    if (!chartPayload) return map;
+  // 表格列的数值最大值与合计，用于渲染饱满数据条、顶部占比堆叠条与合计行
+  const tableStats = useMemo(() => {
+    const maxMap: Record<string, number> = {};
+    const sumMap: Record<string, number> = {};
+    const segments: Array<{ label: string; value: number; pct: number }> = [];
+    if (!chartPayload || chartPayload.rows.length === 0) {
+      return { maxMap, sumMap, segments };
+    }
+    const labelCol = chartPayload.columns[0];
     chartPayload.columns.slice(1).forEach((col) => {
       const nums = chartPayload.rows
         .map((r) => Number(r[col]))
         .filter((n) => Number.isFinite(n) && n >= 0);
       if (nums.length > 0) {
-        map[col] = Math.max(...nums, 1);
+        maxMap[col] = Math.max(...nums, 1);
+        sumMap[col] = nums.reduce((acc, v) => acc + v, 0);
       }
     });
-    return map;
+    const primaryMetric = chartPayload.columns[1];
+    if (labelCol && primaryMetric && sumMap[primaryMetric] > 0) {
+      const total = sumMap[primaryMetric];
+      chartPayload.rows.forEach((r) => {
+        const val = Number(r[primaryMetric]);
+        if (Number.isFinite(val) && val > 0) {
+          segments.push({
+            label: String(r[labelCol] ?? '-'),
+            value: val,
+            pct: (val / total) * 100,
+          });
+        }
+      });
+    }
+    return { maxMap, sumMap, segments };
   }, [chartPayload]);
 
   // 提炼关键统计读数（赋予数据画布高管级信息重量感）
@@ -1019,7 +1076,12 @@ export function AnalyticsPage() {
                 )}
 
                 {/* 图表 / 明细表渲染区 */}
-                <div className="mt-1 min-h-[340px]">
+                <div
+                  className={cn(
+                    'mt-1',
+                    activeChartType !== 'table' && 'min-h-[340px]',
+                  )}
+                >
                   {!chartPayload ? (
                     <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
                       <LumiMascot state="thinking" size={64} />
@@ -1037,76 +1099,228 @@ export function AnalyticsPage() {
                         transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                       >
                         {activeChartType === 'table' ? (
-                          <div className="overflow-x-auto rounded-lg border border-border">
-                            <table className="w-full border-collapse text-left text-xs">
-                              <thead>
-                                <tr className="border-b border-border bg-elevated font-semibold text-secondary">
-                                  {chartPayload.columns.map((col) => (
-                                    <th key={col} className="px-3.5 py-2.5">
-                                      {col}
-                                    </th>
+                          <div className="space-y-3.5">
+                            {/* 顶部结构占比堆叠分布条（一眼看清各维度权重） */}
+                            {tableStats.segments.length > 1 && (
+                              <div className="rounded-lg border border-border bg-elevated px-4 py-3">
+                                <div className="mb-2 flex items-center justify-between text-[11.5px]">
+                                  <span className="font-semibold text-secondary">
+                                    结构占比分布总览
+                                  </span>
+                                  <span className="font-mono text-muted tabular-nums">
+                                    共 {tableStats.segments.length} 项维度
+                                  </span>
+                                </div>
+                                <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-subtle p-0.5">
+                                  {tableStats.segments.map((seg, sIdx) => (
+                                    <motion.div
+                                      key={`${seg.label}-${sIdx}`}
+                                      initial={{ width: 0 }}
+                                      animate={{ width: `${seg.pct}%` }}
+                                      transition={{
+                                        duration: 0.65,
+                                        delay: sIdx * 0.06,
+                                        ease: [0.22, 1, 0.36, 1],
+                                      }}
+                                      title={`${seg.label}：${seg.value}（${seg.pct.toFixed(1)}%）`}
+                                      className={cn(
+                                        'h-full rounded-full first:rounded-l-full last:rounded-r-full',
+                                        STACK_SEGMENT_BG[sIdx % STACK_SEGMENT_BG.length],
+                                      )}
+                                    />
                                   ))}
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border">
-                                {chartPayload.rows.map((r, rIdx) => (
-                                  <motion.tr
-                                    key={rIdx}
-                                    initial={{ opacity: 0, x: -8 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    transition={{
-                                      duration: 0.24,
-                                      delay: rIdx * 0.045,
-                                      ease: [0.22, 1, 0.36, 1],
-                                    }}
-                                    className="transition-colors hover:bg-elevated"
-                                  >
-                                    {chartPayload.columns.map((col, cIdx) => {
-                                      const rawVal = r[col];
-                                      const numVal = Number(rawVal);
-                                      const maxCol = colMaxMap[col];
-                                      const pct =
-                                        cIdx > 0 &&
-                                        maxCol &&
-                                        Number.isFinite(numVal) &&
-                                        numVal >= 0
-                                          ? Math.min(100, (numVal / maxCol) * 100)
-                                          : null;
+                                </div>
+                                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]">
+                                  {tableStats.segments.map((seg, sIdx) => (
+                                    <span
+                                      key={`${seg.label}-leg-${sIdx}`}
+                                      className="inline-flex items-center gap-1.5 text-secondary"
+                                    >
+                                      <span
+                                        className={cn(
+                                          'h-2 w-2 rounded-full',
+                                          STACK_SEGMENT_BG[sIdx % STACK_SEGMENT_BG.length],
+                                        )}
+                                      />
+                                      <span className="font-medium text-primary">
+                                        {seg.label}
+                                      </span>
+                                      <span className="font-mono text-muted tabular-nums">
+                                        {seg.pct.toFixed(1)}%
+                                      </span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
 
+                            {/* 高质感舒展数据明细表（全宽渐变数据条 + 合计行） */}
+                            <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+                              <table className="w-full border-collapse text-left text-[13px]">
+                                <thead>
+                                  <tr className="border-b border-border bg-elevated text-xs font-semibold text-secondary">
+                                    {chartPayload.columns.map((col, hIdx) => (
+                                      <th
+                                        key={col}
+                                        className={cn(
+                                          'px-4 py-3',
+                                          hIdx === 0 ? 'w-[28%]' : 'min-w-[160px]',
+                                        )}
+                                      >
+                                        <span>{formatColumnLabel(col)}</span>
+                                        {formatColumnLabel(col) !== col && (
+                                          <span className="ml-1.5 font-mono text-[10.5px] font-normal text-muted">
+                                            {col}
+                                          </span>
+                                        )}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                  {chartPayload.rows.map((r, rIdx) => (
+                                    <motion.tr
+                                      key={rIdx}
+                                      initial={{ opacity: 0, x: -8 }}
+                                      animate={{ opacity: 1, x: 0 }}
+                                      transition={{
+                                        duration: 0.26,
+                                        delay: rIdx * 0.055,
+                                        ease: [0.22, 1, 0.36, 1],
+                                      }}
+                                      className="transition-colors hover:bg-elevated/80"
+                                    >
+                                      {chartPayload.columns.map((col, cIdx) => {
+                                        const rawVal = r[col];
+                                        const numVal = Number(rawVal);
+                                        const maxCol = tableStats.maxMap[col];
+                                        const isPct = isPercentColumn(col);
+                                        const barPct =
+                                          cIdx > 0 &&
+                                          maxCol &&
+                                          Number.isFinite(numVal) &&
+                                          numVal >= 0
+                                            ? isPct
+                                              ? Math.min(100, numVal)
+                                              : Math.min(100, (numVal / maxCol) * 100)
+                                            : null;
+                                        const isPeak =
+                                          cIdx > 0 &&
+                                          maxCol !== undefined &&
+                                          Number.isFinite(numVal) &&
+                                          numVal === maxCol &&
+                                          numVal > 0;
+
+                                        if (cIdx === 0) {
+                                          return (
+                                            <td
+                                              key={col}
+                                              className="px-4 py-3.5 font-semibold text-primary"
+                                            >
+                                              <div className="flex items-center gap-2.5">
+                                                <span
+                                                  className={cn(
+                                                    'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm font-mono text-[11px] font-semibold tabular-nums',
+                                                    rIdx === 0
+                                                      ? 'bg-accent text-on-accent'
+                                                      : 'bg-subtle text-secondary',
+                                                  )}
+                                                >
+                                                  {String(rIdx + 1).padStart(2, '0')}
+                                                </span>
+                                                <span>{String(rawVal ?? '-')}</span>
+                                              </div>
+                                            </td>
+                                          );
+                                        }
+
+                                        return (
+                                          <td
+                                            key={col}
+                                            className="px-4 py-3.5 font-mono text-primary tabular-nums"
+                                          >
+                                            <div className="flex items-center gap-3">
+                                              <span
+                                                className={cn(
+                                                  'w-12 shrink-0 text-right text-[13px] font-bold',
+                                                  isPeak ? 'text-accent' : 'text-primary',
+                                                )}
+                                              >
+                                                {String(rawVal ?? '-')}
+                                                {isPct &&
+                                                  Number.isFinite(numVal) &&
+                                                  !String(rawVal).includes('%') &&
+                                                  '%'}
+                                              </span>
+                                              {barPct !== null && (
+                                                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-subtle">
+                                                  <motion.div
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${Math.max(barPct, 3)}%` }}
+                                                    transition={{
+                                                      duration: 0.7,
+                                                      delay: 0.08 + rIdx * 0.07,
+                                                      ease: [0.22, 1, 0.36, 1],
+                                                    }}
+                                                    className={cn(
+                                                      'h-full rounded-full',
+                                                      isPeak
+                                                        ? 'table-bar-grad-hi'
+                                                        : 'table-bar-grad',
+                                                    )}
+                                                  />
+                                                </div>
+                                              )}
+                                            </div>
+                                          </td>
+                                        );
+                                      })}
+                                    </motion.tr>
+                                  ))}
+                                </tbody>
+                                {/* 合计 / 汇总底栏 */}
+                                <tfoot>
+                                  <tr className="border-t border-border-strong bg-elevated font-semibold text-primary">
+                                    {chartPayload.columns.map((col, cIdx) => {
+                                      if (cIdx === 0) {
+                                        return (
+                                          <td key={col} className="px-4 py-3 text-xs text-secondary">
+                                            合计 / 汇总（{chartPayload.rows.length} 项）
+                                          </td>
+                                        );
+                                      }
+                                      const sumVal = tableStats.sumMap[col];
+                                      const isPct = isPercentColumn(col);
+                                      const isScore = /分|avg|均值/i.test(col);
+                                      if (sumVal === undefined) {
+                                        return (
+                                          <td key={col} className="px-4 py-3 text-xs text-muted">
+                                            -
+                                          </td>
+                                        );
+                                      }
+                                      const displayVal = isScore
+                                        ? `均值 ${(sumVal / chartPayload.rows.length).toFixed(1)}`
+                                        : isPct
+                                          ? `${Math.round(sumVal)}%`
+                                          : Number.isInteger(sumVal)
+                                            ? String(sumVal)
+                                            : sumVal.toFixed(1);
                                       return (
                                         <td
                                           key={col}
-                                          className={cn(
-                                            'px-3.5 py-2.5',
-                                            cIdx > 0
-                                              ? 'font-mono font-semibold text-primary tabular-nums'
-                                              : 'font-medium text-primary',
-                                          )}
+                                          className="px-4 py-3 font-mono text-[13px] font-bold text-primary tabular-nums"
                                         >
-                                          <div className="flex items-center gap-2.5">
-                                            <span>{String(rawVal ?? '-')}</span>
-                                            {pct !== null && (
-                                              <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-subtle sm:inline-block">
-                                                <motion.span
-                                                  initial={{ width: 0 }}
-                                                  animate={{ width: `${pct}%` }}
-                                                  transition={{
-                                                    duration: 0.55,
-                                                    delay: 0.08 + rIdx * 0.05,
-                                                    ease: [0.22, 1, 0.36, 1],
-                                                  }}
-                                                  className="block h-full rounded-full bg-accent"
-                                                />
-                                              </span>
-                                            )}
-                                          </div>
+                                          <span className="inline-block w-12 text-right">
+                                            {displayVal}
+                                          </span>
                                         </td>
                                       );
                                     })}
-                                  </motion.tr>
-                                ))}
-                              </tbody>
-                            </table>
+                                  </tr>
+                                </tfoot>
+                              </table>
+                            </div>
                           </div>
                         ) : (
                           chartOption && (
