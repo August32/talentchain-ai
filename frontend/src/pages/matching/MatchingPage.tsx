@@ -10,7 +10,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
@@ -275,49 +275,54 @@ export function MatchingPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* 弹簧滑块方向切换器 */}
-          <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
-            {[
-              {
-                key: 'job-to-talents' as const,
-                label: '按岗选人（正向）',
-                icon: Briefcase,
-              },
-              {
-                key: 'talent-to-jobs' as const,
-                label: '为人荐岗（反向）',
-                icon: ArrowLeftRight,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = mode === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setMode(item.key)}
-                  className={cn(
-                    'relative flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors',
-                    active ? 'text-accent' : 'text-secondary hover:text-primary',
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="matching-direction-pill"
-                      transition={{
-                        type: 'spring',
-                        stiffness: 460,
-                        damping: 34,
-                      }}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-sm bg-surface shadow-xs"
-                    />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <LayoutGroup id="matching-direction-tabs">
+            <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
+              {[
+                {
+                  key: 'job-to-talents' as const,
+                  label: '按岗选人（正向）',
+                  icon: Briefcase,
+                },
+                {
+                  key: 'talent-to-jobs' as const,
+                  label: '为人荐岗（反向）',
+                  icon: ArrowLeftRight,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = mode === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setMode(item.key)}
+                    className={cn(
+                      'relative flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
+                      active
+                        ? 'text-on-accent'
+                        : 'text-secondary hover:text-primary',
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="matching-direction-pill"
+                        transition={{
+                          type: 'spring',
+                          stiffness: 320,
+                          damping: 23,
+                          mass: 0.9,
+                        }}
+                        aria-hidden="true"
+                        className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
 
           {canEditJob && (
             <Button

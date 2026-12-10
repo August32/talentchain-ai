@@ -73,6 +73,23 @@
   background-color: var(--bg-inverse);
   color: var(--sql-code-text);
 }
+.floating-obsidian-dock {
+  background: linear-gradient(135deg, var(--sidebar-bg-start) 0%, var(--sidebar-bg-end) 100%);
+  border: 1px solid var(--sidebar-active-border);
+  box-shadow: var(--shadow-overlay), var(--shadow-sidebar);
+  color: var(--sidebar-text);
+}
+.kpi-card-hover {
+  transition: transform 220ms var(--ease-spring), box-shadow 220ms var(--ease-spring), border-color 180ms ease;
+}
+.kpi-card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-float);
+  border-color: var(--border-accent);
+}
+.kpi-card-hover:active {
+  transform: translateY(-1px) scale(0.99);
+}
 .table-bar-grad {
   background: linear-gradient(90deg, var(--chart-bar-top) 0%, var(--chart-bar-bottom) 100%);
 }

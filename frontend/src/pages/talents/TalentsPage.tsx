@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Award,
   Briefcase,
+  Check,
   CheckCircle2,
   FileUp,
   Layers,
@@ -20,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import {
   useCallback,
   useEffect,
@@ -108,14 +109,24 @@ export function TalentsPage() {
   // Filters & table state
   const [departments, setDepartments] = useState<DepartmentOut[]>([]);
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
-  const [total, setTotal] = useState(0);
+  const [talentNameMap, setTalentNameMap] = useState<Record<number, string>>({});
+  const [globalSnapshot, setGlobalSnapshot] = useState<{
+    total: number;
+    inService: number;
+    candidates: number;
+    backbone: number;
+    highPot: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [deptId, setDeptId] = useState<string>('');
   const [personStatus, setPersonStatus] = useState<string>('');
   const [education, setEducation] = useState<string>('');
   const [level, setLevel] = useState<string>('');
+  const [onlyCoreHighPot, setOnlyCoreHighPot] = useState(false);
   const [keyword, setKeyword] = useState('');
 
   // Semantic search state
@@ -185,9 +196,15 @@ export function TalentsPage() {
   }, []);
 
   const fetchTalents = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
     setErrorMsg(null);
     try {
+      const isUnfiltered =
+        !deptId && !personStatus && !education && !level && !keyword.trim();
       const [deptRes, listRes] = await Promise.all([
         authOrgApi.listDepartments(),
         talentApi.list({
@@ -204,13 +221,40 @@ export function TalentsPage() {
       ]);
       setDepartments(deptRes);
       setTalents(listRes.items);
-      setTotal(listRes.total);
+      setTalentNameMap((prev) => {
+        const next = { ...prev };
+        listRes.items.forEach((item) => {
+          next[item.id] = item.full_name;
+        });
+        return next;
+      });
+      hasLoadedRef.current = true;
+      if (isUnfiltered) {
+        const inSvc = listRes.items.filter(
+          (t) => t.person_status === 'in_service',
+        ).length;
+        const bk = listRes.items.filter(
+          (t) =>
+            t.talent_level === 'L3' ||
+            t.talent_level === 'L4' ||
+            t.talent_level === 'L5',
+        ).length;
+        const hp = listRes.items.filter((t) => t.potential_grade === 'A').length;
+        setGlobalSnapshot({
+          total: listRes.total,
+          inService: inSvc,
+          candidates: listRes.items.length - inSvc,
+          backbone: bk,
+          highPot: hp,
+        });
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : '加载人才档案列表失败',
       );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [deptId, education, keyword, level, personStatus]);
 
@@ -436,23 +480,90 @@ export function TalentsPage() {
     return 'idle';
   }, [celebrating, semanticError, semanticHits, semanticLoading]);
 
+  const visibleTalents = useMemo(() => {
+    if (!onlyCoreHighPot) return talents;
+    return talents.filter(
+      (t) =>
+        t.talent_level === 'L3' ||
+        t.talent_level === 'L4' ||
+        t.talent_level === 'L5',
+    );
+  }, [onlyCoreHighPot, talents]);
+
+  const allVisibleSelected = useMemo(() => {
+    return (
+      visibleTalents.length > 0 &&
+      visibleTalents.every((t) => selectedIds.includes(t.id))
+    );
+  }, [selectedIds, visibleTalents]);
+
+  const toggleSelectAllVisible = useCallback(() => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleTalents.map((t) => t.id));
+      setSelectedIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        visibleTalents.forEach((t) => next.add(t.id));
+        return Array.from(next);
+      });
+    }
+  }, [allVisibleSelected, visibleTalents]);
+
   const columns = useMemo(
     () => [
       columnHelper.display({
         id: 'select',
-        header: () => <span className="sr-only">勾选</span>,
+        header: () => (
+          <button
+            type="button"
+            aria-label={allVisibleSelected ? '取消全选当前页' : '全选当前页'}
+            onClick={toggleSelectAllVisible}
+            className={cn(
+              'flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-sm border transition-all duration-150',
+              allVisibleSelected
+                ? 'border-accent bg-accent text-on-accent shadow-xs'
+                : 'border-border-strong bg-surface hover:border-accent',
+            )}
+          >
+            {allVisibleSelected && (
+              <Check className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+            )}
+          </button>
+        ),
         cell: ({ row }) => {
           const id = row.original.id;
           const checked = selectedIds.includes(id);
           return (
-            <input
-              type="checkbox"
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
               aria-label={`选择 ${row.original.full_name}`}
-              checked={checked}
-              onClick={(e) => e.stopPropagation()}
-              onChange={() => toggleSelectRow(id)}
-              className="h-4 w-4 cursor-pointer rounded-sm border-border accent-accent"
-            />
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleSelectRow(id);
+              }}
+              className="group/chk -m-2 flex cursor-pointer items-center justify-center p-2"
+            >
+              <span
+                className={cn(
+                  'flex h-4.5 w-4.5 items-center justify-center rounded-sm border transition-all duration-150',
+                  checked
+                    ? 'scale-105 border-accent bg-accent text-on-accent shadow-xs'
+                    : 'border-border-strong bg-surface group-hover/chk:border-accent group-hover/chk:bg-accent-subtle',
+                )}
+              >
+                <motion.span
+                  initial={false}
+                  animate={{ scale: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 28 }}
+                  className="flex items-center justify-center"
+                >
+                  <Check className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
+                </motion.span>
+              </span>
+            </button>
           );
         },
       }),
@@ -623,16 +734,25 @@ export function TalentsPage() {
         ),
       }),
     ],
-    [handleOpenDetail, selectedIds, toggleSelectRow],
+    [
+      allVisibleSelected,
+      handleOpenDetail,
+      selectedIds,
+      toggleSelectAllVisible,
+      toggleSelectRow,
+    ],
   );
 
   const table = useReactTable({
-    data: talents,
+    data: visibleTalents,
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
 
   const kpiStats = useMemo(() => {
+    if (globalSnapshot) {
+      return globalSnapshot;
+    }
     const inService = talents.filter((t) => t.person_status === 'in_service').length;
     const candidates = talents.length - inService;
     const backbone = talents.filter(
@@ -642,80 +762,167 @@ export function TalentsPage() {
         t.talent_level === 'L5',
     ).length;
     const highPot = talents.filter((t) => t.potential_grade === 'A').length;
-    return { inService, candidates, backbone, highPot };
-  }, [talents]);
+    return {
+      total: talents.length,
+      inService,
+      candidates,
+      backbone,
+      highPot,
+    };
+  }, [globalSnapshot, talents]);
+
+  const selectedTalentsList = useMemo(() => {
+    return selectedIds.map((id) => ({
+      id,
+      name:
+        talentNameMap[id] ??
+        talents.find((t) => t.id === id)?.full_name ??
+        `档案#${id}`,
+    }));
+  }, [selectedIds, talentNameMap, talents]);
 
   const ragTargetNames = useMemo(() => {
     return ragTargetIds
-      .map((id) => talents.find((t) => t.id === id)?.full_name ?? `档案#${id}`)
+      .map(
+        (id) =>
+          talentNameMap[id] ??
+          talents.find((t) => t.id === id)?.full_name ??
+          `档案#${id}`,
+      )
       .join('、');
-  }, [ragTargetIds, talents]);
+  }, [ragTargetIds, talentNameMap, talents]);
 
-  const activeFilterCount = [keyword, deptId, personStatus, education, level].filter(
-    Boolean,
-  ).length;
+  const activeFilterCount = [
+    keyword,
+    deptId,
+    personStatus,
+    education,
+    level,
+    onlyCoreHighPot ? 'core' : '',
+  ].filter(Boolean).length;
 
   return (
-    <div className="min-w-0 space-y-3.5">
-      {/* 1. 高管四栏 KPI 浮岛读数带 */}
+    <div className="min-w-0 space-y-3.5 pb-16">
+      {/* 1. 高管四栏 KPI 浮岛读数带（支持微浮交互与一键联动筛选） */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
+            key: 'all',
             label: '在库数字人才',
-            value: total,
+            value: kpiStats.total,
             unit: '人',
             sub: `覆盖 ${departments.length || 5} 个核心部门`,
             icon: Users,
             tone: 'accent' as const,
+            active: !personStatus && !onlyCoreHighPot && !level,
+            onClick: () => {
+              setPersonStatus('');
+              setOnlyCoreHighPot(false);
+              setLevel('');
+            },
           },
           {
+            key: 'in_service',
             label: '内部在职员工',
             value: kpiStats.inService,
             unit: '人',
             sub: '已绑定内部身份与成长台账',
             icon: UserCheck,
             tone: 'success' as const,
+            active: personStatus === 'in_service' && !onlyCoreHighPot,
+            onClick: () => {
+              setOnlyCoreHighPot(false);
+              setPersonStatus((prev) => (prev === 'in_service' ? '' : 'in_service'));
+            },
           },
           {
+            key: 'candidate_pool',
             label: '外部储备候选池',
             value: kpiStats.candidates,
             unit: '人',
             sub: '已完成 AI 简历建模入库',
             icon: Briefcase,
             tone: 'neutral' as const,
+            active: personStatus === 'candidate_pool' && !onlyCoreHighPot,
+            onClick: () => {
+              setOnlyCoreHighPot(false);
+              setPersonStatus((prev) =>
+                prev === 'candidate_pool' ? '' : 'candidate_pool',
+              );
+            },
           },
           {
+            key: 'core',
             label: 'L3+ 核心与高潜',
             value: kpiStats.backbone,
             unit: '人',
             sub: `其中 A 级高潜骨干 ${kpiStats.highPot} 人`,
             icon: Layers,
             tone: 'warning' as const,
+            active: onlyCoreHighPot,
+            onClick: () => {
+              setLevel('');
+              setOnlyCoreHighPot((prev) => !prev);
+            },
           },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <div
-              key={item.label}
-              className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-island"
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              className={cn(
+                'kpi-card-hover group relative flex cursor-pointer items-start justify-between gap-3 overflow-hidden rounded-xl border bg-surface px-4 py-3.5 text-left shadow-island',
+                item.active ? 'border-border-accent' : 'border-border',
+              )}
             >
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-muted">
-                  {item.label}
+              {/* 顶部微光强调条（悬停或激活时丝滑展开） */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute inset-x-4 top-0 h-[2.5px] origin-center rounded-b-full transition-all duration-300 ease-out',
+                  item.tone === 'accent' && 'bg-accent',
+                  item.tone === 'success' && 'bg-status-success',
+                  item.tone === 'warning' && 'bg-status-warning',
+                  item.tone === 'neutral' && 'bg-inverse',
+                  item.active
+                    ? 'scale-x-100 opacity-90'
+                    : 'scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-80',
+                )}
+              />
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                  <span>{item.label}</span>
+                  {item.active && item.key !== 'all' && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  )}
                 </div>
-                <div className="mt-1 flex items-baseline gap-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums">
+                <div
+                  className={cn(
+                    'mt-1 flex items-baseline gap-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums transition-colors duration-200',
+                    item.tone === 'accent' && 'group-hover:text-accent',
+                    item.tone === 'success' && 'group-hover:text-status-success',
+                    item.tone === 'warning' && 'group-hover:text-status-warning',
+                  )}
+                >
                   <span>{item.value}</span>
                   <span className="font-sans text-xs font-normal text-muted">
                     {item.unit}
                   </span>
                 </div>
-                <div className="mt-1 truncate text-[11.5px] text-secondary">
-                  {item.sub}
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11.5px] text-secondary">
+                  <span className="truncate">{item.sub}</span>
+                  <span className="inline-flex shrink-0 translate-x-1 items-center gap-0.5 text-[10.5px] font-medium text-accent opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">
+                    {item.active && item.key !== 'all' ? '已筛选' : '筛选'}
+                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
                 </div>
               </div>
               <span
                 className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6',
                   item.tone === 'accent' && 'bg-accent-subtle text-accent',
                   item.tone === 'success' &&
                     'bg-status-success-bg text-status-success',
@@ -726,7 +933,7 @@ export function TalentsPage() {
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -918,39 +1125,58 @@ export function TalentsPage() {
         {/* 筛选顶栏 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-elevated px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* 弹簧滑块身份筛选器 */}
-            <div className="inline-flex rounded-lg border border-border bg-subtle p-0.5">
-              {STATUS_TABS.map((tab) => {
-                const active = personStatus === tab.value;
-                return (
-                  <button
-                    key={tab.value || 'all'}
-                    type="button"
-                    onClick={() => setPersonStatus(tab.value)}
-                    className={cn(
-                      'relative cursor-pointer rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
-                      active
-                        ? 'text-accent'
-                        : 'text-secondary hover:text-primary',
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="talent-status-pill"
-                        transition={{
-                          type: 'spring',
-                          stiffness: 460,
-                          damping: 34,
-                        }}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-sm bg-surface shadow-xs"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* 弹簧滑块身份筛选器（高对比光学钴蓝滑块 + 弹性过渡 + 实时人数） */}
+            <LayoutGroup id="talent-status-tabs">
+              <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
+                {STATUS_TABS.map((tab) => {
+                  const active = personStatus === tab.value;
+                  const tabCount =
+                    tab.value === ''
+                      ? kpiStats.total
+                      : tab.value === 'in_service'
+                        ? kpiStats.inService
+                        : kpiStats.candidates;
+                  return (
+                    <button
+                      key={tab.value || 'all'}
+                      type="button"
+                      onClick={() => setPersonStatus(tab.value)}
+                      className={cn(
+                        'relative inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
+                        active
+                          ? 'text-on-accent'
+                          : 'text-secondary hover:text-primary',
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="talent-status-pill"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 320,
+                            damping: 23,
+                            mass: 0.9,
+                          }}
+                          aria-hidden="true"
+                          className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                      <span
+                        className={cn(
+                          'relative z-10 rounded-full px-1.5 py-0.2 font-mono text-[10.5px] tabular-nums',
+                          active
+                            ? 'bg-surface/20 text-on-accent'
+                            : 'bg-surface/80 text-muted',
+                        )}
+                      >
+                        {tabCount}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
 
             <Input
               value={keyword}
@@ -998,6 +1224,20 @@ export function TalentsPage() {
               ))}
             </Select>
 
+            {onlyCoreHighPot && (
+              <Badge tone="warning" className="gap-1">
+                L3+ 核心骨干
+                <button
+                  type="button"
+                  aria-label="取消 L3+ 核心骨干筛选"
+                  onClick={() => setOnlyCoreHighPot(false)}
+                  className="ml-0.5 cursor-pointer hover:opacity-75"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            )}
+
             {activeFilterCount > 0 && (
               <Button
                 variant="ghost"
@@ -1008,6 +1248,7 @@ export function TalentsPage() {
                   setPersonStatus('');
                   setEducation('');
                   setLevel('');
+                  setOnlyCoreHighPot(false);
                 }}
               >
                 重置（{activeFilterCount}）
@@ -1015,32 +1256,45 @@ export function TalentsPage() {
             )}
           </div>
 
-          <span className="font-mono text-xs text-muted tabular-nums">
-            共 {talents.length} 条记录
-          </span>
+          <div className="flex items-center gap-2">
+            {refreshing && (
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin text-accent"
+                aria-label="正在刷新列表"
+              />
+            )}
+            {selectedIds.length > 0 && (
+              <Badge tone="accent" className="font-mono tabular-nums">
+                已勾选 {selectedIds.length} 人
+              </Badge>
+            )}
+            <span className="font-mono text-xs text-muted tabular-nums">
+              共 {visibleTalents.length} 条记录
+            </span>
+          </div>
         </div>
 
-        {/* 勾选后的动态批量对比操作条 */}
+        {/* 勾选后的表顶过渡提示条（与底部深曜石悬浮命令坞联动） */}
         <AnimatePresence initial={false}>
           {selectedIds.length > 0 && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
               className="overflow-hidden border-b border-border-accent bg-accent-subtle"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-accent">
                   <span>
-                    已勾选{' '}
+                    已选中{' '}
                     <span className="font-mono tabular-nums">
                       {selectedIds.length}
                     </span>{' '}
                     位人才
                   </span>
                   <span className="font-normal text-secondary">
-                    · 可直接基于真实履历与测评雷达发起多候选人事实对比
+                    · 可直接基于真实履历与测评雷达发起多候选人 RAG 事实对比
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1077,7 +1331,7 @@ export function TalentsPage() {
           <div className="p-5">
             <ErrorState message={errorMsg} onRetry={() => void fetchTalents()} />
           </div>
-        ) : talents.length === 0 ? (
+        ) : visibleTalents.length === 0 ? (
           <div className="p-8">
             <EmptyState
               title="当前筛选条件下暂无人才档案"
@@ -1089,11 +1343,17 @@ export function TalentsPage() {
                 setPersonStatus('');
                 setEducation('');
                 setLevel('');
+                setOnlyCoreHighPot(false);
               }}
             />
           </div>
         ) : (
-          <div className="w-full overflow-x-auto">
+          <div
+            className={cn(
+              'w-full overflow-x-auto transition-opacity duration-200',
+              refreshing && 'opacity-65',
+            )}
+          >
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 {table.getHeaderGroups().map((hg) => (
@@ -1148,6 +1408,77 @@ export function TalentsPage() {
           </div>
         )}
       </div>
+
+      {/* 勾选后从底部平滑弹出的深曜石多候选人 RAG 悬浮命令坞（滚动到任意行都立即可见） */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <motion.div
+            initial={{ y: 76, opacity: 0, scale: 0.94 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 68, opacity: 0, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 24, mass: 0.9 }}
+            className="floating-obsidian-dock fixed bottom-6 left-1/2 z-40 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-2 font-mono text-xs font-bold text-on-accent tabular-nums">
+                {selectedIds.length}
+              </span>
+              <span className="text-xs font-semibold whitespace-nowrap text-on-inverse">
+                位已选人才
+              </span>
+            </div>
+
+            <div className="hidden max-w-[300px] items-center gap-1.5 overflow-hidden sm:flex">
+              <AnimatePresence initial={false}>
+                {selectedTalentsList.slice(0, 3).map((item) => (
+                  <motion.span
+                    key={item.id}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.75, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                    className="sidebar-user-card inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium text-on-inverse"
+                  >
+                    <span>{item.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`移除 ${item.name}`}
+                      onClick={() => toggleSelectRow(item.id)}
+                      className="cursor-pointer opacity-70 transition-opacity hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+              {selectedTalentsList.length > 3 && (
+                <span className="font-mono text-[11px] text-on-inverse/75 tabular-nums">
+                  +{selectedTalentsList.length - 3}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 border-l border-border-strong pl-3">
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="sidebar-btn-subtle cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors"
+              >
+                取消勾选
+              </button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleOpenRag(selectedIds)}
+                className="whitespace-nowrap"
+              >
+                <MessageSquareText className="h-3.5 w-3.5" />
+                多候选人 RAG 对比研判
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* 右侧宽幅人才数字画像抽屉 */}
       <SlideOverDrawer
