@@ -1,13 +1,23 @@
 import {
   BookOpenCheck,
+  FileText,
   FileUp,
   FolderLock,
   History,
+  MessageSquarePlus,
   Send,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+} from 'react';
 import {
   CitationCardList,
   FormattedMarkdownText,
@@ -15,11 +25,10 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
+import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import {
   Badge,
   Button,
-  Card,
-  EmptyState,
   ErrorState,
   Input,
   Select,
@@ -38,11 +47,15 @@ import type {
 
 const VISIBILITY_META: Record<
   VisibilityLevel,
-  { label: string; tone: 'success' | 'accent' | 'warning' }
+  { label: string; short: string; tone: 'success' | 'accent' | 'warning' }
 > = {
-  public: { label: '全员公开 (public)', tone: 'success' },
-  hr: { label: 'HR 业务级 (hr)', tone: 'accent' },
-  executive: { label: '管理决策级 (executive)', tone: 'warning' },
+  public: { label: '全员公开 (public)', short: '全员公开', tone: 'success' },
+  hr: { label: 'HR 业务级 (hr)', short: 'HR 业务级', tone: 'accent' },
+  executive: {
+    label: '管理决策级 (executive)',
+    short: '管理决策级',
+    tone: 'warning',
+  },
 };
 
 const ROLE_SCOPE_LABEL: Record<UserRole, string> = {
@@ -53,10 +66,22 @@ const ROLE_SCOPE_LABEL: Record<UserRole, string> = {
 };
 
 const QUICK_POLICY_QUESTIONS = [
-  '技术序列晋升 L4 专家需要满足什么年限与测评成绩门槛？',
-  '在线能力测评切屏规则与培训打卡结业标准是什么？',
-  '高管与关键岗位核心骨干专项激励奖金标准是什么？',
-  '公司员工免费班车发车时间表是什么？（测试零幻觉拒答）',
+  {
+    tag: '职级晋升',
+    question: '技术序列晋升 L4 专家需要满足什么年限与测评成绩门槛？',
+  },
+  {
+    tag: '测训规范',
+    question: '在线能力测评切屏规则与培训打卡结业标准是什么？',
+  },
+  {
+    tag: '专项激励',
+    question: '高管与关键岗位核心骨干专项激励奖金标准是什么？',
+  },
+  {
+    tag: '拒答护栏测试',
+    question: '公司员工免费班车发车时间表是什么？（测试零幻觉拒答）',
+  },
 ];
 
 export function KnowledgePage() {
@@ -75,8 +100,12 @@ export function KnowledgePage() {
   const [uploadVis, setUploadVis] = useState<VisibilityLevel>('public');
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
+  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState<number | null>(
+    null,
+  );
 
   const [question, setQuestion] = useState('');
+  const [dockFocused, setDockFocused] = useState(false);
   const sse = useUnifiedSSE();
 
   const loadSidebarData = useCallback(async () => {
@@ -175,7 +204,9 @@ export function KnowledgePage() {
       uploadFile ??
       new File(
         ['2026政企数字化人才专项制度规范'],
-        uploadTitle.trim() ? `${uploadTitle.trim()}.pdf` : '2026数字化人才培养办法.pdf',
+        uploadTitle.trim()
+          ? `${uploadTitle.trim()}.pdf`
+          : '2026数字化人才培养办法.pdf',
         { type: 'application/pdf' },
       );
     const title = uploadTitle.trim() || f.name;
@@ -198,33 +229,52 @@ export function KnowledgePage() {
     try {
       await chatAndKbApi.deleteDocument(id);
       setDocs((prev) => prev.filter((d) => d.id !== id));
+      setConfirmDeleteDocId(null);
     } catch {
       // ignore
     }
   };
 
+  const totalChunks = useMemo(
+    () => docs.reduce((acc, d) => acc + d.chunk_count, 0),
+    [docs],
+  );
+
+  const lumiState: LumiState = useMemo(() => {
+    if (sse.error) return 'empty';
+    if (sse.isStreaming) {
+      return sse.streamedText ? 'streaming' : 'thinking';
+    }
+    if (messages.length > 0) return 'celebrate';
+    return 'idle';
+  }, [messages.length, sse.error, sse.isStreaming, sse.streamedText]);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-primary">
+    <div className="min-w-0 space-y-3.5">
+      {/* 1. 顶部制度权限声明与切片运维指挥条 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
+        <div className="min-w-0">
+          <h1 className="text-[18px] font-semibold tracking-tight text-primary">
             分级企业人才制度知识库问答
           </h1>
-          <p className="mt-1 text-sm text-secondary">
-            {user ? ROLE_SCOPE_LABEL[user.role_code] : '基于 Milvus 标量过滤与 gte-rerank-v2 零幻觉溯源问答'}
+          <p className="mt-0.5 text-xs text-secondary">
+            {user
+              ? ROLE_SCOPE_LABEL[user.role_code]
+              : '基于 Milvus 标量过滤与 gte-rerank-v2 零幻觉溯源问答'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Badge tone="accent" className="tabular-nums">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Badge tone="accent" className="font-mono tabular-nums">
             <ShieldCheck className="h-3.5 w-3.5" />
-            已授权制度文档 {docs.length} 份
+            已授权 {docs.length} 份文档 · {totalChunks} 切片
           </Badge>
           {canManageDocs && (
             <Button
               variant="primary"
               onClick={() => {
                 setDocError(null);
+                setConfirmDeleteDocId(null);
                 setDocsDrawerOpen(true);
               }}
             >
@@ -235,14 +285,59 @@ export function KnowledgePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-5">
-        {/* 左侧 3 列：历史会话与已授权文档速览 */}
-        <div className="col-span-12 space-y-4 lg:col-span-3">
-          <Card className="p-0 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
+      {/* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */}
+      <div className="grid grid-cols-12 items-start gap-4">
+        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话 */}
+        <aside className="col-span-12 min-w-0 space-y-3.5 lg:col-span-3">
+          {/* 深曜石制度库概览卡 */}
+          <div className="sidebar-obsidian rounded-xl border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-on-inverse">
+                <BookOpenCheck className="h-3.5 w-3.5 text-accent-cyan" />
+                <span>授权检索制度库</span>
+              </div>
+              <span className="rounded-full bg-surface/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-on-inverse tabular-nums">
+                {docs.length} 份
+              </span>
+            </div>
+
+            <div className="mt-3 max-h-[240px] space-y-2 overflow-y-auto pr-0.5">
+              {docs.length === 0 ? (
+                <div className="sidebar-user-card rounded-lg p-3 text-center text-[11px] text-on-inverse/65">
+                  当前角色暂无可检索制度文档
+                </div>
+              ) : (
+                docs.map((doc) => {
+                  const vm = VISIBILITY_META[doc.visibility_level];
+                  return (
+                    <div
+                      key={doc.id}
+                      className="sidebar-user-card rounded-lg p-2.5 text-xs"
+                    >
+                      <div className="line-clamp-2 leading-snug font-medium text-on-inverse">
+                        {doc.doc_title}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                        <Badge tone={vm.tone} className="px-2 py-0 text-[10px]">
+                          {vm.short}
+                        </Badge>
+                        <span className="font-mono text-[10.5px] text-on-inverse/65 tabular-nums">
+                          {doc.chunk_count} 切片
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* 历史会话列表 */}
+          <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
+            <div className="flex items-center justify-between border-b border-border bg-elevated px-3.5 py-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <History className="h-3.5 w-3.5 text-accent" />
-                制度问答历史
+                制度咨询历史
               </span>
               <Button
                 variant="ghost"
@@ -255,6 +350,7 @@ export function KnowledgePage() {
                   setMessages([]);
                 }}
               >
+                <MessageSquarePlus className="h-3.5 w-3.5" />
                 新对话
               </Button>
             </div>
@@ -272,67 +368,55 @@ export function KnowledgePage() {
                     className={cn(
                       'w-full cursor-pointer px-3.5 py-2.5 text-left text-xs transition-colors',
                       activeSessionId === s.id
-                        ? 'bg-accent-subtle font-medium text-accent'
+                        ? 'bg-accent-subtle font-semibold text-accent'
                         : 'bg-surface text-primary hover:bg-elevated',
                     )}
                   >
-                    <div className="line-clamp-2">{s.title}</div>
+                    <div className="line-clamp-2 leading-snug">{s.title}</div>
                   </button>
                 ))
               )}
             </div>
-          </Card>
+          </div>
+        </aside>
 
-          <Card className="p-4">
-            <div className="text-xs font-semibold text-primary">
-              当前角色可检索制度清单
-            </div>
-            <div className="mt-2.5 space-y-2">
-              {docs.map((doc) => {
-                const vm = VISIBILITY_META[doc.visibility_level];
-                return (
-                  <div
-                    key={doc.id}
-                    className="rounded-md border border-border bg-elevated p-2.5 text-xs"
-                  >
-                    <div className="font-medium text-primary">{doc.doc_title}</div>
-                    <div className="mt-1 flex items-center justify-between gap-1">
-                      <Badge tone={vm.tone}>{vm.label}</Badge>
-                      <span className="font-mono text-[11px] text-muted tabular-nums">
-                        {doc.chunk_count} 切片
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
-
-        {/* 右侧 9 列：多轮溯源对话流 */}
-        <Card className="col-span-12 flex min-h-[600px] flex-col p-0 overflow-hidden lg:col-span-9">
+        {/* 右 9 列：多轮溯源对话流与底部提问坞 */}
+        <section className="col-span-12 flex min-h-[600px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-9">
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {loadingMsgs ? (
               <div className="space-y-3">
-                <SkeletonBlock className="h-16 w-2/3" />
-                <SkeletonBlock className="h-32 w-full" />
+                <SkeletonBlock className="h-16 w-2/3 rounded-xl" />
+                <SkeletonBlock className="h-32 w-full rounded-xl" />
               </div>
             ) : messages.length === 0 && !sse.isStreaming ? (
-              <div className="py-10">
-                <EmptyState
-                  title="零幻觉企业制度溯源问答已就绪"
-                  description="AI 严格基于 Milvus 授权制度切片作答并附带原文条款出处，重排得分低于 0.35 严格拒答不编造。"
-                  icon={<BookOpenCheck className="h-5 w-5" />}
-                />
-                <div className="mx-auto mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
-                  {QUICK_POLICY_QUESTIONS.map((q) => (
+              <div className="mx-auto flex max-w-2xl flex-col items-center py-8 text-center">
+                <div className="lumi-stage flex h-20 w-20 items-center justify-center rounded-2xl border border-border shadow-island">
+                  <LumiMascot state={lumiState} size={64} />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-primary">
+                  链灵 · 零幻觉企业制度溯源助手已就绪
+                </h2>
+                <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-secondary">
+                  严格基于 Milvus 标量权限隔离与 gte-rerank-v2 语义重排检索原文条款并附带出处溯源；重排得分低于 0.35 自动触发拒答护栏，绝不凭空编造。
+                </p>
+
+                <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {QUICK_POLICY_QUESTIONS.map((item) => (
                     <button
-                      key={q}
+                      key={item.question}
                       type="button"
-                      onClick={() => void handleSendQuestion(q)}
-                      className="cursor-pointer rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-secondary transition-colors hover:border-accent hover:bg-accent-subtle hover:text-accent"
+                      onClick={() => void handleSendQuestion(item.question)}
+                      className="kpi-card-hover group flex cursor-pointer flex-col items-start rounded-xl border border-border bg-elevated p-3.5 text-left"
                     >
-                      {q}
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className="h-3 w-3 text-accent" />
+                        <span className="text-[11px] font-semibold text-accent">
+                          {item.tag}
+                        </span>
+                      </div>
+                      <span className="mt-1.5 text-xs leading-relaxed font-medium text-primary group-hover:text-accent">
+                        {item.question}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -340,44 +424,64 @@ export function KnowledgePage() {
             ) : (
               <>
                 {messages.map((msg) => (
-                  <div
+                  <motion.div
                     key={msg.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22 }}
                     className={cn(
                       'flex flex-col gap-2',
                       msg.sender_role === 'user' ? 'items-end' : 'items-start',
                     )}
                   >
-                    <div
-                      className={cn(
-                        'max-w-3xl rounded-lg border px-4 py-3.5',
-                        msg.sender_role === 'user'
-                          ? 'border-accent bg-accent text-sm text-on-accent'
-                          : 'w-full border-border bg-surface',
-                      )}
-                    >
-                      {msg.sender_role === 'user' ? (
-                        <div>{msg.content}</div>
-                      ) : (
-                        <div className="space-y-4">
+                    {msg.sender_role === 'user' ? (
+                      <div className="btn-optical-primary max-w-2xl rounded-2xl rounded-tr-sm px-4 py-3 text-sm font-medium text-on-accent">
+                        {msg.content}
+                      </div>
+                    ) : (
+                      <div className="w-full rounded-xl border border-border bg-elevated/60 p-4">
+                        <div className="mb-2.5 flex items-center gap-2">
+                          <div className="lumi-stage flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border">
+                            <LumiMascot state="idle" size={24} />
+                          </div>
+                          <span className="text-xs font-semibold text-primary">
+                            链灵 · 制度溯源研判
+                          </span>
+                          {msg.citations && msg.citations.length > 0 && (
+                            <Badge tone="accent" className="text-[10.5px]">
+                              引用 {msg.citations.length} 处原文条款
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="space-y-3.5">
                           <FormattedMarkdownText text={msg.content} />
                           {msg.citations && msg.citations.length > 0 ? (
                             <div className="border-t border-border pt-3">
                               <CitationCardList citations={msg.citations} />
                             </div>
                           ) : (
-                            <div className="rounded-md border border-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning">
-                              未召回达标制度条款（零幻觉拒答护栏生效，citations: []）
+                            <div className="rounded-lg border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs font-medium text-status-warning">
+                              未召回达标制度条款（零幻觉拒答护栏已触发，citations: []）
                             </div>
                           )}
                         </div>
-                      )}
-                    </div>
-                  </div>
+                      </div>
+                    )}
+                  </motion.div>
                 ))}
 
                 {/* 正在流式输出中的 AI 回答气泡 */}
                 {sse.isStreaming && (
-                  <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+                  <div className="space-y-3 rounded-xl border border-border-accent bg-elevated/60 p-4 shadow-xs">
+                    <div className="flex items-center gap-2">
+                      <div className="lumi-stage flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border">
+                        <LumiMascot state={lumiState} size={24} />
+                      </div>
+                      <span className="text-xs font-semibold text-accent">
+                        链灵正在检索授权制度切片并生成溯源结论...
+                      </span>
+                    </div>
                     <ThinkingStepBar
                       currentStep={sse.currentStep}
                       stepHistory={sse.stepHistory}
@@ -393,61 +497,76 @@ export function KnowledgePage() {
                   </div>
                 )}
 
-                {sse.error && (
-                  <ErrorState message={sse.error.message} />
-                )}
+                {sse.error && <ErrorState message={sse.error.message} />}
               </>
             )}
           </div>
 
           {/* 底部追问输入坞 */}
-          <div className="border-t border-border bg-elevated p-4">
-            <div className="mb-2 flex flex-wrap gap-1.5 text-[11px]">
-              {QUICK_POLICY_QUESTIONS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => void handleSendQuestion(q)}
-                  className="cursor-pointer rounded-sm border border-border bg-surface px-2 py-0.5 text-secondary hover:border-accent hover:text-accent"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Input
+          <div className="border-t border-border bg-elevated/70 p-4">
+            {messages.length > 0 && (
+              <div className="mb-2.5 flex flex-wrap gap-1.5 text-[11px]">
+                {QUICK_POLICY_QUESTIONS.map((item) => (
+                  <button
+                    key={item.question}
+                    type="button"
+                    onClick={() => void handleSendQuestion(item.question)}
+                    className="cursor-pointer rounded-full border border-border bg-surface px-2.5 py-0.5 text-secondary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent"
+                  >
+                    {item.tag}：{item.question.slice(0, 16)}…
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div
+              className={cn(
+                'flex items-center gap-2.5 rounded-xl border bg-surface p-2 transition-all duration-200',
+                dockFocused
+                  ? 'border-border-accent shadow-dock'
+                  : 'border-border shadow-xs',
+              )}
+            >
+              <input
+                type="text"
                 value={question}
+                onFocus={() => setDockFocused(true)}
+                onBlur={() => setDockFocused(false)}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleSendQuestion();
                 }}
-                placeholder="输入制度政策咨询问题，支持上下文多轮追问..."
+                placeholder="输入制度政策咨询问题，支持上下文多轮追问（Enter 发送）..."
                 disabled={sse.isStreaming}
+                className="min-w-0 flex-1 bg-transparent px-2 text-sm text-primary placeholder:text-muted focus:outline-none disabled:opacity-50"
               />
               <Button
                 variant="primary"
-                className="shrink-0 whitespace-nowrap"
+                className="shrink-0 rounded-lg whitespace-nowrap"
                 loading={sse.isStreaming}
                 onClick={() => void handleSendQuestion()}
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-3.5 w-3.5" />
                 发送提问
               </Button>
             </div>
           </div>
-        </Card>
+        </section>
       </div>
 
       {/* HR / Admin 分级制度文档上传与切片管理抽屉 */}
       <SlideOverDrawer
         open={docsDrawerOpen}
-        onClose={() => setDocsDrawerOpen(false)}
+        onClose={() => {
+          setConfirmDeleteDocId(null);
+          setDocsDrawerOpen(false);
+        }}
         title="私有制度知识库与分级切片运维"
         subtitle="上传 PDF / Word / TXT / Excel 并绑定可见权限级别，删除时同步清理 Milvus 对应切片向量"
         widthClass="max-w-xl"
       >
         <div className="space-y-5">
-          <div className="space-y-3 rounded-lg border border-border bg-elevated p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
             <div className="text-xs font-semibold text-primary">
               上传新制度文档并向量切片入库
             </div>
@@ -459,13 +578,15 @@ export function KnowledgePage() {
             <div className="grid grid-cols-2 gap-2.5">
               <Select
                 value={uploadVis}
-                onChange={(e) => setUploadVis(e.target.value as VisibilityLevel)}
+                onChange={(e) =>
+                  setUploadVis(e.target.value as VisibilityLevel)
+                }
               >
                 <option value="public">全员公开（public）</option>
                 <option value="hr">仅 HR 及以上可见（hr）</option>
                 <option value="executive">仅管理决策层可见（executive）</option>
               </Select>
-              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle">
+              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent">
                 <FileUp className="h-3.5 w-3.5 text-accent" />
                 <span className="truncate">
                   {uploadFile ? uploadFile.name : '选择文件（可选）'}
@@ -497,35 +618,84 @@ export function KnowledgePage() {
 
           <div className="space-y-2.5">
             <div className="text-xs font-semibold text-secondary">
-              全量已入库制度文档（<span className="font-mono tabular-nums">{docs.length}</span>）
+              全量已入库制度文档（
+              <span className="font-mono tabular-nums">{docs.length}</span>）
             </div>
             {docs.map((doc) => {
               const vm = VISIBILITY_META[doc.visibility_level];
+              const isConfirming = confirmDeleteDocId === doc.id;
               return (
                 <div
                   key={doc.id}
-                  className="flex items-start justify-between gap-3 rounded-md border border-border bg-surface p-3.5 text-xs"
+                  className="rounded-xl border border-border bg-surface p-3.5 text-xs transition-colors hover:border-border-strong"
                 >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-primary">
-                      {doc.doc_title}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-elevated text-accent">
+                        <FileText className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-primary">
+                          {doc.doc_title}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <Badge tone={vm.tone}>{vm.label}</Badge>
+                          <Badge
+                            tone="neutral"
+                            className="font-mono tabular-nums"
+                          >
+                            {doc.chunk_count} 向量切片
+                          </Badge>
+                          <Badge tone="success">索引已就绪</Badge>
+                        </div>
+                      </div>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <Badge tone={vm.tone}>{vm.label}</Badge>
-                      <Badge tone="neutral" className="font-mono tabular-nums">
-                        {doc.chunk_count} 向量切片
-                      </Badge>
-                      <Badge tone="success">索引已就绪</Badge>
-                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`删除 ${doc.doc_title}`}
+                      className="text-status-danger hover:bg-status-danger-bg"
+                      onClick={() =>
+                        setConfirmDeleteDocId(isConfirming ? null : doc.id)
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-status-danger hover:bg-status-danger-bg"
-                    onClick={() => void handleDeleteDoc(doc.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+
+                  <AnimatePresence>
+                    {isConfirming && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
+                          <span className="font-medium">
+                            确认删除并同步清空 Milvus 对应切片？
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmDeleteDocId(null)}
+                            >
+                              取消
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => void handleDeleteDoc(doc.id)}
+                            >
+                              确认删除
+                            </Button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}
