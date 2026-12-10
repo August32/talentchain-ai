@@ -147,7 +147,7 @@ export function buildAskDataChartOption(
       : totalVal.toFixed(1);
     return {
       animation: true,
-      animationDuration: 820,
+      animationDuration: 1050,
       animationEasing: 'cubicOut',
       color: palette,
       title: {
@@ -185,9 +185,9 @@ export function buildAskDataChartOption(
           center: ['50%', '43%'],
           avoidLabelOverlap: true,
           animationType: 'expansion',
-          animationDuration: 820,
+          animationDuration: 1050,
           animationEasing: 'cubicOut',
-          animationDelay: (idx: number) => idx * 75,
+          animationDelay: (idx: number) => idx * 100,
           itemStyle: {
             borderColor: surfaceBg,
             borderWidth: 3,
@@ -224,7 +224,7 @@ export function buildAskDataChartOption(
     const maxVal = Math.max(10, ...vals) * 1.15;
     return {
       animation: true,
-      animationDuration: 780,
+      animationDuration: 980,
       animationEasing: 'cubicOut',
       tooltip: buildOpticalTooltip('item'),
       radar: {
@@ -247,7 +247,7 @@ export function buildAskDataChartOption(
       series: [
         {
           type: 'radar',
-          animationDuration: 780,
+          animationDuration: 980,
           animationEasing: 'cubicOut',
           data: [
             {
@@ -280,7 +280,7 @@ export function buildAskDataChartOption(
 
   return {
     animation: true,
-    animationDuration: 760,
+    animationDuration: 960,
     animationEasing: 'cubicOut',
     color: palette,
     tooltip: {
@@ -337,8 +337,8 @@ export function buildAskDataChartOption(
           smooth: 0.35,
           symbol: 'circle',
           symbolSize: 9,
-          animationDuration: 880,
-          animationEasing: 'cubicInOut',
+          animationDuration: 1100,
+          animationEasing: 'cubicOut',
           label: singleMetric
             ? {
                 show: true,
@@ -398,9 +398,9 @@ export function buildAskDataChartOption(
               borderRadius: [8, 8, 4, 4],
             }
           : undefined,
-        animationDuration: 760,
+        animationDuration: 960,
         animationEasing: 'cubicOut',
-        animationDelay: (dataIdx: number) => dataIdx * 95,
+        animationDelay: (dataIdx: number) => dataIdx * 120,
         label: singleMetric
           ? {
               show: true,

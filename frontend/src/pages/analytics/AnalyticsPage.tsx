@@ -1031,10 +1031,10 @@ export function AnalyticsPage() {
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={activeChartType}
-                        initial={{ opacity: 0, y: 6 }}
+                        initial={activeChartType === 'table' ? { opacity: 0, y: 6 } : false}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                       >
                         {activeChartType === 'table' ? (
                           <div className="overflow-x-auto rounded-lg border border-border">

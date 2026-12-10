@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { BrandLogo } from '@/components/brand/BrandLogo';
-import { CursorSpotlight } from '@/components/brand/CursorSpotlight';
 import {
   FlowingStatusPill,
   TactileBellButton,
@@ -283,8 +282,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roleMeta = ROLE_DISPLAY_META[user.role_code];
 
   return (
-    <div className="relative flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
-      <CursorSpotlight />
+    <div className="flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
       {/* 左侧深曜石浮岛导航栏：展开 236px / 折叠 68px，赋予整站建筑级重量感 */}
       <aside
         className={cn(

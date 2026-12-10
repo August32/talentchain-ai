@@ -74,12 +74,6 @@
   color: var(--sql-code-text);
 }
 
-/* ── 全局鼠标跟随微光源 ── */
-.cursor-spotlight {
-  background: var(--cursor-glow);
-  will-change: transform, opacity;
-}
-
 /* ── 渐变流动在线状态胶囊 ── */
 .live-pill-flow {
   background: var(--live-flow-grad);

@@ -46,8 +46,19 @@ export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
       const instance = echarts.init(el, undefined, { renderer: 'canvas' });
       chartRef.current = instance;
 
-      const ro = new ResizeObserver(() => {
-        instance.resize();
+      let lastWidth = el.clientWidth;
+      let lastHeight = el.clientHeight;
+
+      const ro = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        const nextW = Math.round(rect ? rect.width : el.clientWidth);
+        const nextH = Math.round(rect ? rect.height : el.clientHeight);
+        // 仅在容器真实发生尺寸变化时 resize，避免初始回调打断 ECharts 入场数据生成动画
+        if (nextW > 0 && nextH > 0 && (nextW !== lastWidth || nextH !== lastHeight)) {
+          lastWidth = nextW;
+          lastHeight = nextH;
+          instance.resize();
+        }
       });
       ro.observe(el);
 
@@ -63,37 +74,44 @@ export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
       if (!instance) {
         return;
       }
-      const palette = getChartColorPalette();
-      const textPrimary = readCssToken('--text-primary');
-      const textSecondary = readCssToken('--text-secondary');
-      const fontSans = readCssToken('--font-sans');
+      const rafId = window.requestAnimationFrame(() => {
+        if (!chartRef.current) return;
+        const palette = getChartColorPalette();
+        const textPrimary = readCssToken('--text-primary');
+        const textSecondary = readCssToken('--text-secondary');
+        const fontSans = readCssToken('--font-sans');
 
-      instance.setOption(
-        {
-          color: palette,
-          textStyle: {
-            fontFamily: fontSans,
-            color: textPrimary,
-          },
-          tooltip: {
-            backgroundColor: readCssToken('--bg-surface'),
-            borderColor: readCssToken('--border-default'),
-            borderWidth: 1,
+        chartRef.current.setOption(
+          {
+            color: palette,
             textStyle: {
+              fontFamily: fontSans,
               color: textPrimary,
-              fontSize: 12,
             },
+            tooltip: {
+              backgroundColor: readCssToken('--bg-surface'),
+              borderColor: readCssToken('--border-default'),
+              borderWidth: 1,
+              textStyle: {
+                color: textPrimary,
+                fontSize: 12,
+              },
+            },
+            ...option,
+            legend: option.legend
+              ? {
+                  textStyle: { color: textSecondary, fontSize: 12 },
+                  ...(Array.isArray(option.legend)
+                    ? option.legend[0]
+                    : option.legend),
+                }
+              : undefined,
           },
-          ...option,
-          legend: option.legend
-            ? {
-                textStyle: { color: textSecondary, fontSize: 12 },
-                ...(Array.isArray(option.legend) ? option.legend[0] : option.legend),
-              }
-            : undefined,
-        },
-        { notMerge: true },
-      );
+          { notMerge: true },
+        );
+      });
+
+      return () => window.cancelAnimationFrame(rafId);
     }, [option]);
 
     return (
