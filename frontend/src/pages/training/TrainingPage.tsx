@@ -1078,7 +1078,7 @@ export function TrainingPage() {
         subtitle={
           genResult
             ? `审批单号 #${genResult.approvalId} · 已同步推送至审批中心并点亮顶部待办提醒`
-            : '由 training_coach 依据当前员工岗位短板与课程库智能配课，经人工审批后正式下发'
+            : '由 AI 培训顾问依据当前员工岗位短板与课程库智能配课，经人工审批后正式下发'
         }
         footer={
           genResult ? (
@@ -1134,7 +1134,7 @@ export function TrainingPage() {
                   已为「{genResult.talentName}」定制专属赋能培训草稿
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-on-inverse/75">
-                  按照 HITL 人工把关规则，新方案暂未直接下发员工；请前往【AI 待办审批中心】核对配置课程（支持原位增删微调），批准后即刻激活学习计划。
+                  按照人工把关规则，新方案暂未直接下发员工；请前往【AI 待办审批中心】核对配置课程（支持原位增删微调），批准后即刻激活学习计划。
                 </p>
               </div>
             </div>
@@ -1327,7 +1327,7 @@ export function TrainingPage() {
         open={courseDrawerOpen}
         onClose={() => setCourseDrawerOpen(false)}
         title="培训课程资源库管理"
-        subtitle="供 training_coach 按短板能力维度自动配课及生成随堂测验"
+        subtitle="供 AI 培训顾问按短板能力维度自动配课及生成随堂测验"
         widthClass="max-w-xl"
       >
         <div className="space-y-5">

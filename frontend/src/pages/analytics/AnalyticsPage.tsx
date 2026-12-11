@@ -72,10 +72,10 @@ const STARTER_CARDS = [
 ];
 
 const COMPLETED_STEP_LABELS: Record<string, string> = {
-  retrieving: '口径检索完成',
-  reranking: '规则重排完成',
-  generating_sql: '只读 SQL 已生成',
-  querying_db: '宽表安全查数完成',
+  retrieving: '统计口径核对完成',
+  reranking: '规则匹配完成',
+  generating_sql: '查询方案已生成',
+  querying_db: '安全只读查数完成',
   analyzing: '结构异常研判完成',
 };
 
@@ -132,10 +132,10 @@ function isPercentColumn(col: string): boolean {
 
 const LUMI_STATUS_HINT: Record<LumiState, string> = {
   idle: '已就绪 · 等待你的数据问题',
-  thinking: '正在生成只读 SQL 并经由 SQLGlot 校验...',
+  thinking: '正在理解统计口径并执行只读安全校验...',
   streaming: '正在输出结构异常研判与决策建议...',
   celebrate: '分析与出图已完成',
-  empty: '安全沙箱已生效或服务待重试',
+  empty: '安全防护已生效或服务待重试',
 };
 
 export function AnalyticsPage() {
@@ -354,7 +354,7 @@ export function AnalyticsPage() {
       });
       setExportSuccessMsg(
         `已导出「${reportTitle}.${format}」（${
-          base64Snapshot ? '内嵌 2x 高清图表快照' : '结构化明细表排版'
+          base64Snapshot ? '含高清可视化图表' : '结构化明细表排版'
         }）`,
       );
       triggerCelebrate();
@@ -651,10 +651,10 @@ export function AnalyticsPage() {
         <div className="border-t border-border bg-elevated/70 px-3.5 py-3">
           <div className="flex items-center gap-2 text-xs font-medium text-status-success">
             <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>vanna_readonly 只读沙箱</span>
+            <span>只读安全保护已开启</span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-muted">
-            直连 PostgreSQL 统计宽表，SQLGlot 仅放行 SELECT 聚合查询。
+            仅允许统计汇总查询，系统自动拦截任何修改与删除操作。
           </p>
         </div>
       </aside>
@@ -688,7 +688,7 @@ export function AnalyticsPage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleAsk();
                 }}
-                placeholder="向链灵 Lumi 提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
+                placeholder="向智羽小枭提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
                 className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
               />
               <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-muted">
@@ -759,7 +759,7 @@ export function AnalyticsPage() {
               onClick={() => void handleAsk(SECURITY_TEST_QUESTION)}
               className="cursor-pointer rounded-full border border-border bg-status-danger-bg px-2.5 py-1 text-[11.5px] font-medium text-status-danger transition-all duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
             >
-              测试非 SELECT 拦截
+              测试只读安全拦截
             </button>
           </div>
         </div>
@@ -808,20 +808,16 @@ export function AnalyticsPage() {
                 {sse.isStreaming && uniqueSteps.length === 0 && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-subtle px-2.5 py-1 text-xs font-medium text-accent">
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    <span>{sse.currentStep?.label ?? '正在唤醒 Vanna 分析引擎...'}</span>
+                    <span>{sse.currentStep?.label ?? '正在唤醒智能问数引擎...'}</span>
                   </span>
                 )}
               </div>
 
               {!sse.isStreaming && sse.doneStats && (
-                <div className="flex items-center gap-3 font-mono text-[11px] text-muted tabular-nums">
+                <div className="flex items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
                   <span>
-                    {sse.doneStats.token_usage.prompt_tokens +
-                      sse.doneStats.token_usage.completion_tokens}{' '}
-                    tokens
+                    耗时 {(sse.doneStats.latency_ms / 1000).toFixed(1)}s
                   </span>
-                  <span>·</span>
-                  <span>{sse.doneStats.latency_ms} ms</span>
                 </div>
               )}
             </motion.div>
@@ -844,7 +840,7 @@ export function AnalyticsPage() {
                   <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     {sse.error.code === 40004
-                      ? 'SQLGlot 只读安全沙箱已拦截非 SELECT 指令（40004）'
+                      ? '只读安全护栏已拦截修改/删除指令'
                       : '智能问数服务响应异常'}
                   </span>
                 </div>
@@ -897,7 +893,7 @@ export function AnalyticsPage() {
                 <LumiMascot state="idle" size={82} />
               </div>
               <h1 className="mt-5 text-[22px] font-semibold tracking-tight text-primary">
-                你好，我是链灵 Lumi — 想盘点哪类人才数据？
+                你好，我是智羽小枭 — 想盘点哪类人才数据？
               </h1>
               <p className="mt-1.5 max-w-lg text-sm text-secondary">
                 直接用大白话提问，我将通过只读沙箱安全查库、自动匹配最佳图表，并给出结构异常洞察与可导出的高清报告。
@@ -1086,7 +1082,7 @@ export function AnalyticsPage() {
                     <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
                       <LumiMascot state="thinking" size={64} />
                       <p className="mt-3 text-xs font-medium text-secondary">
-                        正在从 PostgreSQL 宽表聚合数据并生成图表...
+                        正在汇总人才分析数据并生成可视化图表...
                       </p>
                     </div>
                   ) : (
@@ -1347,9 +1343,9 @@ export function AnalyticsPage() {
                         className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-medium text-primary"
                       >
                         <Code2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                        <span>Vanna 只读 SELECT 溯源语句</span>
+                        <span>数据查询溯源明细</span>
                         <Badge tone="success" className="text-[10.5px]">
-                          SELECT_ONLY
+                          仅限只读查询
                         </Badge>
                       </button>
 
@@ -1376,7 +1372,7 @@ export function AnalyticsPage() {
                         <button
                           type="button"
                           onClick={() => setSqlExpanded((v) => !v)}
-                          aria-label={sqlExpanded ? '收起 SQL' : '展开 SQL'}
+                          aria-label={sqlExpanded ? '收起查询溯源' : '展开查询溯源'}
                           className="cursor-pointer rounded-sm p-1 text-muted hover:bg-surface hover:text-primary"
                         >
                           <ChevronDown
@@ -1421,10 +1417,10 @@ export function AnalyticsPage() {
                     </div>
                     <div>
                       <div className="text-[13.5px] font-semibold text-primary">
-                        Lumi 结构异常研判
+                        小枭结构异常研判
                       </div>
                       <div className="text-[11px] text-muted">
-                        data_decision 智能体实时生成
+                        智能数据决策助手实时生成
                       </div>
                     </div>
                   </div>

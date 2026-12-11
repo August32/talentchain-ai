@@ -36,7 +36,7 @@ const SKILL_TABS: Array<{ value: SkillFilter; label: string }> = [
   { value: 'all', label: '全部技能' },
   { value: 'enabled', label: '运行中' },
   { value: 'disabled', label: '已停用' },
-  { value: 'dify', label: 'Dify 扩展' },
+  { value: 'dify', label: '外部扩展' },
 ];
 
 export function SkillsPage() {
@@ -59,7 +59,7 @@ export function SkillsPage() {
   // Register Dify workflow modal (Admin only)
   const [difyOpen, setDifyOpen] = useState(false);
   const [difyCode, setDifyCode] = useState('dify_custom_talent_review');
-  const [difyName, setDifyName] = useState('Dify 专项梯队盘点自定义工作流');
+  const [difyName, setDifyName] = useState('专项梯队盘点自定义工作流');
   const [difyUrl, setDifyUrl] = useState('http://dify-api:5001/v1');
   const [difyKey, setDifyKey] = useState('app-talentchain-2026-demo');
   const [difyPref, setDifyPref] = useState(
@@ -81,7 +81,7 @@ export function SkillsPage() {
       setPrefDrafts(map);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : '加载 Skills 技能组件失败',
+        err instanceof Error ? err.message : '加载 AI 技能组件失败',
       );
     } finally {
       setLoading(false);
@@ -108,7 +108,7 @@ export function SkillsPage() {
         ),
       );
       setToastMsg(
-        `技能「${sk.skill_name}」已切换为【${nextEnabled === 1 ? '已启用' : '已停用'}】，Redis 配置热缓存已同步刷新。`,
+        `技能「${sk.skill_name}」已切换为【${nextEnabled === 1 ? '已启用' : '已停用'}】，配置已实时生效。`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '切换技能开关失败');
@@ -131,7 +131,7 @@ export function SkillsPage() {
         ),
       );
       setToastMsg(
-        `已更新「${sk.skill_name}」的业务偏好补充规则，运行时将安全注入 <business_preference> 槽位而不破坏底层 Prompt 结构。`,
+        `已更新「${sk.skill_name}」的业务偏好规则，后续 AI 执行将自动按新规则生效。`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '保存业务偏好规则失败');
@@ -157,7 +157,7 @@ export function SkillsPage() {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : '执行技能失败（请检查技能是否处于启用态或 Dify 中台是否在线）',
+          : '执行技能失败（请检查技能是否处于启用态或外部工作流服务是否在线）',
       );
     } finally {
       setRunningCode(null);
@@ -171,7 +171,7 @@ export function SkillsPage() {
       !difyUrl.trim() ||
       !difyKey.trim()
     ) {
-      setDifyError('请完整填写技能编码、名称、Dify Base URL 与 API Key');
+      setDifyError('请完整填写技能标识、名称、接入地址与访问密钥');
       return;
     }
     setRegistering(true);
@@ -185,11 +185,11 @@ export function SkillsPage() {
         custom_preference_rule: difyPref.trim() || null,
       });
       setDifyOpen(false);
-      setToastMsg(`已成功注册 Dify 扩展工作流「${difyName.trim()}」`);
+      setToastMsg(`已成功接入自定义扩展工作流「${difyName.trim()}」`);
       void loadSkills();
     } catch (err) {
       setDifyError(
-        err instanceof Error ? err.message : '注册 Dify 工作流失败',
+        err instanceof Error ? err.message : '接入扩展工作流失败',
       );
     } finally {
       setRegistering(false);
@@ -227,7 +227,7 @@ export function SkillsPage() {
             label: '已注册技能组件',
             value: stats.total,
             unit: '个',
-            sub: 'LangGraph + Dify 统一编排',
+            sub: '内置能力与扩展流程统一管理',
             icon: Blocks,
             tone: 'accent' as const,
             active: filter === 'all',
@@ -238,7 +238,7 @@ export function SkillsPage() {
             label: '当前启用态技能',
             value: stats.enabledCount,
             unit: '个',
-            sub: 'Redis 热缓存毫秒级同步',
+            sub: '开关切换后全站实时生效',
             icon: Power,
             tone: 'success' as const,
             active: filter === 'enabled',
@@ -247,7 +247,7 @@ export function SkillsPage() {
           },
           {
             key: 'dify' as SkillFilter,
-            label: 'Dify 扩展工作流',
+            label: '外部扩展工作流',
             value: stats.difyCount,
             unit: '个',
             sub: '支持低代码工作流动态挂载',
@@ -393,11 +393,7 @@ export function SkillsPage() {
           </LayoutGroup>
 
           <p className="hidden text-xs text-muted xl:block">
-            底层防崩 Prompt 锁定在后端 YAML，通过安全{' '}
-            <code className="rounded-sm bg-elevated px-1 py-0.5 font-mono text-[11px] text-primary">
-              &lt;business_preference&gt;
-            </code>{' '}
-            槽位按年度导向柔性调优
+            核心规则受系统安全保护，可通过业务偏好按年度人才导向灵活调优
           </p>
         </div>
 
@@ -410,7 +406,7 @@ export function SkillsPage() {
             }}
           >
             <PlugZap className="h-4 w-4" />
-            挂载 Dify 低代码工作流
+            接入自定义工作流
           </Button>
         )}
       </div>
@@ -455,7 +451,7 @@ export function SkillsPage() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 font-mono text-xs font-semibold text-on-inverse">
                     <Terminal className="h-3.5 w-3.5 text-accent-cyan" />
-                    <span>试运行回显 · {execResult.skill_code}</span>
+                    <span>技能试运行结果</span>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-on-inverse/85">
                     {execResult.output_summary}
@@ -491,7 +487,7 @@ export function SkillsPage() {
         <div className="rounded-xl border border-border bg-surface p-10 shadow-island">
           <EmptyState
             title="当前分组暂无技能组件"
-            description="可切换上方筛选分组或通过右上角挂载新的 Dify 扩展工作流。"
+            description="可切换上方筛选分组或通过右上角接入新的自定义扩展工作流。"
             icon={<Blocks className="h-5 w-5" />}
           />
         </div>
@@ -553,13 +549,11 @@ export function SkillsPage() {
                             className="text-[10.5px]"
                           >
                             {sk.provider_type === 'dify'
-                              ? 'Dify 低代码扩展'
-                              : '内置 LangGraph'}
+                              ? '外部扩展工作流'
+                              : '平台内置能力'}
                           </Badge>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
-                          <span>{sk.skill_code}</span>
-                          <span>·</span>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted tabular-nums">
                           <span>累计调用 {sk.call_count} 次</span>
                         </div>
                       </div>
@@ -608,7 +602,7 @@ export function SkillsPage() {
                     <div className="mb-1.5 flex items-center justify-between text-xs">
                       <label className="flex items-center gap-1.5 font-medium text-secondary">
                         <Sliders className="h-3 w-3 text-accent" />
-                        业务偏好补充槽（custom_preference_rule）
+                        业务偏好配置（按年度导向微调）
                       </label>
                       {isDirty && (
                         <Badge tone="warning" className="px-1.5 py-0 text-[10px]">
@@ -625,7 +619,7 @@ export function SkillsPage() {
                           [sk.skill_code]: e.target.value,
                         }))
                       }
-                      placeholder="输入今年业务侧重偏好，安全注入 <business_preference> 标签..."
+                      placeholder="输入今年业务侧重偏好，例如：优先关注政企项目落地与团队带教经验..."
                       className="min-h-16 text-xs"
                     />
                   </div>
@@ -661,8 +655,8 @@ export function SkillsPage() {
       <ModalDialog
         open={difyOpen}
         onClose={() => setDifyOpen(false)}
-        title="接入 Dify 低代码自定义人才工作流"
-        subtitle="通过 API Key 挂载独立部署的 Dify 中台应用，注册为标准化技能组件供业务端一键触发"
+        title="接入外部自定义人才工作流"
+        subtitle="填写外部工作流接入信息，注册为标准化 AI 技能组件供业务端一键使用"
         footer={
           <>
             <Button variant="secondary" onClick={() => setDifyOpen(false)}>
@@ -682,7 +676,7 @@ export function SkillsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary">
-                技能唯一标识（skill_code）
+                技能唯一标识
               </label>
               <Input
                 value={difyCode}
@@ -702,7 +696,7 @@ export function SkillsPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary">
-              Dify API Base URL
+              工作流接入地址
             </label>
             <Input
               value={difyUrl}
@@ -712,7 +706,7 @@ export function SkillsPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary">
-              Dify Workflow API Key
+              工作流访问密钥
             </label>
             <Input
               type="password"

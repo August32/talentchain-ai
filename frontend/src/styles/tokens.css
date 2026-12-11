@@ -5,27 +5,27 @@
  * ========================================================================== */
 
 :root {
-  /* 1. 空间底色与工作面（拉大明度反差，赋予浮岛扎实立体质感） */
-  --bg-canvas: #eaeff6;
+  /* 1. 空间底色与工作面（通透明亮，赋予浮岛呼吸感） */
+  --bg-canvas: #eef2f7;
   --bg-surface: #ffffff;
-  --bg-elevated: #f5f7fb;
-  --bg-subtle: #e5ecf4;
-  --bg-inverse: #0f172a;
+  --bg-elevated: #f6f8fc;
+  --bg-subtle: #e7edf5;
+  --bg-inverse: #334563;
 
-  /* 1.5 深曜石侧栏与代码终端专属表面（赋予整站建筑级重量感） */
-  --sidebar-bg-start: #0f172a;
-  --sidebar-bg-end: #162238;
-  --sidebar-surface: rgba(255, 255, 255, 0.06);
-  --sidebar-surface-hover: rgba(255, 255, 255, 0.09);
-  --sidebar-active-bg: rgba(59, 130, 246, 0.22);
-  --sidebar-active-border: rgba(96, 165, 250, 0.36);
-  --sidebar-border: rgba(255, 255, 255, 0.09);
-  --sidebar-text: #f1f5f9;
-  --sidebar-text-secondary: #cbd5e1;
-  --sidebar-text-muted: #94a3b8;
-  --sidebar-active-text: #93c5fd;
-  --sql-code-text: #e2e8f0;
-  --sql-code-accent: #7dd3fc;
+  /* 1.5 浅岩蓝侧栏与代码终端表面（柔和轻盈，兼顾清晰层次与 WCAG 对比度） */
+  --sidebar-bg-start: #2b3c56;
+  --sidebar-bg-end: #354968;
+  --sidebar-surface: rgba(255, 255, 255, 0.09);
+  --sidebar-surface-hover: rgba(255, 255, 255, 0.14);
+  --sidebar-active-bg: rgba(147, 197, 253, 0.24);
+  --sidebar-active-border: rgba(191, 219, 254, 0.42);
+  --sidebar-border: rgba(255, 255, 255, 0.13);
+  --sidebar-text: #f8fafc;
+  --sidebar-text-secondary: #e2e8f0;
+  --sidebar-text-muted: #cbd5e1;
+  --sidebar-active-text: #ffffff;
+  --sql-code-text: #eef2f7;
+  --sql-code-accent: #93c5fd;
 
   /* 2. 文字对比层级（深海墨阶，全链路满足 WCAG AA） */
   --text-primary: #0f172a;
@@ -54,13 +54,20 @@
   --status-danger: #b91c1c;
   --status-danger-bg: #fee2e2;
 
-  /* 6. 品牌定制 App-Icon Logo 与 链灵 Lumi 光学吉祥物专用变量 */
+  /* 6. 品牌定制 App-Icon Logo（启脉）与 智羽小枭 光学吉祥物专用变量 */
   --brand-grad-start: #1e3a8a;
   --brand-grad-mid: #1d4ed8;
   --brand-grad-end: #0284c7;
+  --logo-grad-start: #1d4ed8;
+  --logo-grad-mid: #0284c7;
+  --logo-grad-end: #0d9488;
   --brand-link-start: #ffffff;
   --brand-link-end: #bae6fd;
+  --brand-bar-low: rgba(255, 255, 255, 0.65);
+  --brand-bar-mid: rgba(255, 255, 255, 0.88);
   --brand-rim: rgba(255, 255, 255, 0.34);
+  --owl-beak: #f59e0b;
+  --owl-stroke: #93c5fd;
 
   --lumi-halo-start: #38bdf8;
   --lumi-halo-mid: #1d4ed8;
@@ -68,8 +75,8 @@
   --lumi-shell-start: #ffffff;
   --lumi-shell-end: #dbe7fc;
   --lumi-shell-stroke: rgba(29, 78, 216, 0.28);
-  --lumi-visor-start: #0b1220;
-  --lumi-visor-end: #1e293b;
+  --lumi-visor-start: #253650;
+  --lumi-visor-end: #364b6b;
   --lumi-visor-sheen: rgba(255, 255, 255, 0.18);
   --lumi-eye-core: #7dd3fc;
   --lumi-eye-outer: #38bdf8;
@@ -90,8 +97,8 @@
   --chart-6: #0284c7;
   --chart-bar-top: #1d4ed8;
   --chart-bar-bottom: #60a5fa;
-  --chart-bar-hi-top: #172554;
-  --chart-bar-hi-bottom: #2563eb;
+  --chart-bar-hi-top: #1e3a8a;
+  --chart-bar-hi-bottom: #3b82f6;
   --chart-bar-track: rgba(15, 23, 42, 0.04);
   --chart-markline: #0284c7;
   --chart-markline-bg: #e0f2fe;
@@ -122,18 +129,23 @@
   --bell-dome-fill: rgba(29, 78, 216, 0.11);
   --bell-dome-fill-active: rgba(29, 78, 216, 0.2);
 
-  /* 7.6 岗位与系统角色差异化光学头像令牌 */
-  --avatar-admin-bg: linear-gradient(135deg, #0f172a 0%, #334155 100%);
-  --avatar-admin-fg: #f8fafc;
-  --avatar-exec-bg: linear-gradient(135deg, #b45309 0%, #d97706 100%);
-  --avatar-exec-fg: #fffbeb;
-  --avatar-hr-bg: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
-  --avatar-hr-fg: #ffffff;
-  --avatar-emp-bg: linear-gradient(135deg, #047857 0%, #0d9488 100%);
-  --avatar-emp-fg: #ecfdf5;
-  --avatar-frontend-bg: linear-gradient(135deg, #4338ca 0%, #6366f1 100%);
-  --avatar-frontend-fg: #eef2ff;
-  --avatar-pool-ring: rgba(15, 23, 42, 0.28);
+  /* 7.6 岗位与系统角色差异化轻柔浅色头像令牌（低饱和高对比，表格零视觉杂乱） */
+  --avatar-admin-bg: #eef2f7;
+  --avatar-admin-fg: #334155;
+  --avatar-admin-border: rgba(51, 65, 85, 0.16);
+  --avatar-exec-bg: #fef6e4;
+  --avatar-exec-fg: #9a5b13;
+  --avatar-exec-border: rgba(180, 83, 9, 0.18);
+  --avatar-hr-bg: #ebf2ff;
+  --avatar-hr-fg: #1d4ed8;
+  --avatar-hr-border: rgba(29, 78, 216, 0.16);
+  --avatar-emp-bg: #e7f6f0;
+  --avatar-emp-fg: #047857;
+  --avatar-emp-border: rgba(4, 120, 87, 0.16);
+  --avatar-frontend-bg: #eef0ff;
+  --avatar-frontend-fg: #4338ca;
+  --avatar-frontend-border: rgba(67, 56, 202, 0.16);
+  --avatar-pool-ring: rgba(15, 23, 42, 0.22);
   --avatar-pip-ring: #ffffff;
 
   /* 8. 字体栈、圆角家族与扎实多层材质阴影 */
@@ -141,16 +153,16 @@
     system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
 
   --shadow-island: inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(15, 23, 42, 0.07),
     0 10px 28px -8px rgba(15, 23, 42, 0.11);
-  --shadow-sidebar: inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 12px 32px -8px rgba(15, 23, 42, 0.34);
+  --shadow-sidebar: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 26px -8px rgba(30, 41, 59, 0.22);
   --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 4px 12px rgba(15, 23, 42, 0.08),
     0 16px 36px -10px rgba(29, 78, 216, 0.18);
@@ -164,6 +176,81 @@
   --shadow-overlay: 0 24px 56px -12px rgba(15, 23, 42, 0.28);
   --backdrop-mask: rgba(15, 23, 42, 0.38);
 
-  /* 9. 物理弹簧曲线 */
+  /* 9. 苹果风液态玻璃（Apple Liquid Glass）晶透折射登录舞台令牌 */
+  --liquid-stage-bg: linear-gradient(
+    148deg,
+    #dcecff 0%,
+    #cde5ff 36%,
+    #c6f0ee 72%,
+    #dde4ff 100%
+  );
+  --liquid-stage-border: rgba(255, 255, 255, 0.78);
+  --liquid-stage-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(59, 130, 246, 0.14),
+    0 16px 38px -14px rgba(30, 64, 175, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  --liquid-orb-sky: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.62) 0%,
+    rgba(59, 130, 246, 0.28) 46%,
+    rgba(59, 130, 246, 0) 74%
+  );
+  --liquid-orb-teal: radial-gradient(
+    circle,
+    rgba(45, 212, 191, 0.54) 0%,
+    rgba(14, 165, 233, 0.22) 48%,
+    rgba(14, 165, 233, 0) 74%
+  );
+  --liquid-orb-pearl: radial-gradient(
+    circle,
+    rgba(129, 140, 248, 0.42) 0%,
+    rgba(196, 181, 253, 0.22) 50%,
+    rgba(196, 181, 253, 0) 74%
+  );
+  --liquid-card-bg: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.44) 52%,
+    rgba(240, 249, 255, 0.58) 100%
+  );
+  --liquid-card-back-1: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  --liquid-card-back-2: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  --liquid-card-border: rgba(255, 255, 255, 0.86);
+  --liquid-card-border-soft: rgba(255, 255, 255, 0.62);
+  --liquid-card-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1.5px 3px rgba(14, 165, 233, 0.16),
+    0 18px 38px -14px rgba(29, 78, 216, 0.22),
+    0 4px 12px -2px rgba(15, 23, 42, 0.07);
+  --liquid-well-bg: rgba(255, 255, 255, 0.52);
+  --liquid-well-border: rgba(255, 255, 255, 0.76);
+  --liquid-well-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 8px -2px rgba(30, 64, 175, 0.08);
+  --liquid-chip-bg: rgba(255, 255, 255, 0.62);
+  --liquid-chip-border: rgba(255, 255, 255, 0.85);
+  --liquid-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(15, 23, 42, 0.05);
+  --liquid-specular-sheen: linear-gradient(
+    114deg,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0.58) 49%,
+    rgba(224, 242, 254, 0.28) 55%,
+    rgba(255, 255, 255, 0) 74%
+  );
+  --liquid-bar-grad: linear-gradient(90deg, #2563eb 0%, #0ea5e9 56%, #14b8a6 100%);
+  --liquid-bar-vert: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+  --liquid-progress-track: rgba(15, 23, 42, 0.12);
+  --liquid-progress-fill: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
+  --liquid-divider: rgba(15, 23, 42, 0.09);
+
+  /* 10. 物理弹簧曲线 */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }

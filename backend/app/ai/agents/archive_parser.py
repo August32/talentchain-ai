@@ -1,30 +1,152 @@
 import re
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
 from app.models.enums import EducationLevel, PotentialGrade, TalentLevel
 from app.models.pgsql_models import TalentArchive
-from app.schemas.talent import ProfileTagsData, ProjectExperienceItem, WorkExperienceItem
+
+
+def _coerce_str(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return "\n".join(str(item).strip() for item in value if item is not None and str(item).strip())
+    return str(value).strip()
+
+
+def _coerce_str_list(value: Any) -> list[str]:
+    if not value:
+        return []
+    if isinstance(value, str):
+        return [s.strip() for s in re.split(r"[,，、;；\n]+", value) if s.strip()]
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if item is not None and str(item).strip()]
+    return []
+
+
+class ExtractedWorkExperience(BaseModel):
+    company: str = ""
+    title: str = ""
+    period: str = ""
+    highlights: str = ""
+
+    @field_validator("company", "title", "period", "highlights", mode="before")
+    @classmethod
+    def normalize_str(cls, v: Any) -> str:
+        return _coerce_str(v)
+
+
+class ExtractedProjectExperience(BaseModel):
+    name: str = ""
+    role: str = ""
+    tech_stack: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+    @field_validator("name", "role", "summary", mode="before")
+    @classmethod
+    def normalize_str(cls, v: Any) -> str:
+        return _coerce_str(v)
+
+    @field_validator("tech_stack", mode="before")
+    @classmethod
+    def normalize_list(cls, v: Any) -> list[str]:
+        return _coerce_str_list(v)
+
+
+class ExtractedProfileTags(BaseModel):
+    skills: list[str] = Field(default_factory=list)
+    domain_tags: list[str] = Field(default_factory=list)
+    suggested_level: TalentLevel | None = None
+    fit_positions: list[str] = Field(default_factory=list)
+    potential_grade: PotentialGrade | None = None
+
+    @field_validator("skills", "domain_tags", "fit_positions", mode="before")
+    @classmethod
+    def normalize_lists(cls, v: Any) -> list[str]:
+        return _coerce_str_list(v)
+
+    @field_validator("suggested_level", mode="before")
+    @classmethod
+    def normalize_level(cls, v: Any) -> TalentLevel | None:
+        if not v:
+            return None
+        match = re.search(r"L[1-5]", str(v).upper())
+        return TalentLevel(match.group(0)) if match else None
+
+    @field_validator("potential_grade", mode="before")
+    @classmethod
+    def normalize_grade(cls, v: Any) -> PotentialGrade | None:
+        if not v:
+            return None
+        match = re.search(r"([ABC])", str(v).upper())
+        return PotentialGrade(match.group(1)) if match else None
 
 
 class BasicInfo(BaseModel):
-    full_name: str = Field(min_length=1, max_length=64)
+    full_name: str = Field(default="待核实姓名", min_length=1, max_length=64)
     phone: str | None = None
     email: str | None = None
     birth_year: int | None = None
     highest_education: EducationLevel = EducationLevel.OTHER
     work_years: float = Field(default=0, ge=0, le=99)
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def normalize_name(cls, v: Any) -> str:
+        text = _coerce_str(v)[:64]
+        return text or "待核实姓名"
+
+    @field_validator("highest_education", mode="before")
+    @classmethod
+    def normalize_education(cls, v: Any) -> EducationLevel:
+        raw = _coerce_str(v)
+        for level in ("博士", "硕士", "本科", "大专"):
+            if level in raw:
+                return EducationLevel(level)
+        if "研究生" in raw:
+            return EducationLevel.MASTER
+        if "专科" in raw or "高职" in raw:
+            return EducationLevel.COLLEGE
+        return EducationLevel.OTHER
+
+    @field_validator("work_years", mode="before")
+    @classmethod
+    def normalize_work_years(cls, v: Any) -> float:
+        if v is None or v == "":
+            return 0.0
+        if isinstance(v, (int, float)):
+            return max(0.0, min(99.0, float(v)))
+        match = re.search(r"\d+(?:\.\d+)?", str(v))
+        return max(0.0, min(99.0, float(match.group(0)))) if match else 0.0
+
+    @field_validator("birth_year", mode="before")
+    @classmethod
+    def normalize_birth_year(cls, v: Any) -> int | None:
+        if v is None or v == "":
+            return None
+        match = re.search(r"(19\d{2}|20\d{2})", str(v))
+        return int(match.group(1)) if match else None
+
 
 class ResumeExtraction(BaseModel):
     basic_info: BasicInfo
-    work_experiences: list[WorkExperienceItem] = Field(default_factory=list)
-    project_experiences: list[ProjectExperienceItem] = Field(default_factory=list)
-    profile_tags: ProfileTagsData = Field(default_factory=ProfileTagsData)
+    work_experiences: list[ExtractedWorkExperience] = Field(default_factory=list)
+    project_experiences: list[ExtractedProjectExperience] = Field(default_factory=list)
+    profile_tags: ExtractedProfileTags = Field(default_factory=ExtractedProfileTags)
     ai_summary: str = ""
+
+    @field_validator("work_experiences", "project_experiences", mode="before")
+    @classmethod
+    def normalize_exp_list(cls, v: Any) -> list:
+        return v if isinstance(v, list) else []
+
+    @field_validator("ai_summary", mode="before")
+    @classmethod
+    def normalize_summary(cls, v: Any) -> str:
+        return _coerce_str(v)
 
 
 class ArchiveState(TypedDict, total=False):

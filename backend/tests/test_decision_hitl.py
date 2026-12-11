@@ -435,3 +435,28 @@ async def test_manual_level_change_enforces_separation_of_duties_and_updates_not
     t2_plans = await world.request("GET", "/training/plans?talent_id=2", role="hr")
     assert len(t1_plans.json()["data"]["items"]) == 1
     assert t2_plans.json()["data"]["items"] == []
+
+
+async def test_archive_merge_backfills_before_snapshot_on_list(world):
+    id = await approval(
+        world,
+        "archive_merge",
+        {
+            "primary_talent_id": 1,
+            "duplicate_talent_id": None,
+            "after": {
+                "full_name": "张伟",
+                "work_years": 9.0,
+                "ai_summary": "新增最新项目履历摘要",
+                "resume_file_path": "/tmp/new_resume.pdf",
+            },
+        },
+    )
+    listing = await world.request("GET", "/approvals?status=pending&approval_type=archive_merge", role="hr")
+    assert listing.status_code == 200
+    items = [it for it in listing.json()["data"]["items"] if it["id"] == id]
+    assert len(items) == 1
+    before = items[0]["draft_payload"]["before"]
+    assert before["full_name"] == "人才1"
+    assert isinstance(before["work_years"], float)
+    assert "resume_file_path" not in before

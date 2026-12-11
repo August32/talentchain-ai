@@ -32,17 +32,17 @@ export const ROLE_DISPLAY_META: Record<
   },
   hr: {
     label: 'HR 专员',
-    description: '简历解析画像、人岗双向匹配、测训调配与 HITL 人工把关',
+    description: '简历解析画像、人岗双向匹配、测训调配与人工审批把关',
     homePath: '/talents',
   },
   executive: {
     label: '管理决策层',
-    description: 'Vanna 口语化问数、缺口断层预警、高阶调级复核审批与决策制度',
+    description: '智能口语化问数、缺口断层预警、高阶调级复核审批与决策制度',
     homePath: '/analytics',
   },
   admin: {
     label: '系统管理员',
-    description: '组织架构权限、分级知识库运维、Skills/Dify 编排与全局审计',
+    description: '组织架构权限、分级知识库维护、AI 技能管理与安全审计',
     homePath: '/admin',
   },
 };
@@ -100,7 +100,7 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     path: '/skills',
-    label: 'Skills 技能中心',
+    label: 'AI 技能中心',
     shortLabel: '编排',
     iconName: 'blocks',
     roles: ['hr', 'admin'],

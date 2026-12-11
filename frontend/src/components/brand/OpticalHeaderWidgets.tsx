@@ -93,10 +93,10 @@ export function FlowingStatusPill({
     <span
       title={
         isLive
-          ? '已连接 FastAPI 真实后端服务 (/api/v1)'
+          ? '已连接云端业务服务'
           : mode === 'checking'
-            ? '正在检测 FastAPI 后端服务连接状态'
-            : '后端 :8000 未启动，已自动切换高保真种子仿真服务'
+            ? '正在检测服务连接状态'
+            : '当前处于演示预览模式'
       }
       className={cn(
         'live-pill-sheen relative inline-flex h-8 items-center gap-2 overflow-hidden rounded-full px-3 text-xs font-semibold select-none',

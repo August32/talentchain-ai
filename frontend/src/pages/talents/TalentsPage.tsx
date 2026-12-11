@@ -5,6 +5,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Award,
   Briefcase,
@@ -54,17 +55,23 @@ import {
   Textarea,
   cn,
 } from '@/components/ui';
-import { authOrgApi, skillsHitlAdminApi, talentApi } from '@/services/api';
+import {
+  authOrgApi,
+  matchingApi,
+  skillsHitlAdminApi,
+  talentApi,
+} from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
+import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type {
   DepartmentOut,
   EducationLevel,
   PersonStatus,
+  PositionOut,
   SemanticSearchHitItem,
   TalentDetailOut,
   TalentLevel,
   TalentListItemOut,
-  UploadTaskProgressData,
 } from '@/types';
 
 const columnHelper = createColumnHelper<TalentListItemOut>();
@@ -80,16 +87,16 @@ const STATUS_TABS: Array<{ value: string; label: string }> = [
 
 const SEMANTIC_EXAMPLES = [
   {
-    short: 'LangGraph 政企大模型骨干',
-    query: '查找有政企大模型与 LangGraph 项目落地经验的骨干人才',
+    short: '政企大模型研发骨干',
+    query: '查找有政企大模型与 AI 项目落地经验的骨干人才',
   },
   {
     short: '政务数据治理专家',
     query: '寻找具备政务数据治理与敏感字段脱敏经验的资深专家',
   },
   {
-    short: '硕士以上 RAG 青年高潜',
-    query: '筛选硕士及以上学历且擅长 RAG 向量检索的青年高潜',
+    short: '硕士以上 AI 青年高潜',
+    query: '筛选硕士及以上学历且擅长知识库与智能体研发的青年高潜',
   },
 ];
 
@@ -150,8 +157,18 @@ export function TalentsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeTalent, setActiveTalent] = useState<TalentDetailOut | null>(null);
   const [converting, setConverting] = useState(false);
+  const [onboardModalOpen, setOnboardModalOpen] = useState(false);
+  const [onboardDeptId, setOnboardDeptId] = useState<string>('');
+  const [onboardJobId, setOnboardJobId] = useState<string>('');
+  const [positions, setPositions] = useState<PositionOut[]>([]);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deletingTalent, setDeletingTalent] = useState(false);
+  const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [pageNotice, setPageNotice] = useState<{
+    tone: 'success' | 'danger';
+    text: string;
+  } | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionHasApprovalJump, setActionHasApprovalJump] = useState(false);
 
@@ -160,15 +177,29 @@ export function TalentsPage() {
   const [targetLevel, setTargetLevel] = useState<TalentLevel>('L4');
   const [submittingLevel, setSubmittingLevel] = useState(false);
 
-  // Batch upload drawer
+  // Batch upload drawer（解析进度托管至全局 store，切换左侧菜单不丢失进度）
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadStatus, setUploadStatus] = useState<PersonStatus>('candidate_pool');
-  const [uploadDeptId, setUploadDeptId] = useState<string>('2');
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] =
-    useState<UploadTaskProgressData | null>(null);
+  const [uploadDeptId, setUploadDeptId] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const uploading = useResumeUploadStore((s) => s.uploading);
+  const uploadQueueNames = useResumeUploadStore((s) => s.queueNames);
+  const uploadError = useResumeUploadStore((s) => s.error);
+  const uploadProgress = useResumeUploadStore((s) => s.progress);
+  const uploadBanner = useResumeUploadStore((s) => s.banner);
+  const uploadRefreshTick = useResumeUploadStore((s) => s.refreshTick);
+  const uploadCelebrateTick = useResumeUploadStore((s) => s.celebrateTick);
+  const uploadDrawerRequested = useResumeUploadStore((s) => s.drawerRequested);
+  const startGlobalUpload = useResumeUploadStore((s) => s.startUpload);
+  const setUploadError = useResumeUploadStore((s) => s.setError);
+  const dismissUploadBanner = useResumeUploadStore((s) => s.dismissBanner);
+  const consumeDrawerRequest = useResumeUploadStore(
+    (s) => s.consumeDrawerRequest,
+  );
+  const lastRefreshTickRef = useRef(uploadRefreshTick);
+  const lastCelebrateTickRef = useRef(uploadCelebrateTick);
 
   // Single / Multi candidate RAG comparison drawer
   const [ragOpen, setRagOpen] = useState(false);
@@ -195,6 +226,20 @@ export function TalentsPage() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (uploadDrawerRequested) {
+      setUploadOpen(true);
+      consumeDrawerRequest();
+    }
+  }, [consumeDrawerRequest, uploadDrawerRequested]);
+
+  useEffect(() => {
+    if (uploadCelebrateTick > lastCelebrateTickRef.current) {
+      lastCelebrateTickRef.current = uploadCelebrateTick;
+      triggerCelebrate();
+    }
+  }, [triggerCelebrate, uploadCelebrateTick]);
 
   const fetchTalents = useCallback(async () => {
     if (!hasLoadedRef.current) {
@@ -262,6 +307,13 @@ export function TalentsPage() {
   useEffect(() => {
     void fetchTalents();
   }, [fetchTalents]);
+
+  useEffect(() => {
+    if (uploadRefreshTick > lastRefreshTickRef.current) {
+      lastRefreshTickRef.current = uploadRefreshTick;
+      void fetchTalents();
+    }
+  }, [fetchTalents, uploadRefreshTick]);
 
   const handleOpenDetail = useCallback(async (talentId: number) => {
     setDetailOpen(true);
@@ -333,23 +385,47 @@ export function TalentsPage() {
     });
   };
 
-  const handleConvertInService = async () => {
+  const handleOpenOnboardModal = async () => {
     if (!activeTalent) return;
+    const defaultDept = activeTalent.dept_id
+      ? String(activeTalent.dept_id)
+      : departments[0]
+        ? String(departments[0].id)
+        : '';
+    setOnboardDeptId(defaultDept);
+    setOnboardJobId(activeTalent.job_id ? String(activeTalent.job_id) : '');
+    setOnboardModalOpen(true);
+    if (positions.length === 0) {
+      try {
+        const list = await matchingApi.listPositions();
+        setPositions(list);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleConfirmOnboard = async () => {
+    if (!activeTalent || !onboardDeptId) return;
     setConverting(true);
     setActionNotice(null);
     setActionHasApprovalJump(false);
     try {
       const updated = await talentApi.update(activeTalent.id, {
         person_status: 'in_service',
-        user_id: activeTalent.user_id ?? 200 + activeTalent.id,
+        dept_id: Number(onboardDeptId),
+        job_id: onboardJobId ? Number(onboardJobId) : null,
       });
       setActiveTalent(updated);
+      setOnboardModalOpen(false);
       setActionNotice(
-        '已转为在职正式员工并绑定内部账号，向量标量元数据同步完成。',
+        `已为「${updated.full_name}」办理录用入职，归属「${updated.dept_name ?? '已分配部门'}」${
+          updated.job_name ? ` · ${updated.job_name}` : ''
+        }，已正式转为在职员工并同步更新档案信息。`,
       );
       void fetchTalents();
     } catch (err) {
-      setActionNotice(err instanceof Error ? err.message : '转正操作失败');
+      setActionNotice(err instanceof Error ? err.message : '办理入职失败');
     } finally {
       setConverting(false);
     }
@@ -418,6 +494,47 @@ export function TalentsPage() {
     }
   };
 
+  const handleBatchSoftDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBatchDeleting(true);
+    setPageNotice(null);
+    const targetIds = [...selectedIds];
+    try {
+      const results = await Promise.allSettled(
+        targetIds.map((id) => talentApi.remove(id)),
+      );
+      const succeededIds: number[] = [];
+      const failedIds: number[] = [];
+      results.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          succeededIds.push(targetIds[idx]);
+        } else {
+          failedIds.push(targetIds[idx]);
+        }
+      });
+      setConfirmBatchDeleteOpen(false);
+      setSelectedIds(failedIds);
+      if (activeTalent && succeededIds.includes(activeTalent.id)) {
+        setDetailOpen(false);
+        setActiveTalent(null);
+      }
+      void fetchTalents();
+      if (failedIds.length === 0) {
+        setPageNotice({
+          tone: 'success',
+          text: `已一键删除 ${succeededIds.length} 份人才档案，并同步更新智能检索库。`,
+        });
+      } else {
+        setPageNotice({
+          tone: 'danger',
+          text: `已删除 ${succeededIds.length} 份档案，另有 ${failedIds.length} 份删除失败，请重试。`,
+        });
+      }
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
     setUploadError(null);
@@ -435,31 +552,12 @@ export function TalentsPage() {
       );
       return;
     }
-    setUploading(true);
-    setUploadError(null);
-    setUploadProgress(null);
-    try {
-      const fd = new FormData();
-      uploadFiles.forEach((f) => fd.append('files', f));
-      fd.append('person_status', uploadStatus);
-      if (uploadDeptId) fd.append('dept_id', uploadDeptId);
-
-      const init = await talentApi.uploadResumes(fd);
-      for (let attempt = 0; attempt < 8; attempt += 1) {
-        const prog = await talentApi.getUploadTask(init.task_id);
-        setUploadProgress(prog);
-        if (prog.status === 'completed') {
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 450));
-      }
-      setUploadFiles([]);
-      void fetchTalents();
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '简历上传解析失败');
-    } finally {
-      setUploading(false);
+    const pickedFiles = [...uploadFiles];
+    setUploadFiles([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
+    await startGlobalUpload(pickedFiles, uploadStatus, uploadDeptId);
   };
 
   const handleSimulateDuplicateUpload = () => {
@@ -578,35 +676,35 @@ export function TalentsPage() {
           const hasLevelDiff = Boolean(suggested && suggested !== t.talent_level);
 
           return (
-            <div className="flex min-w-[168px] items-center gap-3">
+            <div className="flex min-w-[160px] items-center gap-2.5">
               <PersonaAvatar
                 name={t.full_name}
                 jobName={t.job_name}
                 personStatus={t.person_status}
-                size="md"
+                size="sm"
               />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
                   <span className="font-semibold text-primary">
                     {t.full_name}
                   </span>
                   <Badge
                     tone={isIn ? 'success' : 'neutral'}
-                    className="px-2 py-0 text-[10.5px]"
+                    className="shrink-0 px-1.5 py-0 text-[10.5px] whitespace-nowrap"
                   >
                     {isIn ? '在职' : '储备'}
                   </Badge>
                   {hasLevelDiff && (
                     <Badge
                       tone="warning"
-                      className="px-1.5 py-0 text-[10px]"
+                      className="shrink-0 px-1.5 py-0 text-[10px] whitespace-nowrap"
                       title={`AI 建议定级 ${suggested}，与当前 ${t.talent_level} 不一致`}
                     >
                       建议 {suggested}
                     </Badge>
                   )}
                 </div>
-                <div className="mt-0.5 text-xs text-muted tabular-nums">
+                <div className="mt-0.5 whitespace-nowrap text-xs text-muted tabular-nums">
                   {t.highest_education} · {t.work_years} 年
                   {age ? ` · ${age} 岁` : ''}
                 </div>
@@ -618,12 +716,12 @@ export function TalentsPage() {
       columnHelper.accessor('dept_name', {
         header: '部门与在岗岗位',
         cell: ({ row }) => (
-          <div className="min-w-[152px]">
-            <div className="text-[13.5px] font-medium text-primary">
+          <div className="min-w-[124px]">
+            <div className="text-[13px] font-medium text-primary">
               {row.original.job_name ?? '待定岗'}
             </div>
             <div className="mt-0.5 text-xs text-muted">
-              {row.original.dept_name ?? '未分配部门'}
+              {row.original.dept_name ?? '公共人才池'}
             </div>
           </div>
         ),
@@ -631,10 +729,10 @@ export function TalentsPage() {
       columnHelper.accessor('talent_level', {
         header: '职级 / 潜力',
         cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 tabular-nums">
+          <div className="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
             <span
               className={cn(
-                'inline-flex h-6 items-center rounded-md px-2 font-mono text-xs font-bold',
+                'inline-flex h-6 shrink-0 items-center rounded-md px-2 font-mono text-xs font-bold whitespace-nowrap',
                 row.original.talent_level === 'L4' ||
                   row.original.talent_level === 'L5'
                   ? 'bg-inverse text-on-inverse'
@@ -649,7 +747,7 @@ export function TalentsPage() {
               tone={
                 row.original.potential_grade === 'A' ? 'warning' : 'neutral'
               }
-              className="text-[11px]"
+              className="shrink-0 whitespace-nowrap text-[11px]"
             >
               潜力 {row.original.potential_grade}
             </Badge>
@@ -662,8 +760,8 @@ export function TalentsPage() {
         cell: ({ row }) => {
           const avg = computeAvgRadar(row.original.radar_scores);
           return (
-            <div className="flex min-w-[116px] items-center gap-2.5">
-              <span className="w-7 font-mono text-xs font-bold text-primary tabular-nums">
+            <div className="flex min-w-[96px] items-center gap-2">
+              <span className="w-6 shrink-0 font-mono text-xs font-bold text-primary tabular-nums">
                 {avg}
               </span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-subtle">
@@ -685,7 +783,7 @@ export function TalentsPage() {
         cell: ({ row }) => {
           const skills = row.original.profile_tags?.skills ?? [];
           return (
-            <div className="flex max-w-[230px] flex-wrap gap-1">
+            <div className="flex max-w-[200px] flex-wrap gap-1">
               {skills.slice(0, 3).map((s) => (
                 <span
                   key={s}
@@ -706,7 +804,7 @@ export function TalentsPage() {
       columnHelper.accessor('phone', {
         header: '脱敏联系',
         cell: (info) => (
-          <span className="font-mono text-xs text-muted tabular-nums">
+          <span className="font-mono text-xs whitespace-nowrap text-muted tabular-nums">
             {info.getValue() ?? '-'}
           </span>
         ),
@@ -722,10 +820,10 @@ export function TalentsPage() {
                 e.stopPropagation();
                 void handleOpenDetail(row.original.id);
               }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-primary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
             >
               <span>全景画像</span>
-              <ArrowUpRight className="h-3 w-3" />
+              <ArrowUpRight className="h-3 w-3 shrink-0" />
             </button>
           </div>
         ),
@@ -960,11 +1058,11 @@ export function TalentsPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleSemanticSearch();
               }}
-              placeholder="用自然语言向 Lumi 搜人，如：查找有政企大模型与 LangGraph 落地经验的骨干..."
+              placeholder="用自然语言向小枭搜人，如：查找有政企大模型与智能体项目经验的骨干..."
               className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
             />
             <div className="mt-0.5 text-[11.5px] text-muted">
-              Milvus 1024 维向量语义召回 + 标量权限隔离，列表手机号已按隐私基线自动掩码
+              支持按能力与履历智能语义搜人，自动遵循角色权限隔离，列表手机号已默认脱敏保护
             </div>
           </div>
 
@@ -998,14 +1096,25 @@ export function TalentsPage() {
                 variant="secondary"
                 size="md"
                 onClick={() => {
-                  setUploadProgress(null);
-                  setUploadError(null);
+                  if (!uploading) {
+                    setUploadError(null);
+                  }
                   setUploadOpen(true);
                 }}
                 className="rounded-lg"
               >
-                <FileUp className="h-3.5 w-3.5 text-accent" />
-                批量上传简历
+                {uploading && uploadProgress ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                    解析中 ({uploadProgress.done + uploadProgress.failed}/
+                    {uploadProgress.total})
+                  </>
+                ) : (
+                  <>
+                    <FileUp className="h-3.5 w-3.5 text-accent" />
+                    批量上传简历
+                  </>
+                )}
               </Button>
             )}
           </div>
@@ -1050,7 +1159,7 @@ export function TalentsPage() {
                 <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                   <Sparkles className="h-3.5 w-3.5 text-accent" />
                   <span>
-                    Milvus 向量语义召回（按相关度降序 · 共{' '}
+                    智能语义匹配结果（按相关度降序 · 共{' '}
                     <span className="font-mono text-accent tabular-nums">
                       {semanticHits.length}
                     </span>{' '}
@@ -1091,7 +1200,8 @@ export function TalentsPage() {
                             {hit.talent.talent_level}
                           </span>
                           <span className="truncate text-xs text-secondary">
-                            {hit.talent.dept_name} · {hit.talent.job_name}
+                            {hit.talent.dept_name ?? '公共人才池'} ·{' '}
+                            {hit.talent.job_name ?? '待定岗'}
                           </span>
                         </div>
                         <div className="mt-2 space-y-1 text-xs leading-relaxed text-secondary">
@@ -1116,6 +1226,140 @@ export function TalentsPage() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* 2.5 后台解析实时进度条 / 完成结果通知横幅 */}
+      {uploading && !uploadOpen && uploadProgress && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-accent bg-accent-subtle/60 px-4 py-3 shadow-island">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-2 font-semibold text-accent">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                AI 正在后台解析简历…
+              </span>
+              <span className="font-mono text-secondary tabular-nums">
+                已处理 {uploadProgress.done + uploadProgress.failed} /{' '}
+                {uploadProgress.total} 份（
+                {Math.min(
+                  100,
+                  Math.round(
+                    ((uploadProgress.done + uploadProgress.failed) /
+                      Math.max(1, uploadProgress.total)) *
+                      100,
+                  ),
+                )}
+                %）
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
+              <motion.div
+                className="h-full rounded-full bg-accent"
+                initial={{ width: 0 }}
+                animate={{
+                  width: `${Math.max(
+                    4,
+                    Math.min(
+                      100,
+                      Math.round(
+                        ((uploadProgress.done + uploadProgress.failed) /
+                          Math.max(1, uploadProgress.total)) *
+                          100,
+                      ),
+                    ),
+                  )}%`,
+                }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setUploadOpen(true)}
+          >
+            查看解析详情
+          </Button>
+        </div>
+      )}
+
+      {uploadBanner && !uploading && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs shadow-island',
+            uploadBanner.tone === 'success' &&
+              'border-border bg-status-success-bg text-status-success',
+            uploadBanner.tone === 'warning' &&
+              'border-border bg-status-warning-bg text-status-warning',
+            uploadBanner.tone === 'danger' &&
+              'border-border bg-status-danger-bg text-status-danger',
+          )}
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            {uploadBanner.tone === 'success' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div className="font-semibold">{uploadBanner.title}</div>
+              <p className="mt-0.5 opacity-90">{uploadBanner.detail}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {uploadBanner.hitlCount > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/approvals')}
+              >
+                前往审批中心
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setUploadOpen(true)}
+            >
+              查看明细
+            </Button>
+            <button
+              type="button"
+              aria-label="关闭通知"
+              onClick={dismissUploadBanner}
+              className="cursor-pointer rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pageNotice && (
+        <div
+          className={cn(
+            'flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5 text-xs font-medium shadow-island',
+            pageNotice.tone === 'success'
+              ? 'bg-status-success-bg text-status-success'
+              : 'bg-status-danger-bg text-status-danger',
+          )}
+        >
+          <span className="inline-flex items-center gap-2">
+            {pageNotice.tone === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+            )}
+            {pageNotice.text}
+          </span>
+          <button
+            type="button"
+            aria-label="关闭提示"
+            onClick={() => setPageNotice(null)}
+            className="cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 3. 高工艺人才台账浮岛（弹簧状态分段 + 多选批量 RAG 操作条 + 舒展表格） */}
       <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
@@ -1291,7 +1535,7 @@ export function TalentsPage() {
                     位人才
                   </span>
                   <span className="font-normal text-secondary">
-                    · 可直接基于真实履历与测评雷达发起多候选人 RAG 事实对比
+                    · 可直接基于真实履历与测评雷达发起多候选人深度对比研判
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1302,13 +1546,23 @@ export function TalentsPage() {
                   >
                     取消勾选
                   </Button>
+                  {canEdit && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setConfirmBatchDeleteOpen(true)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      一键批量删除（{selectedIds.length}）
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
                     size="sm"
                     onClick={() => handleOpenRag(selectedIds)}
                   >
                     <MessageSquareText className="h-3.5 w-3.5" />
-                    多候选人 RAG 对比研判
+                    多候选人 AI 对比研判
                   </Button>
                 </div>
               </div>
@@ -1361,7 +1615,7 @@ export function TalentsPage() {
                     {hg.headers.map((header) => (
                       <th
                         key={header.id}
-                        className="px-4 py-3 whitespace-nowrap"
+                        className="px-3 py-2.5 whitespace-nowrap"
                       >
                         {header.isPlaceholder
                           ? null
@@ -1389,7 +1643,7 @@ export function TalentsPage() {
                       {row.getVisibleCells().map((cell) => (
                         <td
                           key={cell.id}
-                          className="px-4 py-3.5 align-middle"
+                          className="px-3 py-2.5 align-middle"
                         >
                           {flexRender(
                             cell.column.columnDef.cell,
@@ -1414,10 +1668,10 @@ export function TalentsPage() {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 68, opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 340, damping: 24, mass: 0.9 }}
-            className="floating-obsidian-dock fixed bottom-6 left-1/2 z-40 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5"
+            className="floating-obsidian-dock fixed bottom-6 left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-nowrap items-center gap-3 rounded-xl px-4 py-2.5 whitespace-nowrap"
           >
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-2 font-mono text-xs font-bold text-on-accent tabular-nums">
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent px-2 font-mono text-xs font-bold text-on-accent tabular-nums">
                 {selectedIds.length}
               </span>
               <span className="text-xs font-semibold whitespace-nowrap text-on-inverse">
@@ -1425,32 +1679,32 @@ export function TalentsPage() {
               </span>
             </div>
 
-            <div className="hidden max-w-[300px] items-center gap-1.5 overflow-hidden sm:flex">
+            <div className="hidden shrink-0 items-center gap-1.5 md:flex">
               <AnimatePresence initial={false}>
-                {selectedTalentsList.slice(0, 3).map((item) => (
+                {selectedTalentsList.slice(0, 2).map((item) => (
                   <motion.span
                     key={item.id}
                     initial={{ scale: 0.8, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0.75, opacity: 0 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-                    className="sidebar-user-card inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium text-on-inverse"
+                    className="sidebar-user-card inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-on-inverse"
                   >
-                    <span>{item.name}</span>
+                    <span className="max-w-[72px] truncate">{item.name}</span>
                     <button
                       type="button"
                       aria-label={`移除 ${item.name}`}
                       onClick={() => toggleSelectRow(item.id)}
-                      className="cursor-pointer opacity-70 transition-opacity hover:opacity-100"
+                      className="shrink-0 cursor-pointer opacity-70 transition-opacity hover:opacity-100"
                     >
                       <X className="h-3 w-3" />
                     </button>
                   </motion.span>
                 ))}
               </AnimatePresence>
-              {selectedTalentsList.length > 3 && (
-                <span className="font-mono text-[11px] text-on-inverse/75 tabular-nums">
-                  +{selectedTalentsList.length - 3}
+              {selectedTalentsList.length > 2 && (
+                <span className="shrink-0 font-mono text-[11.5px] whitespace-nowrap text-on-inverse/80 tabular-nums">
+                  +{selectedTalentsList.length - 2}
                 </span>
               )}
             </div>
@@ -1463,6 +1717,17 @@ export function TalentsPage() {
               >
                 取消勾选
               </button>
+              {canEdit && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setConfirmBatchDeleteOpen(true)}
+                  className="whitespace-nowrap"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  一键删除（{selectedIds.length}）
+                </Button>
+              )}
               <Button
                 variant="primary"
                 size="sm"
@@ -1470,7 +1735,7 @@ export function TalentsPage() {
                 className="whitespace-nowrap"
               >
                 <MessageSquareText className="h-3.5 w-3.5" />
-                多候选人 RAG 对比研判
+                多候选人 AI 对比研判
               </Button>
             </div>
           </motion.div>
@@ -1491,7 +1756,7 @@ export function TalentsPage() {
         }
         subtitle={
           activeTalent
-            ? `${activeTalent.dept_name ?? '未分配部门'} · ${activeTalent.job_name ?? '待定岗'} · ${activeTalent.highest_education}（${activeTalent.school_name ?? '高校'}）`
+            ? `${activeTalent.dept_name ?? '公共人才池'} · ${activeTalent.job_name ?? '待定岗'} · ${activeTalent.highest_education}（${activeTalent.school_name ?? '高校'}）`
             : undefined
         }
         widthClass="max-w-3xl"
@@ -1505,7 +1770,7 @@ export function TalentsPage() {
                   onClick={() => handleOpenRag([activeTalent.id])}
                 >
                   <MessageSquareText className="h-3.5 w-3.5 text-accent" />
-                  针对此人发起 RAG 研判问答
+                  针对此人发起 AI 深度研判
                 </Button>
                 {canEdit && (
                   <Button
@@ -1522,10 +1787,10 @@ export function TalentsPage() {
                     variant="primary"
                     size="sm"
                     loading={converting}
-                    onClick={() => void handleConvertInService()}
+                    onClick={() => void handleOpenOnboardModal()}
                   >
                     <UserCheck className="h-3.5 w-3.5" />
-                    一键转正在职绑定
+                    办理录用入职
                   </Button>
                 )}
               </div>
@@ -1535,7 +1800,7 @@ export function TalentsPage() {
                   {confirmDeleteOpen ? (
                     <div className="flex items-center gap-1.5 rounded-lg border border-status-danger/30 bg-status-danger-bg px-2.5 py-1">
                       <span className="text-[11px] font-medium text-status-danger">
-                        确认移入软删并清理向量？
+                        确认删除该人才档案？
                       </span>
                       <button
                         type="button"
@@ -1554,7 +1819,7 @@ export function TalentsPage() {
                         {deletingTalent && (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         )}
-                        确认软删
+                        确认删除
                       </button>
                     </div>
                   ) : (
@@ -1565,7 +1830,7 @@ export function TalentsPage() {
                       onClick={() => setConfirmDeleteOpen(true)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      软删归档
+                      删除档案
                     </Button>
                   )}
                 </div>
@@ -1669,7 +1934,7 @@ export function TalentsPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold text-accent">
-                    Lumi AI 全景画像研判
+                    智羽小枭 · AI 全景画像研判
                   </div>
                   <p className="mt-1 text-[13.5px] leading-relaxed text-primary">
                     {activeTalent.ai_summary}
@@ -1727,13 +1992,13 @@ export function TalentsPage() {
                     AI 推荐适配岗位
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(activeTalent.profile_tags?.fit_positions ?? []).map(
-                      (fp) => (
-                        <Badge key={fp} tone="success">
-                          {fp}
-                        </Badge>
-                      ),
-                    )}
+                    {Array.from(
+                      new Set(activeTalent.profile_tags?.fit_positions ?? []),
+                    ).map((fp) => (
+                      <Badge key={fp} tone="success">
+                        {fp}
+                      </Badge>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -1821,7 +2086,7 @@ export function TalentsPage() {
               loading={uploading}
               onClick={() => void handleUploadSubmit()}
             >
-              启动 archive_parser 解析入库
+              开始 AI 解析入库
             </Button>
           </>
         }
@@ -1845,13 +2110,14 @@ export function TalentsPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary">
-                默认归属 / 意向部门
+                默认归属 / 意向部门（可选）
               </label>
               <Select
                 className="w-full"
                 value={uploadDeptId}
                 onChange={(e) => setUploadDeptId(e.target.value)}
               >
+                <option value="">暂不指定（先入公共人才池）</option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.dept_name}
@@ -1861,18 +2127,26 @@ export function TalentsPage() {
             </div>
           </div>
 
+          <p className="rounded-lg border border-border bg-elevated px-3 py-2 text-[11.5px] leading-relaxed text-secondary">
+            多岗位混合简历建议保持
+            <span className="font-semibold text-primary">「暂不指定」</span>
+            ，由 AI 自动提取技能画像与推荐适配岗位先入公共候选人池，后续在「人岗匹配」按
+            JD 精准分配；仅单部门专场或在职员工导入时再指定默认部门。
+          </p>
+
           <div className="rounded-xl border border-dashed border-border-strong bg-elevated p-6 text-center">
             <FileUp className="mx-auto h-7 w-7 text-accent" />
             <div className="mt-2 text-sm font-semibold text-primary">
               选择本地多格式简历文件（支持多选）
             </div>
             <p className="mt-1 text-xs text-secondary">
-              发现与在库档案高度相似或同名履历时，LangGraph 将自动挂起生成合并审批草稿，绝不静默覆盖原记录。
+              发现与在库档案高度相似或同名履历时，系统将自动挂起生成合并审批草稿，绝不静默覆盖原记录。
             </p>
             <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
               <label className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary hover:bg-subtle">
                 浏览本地文件
                 <input
+                  ref={fileInputRef}
                   type="file"
                   multiple
                   accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
@@ -1899,17 +2173,19 @@ export function TalentsPage() {
                 </span>{' '}
                 份）
               </div>
-              {uploadFiles.map((f, idx) => (
-                <div
-                  key={`${f.name}-${idx}`}
-                  className="flex items-center justify-between text-xs text-primary"
-                >
-                  <span className="truncate">{f.name}</span>
-                  <span className="font-mono text-muted tabular-nums">
-                    {(f.size / 1024).toFixed(1)} KB
-                  </span>
-                </div>
-              ))}
+              <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                {uploadFiles.map((f, idx) => (
+                  <div
+                    key={`${f.name}-${idx}`}
+                    className="flex items-center justify-between text-xs text-primary"
+                  >
+                    <span className="truncate">{f.name}</span>
+                    <span className="font-mono text-muted tabular-nums">
+                      {(f.size / 1024).toFixed(1)} KB
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1917,34 +2193,117 @@ export function TalentsPage() {
             <ErrorState title="上传校验未通过" message={uploadError} />
           )}
 
-          {uploadProgress && (
-            <div className="space-y-2.5 rounded-xl border border-border bg-elevated p-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-primary">
-                  异步解析进度（
-                  {uploadProgress.status === 'completed' ? '已完成' : '解析中'}
-                  ）
-                </span>
-                <span className="font-mono text-secondary tabular-nums">
-                  入库 {uploadProgress.done} / 待审批查重{' '}
-                  {uploadProgress.hitl_count} / 失败 {uploadProgress.failed}
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                {uploadProgress.items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
-                  >
-                    <span className="truncate font-medium text-primary">
-                      {item.filename}
+          {uploadProgress &&
+            (() => {
+              const processedCount =
+                uploadProgress.done + uploadProgress.failed;
+              const createdCount = Math.max(
+                0,
+                uploadProgress.done - uploadProgress.hitl_count,
+              );
+              const totalCount = Math.max(1, uploadProgress.total);
+              const pct = Math.min(
+                100,
+                Math.round((processedCount / totalCount) * 100),
+              );
+              const isCompleted = uploadProgress.status === 'completed';
+              const pendingNames = isCompleted
+                ? []
+                : uploadQueueNames.slice(uploadProgress.items.length);
+              const currentFile = pendingNames[0] ?? null;
+              const barColorClass = !isCompleted
+                ? 'bg-accent'
+                : uploadProgress.done === 0 && uploadProgress.failed > 0
+                  ? 'bg-status-danger'
+                  : uploadProgress.failed > 0 || uploadProgress.hitl_count > 0
+                    ? 'bg-status-warning'
+                    : 'bg-status-success';
+
+              return (
+                <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                      {isCompleted ? (
+                        uploadProgress.done === 0 &&
+                        uploadProgress.failed > 0 ? (
+                          <AlertTriangle className="h-4 w-4 text-status-danger" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4 text-status-success" />
+                        )
+                      ) : (
+                        <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                      )}
+                      {isCompleted
+                        ? `解析完成（共 ${uploadProgress.total} 份）`
+                        : `简历解析进度（已处理 ${processedCount} / ${uploadProgress.total} 份）`}
                     </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {item.result_status === 'awaiting_approval' ? (
-                        <>
-                          <Badge tone="warning">
-                            疑似重复 · 待 HR 确认合并
-                          </Badge>
+                    <span className="font-mono font-semibold text-primary tabular-nums">
+                      {pct}%
+                    </span>
+                  </div>
+
+                  {/* 实时进度条 */}
+                  <div className="space-y-1.5">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
+                      <motion.div
+                        className={cn(
+                          'h-full rounded-full transition-colors duration-200',
+                          barColorClass,
+                        )}
+                        initial={{ width: 0 }}
+                        animate={{
+                          width: `${isCompleted ? 100 : Math.max(4, pct)}%`,
+                        }}
+                        transition={{
+                          duration: 0.35,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-secondary">
+                      <span className="truncate">
+                        {isCompleted
+                          ? '全部文件已处理完毕，人才列表已自动刷新。'
+                          : currentFile
+                            ? `正在解析：${currentFile}（含图文识别、画像建模与重复核查，约 15~35 秒/份）`
+                            : '正在等待后台解析结果返回…'}
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums">
+                        入库 {createdCount} / 查重待审{' '}
+                        {uploadProgress.hitl_count} / 失败{' '}
+                        {uploadProgress.failed}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 完成结果汇总提示条 */}
+                  {isCompleted && (
+                    <div
+                      className={cn(
+                        'flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border px-3 py-2.5 text-xs',
+                        uploadProgress.done === 0 && uploadProgress.failed > 0
+                          ? 'bg-status-danger-bg text-status-danger'
+                          : uploadProgress.failed > 0 ||
+                              uploadProgress.hitl_count > 0
+                            ? 'bg-status-warning-bg text-status-warning'
+                            : 'bg-status-success-bg text-status-success',
+                      )}
+                    >
+                      <span className="font-medium">
+                        {uploadProgress.done === 0 && uploadProgress.failed > 0
+                          ? `本次 ${uploadProgress.failed} 份简历未能完成解析，请查看下方失败原因。`
+                          : `成功入库 ${createdCount} 份${
+                              uploadProgress.hitl_count > 0
+                                ? `，${uploadProgress.hitl_count} 份疑似重复已转审批`
+                                : ''
+                            }${
+                              uploadProgress.failed > 0
+                                ? `，${uploadProgress.failed} 份失败`
+                                : ''
+                            }。`}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {uploadProgress.hitl_count > 0 && (
                           <Button
                             variant="secondary"
                             size="sm"
@@ -1953,22 +2312,80 @@ export function TalentsPage() {
                               navigate('/approvals');
                             }}
                           >
-                            前往审批
+                            前往审批中心
                           </Button>
-                        </>
-                      ) : item.result_status === 'completed' ? (
-                        <Badge tone="success">已建档入库</Badge>
-                      ) : (
-                        <Badge tone="danger">
-                          {item.error_msg ?? '解析失败'}
-                        </Badge>
-                      )}
+                        )}
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setUploadOpen(false);
+                            void fetchTalents();
+                          }}
+                        >
+                          完成并查看人才库
+                        </Button>
+                      </div>
                     </div>
+                  )}
+
+                  {/* 逐份文件解析明细（含解析中与排队态） */}
+                  <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                    {uploadProgress.items.map((item, idx) => (
+                      <div
+                        key={`done-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+                      >
+                        <span className="truncate font-medium text-primary">
+                          {item.filename}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {item.result_status === 'awaiting_approval' ? (
+                            <>
+                              <Badge tone="warning">
+                                疑似重复 · 待 HR 确认合并
+                              </Badge>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setUploadOpen(false);
+                                  navigate('/approvals');
+                                }}
+                              >
+                                前往审批
+                              </Button>
+                            </>
+                          ) : item.result_status === 'completed' ? (
+                            <Badge tone="success">已建档入库</Badge>
+                          ) : (
+                            <Badge tone="danger">
+                              {item.error_msg ?? '解析失败'}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {pendingNames.map((fname, idx) => (
+                      <div
+                        key={`pending-${fname}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface/70 px-3 py-2 text-xs"
+                      >
+                        <span className="truncate text-secondary">{fname}</span>
+                        {idx === 0 ? (
+                          <Badge tone="accent">
+                            <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
+                            解析中…
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">排队等待</Badge>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                </div>
+              );
+            })()}
         </div>
       </SlideOverDrawer>
 
@@ -1979,7 +2396,7 @@ export function TalentsPage() {
           ragSSE.stopStreaming();
           setRagOpen(false);
         }}
-        title="人才档案事实 RAG 对比研判"
+        title="人才档案 AI 对比研判"
         subtitle={`当前比对对象：${ragTargetNames}`}
         widthClass="max-w-2xl"
       >
@@ -2045,21 +2462,18 @@ export function TalentsPage() {
             <div className="rounded-xl border border-border bg-elevated p-5">
               <FormattedMarkdownText text={ragSSE.streamedText} />
               {ragSSE.doneStats && (
-                <div className="mt-4 flex items-center gap-4 border-t border-border pt-2.5 font-mono text-[11px] text-muted tabular-nums">
+                <div className="mt-4 flex items-center gap-4 border-t border-border pt-2.5 text-[11px] text-muted tabular-nums">
                   <span>
-                    Tokens:{' '}
-                    {ragSSE.doneStats.token_usage.prompt_tokens +
-                      ragSSE.doneStats.token_usage.completion_tokens}
+                    分析耗时 {(ragSSE.doneStats.latency_ms / 1000).toFixed(1)}s
                   </span>
-                  <span>耗时: {ragSSE.doneStats.latency_ms} ms</span>
                 </div>
               )}
             </div>
           ) : (
             !ragSSE.isStreaming && (
               <EmptyState
-                title="点击上方「发起流式研判」开始分析"
-                description="系统将提取所选档案的结构化工作项目经历与最新测评雷达分，流式生成对比结论。"
+                title="点击上方「开始深度研判」生成结论"
+                description="系统将提取所选档案的工作项目经历与最新测评能力雷达，实时生成对比结论。"
               />
             )
           )}
@@ -2099,7 +2513,7 @@ export function TalentsPage() {
                   {activeTalent.full_name}
                 </span>
                 <span className="text-secondary">
-                  {activeTalent.dept_name ?? '未分配部门'} ·{' '}
+                  {activeTalent.dept_name ?? '公共人才池'} ·{' '}
                   {activeTalent.job_name ?? '待定岗'}
                 </span>
               </div>
@@ -2147,6 +2561,146 @@ export function TalentsPage() {
                   );
                 })}
               </div>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* 批量软删除二次确认弹窗 */}
+      <ModalDialog
+        open={confirmBatchDeleteOpen}
+        onClose={() => setConfirmBatchDeleteOpen(false)}
+        title={`确认一键删除 ${selectedIds.length} 份人才档案？`}
+        subtitle="删除后所选档案将从人才列表与智能检索中同步移除，历史测评与培训记录仍保留可追溯。"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmBatchDeleteOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              loading={batchDeleting}
+              onClick={() => void handleBatchSoftDelete()}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              确认删除 {selectedIds.length} 份档案
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-xs text-secondary">
+          <div>
+            即将删除的候选人（共{' '}
+            <span className="font-mono font-semibold text-primary tabular-nums">
+              {selectedIds.length}
+            </span>{' '}
+            人）：
+          </div>
+          <div className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-elevated p-3">
+            {selectedTalentsList.slice(0, 12).map((item) => (
+              <Badge key={item.id} tone="neutral">
+                {item.name}
+              </Badge>
+            ))}
+            {selectedTalentsList.length > 12 && (
+              <Badge tone="neutral">
+                等共 {selectedTalentsList.length} 人
+              </Badge>
+            )}
+          </div>
+        </div>
+      </ModalDialog>
+
+      {/* 公共人才池候选人办理录用入职弹窗 */}
+      <ModalDialog
+        open={onboardModalOpen}
+        onClose={() => setOnboardModalOpen(false)}
+        title={`办理录用入职 · ${activeTalent?.full_name ?? ''}`}
+        subtitle="将候选人从公共人才池正式转为在职员工，指定归属部门与在岗岗位并同步更新档案信息。"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setOnboardModalOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              loading={converting}
+              disabled={!onboardDeptId}
+              onClick={() => void handleConfirmOnboard()}
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              确认办理入职
+            </Button>
+          </>
+        }
+      >
+        {activeTalent && (
+          <div className="space-y-4 text-xs">
+            {(activeTalent.profile_tags?.fit_positions ?? []).length > 0 && (
+              <div className="rounded-lg border border-border bg-elevated p-3">
+                <div className="mb-1.5 text-[11px] font-medium text-muted">
+                  AI 画像推荐适配岗位（供入职定岗参考）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from(
+                    new Set(activeTalent.profile_tags?.fit_positions ?? []),
+                  ).map((fp) => (
+                    <Badge key={fp} tone="success">
+                      {fp}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block font-medium text-secondary">
+                入职归属部门 <span className="text-status-danger">*</span>
+              </label>
+              <Select
+                className="w-full"
+                value={onboardDeptId}
+                onChange={(e) => {
+                  setOnboardDeptId(e.target.value);
+                  setOnboardJobId('');
+                }}
+              >
+                <option value="">请选择入职部门</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.dept_name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block font-medium text-secondary">
+                拟入职岗位（可选，按所选部门联动）
+              </label>
+              <Select
+                className="w-full"
+                value={onboardJobId}
+                onChange={(e) => setOnboardJobId(e.target.value)}
+                disabled={!onboardDeptId}
+              >
+                <option value="">暂不定岗（入职后再分配）</option>
+                {positions
+                  .filter(
+                    (p) => !onboardDeptId || p.dept_id === Number(onboardDeptId),
+                  )
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.job_name}（{p.min_education} · {p.min_work_years}年+）
+                    </option>
+                  ))}
+              </Select>
             </div>
           </div>
         )}

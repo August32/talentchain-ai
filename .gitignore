@@ -8,6 +8,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+pytest-of-*/
 .ruff_cache/
 .mypy_cache/
 
@@ -32,3 +33,6 @@ storage/reports/*
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Local test sample resumes
+测试resume/

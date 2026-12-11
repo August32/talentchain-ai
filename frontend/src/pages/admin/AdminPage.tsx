@@ -165,7 +165,7 @@ export function AdminPage() {
           sort_order: editingDept.sort_order,
         });
         setOrgNotice(
-          `部门名称已更新为「${deptName.trim()}」，并同步刷写 PostgreSQL 人才分析宽表部门名称快照。`,
+          `部门名称已更新为「${deptName.trim()}」，全站关联人才档案的部门名称已自动同步刷新。`,
         );
       } else {
         await authOrgApi.createDepartment({
@@ -223,10 +223,10 @@ export function AdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold tracking-tight text-primary">
-            组织架构、RBAC 权限与 AI 安全审计看板
+            组织架构、角色权限与安全审计看板
           </h1>
           <p className="mt-0.5 text-xs text-secondary">
-            统一管理部门树（改名事务联动刷写 PostgreSQL 宽表快照）、四角色数据范围，并实时监控全链路 AI Token 消耗与操作审计。
+            统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。
           </p>
         </div>
 
@@ -235,7 +235,7 @@ export function AdminPage() {
             {[
               {
                 id: 'ai_monitor' as const,
-                label: 'AI 调用与 Token 监控',
+                label: 'AI 运行与用量监控',
                 icon: Cpu,
               },
               {
@@ -320,23 +320,23 @@ export function AdminPage() {
                 label: 'AI 累计调用次数',
                 value: summary ? summary.total_calls.toLocaleString() : '-',
                 unit: '次',
-                sub: '覆盖五大业务智能体与 RAG',
+                sub: '覆盖全站五大智能助手与制度问答',
                 icon: Activity,
                 tone: 'accent' as const,
               },
               {
-                label: '累计消耗 Token 总量',
+                label: '累计智能计算用量',
                 value: summary ? summary.total_tokens.toLocaleString() : '-',
-                unit: 'tok',
-                sub: 'Prompt + Completion 精准计量',
+                unit: '字词',
+                sub: '输入与输出综合计量统计',
                 icon: Sparkles,
                 tone: 'neutral' as const,
               },
               {
-                label: '平均推理响应耗时',
+                label: '平均响应耗时',
                 value: summary ? String(summary.avg_latency_ms) : '-',
                 unit: 'ms',
-                sub: '端到端模型推理延迟均值',
+                sub: 'AI 分析处理平均响应时间',
                 icon: Clock,
                 tone: 'warning' as const,
               },
@@ -407,25 +407,23 @@ export function AdminPage() {
                   onChange={(e) => setAiAgentFilter(e.target.value)}
                   className="h-8 text-xs"
                 >
-                  <option value="">全部五大智能体 / RAG</option>
-                  <option value="archive_parser">archive_parser（档案解析）</option>
-                  <option value="job_matcher">job_matcher（人岗匹配）</option>
-                  <option value="assessment_analyst">
-                    assessment_analyst（测评分析）
-                  </option>
-                  <option value="training_coach">training_coach（培训赋能）</option>
-                  <option value="data_decision">data_decision（问数决策）</option>
-                  <option value="policy_rag">policy_rag（制度问答）</option>
+                  <option value="">全部 AI 业务模块</option>
+                  <option value="archive_parser">简历解析与画像</option>
+                  <option value="job_matcher">智能人岗匹配</option>
+                  <option value="assessment_analyst">能力测评与研判</option>
+                  <option value="training_coach">个性化培训推荐</option>
+                  <option value="data_decision">自然语言问数</option>
+                  <option value="policy_rag">企业制度问答</option>
                 </Select>
                 <Select
                   value={aiStatusFilter}
                   onChange={(e) => setAiStatusFilter(e.target.value)}
                   className="h-8 text-xs"
                 >
-                  <option value="">全部调用状态</option>
-                  <option value="success">success（成功）</option>
-                  <option value="fallback">fallback（降级）</option>
-                  <option value="error">error（失败）</option>
+                  <option value="">全部执行状态</option>
+                  <option value="success">正常完成</option>
+                  <option value="fallback">备用切换</option>
+                  <option value="error">执行异常</option>
                 </Select>
               </div>
               <Button
@@ -447,8 +445,8 @@ export function AdminPage() {
             ) : !aiPageData || aiPageData.items.length === 0 ? (
               <div className="p-8">
                 <EmptyState
-                  title="暂无符合条件的 AI 调用日志"
-                  description="触发简历解析、语义搜人、自然语言问数或制度问答后，系统自动记录模型耗时与 Token 用量。"
+                  title="暂无符合条件的 AI 运行记录"
+                  description="触发简历解析、语义搜人、自然语言问数或制度问答后，系统自动记录响应耗时与使用量。"
                 />
               </div>
             ) : (
@@ -457,12 +455,10 @@ export function AdminPage() {
                   <thead>
                     <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
                       <th className="px-4 py-3 whitespace-nowrap">调用时间</th>
+                      <th className="px-4 py-3 whitespace-nowrap">业务模块</th>
+                      <th className="px-4 py-3 whitespace-nowrap">AI 服务引擎</th>
                       <th className="px-4 py-3 whitespace-nowrap">
-                        智能体 / 技能编码
-                      </th>
-                      <th className="px-4 py-3 whitespace-nowrap">模型引擎</th>
-                      <th className="px-4 py-3 whitespace-nowrap">
-                        Prompt / Completion
+                        输入 / 输出用量
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap">响应耗时</th>
                       <th className="px-4 py-3 whitespace-nowrap">状态</th>
@@ -538,12 +534,12 @@ export function AdminPage() {
                 className="h-8 text-xs"
               >
                 <option value="">全部敏感操作动作</option>
-                <option value="login">login（账号登录）</option>
-                <option value="approve_hitl">approve_hitl（HITL 批准）</option>
-                <option value="reject_hitl">reject_hitl（HITL 驳回）</option>
-                <option value="export_report">export_report（报告导出）</option>
-                <option value="toggle_skill">toggle_skill（技能配置变更）</option>
-                <option value="delete_archive">delete_archive（档案软删除）</option>
+                <option value="login">账号登录</option>
+                <option value="approve_hitl">审批通过</option>
+                <option value="reject_hitl">审批驳回</option>
+                <option value="export_report">导出分析报告</option>
+                <option value="toggle_skill">调整 AI 技能开关</option>
+                <option value="delete_archive">删除人才档案</option>
               </Select>
             </div>
             <Button
@@ -698,7 +694,7 @@ export function AdminPage() {
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                 <Users className="h-4 w-4 text-accent" />
                 <span>
-                  四角色 RBAC 账号与数据范围（
+                  系统角色账号与可见范围（
                   <span className="font-mono tabular-nums">{users.length}</span>
                   ）
                 </span>
@@ -752,8 +748,12 @@ export function AdminPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-md bg-elevated px-2 py-0.5 font-mono text-[11px] font-semibold text-secondary">
-                          {u.data_scope}
+                        <span className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-semibold text-secondary">
+                          {u.data_scope === 'all'
+                            ? '全单位'
+                            : u.data_scope === 'dept'
+                              ? '本部门'
+                              : '仅本人'}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -774,10 +774,10 @@ export function AdminPage() {
       <ModalDialog
         open={deptModalOpen}
         onClose={() => setDeptModalOpen(false)}
-        title={editingDept ? '修改部门名称（双库快照同步）' : '新增组织部门'}
+        title={editingDept ? '修改部门名称' : '新增组织部门'}
         subtitle={
           editingDept
-            ? '保存后将在事务内自动同步刷写 PostgreSQL 人才宽表中的 dept_name 快照'
+            ? '保存后全站关联人才档案中的所属部门名称将自动同步更新'
             : '创建新的业务部门节点'
         }
         maxWidthClass="max-w-md"

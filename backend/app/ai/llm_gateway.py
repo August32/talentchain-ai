@@ -62,15 +62,15 @@ class LLMGateway:
         return AsyncOpenAI(
             api_key=self.key or "missing",
             base_url=self.settings.resolved_openai_base_url,
-            timeout=30,
-            http_client=httpx.AsyncClient(timeout=httpx.Timeout(30, connect=15, read=15)),
+            timeout=90,
+            http_client=httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15, read=90)),
             max_retries=0,
         )
 
-    async def _retry(self, operation):
+    async def _retry(self, operation, timeout_sec=90):
         for attempt in range(3):
             try:
-                async with asyncio.timeout(30):
+                async with asyncio.timeout(timeout_sec):
                     return await operation()
             except (
                 APIStatusError,
@@ -83,17 +83,36 @@ class LLMGateway:
                 if status is None and isinstance(exc, httpx.HTTPStatusError):
                     status = exc.response.status_code
                 if attempt == 2 or (status and status not in (429, 502, 503, 504)):
-                    raise AppException(ErrorCode.AI_UPSTREAM_ERROR) from None
+                    body = getattr(exc, "body", None)
+                    err_code = None
+                    if isinstance(body, dict):
+                        err_code = body.get("code") or (
+                            body.get("error", {}).get("code")
+                            if isinstance(body.get("error"), dict)
+                            else None
+                        )
+                    detail = type(exc).__name__
+                    if status:
+                        suffix = f"/{err_code}" if err_code else ""
+                        detail += f"(HTTP {status}{suffix})"
+                    self.error_msg = detail[:500]
+                    msg = None
+                    if status == 404 or err_code == "model_not_found":
+                        msg = "AI 模型未找到或不可用，请检查模型配置"
+                    elif isinstance(exc, (APITimeoutError, httpx.TimeoutException, TimeoutError)):
+                        msg = "AI 模型响应超时，请稍后重试"
+                    raise AppException(ErrorCode.AI_UPSTREAM_ERROR, msg) from None
                 await asyncio.sleep(2**attempt)
 
-    async def _with_fallback(self, operation, model, fallback=None):
+    async def _with_fallback(self, operation, model, fallback=None, timeout_sec=90):
         try:
-            return await self._retry(lambda: operation(model)), model
+            return await self._retry(lambda: operation(model), timeout_sec=timeout_sec), model
         except AppException:
             fallback = self.config("LLM_FALLBACK_MODEL") or fallback
             if not fallback or fallback == model:
                 raise
-            return await self._retry(lambda: operation(fallback)), fallback
+            self.error_msg = None
+            return await self._retry(lambda: operation(fallback), timeout_sec=timeout_sec), fallback
 
     async def _record(self, model, started, usage=None, status="success"):
         self.latency_ms = int((time.monotonic() - started) * 1000)

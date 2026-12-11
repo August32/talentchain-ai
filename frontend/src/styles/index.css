@@ -69,6 +69,13 @@
   background-color: var(--sidebar-surface-hover);
   color: var(--sidebar-text);
 }
+.sidebar-scroll {
+  scrollbar-width: none;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
 .sql-terminal {
   background-color: var(--bg-inverse);
   color: var(--sql-code-text);
@@ -97,26 +104,31 @@
   background: linear-gradient(90deg, var(--chart-bar-hi-top) 0%, var(--chart-bar-hi-bottom) 100%);
 }
 
-/* ── 岗位 / 角色差异化光学头像胶囊 ── */
+/* ── 岗位 / 角色差异化轻柔浅色头像胶囊 ── */
 .avatar-tone-admin {
   background: var(--avatar-admin-bg);
   color: var(--avatar-admin-fg);
+  border: 1px solid var(--avatar-admin-border);
 }
 .avatar-tone-exec {
   background: var(--avatar-exec-bg);
   color: var(--avatar-exec-fg);
+  border: 1px solid var(--avatar-exec-border);
 }
 .avatar-tone-hr {
   background: var(--avatar-hr-bg);
   color: var(--avatar-hr-fg);
+  border: 1px solid var(--avatar-hr-border);
 }
 .avatar-tone-emp {
   background: var(--avatar-emp-bg);
   color: var(--avatar-emp-fg);
+  border: 1px solid var(--avatar-emp-border);
 }
 .avatar-tone-frontend {
   background: var(--avatar-frontend-bg);
   color: var(--avatar-frontend-fg);
+  border: 1px solid var(--avatar-frontend-border);
 }
 .avatar-pip-badge {
   box-shadow: 0 0 0 1.5px var(--avatar-pip-ring);
@@ -232,13 +244,22 @@
 }
 
 @layer base {
+  html {
+    font-size: 14px;
+  }
+
+  @media (max-width: 1480px) {
+    html {
+      font-size: 13px;
+    }
+  }
+
   html,
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.6;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -269,8 +290,16 @@
 
 .lumi-body {
   filter: var(--lumi-drop-shadow);
-  transform-origin: 60px 60px;
+  transform-origin: 60px 64px;
   transition: transform 360ms var(--ease-spring);
+}
+
+.lumi-wing-l {
+  transform-origin: 34px 66px;
+}
+
+.lumi-wing-r {
+  transform-origin: 86px 66px;
 }
 
 .lumi-halo {
@@ -357,6 +386,12 @@
 }
 [data-lumi-state='celebrate'] .lumi-eye-happy {
   opacity: 1;
+}
+[data-lumi-state='celebrate'] .lumi-wing-l {
+  animation: lumiFlapL 0.65s ease-in-out infinite;
+}
+[data-lumi-state='celebrate'] .lumi-wing-r {
+  animation: lumiFlapR 0.65s ease-in-out infinite;
 }
 
 [data-lumi-state='empty'] .lumi-body {
@@ -473,6 +508,201 @@
   }
   50% {
     transform: translateY(-3px);
+  }
+}
+@keyframes lumiFlapL {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+@keyframes lumiFlapR {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* ── 苹果风液态玻璃（Apple Liquid Glass）晶透折射舞台与自动播放层叠卡片 ── */
+.liquid-glass-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--liquid-stage-bg);
+  border-color: var(--liquid-stage-border);
+  box-shadow: var(--liquid-stage-shadow);
+  color: var(--text-primary);
+}
+
+.liquid-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(26px);
+  will-change: transform;
+}
+
+.liquid-orb-sky {
+  background: var(--liquid-orb-sky);
+  animation: liquidOrbDriftA 14s ease-in-out infinite;
+}
+
+.liquid-orb-teal {
+  background: var(--liquid-orb-teal);
+  animation: liquidOrbDriftB 17s ease-in-out infinite;
+}
+
+.liquid-orb-pearl {
+  background: var(--liquid-orb-pearl);
+  animation: liquidOrbDriftC 19s ease-in-out infinite;
+}
+
+.liquid-glass-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--liquid-card-bg);
+  border: 1px solid var(--liquid-card-border);
+  box-shadow: var(--liquid-card-shadow);
+  backdrop-filter: blur(28px) saturate(195%) brightness(1.04);
+  -webkit-backdrop-filter: blur(28px) saturate(195%) brightness(1.04);
+}
+
+.liquid-glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--liquid-specular-sheen);
+  transform: translateX(-118%);
+  animation: liquidGlassGlint 6.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.liquid-glass-card-back-1 {
+  background: var(--liquid-card-back-1);
+  border: 1px solid var(--liquid-card-border-soft);
+  box-shadow: inset 0 1px 0 var(--liquid-card-border);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+.liquid-glass-card-back-2 {
+  background: var(--liquid-card-back-2);
+  border: 1px solid var(--liquid-well-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.liquid-glass-well {
+  background: var(--liquid-well-bg);
+  border: 1px solid var(--liquid-well-border);
+  box-shadow: var(--liquid-well-shadow);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+.liquid-glass-chip {
+  background: var(--liquid-chip-bg);
+  border: 1px solid var(--liquid-chip-border);
+  box-shadow: var(--liquid-chip-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+.liquid-glass-divider {
+  border-color: var(--liquid-divider);
+}
+
+.liquid-glass-bar {
+  background: var(--liquid-bar-grad);
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-glass-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--liquid-specular-sheen);
+  transform: translateX(-120%);
+  animation: liquidBarShimmer 2.8s ease-in-out 0.6s infinite;
+  pointer-events: none;
+}
+
+.liquid-glass-bar-vert {
+  background: var(--liquid-bar-vert);
+  box-shadow: inset 0 1px 0 var(--liquid-card-border);
+}
+
+.liquid-scan-beam {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--liquid-card-border) 50%,
+    transparent 100%
+  );
+  opacity: 0.85;
+}
+
+@keyframes liquidBarShimmer {
+  0%,
+  45% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+.liquid-progress-track {
+  background: var(--liquid-progress-track);
+}
+
+.liquid-progress-fill {
+  background: var(--liquid-progress-fill);
+}
+
+@keyframes liquidOrbDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(38px, 24px, 0) scale(1.1);
+  }
+}
+
+@keyframes liquidOrbDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-34px, -22px, 0) scale(1.12);
+  }
+}
+
+@keyframes liquidOrbDriftC {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(20px, -28px, 0) scale(1.06);
+  }
+}
+
+@keyframes liquidGlassGlint {
+  0%,
+  58% {
+    transform: translateX(-115%);
+  }
+  100% {
+    transform: translateX(135%);
   }
 }
 

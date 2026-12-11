@@ -269,7 +269,7 @@ export function MatchingPage() {
             人岗精准匹配与编制缺口决策台
           </h1>
           <p className="mt-0.5 text-xs text-secondary">
-            学历/年限硬门槛刚性过滤 + Milvus 双向语义向量加权打分，自动预警关键岗位断层并推荐补位人选。
+            学历/年限硬门槛刚性过滤 + AI 双向语义深度匹配打分，自动预警关键岗位断层并推荐补位人选。
           </p>
         </div>
 
@@ -761,7 +761,7 @@ export function MatchingPage() {
                 </div>
                 <div className="mt-0.5 text-xs text-muted tabular-nums">
                   {matchLoading
-                    ? 'Lumi 正在执行硬门槛过滤与三维加权重排...'
+                    ? '智羽小枭正在执行硬门槛过滤与三维加权重排...'
                     : `共召回 ${matches.length} 项高适配结果 · 点击卡片查看雷达叠加与可解释依据`}
                 </div>
               </div>
@@ -837,7 +837,7 @@ export function MatchingPage() {
                       : undefined;
                   const dims = [
                     {
-                      label: '技能向量契合',
+                      label: '核心技能契合',
                       val: m.dimension_scores.skill_fit ?? 82,
                     },
                     {
@@ -960,7 +960,7 @@ export function MatchingPage() {
 
                       <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-secondary">
                         <span className="font-semibold text-primary">
-                          Lumi 研判：
+                          小枭研判：
                         </span>
                         {m.explanation_json.explanation}
                       </p>
@@ -984,7 +984,7 @@ export function MatchingPage() {
         }
         subtitle={
           activeMatch
-            ? `综合加权匹配分 ${activeMatch.total_score} 分 · 向量相似度基准 ${activeMatch.vector_score} 分`
+            ? `综合加权匹配分 ${activeMatch.total_score} 分 · 语义契合基准 ${activeMatch.vector_score} 分`
             : undefined
         }
         widthClass="max-w-2xl"
@@ -1018,7 +1018,7 @@ export function MatchingPage() {
             <div className="grid grid-cols-3 gap-3">
               {[
                 {
-                  label: '技能向量契合',
+                  label: '核心技能契合',
                   val: activeMatch.dimension_scores.skill_fit ?? 82,
                 },
                 {
@@ -1127,7 +1127,7 @@ export function MatchingPage() {
         open={jdModalOpen}
         onClose={() => setJdModalOpen(false)}
         title="岗位说明书（JD）AI 结构化建模"
-        subtitle="输入 JD 原文，job_matcher 将自动抽取学历/年限硬门槛、必备技能词与六维标准分并写入 Milvus"
+        subtitle="输入岗位说明书原文，AI 将自动提炼学历/年限硬门槛、核心技能词与六维能力标准并即时入库"
         footer={
           <>
             <Button variant="secondary" onClick={() => setJdModalOpen(false)}>
@@ -1195,7 +1195,7 @@ export function MatchingPage() {
               rows={5}
               value={jdRawText}
               onChange={(e) => setJdRawText(e.target.value)}
-              placeholder="粘贴岗位职责、学历/年限门槛及核心技能要求，如：要求硕士及以上学历，4年以上政企研发经验，精通 LangGraph、Milvus、FastAPI 与 PostgreSQL 数据治理..."
+              placeholder="粘贴岗位职责、学历/年限门槛及核心技能要求，如：要求硕士及以上学历，4年以上政企研发经验，精通大模型应用落地、数据治理与系统架构设计..."
             />
           </div>
 

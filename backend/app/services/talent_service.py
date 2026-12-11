@@ -25,6 +25,41 @@ def talent_out(row, detail=False, private=False):
     return data if private else redact_private(data)
 
 
+def _snapshot_field(row: TalentArchive, field: str):
+    if field == "work_years":
+        return float(row.work_years) if row.work_years is not None else 0.0
+    if field == "skills":
+        return list((row.profile_tags or {}).get("skills") or [])
+    return getattr(row, field, None)
+
+
+def archive_before_snapshot(row: TalentArchive | None, after: dict | None = None) -> dict:
+    if not row:
+        return {}
+    default_fields = (
+        "full_name",
+        "phone",
+        "email",
+        "birth_year",
+        "highest_education",
+        "work_years",
+        "dept_name",
+        "job_name",
+        "profile_tags",
+        "work_experiences",
+        "project_experiences",
+        "ai_summary",
+    )
+    keys = list(after.keys()) if after else list(default_fields)
+    snapshot: dict = {}
+    for field in keys:
+        if field in ("dept_id", "job_id", "resume_file_path"):
+            continue
+        if field == "skills" or hasattr(row, field):
+            snapshot[field] = _snapshot_field(row, field)
+    return snapshot
+
+
 def digest(row):
     return " ".join(
         [
@@ -156,12 +191,15 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                 }
                 await snapshots(ctx, data)
                 if state["duplicate_id"]:
+                    existing = await ctx.pg.get(TalentArchive, state["duplicate_id"])
                     for field in ("person_status", "dept_id", "job_id"):
                         if field not in explicit_fields:
                             data.pop(field, None)
                             if field.endswith("_id"):
                                 data.pop(field.replace("_id", "_name"), None)
                     data = {k: v for k, v in data.items() if v is not None}
+                    before = archive_before_snapshot(existing, data)
+                    display_name = existing.full_name if existing else data.get("full_name", "待核实姓名")
                     row = await create_approval(
                         ctx,
                         "archive_merge",
@@ -169,10 +207,11 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                         {
                             "primary_talent_id": state["duplicate_id"],
                             "duplicate_talent_id": None,
+                            "before": before,
                             "after": data,
                         },
-                        "疑似重复人才档案合并确认",
-                        "同名同手机号或履历语义相似度达到0.92，待HR核实",
+                        f"疑似重复人才档案合并确认：{display_name}（{filename}）",
+                        f"新上传简历《{filename}》与在库档案【{display_name}】姓名/联系方式一致或履历高度相似，请核对前后差异后决定是否合并更新。",
                     )
                     item = {
                         "filename": filename,
@@ -199,16 +238,25 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                 hitl_count += int(item["result_status"] == "awaiting_approval")
             except Exception as error:
                 logging.getLogger(__name__).warning(
-                    "Resume task %s failed: %s", task_id, type(error).__name__
+                    "Resume task %s failed (%s): %s - %s",
+                    task_id,
+                    filename,
+                    type(error).__name__,
+                    getattr(error, "message", None) or str(error),
                 )
                 await ctx.mysql.rollback()
                 await ctx.pg.rollback()
                 failed += 1
+                error_msg = (
+                    error.message
+                    if isinstance(error, AppException) and error.message
+                    else "解析失败，请检查原件后重试"
+                )
                 items.append(
                     {
                         "filename": filename,
                         "result_status": "failed",
-                        "error_msg": "解析失败，请检查原件后重试",
+                        "error_msg": error_msg,
                     }
                 )
             finally:

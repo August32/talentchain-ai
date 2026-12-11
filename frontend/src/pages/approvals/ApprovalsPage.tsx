@@ -100,6 +100,12 @@ const FIELD_LABELS: Record<string, string> = {
   plan_id: '培训计划编号',
   dispatch_kind: '派发任务类型',
   full_name: '人才姓名',
+  phone: '联系电话',
+  email: '电子邮箱',
+  birth_year: '出生年份',
+  person_status: '人员状态',
+  dept_name: '所属部门',
+  job_name: '在岗/拟定岗位',
   old_level: '调整前职级',
   current_level: '当前职级',
   new_level: '拟调整职级',
@@ -108,14 +114,43 @@ const FIELD_LABELS: Record<string, string> = {
   highest_education: '最高学历',
   work_years: '工作年限',
   skills: '核心技能标签',
+  profile_tags: '人才画像标签',
+  work_experiences: '工作经历',
+  project_experiences: '项目经历',
+  ai_summary: 'AI 综合履历摘要',
   paper_title: '测评试卷名称',
   plan_title: '培训计划名称',
+  time_limit_minutes: '作答限时',
   course_ids: '配置课程编号',
+  recommended_course_ids: '配置课程编号',
   course_titles: '配置课程清单',
+  recommended_courses: '配置课程清单',
   due_date: '要求完成日期',
+  due_days: '要求完成周期',
   similarity_score: '档案相似度',
   reason: '变更事由',
 };
+
+const HIDDEN_DIFF_KEYS = new Set(['resume_file_path', 'dept_id', 'job_id']);
+
+const DIFF_FIELD_ORDER = [
+  'full_name',
+  'phone',
+  'email',
+  'birth_year',
+  'highest_education',
+  'work_years',
+  'person_status',
+  'dept_name',
+  'job_name',
+  'talent_level',
+  'potential_grade',
+  'skills',
+  'profile_tags',
+  'work_experiences',
+  'project_experiences',
+  'ai_summary',
+];
 
 const IMMUTABLE_DRAFT_KEYS = new Set([
   'talent_id',
@@ -127,21 +162,64 @@ const IMMUTABLE_DRAFT_KEYS = new Set([
   'source_assessment_id',
 ]);
 
+function filterVisibleDiff(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (!HIDDEN_DIFF_KEYS.has(k)) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function isEmptyDiffValue(v: unknown): boolean {
+  if (v === null || v === undefined || v === '') return true;
+  if (Array.isArray(v)) return v.length === 0;
+  if (typeof v === 'object') {
+    const entries = Object.values(v as Record<string, unknown>);
+    return entries.length === 0 || entries.every((el) => isEmptyDiffValue(el));
+  }
+  return false;
+}
+
+function normalizeForCompare(v: unknown): unknown {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return Number(v);
+  if (typeof v === 'string') return v.trim();
+  if (Array.isArray(v)) return v.map(normalizeForCompare);
+  if (typeof v === 'object') {
+    const entries = Object.entries(v as Record<string, unknown>)
+      .filter(([, val]) => !isEmptyDiffValue(val))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, val]) => [k, normalizeForCompare(val)]);
+    return Object.fromEntries(entries);
+  }
+  return v;
+}
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
+}
+
 function extractApprovalDiff(item: HITLApprovalOut | null): {
   beforeObj: Record<string, unknown>;
   afterObj: Record<string, unknown>;
+  rawAfterObj: Record<string, unknown>;
 } {
   if (!item) {
-    return { beforeObj: {}, afterObj: {} };
+    return { beforeObj: {}, afterObj: {}, rawAfterObj: {} };
   }
   const dp = item.draft_payload ?? {};
   if (
     item.approval_type === 'archive_merge' ||
     ('after' in dp && typeof dp.after === 'object' && dp.after !== null)
   ) {
+    const rawBefore = (dp.before ?? {}) as Record<string, unknown>;
+    const rawAfter = (dp.after ?? {}) as Record<string, unknown>;
     return {
-      beforeObj: (dp.before ?? {}) as Record<string, unknown>,
-      afterObj: (dp.after ?? {}) as Record<string, unknown>,
+      beforeObj: filterVisibleDiff(rawBefore),
+      afterObj: filterVisibleDiff(rawAfter),
+      rawAfterObj: rawAfter,
     };
   }
   const beforeObj: Record<string, unknown> = {};
@@ -153,17 +231,227 @@ function extractApprovalDiff(item: HITLApprovalOut | null): {
       afterObj[k] = v;
     }
   }
-  return { beforeObj, afterObj };
+  return { beforeObj, afterObj, rawAfterObj: afterObj };
+}
+
+function renderFieldValue(key: string, v: unknown) {
+  if (isEmptyDiffValue(v)) {
+    return <span className="font-normal text-muted">未填写</span>;
+  }
+
+  if (key === 'person_status') {
+    return (
+      <span>
+        {v === 'in_service'
+          ? '在职员工'
+          : v === 'candidate_pool'
+            ? '外部储备候选人'
+            : String(v)}
+      </span>
+    );
+  }
+
+  if (key === 'dispatch_kind') {
+    return (
+      <span>
+        {v === 'assessment'
+          ? '在线能力测评'
+          : v === 'training_plan'
+            ? '个性化培训计划'
+            : String(v)}
+      </span>
+    );
+  }
+
+  if (key === 'work_years') {
+    return <span>{String(v)} 年</span>;
+  }
+
+  if (key === 'birth_year') {
+    return <span>{String(v)} 年</span>;
+  }
+
+  if (key === 'time_limit_minutes') {
+    return <span>{String(v)} 分钟</span>;
+  }
+
+  if (key === 'due_days') {
+    return <span>{String(v)} 天内完成</span>;
+  }
+
+  if (key === 'profile_tags' && typeof v === 'object' && !Array.isArray(v)) {
+    const tags = v as Record<string, unknown>;
+    const sections: Array<{ label: string; value: unknown }> = [
+      { label: '核心技能', value: tags.skills },
+      { label: '业务领域', value: tags.domain_tags },
+      { label: '适配岗位', value: tags.fit_positions },
+      { label: '建议职级', value: tags.suggested_level },
+      { label: '潜力分级', value: tags.potential_grade },
+    ].filter((s) => !isEmptyDiffValue(s.value));
+
+    if (sections.length === 0) {
+      return <span className="font-normal text-muted">暂无画像标签</span>;
+    }
+
+    return (
+      <div className="space-y-2">
+        {sections.map((sec) => (
+          <div key={sec.label} className="space-y-1">
+            <div className="text-[11px] font-medium text-muted">{sec.label}</div>
+            {Array.isArray(sec.value) ? (
+              <div className="flex flex-wrap gap-1">
+                {Array.from(new Set(sec.value.map((el) => String(el)))).map(
+                  (text) => (
+                    <span
+                      key={text}
+                      className="rounded-sm bg-elevated px-2 py-0.5 text-[11px] font-medium text-primary"
+                    >
+                      {text}
+                    </span>
+                  ),
+                )}
+              </div>
+            ) : (
+              <Badge tone="accent" className="text-[11px]">
+                {String(sec.value)}
+              </Badge>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (key === 'work_experiences' && Array.isArray(v)) {
+    return (
+      <div className="space-y-2">
+        {v.map((item, idx) => {
+          const exp = (item ?? {}) as Record<string, unknown>;
+          const company = String(exp.company ?? '').trim();
+          const title = String(exp.title ?? '').trim();
+          const period = String(exp.period ?? '').trim();
+          const highlights = String(exp.highlights ?? '').trim();
+          return (
+            <div
+              key={idx}
+              className="rounded-md border border-border bg-elevated/70 px-2.5 py-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-semibold text-primary">
+                  {[company, title].filter(Boolean).join(' · ') || '未注明单位/职位'}
+                </span>
+                {period && (
+                  <span className="text-[11px] font-normal text-muted">
+                    {period}
+                  </span>
+                )}
+              </div>
+              {highlights && (
+                <p className="mt-1 text-[11.5px] leading-relaxed font-normal text-secondary">
+                  {highlights}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (key === 'project_experiences' && Array.isArray(v)) {
+    return (
+      <div className="space-y-2">
+        {v.map((item, idx) => {
+          const proj = (item ?? {}) as Record<string, unknown>;
+          const name = String(proj.name ?? '').trim();
+          const role = String(proj.role ?? '').trim();
+          const summary = String(proj.summary ?? '').trim();
+          const stack = Array.isArray(proj.tech_stack) ? proj.tech_stack : [];
+          return (
+            <div
+              key={idx}
+              className="rounded-md border border-border bg-elevated/70 px-2.5 py-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-semibold text-primary">
+                  {name || '未命名项目'}
+                </span>
+                {role && (
+                  <span className="text-[11px] font-normal text-muted">
+                    {role}
+                  </span>
+                )}
+              </div>
+              {stack.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {stack.map((el, sIdx) => (
+                    <span
+                      key={sIdx}
+                      className="rounded-sm bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-secondary"
+                    >
+                      {String(el)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {summary && (
+                <p className="mt-1 text-[11.5px] leading-relaxed font-normal text-secondary">
+                  {summary}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (Array.isArray(v)) {
+    return (
+      <div className="mt-0.5 flex flex-wrap gap-1">
+        {v.map((el, idx) => (
+          <span
+            key={idx}
+            className="rounded-sm bg-elevated px-2 py-0.5 text-[11px] font-medium text-primary"
+          >
+            {typeof el === 'object' && el !== null
+              ? Object.values(el as Record<string, unknown>)
+                  .filter(Boolean)
+                  .join(' · ')
+              : String(el)}
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  if (typeof v === 'object' && v !== null) {
+    return (
+      <div className="space-y-1">
+        {Object.entries(v as Record<string, unknown>).map(([subK, subV]) => (
+          <div key={subK} className="text-[11.5px] font-normal text-secondary">
+            <span className="font-medium text-primary">
+              {FIELD_LABELS[subK] ?? subK}：
+            </span>
+            <span>{Array.isArray(subV) ? subV.join('、') : String(subV ?? '-')}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <span className="break-words whitespace-pre-wrap">{String(v)}</span>;
 }
 
 function renderKVEntries(
   obj: Record<string, unknown> | undefined,
   highlightKeys?: Set<string>,
+  emptyMessage = '暂无前置快照字段',
 ) {
   if (!obj || Object.keys(obj).length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-surface/60 px-3 py-4 text-center text-xs text-muted">
-        暂无前置快照字段
+        {emptyMessage}
       </div>
     );
   }
@@ -186,25 +474,14 @@ function renderKVEntries(
               <span className="font-medium text-secondary">
                 {label ?? k}
               </span>
-              {label && (
-                <span className="font-mono text-[10px] text-muted">{k}</span>
+              {isChanged && (
+                <Badge tone="accent" className="px-1.5 py-0 text-[10px]">
+                  拟变更
+                </Badge>
               )}
             </dt>
             <dd className="mt-1 leading-relaxed font-semibold text-primary">
-              {Array.isArray(v) ? (
-                <div className="mt-0.5 flex flex-wrap gap-1">
-                  {v.map((el, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-primary"
-                    >
-                      {String(el)}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span className="break-words">{String(v ?? '-')}</span>
-              )}
+              {renderFieldValue(k, v)}
             </dd>
           </div>
         );
@@ -268,9 +545,10 @@ export function ApprovalsPage() {
   // Selected inbox item for right-side split triage canvas
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [enableInlineEdit, setEnableInlineEdit] = useState(false);
+  const [diffOnlyChanges, setDiffOnlyChanges] = useState(false);
   const [editedAfter, setEditedAfter] = useState<Record<string, unknown>>({});
   const [reviewComment, setReviewComment] = useState(
-    '核对无误，同意唤醒工作流正式生效',
+    '核对无误，同意正式生效',
   );
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -334,7 +612,7 @@ export function ApprovalsPage() {
       });
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : '加载 HITL 待办审批列表失败',
+        err instanceof Error ? err.message : '加载待办审批列表失败',
       );
     } finally {
       setLoading(false);
@@ -353,10 +631,11 @@ export function ApprovalsPage() {
   useEffect(() => {
     if (!activeItem) return;
     setEnableInlineEdit(false);
+    setDiffOnlyChanges(false);
     setActionError(null);
-    setReviewComment('核对无误，同意唤醒工作流正式生效');
-    const { afterObj } = extractApprovalDiff(activeItem);
-    setEditedAfter(structuredClone(afterObj));
+    setReviewComment('核对无误，同意正式生效');
+    const { rawAfterObj } = extractApprovalDiff(activeItem);
+    setEditedAfter(structuredClone(rawAfterObj));
   }, [activeItem]);
 
   const syncNotificationsAfterAction = useCallback(async () => {
@@ -403,8 +682,8 @@ export function ApprovalsPage() {
       });
       setToastMsg(
         `已批准「${activeItem.title}」${
-          modifiedPayload ? '（含原位微调载荷）' : ''
-        }，LangGraph 挂起线程已恢复落库并推送站内通知。`,
+          modifiedPayload ? '（含人工微调内容）' : ''
+        }，审批结果已正式生效并推送站内通知。`,
       );
       triggerCelebrate();
       await Promise.all([loadApprovals(), syncNotificationsAfterAction()]);
@@ -443,12 +722,58 @@ export function ApprovalsPage() {
   const changedKeys = useMemo(() => {
     const keys = new Set<string>();
     Object.entries(activeAfter).forEach(([k, v]) => {
-      if (JSON.stringify(activeBefore[k]) !== JSON.stringify(v)) {
+      if (!valuesEqual(activeBefore[k], v)) {
         keys.add(k);
       }
     });
     return keys;
   }, [activeAfter, activeBefore]);
+
+  const alignedMergeRows = useMemo(() => {
+    if (activeItem?.approval_type !== 'archive_merge') {
+      return [];
+    }
+    const keySet = new Set([
+      ...Object.keys(activeBefore),
+      ...Object.keys(activeAfter),
+    ]);
+    const orderedKeys = Array.from(keySet).sort((a, b) => {
+      const ia = DIFF_FIELD_ORDER.indexOf(a);
+      const ib = DIFF_FIELD_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    return orderedKeys.map((key) => {
+      const beforeVal = activeBefore[key];
+      const afterVal = activeAfter[key];
+      const same = valuesEqual(beforeVal, afterVal);
+      const isAdded = isEmptyDiffValue(beforeVal) && !isEmptyDiffValue(afterVal);
+      const status: 'added' | 'changed' | 'same' = same
+        ? 'same'
+        : isAdded
+          ? 'added'
+          : 'changed';
+      return {
+        key,
+        label: FIELD_LABELS[key] ?? key,
+        beforeVal,
+        afterVal,
+        status,
+      };
+    });
+  }, [activeAfter, activeBefore, activeItem?.approval_type]);
+
+  const visibleMergeRows = useMemo(() => {
+    if (!diffOnlyChanges) return alignedMergeRows;
+    return alignedMergeRows.filter((row) => row.status !== 'same');
+  }, [alignedMergeRows, diffOnlyChanges]);
+
+  const mergeDiffCount = useMemo(
+    () => alignedMergeRows.filter((row) => row.status !== 'same').length,
+    [alignedMergeRows],
+  );
 
   const activeSeparation = useMemo(
     () => checkManualSeparationLock(activeItem, currentUser),
@@ -472,7 +797,7 @@ export function ApprovalsPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-[18px] font-semibold tracking-tight text-primary">
-                人机协同与经办复核分诊台（HITL）
+                人机协同与经办复核审批台
               </h1>
               {refreshing && (
                 <Loader2
@@ -707,7 +1032,7 @@ export function ApprovalsPage() {
                               </Badge>
                             )}
                             <span className="truncate font-mono text-[10.5px] text-muted">
-                              #{item.id} · {item.thread_id.slice(0, 14)}
+                              单号 #{item.id}
                             </span>
                           </div>
                         </div>
@@ -749,10 +1074,14 @@ export function ApprovalsPage() {
                         {activeItem.title}
                       </h2>
 
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-on-inverse/70">
-                        <span>单号 #{activeItem.id}</span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-on-inverse/70">
+                        <span className="font-mono">单号 #{activeItem.id}</span>
                         <span>·</span>
-                        <span>挂起线程 {activeItem.thread_id}</span>
+                        <span>
+                          {activeItem.status === 'pending'
+                            ? '等待人工核对确认'
+                            : '已完成审批归档'}
+                        </span>
                       </div>
                     </div>
 
@@ -760,11 +1089,11 @@ export function ApprovalsPage() {
                       <LumiMascot state={lumiState} size={36} />
                       <div className="text-[11px] leading-snug text-on-inverse/85">
                         <div className="font-semibold text-on-inverse">
-                          链灵 · HITL 护栏
+                          智羽小枭 · 人工把关护栏
                         </div>
                         <div className="text-on-inverse/65">
                           {activeItem.status === 'pending'
-                            ? '线程挂起待确认'
+                            ? '流程暂停待确认'
                             : '已完成归档留痕'}
                         </div>
                       </div>
@@ -798,7 +1127,7 @@ export function ApprovalsPage() {
                         <div className="flex items-center gap-2 text-xs font-medium text-primary">
                           <Edit3 className="h-3.5 w-3.5 text-accent" />
                           <span>
-                            边改边批模式（开启后可直接覆盖 AI 建议草稿参数再唤醒落库）
+                            边改边批模式（开启后可直接修改 AI 建议内容再确认生效）
                           </span>
                         </div>
                         <button
@@ -821,6 +1150,132 @@ export function ApprovalsPage() {
                     )}
 
                   {/* 左右双栏可视化 Diff 比对 */}
+                  {activeItem.approval_type === 'archive_merge' && !enableInlineEdit ? (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-elevated px-3.5 py-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 text-secondary">
+                          <GitCompareArrows className="h-3.5 w-3.5 text-accent" />
+                          <span className="font-semibold text-primary">
+                            档案字段逐项对照
+                          </span>
+                          <span>
+                            共 {alignedMergeRows.length} 项字段，其中{' '}
+                            <strong className="text-accent">{mergeDiffCount}</strong>{' '}
+                            项有变更或新增
+                          </span>
+                        </div>
+                        {mergeDiffCount > 0 &&
+                          mergeDiffCount < alignedMergeRows.length && (
+                            <div className="inline-flex items-center gap-1 rounded-md border border-border bg-surface p-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setDiffOnlyChanges(false)}
+                                className={cn(
+                                  'cursor-pointer rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors',
+                                  !diffOnlyChanges
+                                    ? 'bg-accent text-on-accent'
+                                    : 'text-secondary hover:text-primary',
+                                )}
+                              >
+                                全部 ({alignedMergeRows.length})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDiffOnlyChanges(true)}
+                                className={cn(
+                                  'cursor-pointer rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors',
+                                  diffOnlyChanges
+                                    ? 'bg-accent text-on-accent'
+                                    : 'text-secondary hover:text-primary',
+                                )}
+                              >
+                                仅看差异 ({mergeDiffCount})
+                              </button>
+                            </div>
+                          )}
+                      </div>
+
+                      {Object.keys(activeBefore).length === 0 && (
+                        <div className="rounded-lg border border-dashed border-border bg-elevated/60 px-3.5 py-2.5 text-xs text-secondary">
+                          {activeItem.status === 'approved'
+                            ? '该历史已批单据未留存合并前快照，当前仅展示已生效内容；后续新建及待核准单据均会自动留存变更前基线。'
+                            : '未匹配到原档案前置字段，右侧展示本次新解析出的全部内容。'}
+                        </div>
+                      )}
+
+                      <div className="hidden grid-cols-2 gap-3 px-1 text-[11.5px] font-semibold md:grid">
+                        <div className="flex items-center justify-between text-secondary">
+                          <span>变更前（当前在库档案）</span>
+                          <Badge tone="neutral" className="text-[10px]">
+                            在库基线
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between text-accent">
+                          <span>变更后（新简历拟合并内容）</span>
+                          <Badge tone="accent" className="text-[10px]">
+                            拟生效草稿
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {visibleMergeRows.map((row) => (
+                          <div
+                            key={row.key}
+                            className={cn(
+                              'overflow-hidden rounded-lg border',
+                              row.status === 'same'
+                                ? 'border-border bg-surface'
+                                : 'border-border-accent bg-surface shadow-xs',
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2 border-b border-border bg-elevated/70 px-3.5 py-1.5 text-xs">
+                              <span className="font-semibold text-primary">
+                                {row.label}
+                              </span>
+                              <Badge
+                                tone={
+                                  row.status === 'added'
+                                    ? 'success'
+                                    : row.status === 'changed'
+                                      ? 'warning'
+                                      : 'neutral'
+                                }
+                                className="px-2 py-0 text-[10px]"
+                              >
+                                {row.status === 'added'
+                                  ? '新增内容'
+                                  : row.status === 'changed'
+                                    ? '有变更'
+                                    : '无变化'}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+                              <div className="bg-elevated/35 px-3.5 py-2.5 text-xs leading-relaxed text-primary">
+                                <div className="mb-1 text-[10.5px] font-medium text-muted md:hidden">
+                                  变更前（在库档案）
+                                </div>
+                                {renderFieldValue(row.key, row.beforeVal)}
+                              </div>
+                              <div
+                                className={cn(
+                                  'px-3.5 py-2.5 text-xs leading-relaxed text-primary',
+                                  row.status !== 'same'
+                                    ? 'bg-accent-subtle/45 font-medium'
+                                    : 'bg-surface',
+                                )}
+                              >
+                                <div className="mb-1 text-[10.5px] font-medium text-accent md:hidden">
+                                  变更后（拟合并内容）
+                                </div>
+                                {renderFieldValue(row.key, row.afterVal)}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div className="rounded-xl border border-border bg-elevated p-4">
                       <div className="mb-3 flex items-center justify-between">
@@ -858,105 +1313,249 @@ export function ApprovalsPage() {
                         renderKVEntries(activeAfter, changedKeys)
                       ) : (
                         <div className="space-y-3">
-                          {Object.entries(editedAfter).map(([k, v]) => {
-                            const label = FIELD_LABELS[k];
-                            if (k === 'talent_level' || k === 'new_level') {
-                              return (
-                                <div key={k}>
-                                  <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
-                                    <span>{label ?? k}（目标职级微调）</span>
-                                    <span className="font-mono text-[10px] text-muted">
-                                      {k}
-                                    </span>
-                                  </label>
-                                  <Select
-                                    className="w-full"
-                                    value={String(v)}
-                                    onChange={(e) =>
-                                      setEditedAfter((prev) => ({
-                                        ...prev,
-                                        [k]: e.target.value as TalentLevel,
-                                      }))
-                                    }
-                                  >
-                                    {(
-                                      ['L1', 'L2', 'L3', 'L4', 'L5'] as TalentLevel[]
-                                    ).map((lvl) => (
-                                      <option key={lvl} value={lvl}>
-                                        {lvl}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </div>
-                              );
-                            }
+                          {Object.entries(editedAfter)
+                            .filter(([k]) => !HIDDEN_DIFF_KEYS.has(k))
+                            .map(([k, v]) => {
+                              const label = FIELD_LABELS[k] ?? k;
+                              if (k === 'talent_level' || k === 'new_level') {
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}（目标职级微调）
+                                    </label>
+                                    <Select
+                                      className="w-full"
+                                      value={String(v)}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value as TalentLevel,
+                                        }))
+                                      }
+                                    >
+                                      {(
+                                        ['L1', 'L2', 'L3', 'L4', 'L5'] as TalentLevel[]
+                                      ).map((lvl) => (
+                                        <option key={lvl} value={lvl}>
+                                          {lvl}
+                                        </option>
+                                      ))}
+                                    </Select>
+                                  </div>
+                                );
+                              }
 
-                            if (Array.isArray(v)) {
-                              const isNumericArr = v.every(
-                                (el) => typeof el === 'number',
-                              );
+                              if (k === 'highest_education') {
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}
+                                    </label>
+                                    <Select
+                                      className="w-full"
+                                      value={String(v ?? '本科')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value,
+                                        }))
+                                      }
+                                    >
+                                      {['博士', '硕士', '本科', '大专', '其他'].map(
+                                        (edu) => (
+                                          <option key={edu} value={edu}>
+                                            {edu}
+                                          </option>
+                                        ),
+                                      )}
+                                    </Select>
+                                  </div>
+                                );
+                              }
+
+                              if (k === 'person_status') {
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}
+                                    </label>
+                                    <Select
+                                      className="w-full"
+                                      value={String(v ?? 'candidate_pool')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value,
+                                        }))
+                                      }
+                                    >
+                                      <option value="in_service">在职员工</option>
+                                      <option value="candidate_pool">
+                                        外部储备候选人
+                                      </option>
+                                    </Select>
+                                  </div>
+                                );
+                              }
+
+                              if (k === 'potential_grade') {
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}
+                                    </label>
+                                    <Select
+                                      className="w-full"
+                                      value={String(v ?? 'B')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value,
+                                        }))
+                                      }
+                                    >
+                                      {['A', 'B', 'C'].map((g) => (
+                                        <option key={g} value={g}>
+                                          {g}
+                                        </option>
+                                      ))}
+                                    </Select>
+                                  </div>
+                                );
+                              }
+
+                              if (k === 'ai_summary') {
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}
+                                    </label>
+                                    <Textarea
+                                      rows={3}
+                                      value={String(v ?? '')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value,
+                                        }))
+                                      }
+                                    />
+                                  </div>
+                                );
+                              }
+
+                              if (
+                                k === 'profile_tags' &&
+                                typeof v === 'object' &&
+                                v !== null &&
+                                !Array.isArray(v)
+                              ) {
+                                const tagsObj = v as Record<string, unknown>;
+                                const skillsList = Array.isArray(tagsObj.skills)
+                                  ? tagsObj.skills.map(String)
+                                  : [];
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      核心技能标签（逗号分隔）
+                                    </label>
+                                    <Textarea
+                                      rows={2}
+                                      value={skillsList.join('，')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          profile_tags: {
+                                            ...tagsObj,
+                                            skills: e.target.value
+                                              .split(/[，,]/)
+                                              .map((s) => s.trim())
+                                              .filter(Boolean),
+                                          },
+                                        }))
+                                      }
+                                    />
+                                  </div>
+                                );
+                              }
+
+                              if (
+                                k === 'work_experiences' ||
+                                k === 'project_experiences'
+                              ) {
+                                const count = Array.isArray(v) ? v.length : 0;
+                                return (
+                                  <div
+                                    key={k}
+                                    className="rounded-lg border border-border bg-elevated/60 px-3 py-2 text-[11.5px] text-secondary"
+                                  >
+                                    <span className="font-medium text-primary">
+                                      {label}：
+                                    </span>
+                                    共 {count} 条结构化履历记录，将随本次合并自动同步。
+                                  </div>
+                                );
+                              }
+
+                              if (Array.isArray(v)) {
+                                const isNumericArr = v.every(
+                                  (el) => typeof el === 'number',
+                                );
+                                return (
+                                  <div key={k}>
+                                    <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                      {label}（逗号分隔列表）
+                                    </label>
+                                    <Textarea
+                                      rows={2}
+                                      value={v.join('，')}
+                                      onChange={(e) =>
+                                        setEditedAfter((prev) => ({
+                                          ...prev,
+                                          [k]: e.target.value
+                                            .split(/[，,]/)
+                                            .map((s) => s.trim())
+                                            .filter(Boolean)
+                                            .map((s) =>
+                                              isNumericArr ? Number(s) : s,
+                                            )
+                                            .filter((el) =>
+                                              isNumericArr
+                                                ? !Number.isNaN(el as number)
+                                                : true,
+                                            ),
+                                        }))
+                                      }
+                                    />
+                                  </div>
+                                );
+                              }
+
                               return (
                                 <div key={k}>
-                                  <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
-                                    <span>{label ?? k}（逗号分隔列表）</span>
-                                    <span className="font-mono text-[10px] text-muted">
-                                      {k}
-                                    </span>
+                                  <label className="mb-1 block text-[11px] font-medium text-secondary">
+                                    {label}
                                   </label>
-                                  <Textarea
-                                    rows={2}
-                                    value={v.join('，')}
+                                  <Input
+                                    value={String(v ?? '')}
                                     onChange={(e) =>
                                       setEditedAfter((prev) => ({
                                         ...prev,
-                                        [k]: e.target.value
-                                          .split(/[，,]/)
-                                          .map((s) => s.trim())
-                                          .filter(Boolean)
-                                          .map((s) =>
-                                            isNumericArr ? Number(s) : s,
-                                          )
-                                          .filter((el) =>
-                                            isNumericArr
-                                              ? !Number.isNaN(el as number)
-                                              : true,
-                                          ),
+                                        [k]:
+                                          typeof v === 'number'
+                                            ? Number(e.target.value) || 0
+                                            : e.target.value,
                                       }))
                                     }
                                   />
                                 </div>
                               );
-                            }
-
-                            return (
-                              <div key={k}>
-                                <label className="mb-1 flex items-center justify-between text-[11px] font-medium text-secondary">
-                                  <span>{label ?? k}</span>
-                                  {label && (
-                                    <span className="font-mono text-[10px] text-muted">
-                                      {k}
-                                    </span>
-                                  )}
-                                </label>
-                                <Input
-                                  value={String(v ?? '')}
-                                  onChange={(e) =>
-                                    setEditedAfter((prev) => ({
-                                      ...prev,
-                                      [k]:
-                                        typeof v === 'number'
-                                          ? Number(e.target.value) || 0
-                                          : e.target.value,
-                                    }))
-                                  }
-                                />
-                              </div>
-                            );
-                          })}
+                            })}
                         </div>
                       )}
                     </div>
                   </div>
+                  )}
 
                   {/* 已归档单据的复核意见回显 */}
                   {activeItem.status !== 'pending' && activeItem.review_comment && (
@@ -1014,7 +1613,7 @@ export function ApprovalsPage() {
                             <span>
                               {enableInlineEdit
                                 ? '保存微调并批准生效'
-                                : '一键批准唤醒落库'}
+                                : '一键批准并生效'}
                             </span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Button>

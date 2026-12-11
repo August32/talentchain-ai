@@ -1,19 +1,23 @@
 import {
+  AlertTriangle,
   BarChart3,
   Blocks,
   BookOpenCheck,
   CheckCheck,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   GitCompare,
   GraduationCap,
+  Loader2,
   LogOut,
   Search,
   Settings2,
   ShieldAlert,
   ShieldCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -33,6 +37,7 @@ import {
   type NavItemConfig,
   useAuthStore,
 } from '@/stores/authStore';
+import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
 
 function renderNavIcon(name: NavItemConfig['iconName']) {
@@ -149,6 +154,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [recentApprovals, setRecentApprovals] = useState<HITLApprovalOut[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
 
+  const uploadUploading = useResumeUploadStore((s) => s.uploading);
+  const uploadProgress = useResumeUploadStore((s) => s.progress);
+  const uploadQueueNames = useResumeUploadStore((s) => s.queueNames);
+  const uploadBanner = useResumeUploadStore((s) => s.banner);
+  const resumeUploadIfActive = useResumeUploadStore((s) => s.resumeIfActive);
+  const dismissUploadBanner = useResumeUploadStore((s) => s.dismissBanner);
+  const requestOpenUploadDrawer = useResumeUploadStore(
+    (s) => s.requestOpenDrawer,
+  );
+  const resetResumeUpload = useResumeUploadStore((s) => s.reset);
+
+  useEffect(() => {
+    if (user) {
+      resumeUploadIfActive();
+    }
+  }, [resumeUploadIfActive, user]);
+
   const visibleNavItems = useMemo(() => {
     if (!user) return [];
     return APP_NAV_ITEMS.filter((item) => item.roles.includes(user.role_code));
@@ -260,6 +282,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
+    resetResumeUpload();
     clearSession();
     navigate('/login', { replace: true });
   };
@@ -282,36 +305,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roleMeta = ROLE_DISPLAY_META[user.role_code];
 
   return (
-    <div className="flex min-h-screen w-full gap-3 bg-canvas p-3 text-primary">
-      {/* 左侧深曜石浮岛导航栏：展开 236px / 折叠 68px，赋予整站建筑级重量感 */}
+    <div className="flex min-h-screen w-full gap-2.5 bg-canvas p-2.5 text-primary">
+      {/* 左侧轻岩蓝浮岛导航栏：展开 196px / 折叠 64px，为右侧画布留出充足呼吸空间 */}
       <aside
         className={cn(
-          'sidebar-obsidian sticky top-3 flex h-[calc(100vh-24px)] shrink-0 flex-col rounded-xl border transition-[width] duration-200 ease-out',
-          sidebarCollapsed ? 'w-[68px]' : 'w-[236px]',
+          'sidebar-obsidian sticky top-2.5 flex h-[calc(100vh-20px)] shrink-0 flex-col rounded-xl border transition-[width] duration-200 ease-out',
+          sidebarCollapsed ? 'w-[64px]' : 'w-[196px]',
         )}
       >
         <div
-          className="flex h-16 items-center justify-between border-b px-3.5"
+          className="flex h-13 shrink-0 items-center justify-between border-b px-3"
           style={{ borderColor: 'var(--sidebar-border)' }}
         >
           <Link
             to={roleMeta.homePath}
-            className="group flex min-w-0 items-center gap-2.5 overflow-hidden"
+            className="group flex min-w-0 items-center gap-2 overflow-hidden"
           >
-            <BrandLogo size={36} />
+            <BrandLogo size={32} />
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <div
                   className="truncate text-[15px] font-semibold tracking-tight"
                   style={{ color: 'var(--sidebar-text)' }}
                 >
-                  TalentChain
+                  启脉
                 </div>
                 <div
-                  className="truncate text-[11px]"
+                  className="truncate text-[10.5px]"
                   style={{ color: 'var(--sidebar-text-muted)' }}
                 >
-                  数智人才工作台
+                  AI 数智人才工作台
                 </div>
               </div>
             )}
@@ -320,65 +343,114 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="主业务导航"
-          className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
+          className="sidebar-scroll flex-1 space-y-2.5 overflow-y-auto px-2 py-2.5"
         >
-          {visibleNavItems.map((item) => {
-            const isActive =
-              location.pathname === item.path ||
-              location.pathname.startsWith(`${item.path}/`);
-            const showApprovalBadge =
-              item.badgeKey === 'approvals' && pendingApprovalCount > 0;
+          {[
+            {
+              key: 'talent',
+              label: '人才全周期',
+              paths: ['/talents', '/matching', '/assessments', '/training'],
+            },
+            {
+              key: 'insight',
+              label: '智能决策',
+              paths: ['/analytics', '/knowledge'],
+            },
+            {
+              key: 'govern',
+              label: '协同治理',
+              paths: ['/approvals', '/skills', '/admin'],
+            },
+          ]
+            .map((group) => ({
+              ...group,
+              items: visibleNavItems.filter((item) =>
+                group.paths.includes(item.path),
+              ),
+            }))
+            .filter((group) => group.items.length > 0)
+            .map((group, groupIdx) => (
+              <div key={group.key}>
+                {!sidebarCollapsed ? (
+                  <div
+                    className="mb-1 px-2.5 text-[10px] font-semibold tracking-wider opacity-70"
+                    style={{ color: 'var(--sidebar-text-muted)' }}
+                  >
+                    {group.label}
+                  </div>
+                ) : (
+                  groupIdx > 0 && (
+                    <div
+                      className="mx-auto mb-2 h-px w-6"
+                      style={{ backgroundColor: 'var(--sidebar-border)' }}
+                    />
+                  )
+                )}
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const isActive =
+                      location.pathname === item.path ||
+                      location.pathname.startsWith(`${item.path}/`);
+                    const showApprovalBadge =
+                      item.badgeKey === 'approvals' && pendingApprovalCount > 0;
 
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                title={sidebarCollapsed ? item.label : undefined}
-                style={{
-                  color: isActive
-                    ? 'var(--sidebar-active-text)'
-                    : undefined,
-                }}
-                className={cn(
-                  'relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium transition-colors duration-150',
-                  !isActive && 'sidebar-btn-subtle',
-                  sidebarCollapsed && 'justify-center px-0',
-                )}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="sidebar-active-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    aria-hidden="true"
-                    className="sidebar-nav-pill pointer-events-none absolute inset-0 rounded-md"
-                  />
-                )}
-                <span className="relative z-10 flex items-center justify-center">
-                  {renderNavIcon(item.iconName)}
-                </span>
-                {!sidebarCollapsed && (
-                  <>
-                    <span className="relative z-10 min-w-0 flex-1 truncate">
-                      {item.label}
-                    </span>
-                    {showApprovalBadge && (
-                      <span className="relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-warning-bg px-1.5 font-mono text-[11px] font-semibold text-status-warning tabular-nums">
-                        {pendingApprovalCount}
-                      </span>
-                    )}
-                  </>
-                )}
-              </Link>
-            );
-          })}
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        style={{
+                          color: isActive
+                            ? 'var(--sidebar-active-text)'
+                            : undefined,
+                        }}
+                        className={cn(
+                          'relative flex h-8.5 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150',
+                          !isActive && 'sidebar-btn-subtle',
+                          sidebarCollapsed && 'justify-center px-0',
+                        )}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="sidebar-active-pill"
+                            transition={{
+                              type: 'spring',
+                              stiffness: 420,
+                              damping: 32,
+                            }}
+                            aria-hidden="true"
+                            className="sidebar-nav-pill pointer-events-none absolute inset-0 rounded-md"
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center justify-center">
+                          {renderNavIcon(item.iconName)}
+                        </span>
+                        {!sidebarCollapsed && (
+                          <>
+                            <span className="relative z-10 min-w-0 flex-1 truncate">
+                              {item.label}
+                            </span>
+                            {showApprovalBadge && (
+                              <span className="relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-warning-bg px-1.5 font-mono text-[11px] font-semibold text-status-warning tabular-nums">
+                                {pendingApprovalCount}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
         </nav>
 
         <div
-          className="border-t p-2.5"
+          className="shrink-0 border-t p-2"
           style={{ borderColor: 'var(--sidebar-border)' }}
         >
           {!sidebarCollapsed && (
-            <div className="sidebar-user-card mb-2 rounded-lg px-3 py-2.5">
+            <div className="sidebar-user-card mb-1.5 rounded-lg px-2.5 py-2">
               <div className="flex items-center justify-between gap-1.5 text-xs">
                 <span
                   className="truncate font-semibold"
@@ -397,10 +469,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </div>
               <div
-                className="mt-0.5 truncate font-mono text-[11px]"
+                className="mt-0.5 truncate text-[11px]"
                 style={{ color: 'var(--sidebar-text-muted)' }}
               >
-                @{user.username} · {user.data_scope}
+                {user.username} ·{' '}
+                {user.data_scope === 'all'
+                  ? '全单位视角'
+                  : user.data_scope === 'dept'
+                    ? '本部门视角'
+                    : '个人视角'}
               </div>
             </div>
           )}
@@ -424,9 +501,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* 右侧主空间列 */}
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         {/* 顶部悬浮状态岛 */}
-        <header className="sticky top-3 z-30 flex h-13 shrink-0 items-center justify-between gap-4 rounded-xl border border-border bg-surface/92 px-5 shadow-island backdrop-blur-md">
+        <header className="sticky top-2.5 z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="text-muted">工作台</span>
             <span className="text-border-strong">/</span>
@@ -444,7 +521,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 title="快速聚焦智能问数 (Ctrl+K / ⌘K)"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>向 Lumi 问数</span>
+                <span>向小枭问数</span>
                 <kbd className="rounded-sm border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
                   ⌘K
                 </kbd>
@@ -475,6 +552,117 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* 跨页面全局简历解析进度 / 完成通知浮窗（切走左侧菜单后不丢失进度） */}
+      {location.pathname !== '/talents' &&
+        uploadUploading &&
+        uploadProgress && (() => {
+          const processed = uploadProgress.done + uploadProgress.failed;
+          const total = Math.max(1, uploadProgress.total);
+          const pct = Math.min(100, Math.round((processed / total) * 100));
+          const currentFile =
+            uploadQueueNames[uploadProgress.items.length] ?? null;
+          return (
+            <div className="fixed right-5 bottom-5 z-40 w-80 rounded-xl border border-border-accent bg-surface p-3.5 shadow-float">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-accent">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  后台解析简历中…
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-primary tabular-nums">
+                  {processed}/{uploadProgress.total} · {pct}%
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                <motion.div
+                  className="h-full rounded-full bg-accent"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.max(4, pct)}%` }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="truncate text-[11px] text-secondary">
+                  {currentFile
+                    ? `当前：${currentFile}`
+                    : '正在上传并初始化解析任务…'}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    requestOpenUploadDrawer();
+                    navigate('/talents');
+                  }}
+                >
+                  查看进度
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+
+      {location.pathname !== '/talents' && !uploadUploading && uploadBanner && (
+        <div
+          className={cn(
+            'fixed right-5 bottom-5 z-40 w-84 rounded-xl border p-3.5 text-xs shadow-float',
+            uploadBanner.tone === 'success' &&
+              'border-border bg-status-success-bg text-status-success',
+            uploadBanner.tone === 'warning' &&
+              'border-border bg-status-warning-bg text-status-warning',
+            uploadBanner.tone === 'danger' &&
+              'border-border bg-status-danger-bg text-status-danger',
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2">
+              {uploadBanner.tone === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="font-semibold">{uploadBanner.title}</div>
+                <p className="mt-0.5 leading-relaxed opacity-90">
+                  {uploadBanner.detail}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="关闭全局通知"
+              onClick={dismissUploadBanner}
+              className="cursor-pointer rounded-md p-0.5 opacity-70 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-2.5 flex items-center justify-end gap-1.5">
+            {uploadBanner.hitlCount > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  dismissUploadBanner();
+                  navigate('/approvals');
+                }}
+              >
+                前往审批中心
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                requestOpenUploadDrawer();
+                navigate('/talents');
+              }}
+            >
+              查看解析结果
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* 站内消息小铃铛抽屉 */}
       <SlideOverDrawer
@@ -584,7 +772,7 @@ export function ForbiddenPage() {
           当前账号角色无权访问该业务模块
         </h2>
         <p className="mt-1.5 text-sm text-secondary">
-          系统严格执行四角色 RBAC 菜单与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应演示身份。
+          系统严格执行分角色权限与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应演示身份。
         </p>
         <Button
           variant="primary"

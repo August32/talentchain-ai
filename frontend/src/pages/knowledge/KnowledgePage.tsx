@@ -59,9 +59,9 @@ const VISIBILITY_META: Record<
 };
 
 const ROLE_SCOPE_LABEL: Record<UserRole, string> = {
-  employee: '当前仅检索【全员公开】制度切片（自动隔离 HR/决策机密条款）',
-  hr: '当前授权检索【全员公开 + HR 业务级】制度切片',
-  executive: '当前授权检索【全员公开 + HR 业务级 + 管理决策级】全量制度切片',
+  employee: '当前仅检索【全员公开】制度条款（自动隔离 HR/决策机密内容）',
+  hr: '当前授权检索【全员公开 + HR 业务级】制度条款',
+  executive: '当前授权检索【全员公开 + HR 业务级 + 管理决策级】全量制度条款',
   admin: '当前拥有全密级制度运维与检索权限',
 };
 
@@ -219,7 +219,7 @@ export function KnowledgePage() {
       const refreshed = await chatAndKbApi.listDocuments();
       setDocs(refreshed);
     } catch (err) {
-      setDocError(err instanceof Error ? err.message : '文档切片入库失败');
+      setDocError(err instanceof Error ? err.message : '制度文档入库失败');
     } finally {
       setUploadingDoc(false);
     }
@@ -260,14 +260,14 @@ export function KnowledgePage() {
           <p className="mt-0.5 text-xs text-secondary">
             {user
               ? ROLE_SCOPE_LABEL[user.role_code]
-              : '基于 Milvus 标量过滤与 gte-rerank-v2 零幻觉溯源问答'}
+              : '按角色权限精准隔离，结合企业制度原文有据溯源问答'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Badge tone="accent" className="font-mono tabular-nums">
             <ShieldCheck className="h-3.5 w-3.5" />
-            已授权 {docs.length} 份文档 · {totalChunks} 切片
+            已授权 {docs.length} 份文档 · {totalChunks} 条条款
           </Badge>
           {canManageDocs && (
             <Button
@@ -279,7 +279,7 @@ export function KnowledgePage() {
               }}
             >
               <FolderLock className="h-4 w-4" />
-              分级制度文档与切片运维
+              分级制度文档管理
             </Button>
           )}
         </div>
@@ -322,7 +322,7 @@ export function KnowledgePage() {
                           {vm.short}
                         </Badge>
                         <span className="font-mono text-[10.5px] text-on-inverse/65 tabular-nums">
-                          {doc.chunk_count} 切片
+                          {doc.chunk_count} 条条款
                         </span>
                       </div>
                     </div>
@@ -394,10 +394,10 @@ export function KnowledgePage() {
                   <LumiMascot state={lumiState} size={64} />
                 </div>
                 <h2 className="mt-4 text-base font-semibold text-primary">
-                  链灵 · 零幻觉企业制度溯源助手已就绪
+                  智羽小枭 · 零幻觉企业制度溯源助手已就绪
                 </h2>
                 <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-secondary">
-                  严格基于 Milvus 标量权限隔离与 gte-rerank-v2 语义重排检索原文条款并附带出处溯源；重排得分低于 0.35 自动触发拒答护栏，绝不凭空编造。
+                  严格按角色权限隔离检索企业制度原文并附带出处溯源；未命中明确条款时自动拒答，绝不凭空编造。
                 </p>
 
                 <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -445,7 +445,7 @@ export function KnowledgePage() {
                             <LumiMascot state="idle" size={24} />
                           </div>
                           <span className="text-xs font-semibold text-primary">
-                            链灵 · 制度溯源研判
+                            智羽小枭 · 制度溯源研判
                           </span>
                           {msg.citations && msg.citations.length > 0 && (
                             <Badge tone="accent" className="text-[10.5px]">
@@ -462,7 +462,7 @@ export function KnowledgePage() {
                             </div>
                           ) : (
                             <div className="rounded-lg border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs font-medium text-status-warning">
-                              未召回达标制度条款（零幻觉拒答护栏已触发，citations: []）
+                              未检索到明确对应的企业制度条款，为确保回答严谨已自动停止作答。
                             </div>
                           )}
                         </div>
@@ -479,7 +479,7 @@ export function KnowledgePage() {
                         <LumiMascot state={lumiState} size={24} />
                       </div>
                       <span className="text-xs font-semibold text-accent">
-                        链灵正在检索授权制度切片并生成溯源结论...
+                        智羽小枭正在检索授权制度原文并生成溯源结论...
                       </span>
                     </div>
                     <ThinkingStepBar
@@ -561,14 +561,14 @@ export function KnowledgePage() {
           setConfirmDeleteDocId(null);
           setDocsDrawerOpen(false);
         }}
-        title="私有制度知识库与分级切片运维"
-        subtitle="上传 PDF / Word / TXT / Excel 并绑定可见权限级别，删除时同步清理 Milvus 对应切片向量"
+        title="企业制度知识库与分级权限管理"
+        subtitle="上传 PDF / Word / TXT / Excel 并设置可见权限级别，删除时同步移出智能检索"
         widthClass="max-w-xl"
       >
         <div className="space-y-5">
           <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
             <div className="text-xs font-semibold text-primary">
-              上传新制度文档并向量切片入库
+              上传新制度文档并解析入库
             </div>
             <Input
               value={uploadTitle}
@@ -582,9 +582,9 @@ export function KnowledgePage() {
                   setUploadVis(e.target.value as VisibilityLevel)
                 }
               >
-                <option value="public">全员公开（public）</option>
-                <option value="hr">仅 HR 及以上可见（hr）</option>
-                <option value="executive">仅管理决策层可见（executive）</option>
+                <option value="public">全员公开</option>
+                <option value="hr">仅 HR 及以上可见</option>
+                <option value="executive">仅管理决策层可见</option>
               </Select>
               <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent">
                 <FileUp className="h-3.5 w-3.5 text-accent" />
@@ -612,7 +612,7 @@ export function KnowledgePage() {
               loading={uploadingDoc}
               onClick={() => void handleUploadDoc()}
             >
-              解析切片并写入 Milvus
+              解析并写入知识库
             </Button>
           </div>
 
@@ -644,7 +644,7 @@ export function KnowledgePage() {
                             tone="neutral"
                             className="font-mono tabular-nums"
                           >
-                            {doc.chunk_count} 向量切片
+                            {doc.chunk_count} 条条款
                           </Badge>
                           <Badge tone="success">索引已就绪</Badge>
                         </div>
@@ -674,7 +674,7 @@ export function KnowledgePage() {
                       >
                         <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
                           <span className="font-medium">
-                            确认删除并同步清空 Milvus 对应切片？
+                            确认删除该制度文档并同步移出知识库？
                           </span>
                           <div className="flex items-center gap-1.5">
                             <Button

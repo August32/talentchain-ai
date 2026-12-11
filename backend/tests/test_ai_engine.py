@@ -444,3 +444,91 @@ async def test_bootstrap_indexes_corpus_and_is_idempotent(world, monkeypatch):
     assert first >= 20
     await bootstrap.bootstrap_ai()
     assert len(await world.vectors.query("col_vanna_training")) == first
+
+
+async def test_gateway_preserves_upstream_model_not_found_and_timeout_errors(monkeypatch):
+    import httpx
+    from openai import AsyncOpenAI
+    from pydantic import BaseModel
+
+    from app.ai.llm_gateway import LLMGateway
+    from app.core.config import Settings
+
+    class Result(BaseModel):
+        value: int
+
+    def transport_404(request):
+        return httpx.Response(
+            404,
+            json={
+                "message": "Model not exist.",
+                "type": "invalid_request_error",
+                "code": "model_not_found",
+            },
+        )
+
+    gateway = LLMGateway(Settings(ai_mock_mode="false", dashscope_api_key="configured"), audit=False)
+    monkeypatch.setattr(
+        gateway,
+        "client",
+        lambda: AsyncOpenAI(
+            api_key="configured",
+            base_url="http://model/v1",
+            max_retries=0,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(transport_404)),
+        ),
+    )
+    with pytest.raises(AppException) as err:
+        await gateway.structured("structured", {}, Result, mock_data={"value": 1}, model="missing-vl")
+    assert err.value.code == 50001
+    assert "模型未找到" in err.value.message
+    assert gateway.error_msg == "NotFoundError(HTTP 404/model_not_found)"
+
+
+def test_watermark_only_pdf_triggers_ocr_and_resume_extraction_tolerates_nulls():
+    from app.ai.agents.archive_parser import ResumeExtraction
+    from app.services.document_service import _page_needs_ocr
+
+    watermark = "81ddea90fb83877e1HF80tq7FVJYxIi2VfOWWOOknPPYNRZq2A~~\n~\n"
+    assert _page_needs_ocr(watermark, has_images=True)
+    assert not _page_needs_ocr(
+        "基本信息 姓名：张三 学历：本科 拥有五年后端开发经验与项目实践",
+        has_images=True,
+    )
+
+    parsed = ResumeExtraction.model_validate(
+        {
+            "basic_info": {
+                "full_name": "邓陈阳",
+                "highest_education": "全日制本科",
+                "work_years": None,
+                "birth_year": "1999年",
+            },
+            "work_experiences": [
+                {
+                    "company": "某科技公司",
+                    "title": "前端开发",
+                    "period": None,
+                    "highlights": ["Vue3", "React"],
+                }
+            ],
+            "project_experiences": [
+                {
+                    "name": "中台",
+                    "role": None,
+                    "tech_stack": "Vue,TS",
+                    "summary": None,
+                }
+            ],
+            "profile_tags": {"suggested_level": "L3-L4", "potential_grade": "A级"},
+            "ai_summary": None,
+        }
+    )
+    assert parsed.basic_info.highest_education.value == "本科"
+    assert parsed.basic_info.work_years == 0.0
+    assert parsed.basic_info.birth_year == 1999
+    assert parsed.work_experiences[0].period == ""
+    assert parsed.work_experiences[0].highlights == "Vue3\nReact"
+    assert parsed.project_experiences[0].tech_stack == ["Vue", "TS"]
+    assert parsed.profile_tags.suggested_level.value == "L3"
+    assert parsed.profile_tags.potential_grade.value == "A"

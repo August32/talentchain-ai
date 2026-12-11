@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import re
 from io import BytesIO
 from pathlib import Path
 
@@ -11,6 +12,19 @@ from app.services.storage_service import MAX_SINGLE_FILE_BYTES, get_storage_prov
 
 class OCRText(BaseModel):
     text: str
+
+
+def _page_needs_ocr(text: str, has_images: bool) -> bool:
+    stripped = text.strip()
+    if not stripped:
+        return True
+    if not has_images:
+        return False
+    # 拦截 BOSS 直聘等扫描件自带的隐形跟踪水印（纯长串字母数字/~~，无实际简历中文内容）
+    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", stripped))
+    cleaned = re.sub(r"[A-Za-z0-9_/+=-]{20,}~*", "", stripped)
+    cleaned = re.sub(r"[~\s]+", "", cleaned)
+    return cjk_count < 15 and len(cleaned) < 40
 
 
 async def extract_text(path, gateway):
@@ -49,12 +63,13 @@ async def extract_text(path, gateway):
                 pages = []
                 for i, page in enumerate(doc):
                     text = page.get_text()
-                    pages.append(f"\n第{i + 1}页\n{text}")
-                    if not text.strip():
+                    if _page_needs_ocr(text, bool(page.get_images())):
                         images.append(
                             "data:image/png;base64,"
-                            + base64.b64encode(page.get_pixmap(dpi=120).tobytes("png")).decode()
+                            + base64.b64encode(page.get_pixmap(dpi=180).tobytes("png")).decode()
                         )
+                    else:
+                        pages.append(f"\n第{i + 1}页\n{text}")
                 return "\n".join(pages)
         images.append(
             "data:image/"

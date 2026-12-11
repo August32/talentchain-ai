@@ -91,7 +91,7 @@ export function PersonaAvatar({
   jobName,
   personStatus,
   size = 'md',
-  showPip = true,
+  showPip = false,
   className,
 }: PersonaAvatarProps) {
   const visual = role ? ROLE_VISUAL[role] : resolveJobVisual(jobName);
@@ -101,10 +101,10 @@ export function PersonaAvatar({
 
   const boxClass =
     size === 'xs'
-      ? 'h-5 w-5 rounded-md text-[9.5px]'
+      ? 'h-[20px] w-[20px] rounded-sm text-[9.5px]'
       : size === 'sm'
-        ? 'h-8 w-8 rounded-lg text-[11px]'
-        : 'h-9 w-9 rounded-lg text-xs';
+        ? 'h-[28px] w-[28px] rounded-md text-[10px] tracking-tight'
+        : 'h-[32px] w-[32px] rounded-md text-[11px]';
 
   const pipSizeClass =
     size === 'sm' ? 'h-3.5 w-3.5 -bottom-0.5 -right-0.5' : 'h-4 w-4 -bottom-1 -right-1';
@@ -113,10 +113,10 @@ export function PersonaAvatar({
   return (
     <span
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center font-bold shadow-xs select-none',
+        'relative inline-flex shrink-0 items-center justify-center leading-none font-semibold whitespace-nowrap select-none',
         boxClass,
         visual.toneClass,
-        isCandidate && 'ring-1 ring-border-strong ring-offset-1 ring-offset-surface',
+        isCandidate && 'border-dashed',
         className,
       )}
       aria-hidden="true"

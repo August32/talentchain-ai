@@ -7,6 +7,7 @@ from app.models.pgsql_models import TalentArchive
 from app.schemas.modules import HITLApprovalOut, HITLApproveRequest, HITLRejectRequest
 from app.services.approval_service import approval, process
 from app.services.context import ok, out, page, roles
+from app.services.talent_service import archive_before_snapshot
 
 router = APIRouter()
 staff = roles("hr", "executive", "admin")
@@ -33,16 +34,39 @@ async def listing(
             )
         ).all()
         stmt = stmt.where(HITLApproval.target_talent_id.in_(ids))
-    return ok(
-        request,
-        await page(
-            ctx.mysql,
-            stmt.order_by(HITLApproval.id.desc()),
-            page_no,
-            page_size,
-            lambda r: out(r, HITLApprovalOut),
-        ),
+    result = await page(
+        ctx.mysql,
+        stmt.order_by(HITLApproval.id.desc()),
+        page_no,
+        page_size,
+        lambda r: out(r, HITLApprovalOut),
     )
+    missing_before_ids = {
+        item["target_talent_id"]
+        for item in result["items"]
+        if item["approval_type"] == "archive_merge"
+        and item["status"] != "approved"
+        and not (item.get("draft_payload") or {}).get("before")
+    }
+    if missing_before_ids:
+        talents = (
+            await ctx.pg.scalars(
+                select(TalentArchive).where(TalentArchive.id.in_(missing_before_ids))
+            )
+        ).all()
+        talent_map = {t.id: t for t in talents}
+        for item in result["items"]:
+            if (
+                item["approval_type"] == "archive_merge"
+                and item["status"] != "approved"
+                and not (item.get("draft_payload") or {}).get("before")
+            ):
+                talent = talent_map.get(item["target_talent_id"])
+                if talent:
+                    dp = dict(item.get("draft_payload") or {})
+                    dp["before"] = archive_before_snapshot(talent, dp.get("after"))
+                    item["draft_payload"] = dp
+    return ok(request, result)
 
 
 @router.post("/approvals/{id}/approve")

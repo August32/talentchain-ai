@@ -902,8 +902,8 @@ export function AssessmentsPage() {
 
           <p className="hidden text-xs text-muted xl:block">
             {isHrOrAdmin
-              ? '自适应生成差异化试卷草稿，经 HITL 确认下发，交卷自动接力产出调级与培训建议'
-              : '未交卷期间隐藏标准答案并启用服务器锁时与本地存稿，交卷秒出六维雷达研判'}
+              ? '智能生成差异化试卷草稿，经人工确认下发，交卷自动产出调级与培训建议'
+              : '未交卷期间隐藏标准答案并启用统一倒计时与自动暂存，交卷即出六维雷达研判'}
           </p>
         </div>
 
@@ -1196,7 +1196,7 @@ export function AssessmentsPage() {
         open={genOpen}
         onClose={() => setGenOpen(false)}
         title="AI 按岗自适应出卷（千人千卷）"
-        subtitle="生成试卷草稿后自动挂起至 HITL 审批中心，HR 核准下发后员工端立即收到小铃铛通知"
+        subtitle="生成试卷草稿后自动提交至审批中心，HR 核准下发后员工端立即收到站内提醒"
         footer={
           <>
             <Button variant="secondary" onClick={() => setGenOpen(false)}>
