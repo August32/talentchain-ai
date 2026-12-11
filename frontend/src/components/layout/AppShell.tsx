@@ -197,8 +197,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (!silent) setNotifLoading(true);
       try {
         const res = await authOrgApi.listNotifications(onlyUnread);
-        setNotifications(res.items);
-        setUnreadCount(res.unread_count);
+        if (!silent) {
+          setNotifications(res.items);
+        }
+        if (res.unread_count !== useAuthStore.getState().unreadCount) {
+          setUnreadCount(res.unread_count);
+        }
       } catch {
         // ignore transient poll error
       } finally {
@@ -208,36 +212,51 @@ export function AppShell({ children }: { children: ReactNode }) {
     [setUnreadCount, user],
   );
 
-  const fetchPendingApprovals = useCallback(async () => {
-    if (
-      !user ||
-      (user.role_code !== 'hr' &&
-        user.role_code !== 'executive' &&
-        user.role_code !== 'admin')
-    ) {
-      return;
-    }
-    try {
-      const [pendingRes, allRes] = await Promise.all([
-        skillsHitlAdminApi.listApprovals({ status: 'pending' }),
-        skillsHitlAdminApi.listApprovals({}),
-      ]);
-      setPendingApprovalCount(pendingRes.total);
-      setRecentApprovals(allRes.items);
-    } catch {
-      // ignore
-    }
-  }, [setPendingApprovalCount, user]);
+  const fetchPendingApprovals = useCallback(
+    async (withDetails = false) => {
+      if (
+        !user ||
+        (user.role_code !== 'hr' &&
+          user.role_code !== 'executive' &&
+          user.role_code !== 'admin')
+      ) {
+        return;
+      }
+      try {
+        if (withDetails) {
+          const [pendingRes, allRes] = await Promise.all([
+            skillsHitlAdminApi.listApprovals({ status: 'pending' }),
+            skillsHitlAdminApi.listApprovals({}),
+          ]);
+          if (pendingRes.total !== useAuthStore.getState().pendingApprovalCount) {
+            setPendingApprovalCount(pendingRes.total);
+          }
+          setRecentApprovals(allRes.items);
+        } else {
+          const pendingRes = await skillsHitlAdminApi.listApprovals({
+            status: 'pending',
+          });
+          if (pendingRes.total !== useAuthStore.getState().pendingApprovalCount) {
+            setPendingApprovalCount(pendingRes.total);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [setPendingApprovalCount, user],
+  );
 
   useEffect(() => {
     void probeBackendHealth();
     void fetchNotifications(unreadOnly, true);
-    void fetchPendingApprovals();
+    void fetchPendingApprovals(false);
 
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       void fetchNotifications(unreadOnly, true);
-      void fetchPendingApprovals();
-    }, 20000);
+      void fetchPendingApprovals(false);
+    }, 30000);
 
     return () => window.clearInterval(timer);
   }, [fetchNotifications, fetchPendingApprovals, unreadOnly]);
@@ -245,7 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const handleOpenBell = () => {
     setBellOpen(true);
     void fetchNotifications(unreadOnly, false);
-    void fetchPendingApprovals();
+    void fetchPendingApprovals(true);
   };
 
   const handleClickNotification = async (item: NotificationOut) => {
@@ -303,47 +322,75 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const roleMeta = ROLE_DISPLAY_META[user.role_code];
+  const avatarInitial = (user.display_name || user.username || '启').slice(-1);
 
   return (
     <div className="flex min-h-screen w-full gap-2.5 bg-canvas p-2.5 text-primary">
-      {/* 左侧轻岩蓝浮岛导航栏：展开 196px / 折叠 64px，为右侧画布留出充足呼吸空间 */}
+      {/* 左侧 Liquid Glass Expandable Sidebar：展开 204px / 折叠 66px 浮岛图标轨 */}
       <aside
+        data-expanded={sidebarCollapsed ? 'false' : 'true'}
         className={cn(
-          'sidebar-obsidian sticky top-2.5 flex h-[calc(100vh-20px)] shrink-0 flex-col rounded-xl border transition-[width] duration-200 ease-out',
-          sidebarCollapsed ? 'w-[64px]' : 'w-[196px]',
+          'lg-sidebar sticky top-2.5 z-30 flex h-[calc(100vh-20px)] shrink-0 flex-col transition-[width,border-radius] duration-250 ease-out',
+          sidebarCollapsed ? 'w-[66px] rounded-2xl' : 'w-[204px] rounded-2xl',
         )}
       >
+        {/* 内部极淡静态折射光晕层（零 filter: blur 与零无限动画，100% 保留玻璃光泽且丝滑省电） */}
         <div
-          className="flex h-13 shrink-0 items-center justify-between border-b px-3"
-          style={{ borderColor: 'var(--sidebar-border)' }}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          <span className="lg-sidebar-glow-top absolute -top-16 -left-14 h-44 w-44 rounded-full" />
+          <span className="lg-sidebar-glow-bottom absolute -right-14 bottom-12 h-44 w-44 rounded-full" />
+        </div>
+
+        {/* 顶部品牌锁组 + 原位展开/折叠按钮 */}
+        <div
+          className={cn(
+            'lg-sidebar-divider relative z-10 flex shrink-0 border-b',
+            sidebarCollapsed
+              ? 'flex-col items-center gap-2 px-2 py-2.5'
+              : 'h-14 items-center justify-between gap-2 px-3',
+          )}
         >
           <Link
             to={roleMeta.homePath}
-            className="group flex min-w-0 items-center gap-2 overflow-hidden"
+            className="group flex min-w-0 items-center gap-2.5 overflow-hidden"
           >
             <BrandLogo size={32} />
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div
-                  className="truncate text-[15px] font-semibold tracking-tight"
-                  style={{ color: 'var(--sidebar-text)' }}
-                >
+                <div className="lg-sidebar-text truncate text-[15px] font-bold tracking-tight">
                   启脉
                 </div>
-                <div
-                  className="truncate text-[10.5px]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
-                >
+                <div className="lg-sidebar-muted truncate text-[10.5px] font-medium">
                   AI 数智人才工作台
                 </div>
               </div>
             )}
           </Link>
+
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
+            aria-label={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
+            className="lg-sidebar-chip flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all duration-150 hover:scale-105 active:scale-95"
+          >
+            {sidebarCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
 
+        {/* 主业务导航分组（共享弹簧液态玻璃选中胶囊 + 折叠悬浮 Tooltip） */}
         <nav
           aria-label="主业务导航"
-          className="sidebar-scroll flex-1 space-y-2.5 overflow-y-auto px-2 py-2.5"
+          className={cn(
+            'sidebar-scroll relative z-10 flex-1 py-2.5',
+            sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto px-2.5',
+          )}
         >
           {[
             {
@@ -370,21 +417,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             }))
             .filter((group) => group.items.length > 0)
             .map((group, groupIdx) => (
-              <div key={group.key}>
-                {!sidebarCollapsed ? (
-                  <div
-                    className="mb-1 px-2.5 text-[10px] font-semibold tracking-wider opacity-70"
-                    style={{ color: 'var(--sidebar-text-muted)' }}
-                  >
+              <div
+                key={group.key}
+                className={cn(
+                  groupIdx > 0 && 'lg-sidebar-divider mt-2.5 border-t pt-2.5',
+                )}
+              >
+                {!sidebarCollapsed && (
+                  <div className="lg-sidebar-muted mb-1 px-2.5 text-[10.5px] font-semibold tracking-wider opacity-75">
                     {group.label}
                   </div>
-                ) : (
-                  groupIdx > 0 && (
-                    <div
-                      className="mx-auto mb-2 h-px w-6"
-                      style={{ backgroundColor: 'var(--sidebar-border)' }}
-                    />
-                  )
                 )}
                 <div className="space-y-1">
                   {group.items.map((item) => {
@@ -398,28 +440,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <Link
                         key={item.path}
                         to={item.path}
-                        title={sidebarCollapsed ? item.label : undefined}
-                        style={{
-                          color: isActive
-                            ? 'var(--sidebar-active-text)'
-                            : undefined,
-                        }}
+                        aria-current={isActive ? 'page' : undefined}
                         className={cn(
-                          'relative flex h-8.5 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150',
-                          !isActive && 'sidebar-btn-subtle',
+                          'group relative flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-[13px] transition-colors duration-150',
+                          isActive
+                            ? 'lg-sidebar-text font-semibold'
+                            : 'lg-sidebar-item font-medium',
                           sidebarCollapsed && 'justify-center px-0',
                         )}
                       >
                         {isActive && (
                           <motion.span
-                            layoutId="sidebar-active-pill"
+                            layoutId="liquid-sidebar-pill"
                             transition={{
                               type: 'spring',
-                              stiffness: 420,
+                              stiffness: 400,
                               damping: 32,
                             }}
                             aria-hidden="true"
-                            className="sidebar-nav-pill pointer-events-none absolute inset-0 rounded-md"
+                            className="lg-sidebar-selection pointer-events-none absolute inset-0 rounded-xl"
                           />
                         )}
                         <span className="relative z-10 flex items-center justify-center">
@@ -430,12 +469,33 @@ export function AppShell({ children }: { children: ReactNode }) {
                             <span className="relative z-10 min-w-0 flex-1 truncate">
                               {item.label}
                             </span>
-                            {showApprovalBadge && (
+                            {showApprovalBadge ? (
                               <span className="relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-warning-bg px-1.5 font-mono text-[11px] font-semibold text-status-warning tabular-nums">
                                 {pendingApprovalCount}
                               </span>
+                            ) : (
+                              isActive && (
+                                <span
+                                  aria-hidden="true"
+                                  className="lg-sidebar-dot relative z-10 h-1.5 w-1.5 shrink-0 rounded-full"
+                                />
+                              )
                             )}
                           </>
+                        )}
+
+                        {/* 折叠态：待办微点 + 右侧玻璃悬浮标签 Tooltip */}
+                        {sidebarCollapsed && showApprovalBadge && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 z-10 h-1.5 w-1.5 rounded-full bg-status-warning"
+                          />
+                        )}
+                        {sidebarCollapsed && (
+                          <span className="lg-sidebar-tooltip pointer-events-none absolute left-[calc(100%+10px)] z-50 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                            {item.label}
+                            {showApprovalBadge ? ` (${pendingApprovalCount})` : ''}
+                          </span>
                         )}
                       </Link>
                     );
@@ -445,58 +505,45 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
         </nav>
 
-        <div
-          className="shrink-0 border-t p-2"
-          style={{ borderColor: 'var(--sidebar-border)' }}
-        >
-          {!sidebarCollapsed && (
-            <div className="sidebar-user-card mb-1.5 rounded-lg px-2.5 py-2">
-              <div className="flex items-center justify-between gap-1.5 text-xs">
-                <span
-                  className="truncate font-semibold"
-                  style={{ color: 'var(--sidebar-text)' }}
-                >
-                  {user.display_name}
-                </span>
-                <span
-                  className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
-                  style={{
-                    backgroundColor: 'var(--sidebar-active-bg)',
-                    color: 'var(--sidebar-active-text)',
-                  }}
-                >
-                  {roleMeta.label}
-                </span>
-              </div>
-              <div
-                className="mt-0.5 truncate text-[11px]"
-                style={{ color: 'var(--sidebar-text-muted)' }}
-              >
-                {user.username} ·{' '}
-                {user.data_scope === 'all'
-                  ? '全单位视角'
-                  : user.data_scope === 'dept'
-                    ? '本部门视角'
-                    : '个人视角'}
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            className="sidebar-btn-subtle flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs transition-colors duration-150"
-            aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="h-4 w-4" />
-            ) : (
-              <>
-                <ChevronLeft className="h-4 w-4" />
-                <span>收起导航栏</span>
-              </>
+        {/* 底部晶透账号区（圆形首字高光头像 + 姓名/视角） */}
+        <div className="lg-sidebar-divider relative z-10 shrink-0 border-t p-2.5">
+          <div
+            className={cn(
+              'lg-sidebar-account flex items-center rounded-xl transition-all duration-150',
+              sidebarCollapsed
+                ? 'justify-center p-1.5'
+                : 'gap-2.5 px-2.5 py-2',
             )}
-          </button>
+            title={
+              sidebarCollapsed
+                ? `${user.display_name} · ${roleMeta.label}`
+                : undefined
+            }
+          >
+            <span className="lg-sidebar-avatar flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
+              {avatarInitial}
+            </span>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5 text-xs">
+                  <span className="lg-sidebar-text truncate font-semibold">
+                    {user.display_name}
+                  </span>
+                  <span className="lg-sidebar-chip shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                    {roleMeta.label}
+                  </span>
+                </div>
+                <div className="lg-sidebar-muted mt-0.5 truncate text-[10.5px]">
+                  {user.username} ·{' '}
+                  {user.data_scope === 'all'
+                    ? '全单位视角'
+                    : user.data_scope === 'dept'
+                      ? '本部门视角'
+                      : '个人视角'}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
 

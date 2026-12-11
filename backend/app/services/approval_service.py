@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, PotentialGrade, TalentLevel
 from app.models.mysql_models import HITLApproval, Notification, TrainingCourse
-from app.models.pgsql_models import AssessmentTask, GrowthEvent, JobMatchResult, TrainingPlan
+from app.models.pgsql_models import AssessmentTask, GrowthEvent, JobMatchResult, TalentArchive, TrainingPlan
 from app.schemas.talent import ProjectExperienceItem, TalentUpdateRequest, WorkExperienceItem
 from app.services.context import out
 from app.services.talent_service import index_talent, snapshots
@@ -138,12 +138,27 @@ def validate_payload(row, modified, *, trusted=False):
         raise AppException(ErrorCode.INVALID_PARAMS, "审批微调字段或取值无效") from None
 
 
-async def approval(ctx, id):
+async def approval(ctx, id, *, allow_missing_talent=False):
     # Match create_approval: PostgreSQL talent lock, then MySQL approval lock.
     existing = await ctx.mysql.get(HITLApproval, id)
     if not existing:
         raise AppException(ErrorCode.NOT_FOUND)
-    await ctx.talent(existing.target_talent_id, lock=True)
+    try:
+        await ctx.talent(existing.target_talent_id, lock=True)
+    except AppException as exc:
+        if exc.code != ErrorCode.NOT_FOUND:
+            raise
+        if not allow_missing_talent:
+            raise AppException(
+                ErrorCode.INVALID_PARAMS,
+                "该审批关联的人才档案已被删除，无法批准生效，请点击「驳回并取消变更」清理该待办",
+            ) from None
+        deleted_talent = await ctx.pg.get(TalentArchive, existing.target_talent_id)
+        if deleted_talent is not None and (
+            (ctx.user.data_scope == "dept" and deleted_talent.dept_id != ctx.user.dept_id)
+            or (ctx.user.data_scope == "self" and deleted_talent.user_id != ctx.user.user_id)
+        ):
+            raise AppException(ErrorCode.FORBIDDEN) from None
     row = await ctx.mysql.scalar(
         select(HITLApproval)
         .where(HITLApproval.id == id)
@@ -163,26 +178,32 @@ async def merge_archives(ctx, row, data):
     if duplicate_id == primary.id:
         raise AppException(ErrorCode.INVALID_PARAMS, "不能合并同一档案")
     if duplicate_id:
-        duplicate = await ctx.talent(duplicate_id, lock=True)
-        if primary.user_id and duplicate.user_id and primary.user_id != duplicate.user_id:
-            raise AppException(ErrorCode.INVALID_PARAMS, "两个档案绑定不同账号，请先核实绑定关系")
-        if duplicate.user_id and not primary.user_id:
-            user_id = duplicate.user_id
-            duplicate.user_id = None
-            await ctx.pg.flush()
-            primary.user_id = user_id
-            primary.person_status = "in_service"
-        for model in (AssessmentTask, JobMatchResult, TrainingPlan, GrowthEvent):
-            await ctx.pg.execute(
-                update(model).where(model.talent_id == duplicate_id).values(talent_id=primary.id)
+        try:
+            duplicate = await ctx.talent(duplicate_id, lock=True)
+        except AppException as exc:
+            if exc.code != ErrorCode.NOT_FOUND:
+                raise
+            duplicate = None
+        if duplicate is not None:
+            if primary.user_id and duplicate.user_id and primary.user_id != duplicate.user_id:
+                raise AppException(ErrorCode.INVALID_PARAMS, "两个档案绑定不同账号，请先核实绑定关系")
+            if duplicate.user_id and not primary.user_id:
+                user_id = duplicate.user_id
+                duplicate.user_id = None
+                await ctx.pg.flush()
+                primary.user_id = user_id
+                primary.person_status = "in_service"
+            for model in (AssessmentTask, JobMatchResult, TrainingPlan, GrowthEvent):
+                await ctx.pg.execute(
+                    update(model).where(model.talent_id == duplicate_id).values(talent_id=primary.id)
+                )
+            duplicate.deleted_at = datetime.now(UTC)
+            await ctx.vectors.delete("col_talent_resumes", f"talent_id == {duplicate_id}")
+            await ctx.mysql.execute(
+                update(HITLApproval)
+                .where(HITLApproval.target_talent_id == duplicate_id, HITLApproval.status == "pending")
+                .values(status="superseded")
             )
-        duplicate.deleted_at = datetime.now(UTC)
-        await ctx.vectors.delete("col_talent_resumes", f"talent_id == {duplicate_id}")
-        await ctx.mysql.execute(
-            update(HITLApproval)
-            .where(HITLApproval.target_talent_id == duplicate_id, HITLApproval.status == "pending")
-            .values(status="superseded")
-        )
     changes = dict(data.get("after", {}))
     skills = changes.pop("skills", None)
     if skills is not None:
@@ -311,12 +332,23 @@ async def validate_effect(ctx, row, data, replay):
         duplicate_id = data.get("duplicate_talent_id")
         if duplicate_id == talent.id:
             raise AppException(ErrorCode.INVALID_PARAMS)
+        duplicate = None
         if duplicate_id:
-            duplicate = await ctx.talent(duplicate_id, lock=True)
-            if talent.user_id and duplicate.user_id and talent.user_id != duplicate.user_id:
+            try:
+                duplicate = await ctx.talent(duplicate_id, lock=True)
+            except AppException as exc:
+                if exc.code != ErrorCode.NOT_FOUND:
+                    raise
+                duplicate = None
+            if (
+                duplicate is not None
+                and talent.user_id
+                and duplicate.user_id
+                and talent.user_id != duplicate.user_id
+            ):
                 raise AppException(ErrorCode.INVALID_PARAMS, "绑定账号冲突")
         changes = data.get("after", {})
-        bound = talent.user_id or (duplicate.user_id if duplicate_id else None)
+        bound = talent.user_id or (duplicate.user_id if duplicate is not None else None)
         if bound and changes.get("person_status") == "candidate_pool":
             raise AppException(ErrorCode.INVALID_PARAMS, "已绑定账号的档案须保持在职身份")
         if "dept_name" in changes and "dept_id" not in changes:

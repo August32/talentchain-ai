@@ -61,6 +61,8 @@ export function useUnifiedSSE() {
   });
 
   const abortRef = useRef<AbortController | null>(null);
+  const onAbortedRef = useRef<((partialText: string) => void) | null>(null);
+  const abortedNotifiedRef = useRef(false);
   const accRef = useRef<{
     meta: SSEMetaPayload | null;
     text: string;
@@ -74,18 +76,23 @@ export function useUnifiedSSE() {
   });
 
   const stopStreaming = useCallback(() => {
-    if (abortRef.current) {
-      abortRef.current.abort();
-      abortRef.current = null;
-      setState((prev) => ({
-        ...prev,
-        isStreaming: false,
-        currentStep: null,
-        wasAborted: true,
-        streamedText: prev.streamedText
-          ? `${prev.streamedText}\n\n[已停止生成]`
-          : prev.streamedText,
-      }));
+    const ctrl = abortRef.current;
+    abortRef.current = null;
+    if (ctrl) {
+      ctrl.abort();
+    }
+    const partial = accRef.current.text;
+    const finalText = partial ? `${partial}\n\n[已停止生成]` : '';
+    setState((prev) => ({
+      ...prev,
+      isStreaming: false,
+      currentStep: null,
+      wasAborted: true,
+      streamedText: finalText || prev.streamedText,
+    }));
+    if (!abortedNotifiedRef.current) {
+      abortedNotifiedRef.current = true;
+      onAbortedRef.current?.(finalText);
     }
   }, []);
 
@@ -115,6 +122,8 @@ export function useUnifiedSSE() {
       }
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      onAbortedRef.current = callbacks?.onAborted ?? null;
+      abortedNotifiedRef.current = false;
       accRef.current = {
         meta: null,
         text: '',
@@ -136,6 +145,9 @@ export function useUnifiedSSE() {
       });
 
       const handleEvent = (evt: UnifiedSSEEvent) => {
+        if (ctrl.signal.aborted) {
+          return;
+        }
         if (evt.event === 'meta') {
           accRef.current.meta = evt.data;
           setState((prev) => ({ ...prev, meta: evt.data }));
@@ -255,7 +267,11 @@ export function useUnifiedSSE() {
         });
       } catch (err) {
         if (ctrl.signal.aborted) {
-          callbacks?.onAborted?.(accRef.current.text);
+          if (!abortedNotifiedRef.current) {
+            abortedNotifiedRef.current = true;
+            const partial = accRef.current.text;
+            callbacks?.onAborted?.(partial ? `${partial}\n\n[已停止生成]` : '');
+          }
           return;
         }
         if (err instanceof ApiBusinessError) {
@@ -274,7 +290,11 @@ export function useUnifiedSSE() {
           await mockBackend.streamSSE(fullUrl, body, ctrl.signal, handleEvent);
         } catch (mockErr) {
           if (ctrl.signal.aborted) {
-            callbacks?.onAborted?.(accRef.current.text);
+            if (!abortedNotifiedRef.current) {
+              abortedNotifiedRef.current = true;
+              const partial = accRef.current.text;
+              callbacks?.onAborted?.(partial ? `${partial}\n\n[已停止生成]` : '');
+            }
             return;
           }
           const code =

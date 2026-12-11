@@ -460,3 +460,33 @@ async def test_archive_merge_backfills_before_snapshot_on_list(world):
     assert before["full_name"] == "人才1"
     assert isinstance(before["work_years"], float)
     assert "resume_file_path" not in before
+
+
+async def test_delete_talent_supersedes_pending_approvals_and_orphan_can_reject(world):
+    from datetime import UTC, datetime
+
+    # 1. Deleting a talent automatically supersedes its pending approvals
+    aid1 = await approval(world, "level_change", {"talent_id": 2, "new_level": "L4"}, talent_id=2)
+    del_resp = await world.request("DELETE", "/talents/2", role="hr")
+    assert del_resp.status_code == 200
+    async with world.mysql() as db:
+        row1 = await db.get(HITLApproval, aid1)
+        assert row1.status == "superseded"
+
+    # 2. Historical orphan pending approval (target talent already soft-deleted) can still be rejected
+    aid2 = await approval(world, "level_change", {"talent_id": 3, "new_level": "L4"}, talent_id=3)
+    async with world.pg() as db:
+        t3 = await db.get(TalentArchive, 3)
+        t3.deleted_at = datetime.now(UTC)
+        await db.commit()
+    approve_resp = await world.request("POST", f"/approvals/{aid2}/approve", role="hr", json={})
+    assert approve_resp.status_code == 400
+    assert "已被删除" in approve_resp.json()["message"]
+
+    reject_resp = await world.request(
+        "POST", f"/approvals/{aid2}/reject", role="hr", json={"review_comment": "档案已删清理待办"}
+    )
+    assert reject_resp.status_code == 200
+    async with world.mysql() as db:
+        row2 = await db.get(HITLApproval, aid2)
+        assert row2.status == "rejected"

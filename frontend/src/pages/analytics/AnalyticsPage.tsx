@@ -15,16 +15,15 @@ import {
   Plus,
   Radar,
   RefreshCw,
-  Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Square,
   Table2,
   Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
@@ -145,7 +144,6 @@ export function AnalyticsPage() {
   const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
 
   const [questionInput, setQuestionInput] = useState('');
-  const [dockFocused, setDockFocused] = useState(false);
   const [currentQuestionTitle, setCurrentQuestionTitle] = useState('');
   const [chartPayload, setChartPayload] = useState<SSEChartDataPayload | null>(null);
   const [activeChartType, setActiveChartType] = useState<RecommendedChartType>('bar');
@@ -286,6 +284,12 @@ export function AnalyticsPage() {
             setActiveMessageId(finalState.meta.message_id);
           }
           triggerCelebrate();
+          void loadSessions(false);
+        },
+        onAborted: (partialText) => {
+          if (partialText) {
+            setAnalysisText(partialText);
+          }
           void loadSessions(false);
         },
       },
@@ -660,111 +664,8 @@ export function AnalyticsPage() {
       </aside>
 
       {/* 右侧聚焦分析主画布（Hex × Perplexity × Manus） */}
-      <section className="col-span-12 min-w-0 space-y-3.5 lg:col-span-9">
-        {/* 1. Hex / Raycast 风格居中问数命令坞（内置活体 Lumi 小精灵） */}
-        <div
-          className={cn(
-            'rounded-xl border bg-surface p-3.5 transition-all duration-200',
-            dockFocused
-              ? 'border-border-accent shadow-dock'
-              : 'border-border shadow-island',
-          )}
-        >
-          <div className="flex items-center gap-3">
-            {/* 活体链灵 Lumi */}
-            <div className="lumi-stage flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border">
-              <LumiMascot state={lumiState} size={44} />
-            </div>
-
-            {/* 无框大输入区 */}
-            <div className="min-w-0 flex-1">
-              <input
-                ref={inputRef}
-                type="text"
-                value={questionInput}
-                onFocus={() => setDockFocused(true)}
-                onBlur={() => setDockFocused(false)}
-                onChange={(e) => setQuestionInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleAsk();
-                }}
-                placeholder="向智羽小枭提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
-                className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
-              />
-              <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-muted">
-                <span
-                  className={cn(
-                    'h-1.5 w-1.5 rounded-full',
-                    lumiState === 'thinking' || lumiState === 'streaming'
-                      ? 'animate-pulse bg-accent'
-                      : lumiState === 'celebrate'
-                        ? 'bg-status-success'
-                        : lumiState === 'empty'
-                          ? 'bg-status-warning'
-                          : 'bg-accent-cyan',
-                  )}
-                />
-                <span className="truncate">{LUMI_STATUS_HINT[lumiState]}</span>
-              </div>
-            </div>
-
-            {/* 右侧快捷键提示与主 CTA */}
-            <div className="flex shrink-0 items-center gap-2">
-              <kbd className="hidden rounded-sm border border-border bg-elevated px-2 py-1 font-mono text-[11px] text-muted sm:inline-block">
-                ⌘K
-              </kbd>
-              {sse.isStreaming ? (
-                <button
-                  type="button"
-                  onClick={sse.stopStreaming}
-                  className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-status-danger-bg px-4 text-sm font-medium text-status-danger transition-all duration-150 hover:bg-status-danger hover:text-on-accent active:scale-[0.98]"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  停止生成
-                </button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={!questionInput.trim()}
-                  onClick={() => void handleAsk()}
-                  className="rounded-lg px-4"
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  安全问数
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* 底部轻胶囊示例条 */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
-            <span className="mr-0.5 text-[11.5px] font-medium text-muted">
-              快捷问数：
-            </span>
-            {STARTER_CARDS.map((card) => (
-              <button
-                key={card.question}
-                type="button"
-                disabled={sse.isStreaming}
-                onClick={() => void handleAsk(card.question)}
-                className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95 disabled:opacity-50"
-              >
-                {card.shortLabel}
-              </button>
-            ))}
-            <button
-              type="button"
-              disabled={sse.isStreaming}
-              onClick={() => void handleAsk(SECURITY_TEST_QUESTION)}
-              className="cursor-pointer rounded-full border border-border bg-status-danger-bg px-2.5 py-1 text-[11.5px] font-medium text-status-danger transition-all duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
-            >
-              测试只读安全拦截
-            </button>
-          </div>
-        </div>
-
-        {/* 2. Manus 风格实时透明推理步骤条 */}
+      <section className="col-span-12 flex min-w-0 flex-col gap-3 lg:col-span-9 lg:min-h-[calc(100vh-92px)]">
+        {/* 1. Manus 风格实时透明推理步骤条 */}
         <AnimatePresence initial={false}>
           {(sse.isStreaming || uniqueSteps.length > 0) && (
             <motion.div
@@ -886,20 +787,20 @@ export function AnalyticsPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-xl border border-border bg-surface px-8 py-10 shadow-island"
+            className="flex flex-1 items-center justify-center rounded-xl border border-border bg-surface px-6 py-5 shadow-island"
           >
-            <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-              <div className="lumi-stage flex h-24 w-24 items-center justify-center rounded-full border border-border shadow-float">
-                <LumiMascot state="idle" size={82} />
+            <div className="mx-auto flex w-full max-w-2xl flex-col items-center text-center">
+              <div className="lumi-stage flex h-16 w-16 items-center justify-center rounded-full border border-border shadow-float">
+                <LumiMascot state="idle" size={56} />
               </div>
-              <h1 className="mt-5 text-[22px] font-semibold tracking-tight text-primary">
+              <h1 className="mt-3 text-[19px] font-semibold tracking-tight text-primary">
                 你好，我是智羽小枭 — 想盘点哪类人才数据？
               </h1>
-              <p className="mt-1.5 max-w-lg text-sm text-secondary">
+              <p className="mt-1 max-w-lg text-[13px] text-secondary">
                 直接用大白话提问，我将通过只读沙箱安全查库、自动匹配最佳图表，并给出结构异常洞察与可导出的高清报告。
               </p>
 
-              <div className="mt-7 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2">
+              <div className="mt-4 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
                 {STARTER_CARDS.map((card) => {
                   const Icon = card.icon;
                   return (
@@ -907,9 +808,9 @@ export function AnalyticsPage() {
                       key={card.question}
                       type="button"
                       onClick={() => void handleAsk(card.question)}
-                      className="group flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-elevated p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-border-accent hover:bg-surface hover:shadow-float"
+                      className="group flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-elevated p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-border-accent hover:bg-surface hover:shadow-float"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent transition-transform duration-200 group-hover:scale-105">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent transition-transform duration-200 group-hover:scale-105">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -919,10 +820,10 @@ export function AnalyticsPage() {
                           </span>
                           <ArrowUpRight className="h-3.5 w-3.5 text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100" />
                         </div>
-                        <div className="mt-0.5 text-[13.5px] font-semibold text-primary">
+                        <div className="mt-0.5 text-[13px] font-semibold text-primary">
                           {card.title}
                         </div>
-                        <p className="mt-1 line-clamp-1 text-xs text-muted">
+                        <p className="mt-0.5 line-clamp-1 text-[11.5px] text-muted">
                           {card.question}
                         </p>
                       </div>
@@ -1484,6 +1385,44 @@ export function AnalyticsPage() {
             </div>
           </motion.div>
         )}
+
+        {/* 底部停靠：启脉 3D 思考光球自然语言问数命令坞 */}
+        <div className="sticky bottom-2 z-20 mt-auto">
+          <AiThinkingOrbInput
+            compact
+            value={questionInput}
+            onChange={setQuestionInput}
+            onSubmit={(q) => void handleAsk(q)}
+            onStop={sse.stopStreaming}
+            loading={sse.isStreaming}
+            celebrating={lumiState === 'celebrate'}
+            placeholder="向智羽小枭提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
+            helperText={LUMI_STATUS_HINT[lumiState]}
+            thinkingLabel={
+              sse.currentStep?.label ||
+              '智羽小枭正在解析口径并生成只读统计分析'
+            }
+            submitLabel="安全问数"
+            examplesLabel="快捷问数："
+            shortcutKey="⌘K"
+            shortcutText="快速聚焦提问"
+            inputRef={inputRef}
+            examples={STARTER_CARDS.map((card) => ({
+              short: card.shortLabel,
+              query: card.question,
+            }))}
+            extraExamplesSlot={
+              <button
+                type="button"
+                disabled={sse.isStreaming}
+                onClick={() => void handleAsk(SECURITY_TEST_QUESTION)}
+                className="cursor-pointer rounded-full border border-border bg-status-danger-bg px-2.5 py-1 text-[11.5px] font-medium text-status-danger transition-all duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
+              >
+                测试只读安全拦截
+              </button>
+            }
+          />
+        </div>
       </section>
     </div>
   );

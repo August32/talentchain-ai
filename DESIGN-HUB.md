@@ -92,6 +92,12 @@
 - **零硬编码色值 ESLint 规则**：所有色值、渐变、阴影收口到 `tokens.css` / `index.css`，推荐在 `eslint.config.js` 增加自定义规则拦截 `.ts/.tsx` 中的 `#hex` / `rgb()` / `hsl()` 字面量。
 - **1280px 桌面防溢出**：所有 CSS Grid 子列（`aside` / `section` / `col-span-*`）必须带 `min-w-0`，防止图表与宽表在 `1280×800` 视口撑出横向滚动条。
 
+### 3.5 开源组件先选款后适配铁律（Source-First Component Sourcing）
+当用户提出**修改、优化或美化某个交互/展示组件**（如 AI 输入栏、悬浮面板、卡片动效、状态徽章、数据展示块等）时，**严禁未经选款直接从零闭门手写**，必须遵循以下 3 步流程：
+1. **先搜现成优质组件给用户选款**：优先检索 React + Tailwind + shadcn/ui 主流开源组件生态（如 `21st.dev`、`Kokonut UI`、`Prompt Kit`、`Vercel AI Elements`、`Cult UI`、`Aceternity UI`、`Magic UI` 等），向用户提供 **3~5 个可在线预览的现成组件**（含真实预览链接、交互特色与适配点），**停下等待用户拍板选款**；
+2. **实勘选中组件的真实形态**：用户指定组件链接或名称后，先查看其真实交互、结构与动效机制，不凭空臆测；
+3. **语义化本土适配落地**：以选中组件的核心结构与动效为蓝本，将其色彩、阴影、圆角与文案 100% 映射为本项目 `tokens.css` 语义变量与业务语言（严格过零硬编码色值 ESLint 门禁与 `prefers-reduced-motion`），绝不照搬违和的深浅色或英文模板。
+
 ---
 
 ## 4. 金丝雀单页死磕执行 SOP（1-Page Canary Workflow）

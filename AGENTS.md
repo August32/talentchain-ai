@@ -15,7 +15,7 @@
 | 任务类型 | 必须先读 / 遵循的规范 | 硬性约束 |
 | :--- | :--- | :--- |
 | 撰写或更新项目文档（00~09） | 全局 `ai-project-docs` Skill（`SKILL.md`） | 渐进式加载对应模板；遵守阶段门禁（一文档一确认）与上游依赖矩阵 |
-| 前端 UI / 页面 / 组件 / 样式 | `DESIGN-HUB.md`（首次前端开发前先执行 `Init` 产出 `./DESIGN.md`）+ Design Tokens | 仅桌面 PC Web SPA；严禁硬编码魔法色值/间距；必须覆盖 AI 态（Streaming / Thinking / Empty / Error） |
+| 前端 UI / 页面 / 组件 / 样式 | `DESIGN-HUB.md`（首次前端开发前先执行 `Init` 产出 `./DESIGN.md`）+ Design Tokens | 仅桌面 PC Web SPA；严禁硬编码魔法色值/间距；**组件美化/升级须先检索 `21st.dev` 等现成开源组件给用户选款，再按 `tokens.css` 适配（禁闭门手写）**；必须覆盖 AI 态（Streaming / Thinking / Empty / Error） |
 | 数据库 / ORM / Migration | 设计期读 `docs/04-数据模型与存储设计.md`；迭代期以 SQLAlchemy Models + Alembic 为准 | 业务代码 100% 强制异步 ORM（禁手写裸 SQL）；严格遵守 MySQL/PgSQL/Milvus/Redis 四库分工 |
 | API / SSE / 前端请求层 | 设计期读 `docs/05-API与通信契约设计.md`；迭代期以 FastAPI OpenAPI / 前端共享类型为准 | 响应信封、SSE 流式事件名、HITL 人工审批回调与错误码严格对齐 |
 | Prompt / Agent / RAG / Vanna | `docs/03-AI能力与编排设计.md` | Prompt 独立管理禁硬编码；`Vanna` 仅持只读账号连 `PgSQL` 且仅放行 `SELECT`；3 类敏感写操作必走 HITL 审批 |

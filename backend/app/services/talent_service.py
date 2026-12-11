@@ -2,12 +2,12 @@ import json
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.agents.archive_parser import parse_archive
 from app.core.exceptions import AppException, ErrorCode
-from app.models.mysql_models import Department, Position, User
+from app.models.mysql_models import Department, HITLApproval, Notification, Position, User
 from app.models.pgsql_models import GrowthEvent, TalentArchive
 from app.schemas.talent import TalentDetailOut, TalentListItemOut, mask_phone
 from app.services.context import Context, out
@@ -278,7 +278,35 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
 
 
 async def delete_talent(ctx, row):
-    row.deleted_at = datetime.now(UTC)
+    now = datetime.now(UTC)
+    row.deleted_at = now
     await ctx.vectors.delete("col_talent_resumes", f"talent_id == {row.id}")
+    pending_ids = (
+        await ctx.mysql.scalars(
+            select(HITLApproval.id).where(
+                HITLApproval.target_talent_id == row.id,
+                HITLApproval.status == "pending",
+            )
+        )
+    ).all()
+    if pending_ids:
+        await ctx.mysql.execute(
+            update(HITLApproval)
+            .where(HITLApproval.id.in_(pending_ids))
+            .values(
+                status="superseded",
+                review_comment="关联人才档案已删除，系统自动作废",
+                reviewed_at=now.replace(tzinfo=None),
+            )
+        )
+        link_paths = [f"/approvals?approval_id={aid}" for aid in pending_ids]
+        await ctx.mysql.execute(
+            update(Notification)
+            .where(
+                Notification.notify_type == "hitl_pending",
+                Notification.link_path.in_(link_paths),
+            )
+            .values(is_read=1)
+        )
     ctx.audit("delete_archive", "talent", row.id)
     await ctx.save()

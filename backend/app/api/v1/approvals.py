@@ -76,4 +76,4 @@ async def approve(id: int, request: Request, body: HITLApproveRequest, ctx=Depen
 
 @router.post("/approvals/{id}/reject")
 async def reject(id: int, request: Request, body: HITLRejectRequest, ctx=Depends(staff)):
-    return ok(request, await process(ctx, await approval(ctx, id), body, False))
+    return ok(request, await process(ctx, await approval(ctx, id, allow_missing_talent=True), body, False))

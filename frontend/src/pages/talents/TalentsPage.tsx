@@ -15,7 +15,6 @@ import {
   Layers,
   Loader2,
   MessageSquareText,
-  Search,
   Sparkles,
   Trash2,
   UserCheck,
@@ -32,6 +31,7 @@ import {
   type ChangeEvent,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import {
   FormattedMarkdownText,
   ModalDialog,
@@ -39,7 +39,7 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
-import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
+import { LumiMascot } from '@/components/brand/LumiMascot';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
@@ -139,7 +139,6 @@ export function TalentsPage() {
 
   // Semantic search state
   const [semanticQuery, setSemanticQuery] = useState('');
-  const [dockFocused, setDockFocused] = useState(false);
   const [semanticHits, setSemanticHits] = useState<SemanticSearchHitItem[] | null>(
     null,
   );
@@ -569,15 +568,6 @@ export function TalentsPage() {
     setUploadFiles([fakeDupFile]);
     setUploadError(null);
   };
-
-  const lumiState: LumiState = useMemo(() => {
-    if (semanticError || (semanticHits !== null && semanticHits.length === 0)) {
-      return 'empty';
-    }
-    if (semanticLoading) return 'thinking';
-    if (celebrating) return 'celebrate';
-    return 'idle';
-  }, [celebrating, semanticError, semanticHits, semanticLoading]);
 
   const visibleTalents = useMemo(() => {
     if (!onlyCoreHighPot) return talents;
@@ -1033,108 +1023,32 @@ export function TalentsPage() {
         })}
       </div>
 
-      {/* 2. Lumi 伴随式语义搜人命令坞 + 批量简历解析入口 */}
-      <div
-        className={cn(
-          'rounded-xl border bg-surface p-3.5 transition-all duration-200',
-          dockFocused
-            ? 'border-border-accent shadow-dock'
-            : 'border-border shadow-island',
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="lumi-stage flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border">
-            <LumiMascot state={lumiState} size={40} />
-          </div>
-
-          <div className="min-w-[240px] flex-1">
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={semanticQuery}
-              onFocus={() => setDockFocused(true)}
-              onBlur={() => setDockFocused(false)}
-              onChange={(e) => setSemanticQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleSemanticSearch();
-              }}
-              placeholder="用自然语言向小枭搜人，如：查找有政企大模型与智能体项目经验的骨干..."
-              className="w-full bg-transparent text-[14.5px] font-medium text-primary placeholder:font-normal placeholder:text-muted focus:outline-none"
-            />
-            <div className="mt-0.5 text-[11.5px] text-muted">
-              支持按能力与履历智能语义搜人，自动遵循角色权限隔离，列表手机号已默认脱敏保护
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {semanticHits !== null && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSemanticQuery('');
-                  setSemanticHits(null);
-                  setSemanticError(null);
-                }}
-              >
-                <X className="h-3.5 w-3.5" />
-                退出语义结果
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              size="md"
-              loading={semanticLoading}
-              onClick={() => void handleSemanticSearch()}
-              className="rounded-lg"
-            >
-              <Search className="h-3.5 w-3.5" />
-              语义搜人
-            </Button>
-            {canEdit && (
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  if (!uploading) {
-                    setUploadError(null);
-                  }
-                  setUploadOpen(true);
-                }}
-                className="rounded-lg"
-              >
-                {uploading && uploadProgress ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
-                    解析中 ({uploadProgress.done + uploadProgress.failed}/
-                    {uploadProgress.total})
-                  </>
-                ) : (
-                  <>
-                    <FileUp className="h-3.5 w-3.5 text-accent" />
-                    批量上传简历
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
-          <span className="mr-0.5 text-[11.5px] font-medium text-muted">
-            高频语义示例：
-          </span>
-          {SEMANTIC_EXAMPLES.map((ex) => (
-            <button
-              key={ex.query}
-              type="button"
-              onClick={() => void handleSemanticSearch(ex.query)}
-              className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
-            >
-              {ex.short}
-            </button>
-          ))}
-        </div>
+      {/* 2. 启脉 3D 思考光球语义搜人命令坞 + 批量简历解析入口 */}
+      <div>
+        <AiThinkingOrbInput
+          value={semanticQuery}
+          onChange={setSemanticQuery}
+          onSubmit={(q) => void handleSemanticSearch(q)}
+          onClearResults={() => {
+            setSemanticQuery('');
+            setSemanticHits(null);
+            setSemanticError(null);
+          }}
+          loading={semanticLoading}
+          celebrating={celebrating}
+          resultCount={semanticHits ? semanticHits.length : null}
+          examples={SEMANTIC_EXAMPLES}
+          inputRef={searchInputRef}
+          canUpload={canEdit}
+          uploading={uploading}
+          uploadProgress={uploadProgress}
+          onOpenUpload={() => {
+            if (!uploading) {
+              setUploadError(null);
+            }
+            setUploadOpen(true);
+          }}
+        />
 
         {semanticError && (
           <div className="mt-3">
@@ -1153,7 +1067,7 @@ export function TalentsPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-3.5 border-t border-border pt-3.5"
+              className="mt-3 rounded-xl border border-border bg-surface p-3.5 shadow-island"
             >
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-semibold text-primary">

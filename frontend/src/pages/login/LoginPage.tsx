@@ -1,25 +1,26 @@
 import {
+  AlertTriangle,
   ArrowUpRight,
+  Award,
   BarChart3,
-  CheckCircle2,
   FileSearch,
   GitCompareArrows,
   KeyRound,
   Lock,
-  ShieldCheck,
   Sparkles,
   Target,
   UserCheck,
   UsersRound,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { FlowingStatusPill } from '@/components/brand/OpticalHeaderWidgets';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
-import { Badge, Button, Input, SkeletonBlock } from '@/components/ui';
+import { Badge, Button, Input, SkeletonBlock, cn } from '@/components/ui';
+import { AnimatedList } from '@/components/ui/AnimatedList';
 import {
   FloatingPanelBody,
   FloatingPanelButton,
@@ -41,385 +42,79 @@ const ROLE_BRIEF: Record<UserRole, string> = {
   admin: '组织架构与角色权限 · 知识库维护 · AI 技能与安全审计',
 };
 
-const AUTO_PLAY_MS = 4800;
-
-interface ShowcaseSlide {
+interface LiveFeedItem {
   id: string;
   tag: string;
   title: string;
-  description: string;
+  detail: string;
+  time: string;
+  metric: string;
+  tone: 'accent' | 'success' | 'warning';
   icon: typeof FileSearch;
 }
 
-const SHOWCASE_SLIDES: ShowcaseSlide[] = [
+const LIVE_FEED_ITEMS: LiveFeedItem[] = [
   {
     id: 'archive',
     tag: '识才建档',
-    title: '多格式简历解析与查重护航',
-    description: '批量提炼六维能力画像，发现疑似重复档案即刻挂起核对。',
+    title: 'AI 完成 12 份简历解析与查重',
+    detail: '已提炼六维能力画像 · 1 份疑似重复挂起待核对',
+    time: '刚刚',
+    metric: '均分 92',
+    tone: 'accent',
     icon: FileSearch,
   },
   {
     id: 'matching',
     tag: '人岗匹配',
-    title: '岗位契合度与梯队缺口预警',
-    description: '综合技能、履历与潜力排序推荐，提前定位关键岗位断层。',
+    title: 'AI 智能体架构师候选匹配就绪',
+    detail: '林清源综合契合度位列首位，技能与履历全覆盖',
+    time: '1 分钟前',
+    metric: '契合 94%',
+    tone: 'success',
     icon: Target,
+  },
+  {
+    id: 'gap-alert',
+    tag: '缺口预警',
+    title: '定位关键岗位人才梯队断层',
+    detail: '政务数据治理专家高潜储备不足，已生成补位推荐',
+    time: '3 分钟前',
+    metric: '需补位',
+    tone: 'warning',
+    icon: AlertTriangle,
+  },
+  {
+    id: 'assessment',
+    tag: '测训接力',
+    title: '限时能力测评自动阅卷完成',
+    detail: '张伟六维雷达研判已产出，自动接力生成培训建议',
+    time: '5 分钟前',
+    metric: '86 分',
+    tone: 'accent',
+    icon: Award,
   },
   {
     id: 'analytics',
     tag: '智能问数',
-    title: '口语盘点人才数据一键出图',
-    description: '自然语言统计学历与职级分布，只读保护并支持导出报告。',
+    title: '35 岁以下青年骨干分布盘点完成',
+    detail: '覆盖 5 个核心部门 · 只读安全查库并支持导出报告',
+    time: '8 分钟前',
+    metric: '5 视图',
+    tone: 'success',
     icon: BarChart3,
   },
   {
     id: 'approval',
     tag: '人工把关',
-    title: '敏感变更逐项对照边改边批',
-    description: '档案合并、职级调整与任务派发全程留痕，前后差异一目了然。',
+    title: '职级晋升复核已批准并留痕',
+    detail: '经办与复核分离校验通过 · 成长台账已实时同步',
+    time: '12 分钟前',
+    metric: '已生效',
+    tone: 'success',
     icon: GitCompareArrows,
   },
 ];
-
-function AnimatedCounter({
-  from,
-  to,
-  suffix = '',
-  durationMs = 780,
-}: {
-  from: number;
-  to: number;
-  suffix?: string;
-  durationMs?: number;
-}) {
-  const [value, setValue] = useState(from);
-
-  useEffect(() => {
-    let rafId = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const progress = Math.min((now - start) / durationMs, 1);
-      const eased = 1 - (1 - progress) ** 3;
-      setValue(Math.round(from + (to - from) * eased));
-      if (progress < 1) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [durationMs, from, to]);
-
-  return (
-    <>
-      {value}
-      {suffix}
-    </>
-  );
-}
-
-function renderSlideVisual(slideId: string) {
-  if (slideId === 'archive') {
-    const tags = ['大模型架构', '政务方案', '团队领军'];
-    return (
-      <div className="liquid-glass-well relative overflow-hidden rounded-lg p-3">
-        {/* 光学简历扫描光带 */}
-        <motion.span
-          aria-hidden="true"
-          initial={{ x: '-110%', opacity: 0 }}
-          animate={{ x: '220%', opacity: [0, 0.9, 0] }}
-          transition={{ duration: 1.05, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-          className="liquid-scan-beam pointer-events-none absolute inset-y-0 left-0 w-1/2"
-        />
-
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <motion.div
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="flex items-center gap-2"
-          >
-            <PersonaAvatar name="林清源" jobName="AI智能体架构师" size="sm" />
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                <span>林清源</span>
-                <motion.span
-                  initial={{ scale: 0.7, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 420,
-                    damping: 22,
-                    delay: 0.24,
-                  }}
-                  className="liquid-glass-chip rounded-sm px-1.5 py-0.5 text-[10px] font-semibold text-accent"
-                >
-                  L5
-                </motion.span>
-              </div>
-              <div className="text-[10.5px] text-secondary">
-                博士 · 8 年 · AI 创新中心
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.span
-            initial={{ scale: 0.72, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{
-              type: 'spring',
-              stiffness: 380,
-              damping: 20,
-              delay: 0.45,
-            }}
-            className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-status-success"
-          >
-            <CheckCircle2 className="h-3 w-3" />
-            查重通过
-          </motion.span>
-        </div>
-
-        <div className="liquid-glass-divider relative z-10 mt-2.5 flex items-center justify-between gap-2 border-t pt-2">
-          <div className="flex flex-wrap gap-1">
-            {tags.map((tag, idx) => (
-              <motion.span
-                key={tag}
-                initial={{ opacity: 0, y: 6, scale: 0.92 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  duration: 0.32,
-                  delay: 0.2 + idx * 0.1,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="liquid-glass-chip rounded-sm px-1.5 py-0.5 text-[10px] font-medium text-secondary"
-              >
-                {tag}
-              </motion.span>
-            ))}
-          </div>
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, delay: 0.32 }}
-            className="shrink-0 text-[10.5px] font-semibold tabular-nums text-accent"
-          >
-            均分 <AnimatedCounter from={74} to={92} durationMs={820} />
-          </motion.span>
-        </div>
-      </div>
-    );
-  }
-
-  if (slideId === 'matching') {
-    const metrics = [
-      { label: '核心技能契合', score: '96%', widthClass: 'w-[94%]' },
-      { label: '项目履历匹配', score: '92%', widthClass: 'w-[86%]' },
-      { label: '成长潜力评估', score: 'A 级', widthClass: 'w-[80%]' },
-    ];
-    return (
-      <div className="liquid-glass-well rounded-lg p-3">
-        <div className="flex items-center justify-between gap-2">
-          <motion.span
-            initial={{ opacity: 0, x: -6 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.08 }}
-            className="text-[11.5px] font-semibold text-primary"
-          >
-            AI 智能体架构师
-          </motion.span>
-          <motion.span
-            initial={{ scale: 0.78, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{
-              type: 'spring',
-              stiffness: 380,
-              damping: 22,
-              delay: 0.2,
-            }}
-            className="liquid-glass-chip rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-status-success"
-          >
-            契合 <AnimatedCounter from={72} to={94} suffix="%" durationMs={860} />
-          </motion.span>
-        </div>
-        <div className="mt-2 space-y-1.5">
-          {metrics.map((m, idx) => (
-            <motion.div
-              key={m.label}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: 0.12 + idx * 0.1 }}
-              className="space-y-0.5"
-            >
-              <div className="flex items-center justify-between text-[10px] text-secondary">
-                <span>{m.label}</span>
-                <span className="font-semibold tabular-nums text-primary">
-                  {m.score}
-                </span>
-              </div>
-              <div className="liquid-progress-track h-1.5 w-full overflow-hidden rounded-full">
-                <motion.div
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{
-                    duration: 0.72,
-                    delay: 0.2 + idx * 0.13,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className={`liquid-glass-bar h-full origin-left rounded-full ${m.widthClass}`}
-                />
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (slideId === 'analytics') {
-    const bars = [
-      { dept: '研发', val: 18, heightClass: 'h-11' },
-      { dept: 'AI', val: 14, heightClass: 'h-9' },
-      { dept: '数据', val: 11, heightClass: 'h-7' },
-      { dept: '交付', val: 9, heightClass: 'h-5' },
-    ];
-    return (
-      <div className="liquid-glass-well rounded-lg p-3">
-        <div className="flex items-center justify-between gap-2">
-          <motion.span
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.35, delay: 0.08 }}
-            className="truncate text-[11px] font-medium text-primary"
-          >
-            “35 岁以下青年骨干分布”
-          </motion.span>
-          <motion.span
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3, delay: 0.22 }}
-            className="liquid-glass-chip inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-accent"
-          >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-success" />
-            只读安全
-          </motion.span>
-        </div>
-        <div className="mt-2.5 grid grid-cols-4 items-end gap-2">
-          {bars.map((bar, idx) => (
-            <div key={bar.dept} className="flex flex-col items-center gap-0.5">
-              <motion.span
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.32,
-                  delay: 0.34 + idx * 0.09,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="text-[10px] font-semibold tabular-nums text-primary"
-              >
-                {bar.val}
-              </motion.span>
-              <div className="flex h-11 w-full items-end justify-center">
-                <motion.div
-                  initial={{ scaleY: 0 }}
-                  animate={{ scaleY: 1 }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 260,
-                    damping: 20,
-                    delay: 0.16 + idx * 0.09,
-                  }}
-                  className={`liquid-glass-bar-vert w-5 origin-bottom rounded-t-sm ${bar.heightClass}`}
-                />
-              </div>
-              <motion.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.25, delay: 0.2 + idx * 0.07 }}
-                className="text-[10px] text-secondary"
-              >
-                {bar.dept}
-              </motion.span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="liquid-glass-well rounded-lg p-3">
-      <div className="flex items-center justify-between gap-2">
-        <motion.span
-          initial={{ opacity: 0, x: -6 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: 0.08 }}
-          className="text-[11.5px] font-semibold text-primary"
-        >
-          能力职级晋升复核
-        </motion.span>
-        <motion.span
-          initial={{ scale: 0.78, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{
-            type: 'spring',
-            stiffness: 380,
-            damping: 22,
-            delay: 0.36,
-          }}
-          className="liquid-glass-chip rounded-full px-2 py-0.5 text-[10px] font-semibold text-status-warning"
-        >
-          经办复核分离
-        </motion.span>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <motion.div
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.36, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-          className="liquid-glass-chip rounded-md px-2.5 py-1.5"
-        >
-          <div className="text-[9.5px] text-muted">变更前基线</div>
-          <div className="mt-0.5 text-[11.5px] font-semibold text-primary">
-            L3 · 6.5 年
-          </div>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, x: 10, scale: 0.94 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          transition={{
-            type: 'spring',
-            stiffness: 340,
-            damping: 22,
-            delay: 0.28,
-          }}
-          className="liquid-glass-chip rounded-md px-2.5 py-1.5"
-        >
-          <div className="text-[9.5px] text-accent">变更后草稿</div>
-          <div className="mt-0.5 text-[11.5px] font-semibold text-status-success">
-            L4 · 7.0 年
-          </div>
-        </motion.div>
-      </div>
-      <motion.div
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, delay: 0.44 }}
-        className="mt-2 flex items-center justify-between text-[10px] text-secondary"
-      >
-        <span>支持逐项对照与原位微调</span>
-        <motion.span
-          initial={{ scale: 0.85 }}
-          animate={{ scale: [0.85, 1.06, 1] }}
-          transition={{ duration: 0.45, delay: 0.52 }}
-          className="inline-flex items-center gap-1 font-medium text-accent"
-        >
-          <ShieldCheck className="h-3 w-3" />
-          全程留痕
-        </motion.span>
-      </motion.div>
-    </div>
-  );
-}
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -434,30 +129,7 @@ export function LoginPage() {
 
   const [demoData, setDemoData] = useState<DemoAccountsData | null>(null);
   const [loadingDemos, setLoadingDemos] = useState(true);
-
-  // 自动播放苹果风液态玻璃卡片状态（悬停卡片时静默暂停）
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [slideDir, setSlideDir] = useState(1);
-  const [isDeckHovered, setIsDeckHovered] = useState(false);
-
-  const goToSlide = useCallback((nextIndex: number) => {
-    setActiveSlide((prev) => {
-      const normalized =
-        ((nextIndex % SHOWCASE_SLIDES.length) + SHOWCASE_SLIDES.length) %
-        SHOWCASE_SLIDES.length;
-      setSlideDir(normalized >= prev ? 1 : -1);
-      return normalized;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (isDeckHovered) return;
-    const timer = window.setInterval(() => {
-      setSlideDir(1);
-      setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
-    }, AUTO_PLAY_MS);
-    return () => window.clearInterval(timer);
-  }, [isDeckHovered]);
+  const [feedPaused, setFeedPaused] = useState(false);
 
   useEffect(() => {
     void probeBackendHealth();
@@ -526,9 +198,6 @@ export function LoginPage() {
           ? 'celebrate'
           : 'idle';
 
-  const currentSlide = SHOWCASE_SLIDES[activeSlide];
-  const SlideIcon = currentSlide.icon;
-
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-canvas px-6 py-6 text-primary">
       <div className="mx-auto grid w-full max-w-[1040px] grid-cols-12 items-stretch gap-5">
@@ -591,120 +260,74 @@ export function LoginPage() {
               </div>
             </div>
 
-            {/* 苹果风液态玻璃自动播放层叠卡片 */}
+            {/* Magic UI Animated List 实时工作台动态流 */}
             <div
               className="pt-1"
-              onMouseEnter={() => setIsDeckHovered(true)}
-              onMouseLeave={() => setIsDeckHovered(false)}
+              onMouseEnter={() => setFeedPaused(true)}
+              onMouseLeave={() => setFeedPaused(false)}
             >
-              <div className="relative pb-4">
-                <motion.div
-                  key={`back2-${activeSlide}`}
-                  aria-hidden="true"
-                  initial={{ y: 4, scale: 0.985, opacity: 0.72 }}
-                  animate={{ y: 0, scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                  className="liquid-glass-card-back-2 pointer-events-none absolute inset-x-6 top-4 bottom-0 rounded-xl"
-                />
-                <motion.div
-                  key={`back1-${activeSlide}`}
-                  aria-hidden="true"
-                  initial={{ y: 5, scale: 0.98, opacity: 0.78 }}
-                  animate={{ y: 0, scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                  className="liquid-glass-card-back-1 pointer-events-none absolute inset-x-3 top-2 bottom-2 rounded-xl"
-                />
+              <div className="mb-2 flex items-center justify-between px-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-success" />
+                  工作台实时协同动态
+                </span>
+                <span className="text-[10.5px] text-secondary">
+                  {feedPaused ? '已暂停预览' : '实时推送中'}
+                </span>
+              </div>
 
-                <div className="relative min-h-[224px]">
-                  <AnimatePresence mode="wait" custom={slideDir}>
-                    <motion.div
-                      key={currentSlide.id}
-                      custom={slideDir}
-                      initial={{
-                        opacity: 0,
-                        x: slideDir * 22,
-                        scale: 0.97,
-                      }}
-                      animate={{
-                        opacity: 1,
-                        x: 0,
-                        scale: 1,
-                      }}
-                      exit={{
-                        opacity: 0,
-                        x: slideDir * -18,
-                        scale: 0.97,
-                      }}
-                      transition={{
-                        duration: 0.34,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      className="liquid-glass-card flex min-h-[224px] flex-col justify-between rounded-xl p-4"
-                    >
-                      <div className="relative z-10 space-y-1.5">
+              <AnimatedList
+                items={LIVE_FEED_ITEMS}
+                delay={2300}
+                maxVisible={4}
+                paused={feedPaused}
+                className="h-[268px]"
+                renderItem={(item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div className="liquid-glass-card flex items-center gap-3 rounded-xl px-3.5 py-2.5 transition-transform duration-200 hover:scale-[1.015]">
+                      <span
+                        className={cn(
+                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                          item.tone === 'accent' && 'bg-accent-subtle text-accent',
+                          item.tone === 'success' &&
+                            'bg-status-success-bg text-status-success',
+                          item.tone === 'warning' &&
+                            'bg-status-warning-bg text-status-warning',
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-accent">
-                            <SlideIcon className="h-3 w-3" />
-                            {currentSlide.tag}
+                          <span className="truncate text-[12.5px] font-semibold text-primary">
+                            {item.title}
                           </span>
-                          <span className="text-[10.5px] font-medium tabular-nums text-muted">
-                            0{activeSlide + 1} / 0{SHOWCASE_SLIDES.length}
+                          <span className="shrink-0 text-[10px] text-muted">
+                            {item.time}
                           </span>
                         </div>
-
-                        <h2 className="text-[14.5px] leading-snug font-semibold text-primary">
-                          {currentSlide.title}
-                        </h2>
-                        <p className="text-[11.5px] leading-relaxed text-secondary">
-                          {currentSlide.description}
-                        </p>
+                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                          <span className="truncate text-[11px] text-secondary">
+                            {item.detail}
+                          </span>
+                          <span
+                            className={cn(
+                              'liquid-glass-chip shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                              item.tone === 'accent' && 'text-accent',
+                              item.tone === 'success' && 'text-status-success',
+                              item.tone === 'warning' && 'text-status-warning',
+                            )}
+                          >
+                            {item.metric}
+                          </span>
+                        </div>
                       </div>
-
-                      <div className="relative z-10 mt-3">
-                        {renderSlideVisual(currentSlide.id)}
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
-
-              {/* 极简苹果风液态胶囊进度指示器（无多余翻页/播放键） */}
-              <div className="mt-2 flex items-center justify-center gap-1.5">
-                {SHOWCASE_SLIDES.map((slide, idx) => {
-                  const isCurrent = idx === activeSlide;
-                  return (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      onClick={() => goToSlide(idx)}
-                      aria-label={`查看 ${slide.tag}：${slide.title}`}
-                      aria-pressed={isCurrent}
-                      className={
-                        isCurrent
-                          ? 'liquid-progress-track relative h-1.5 w-7 cursor-pointer overflow-hidden rounded-full transition-all duration-300'
-                          : 'liquid-progress-track h-1.5 w-1.5 cursor-pointer rounded-full transition-all duration-300 hover:w-3'
-                      }
-                    >
-                      {isCurrent && (
-                        <motion.span
-                          key={`${activeSlide}-${isDeckHovered ? 'hold' : 'run'}`}
-                          initial={{ scaleX: isDeckHovered ? 0.55 : 0 }}
-                          animate={{ scaleX: isDeckHovered ? 0.55 : 1 }}
-                          transition={
-                            isDeckHovered
-                              ? { duration: 0.2 }
-                              : {
-                                  duration: AUTO_PLAY_MS / 1000,
-                                  ease: 'linear',
-                                }
-                          }
-                          className="liquid-progress-fill block h-full w-full origin-left rounded-full"
-                        />
-                      )}
-                    </button>
+                    </div>
                   );
-                })}
-              </div>
+                }}
+              />
             </div>
           </div>
 

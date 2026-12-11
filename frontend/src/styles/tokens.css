@@ -71,22 +71,31 @@
 
   --lumi-halo-start: #38bdf8;
   --lumi-halo-mid: #1d4ed8;
-  --lumi-halo-end: #0369a1;
-  --lumi-shell-start: #ffffff;
-  --lumi-shell-end: #dbe7fc;
-  --lumi-shell-stroke: rgba(29, 78, 216, 0.28);
-  --lumi-visor-start: #253650;
-  --lumi-visor-end: #364b6b;
-  --lumi-visor-sheen: rgba(255, 255, 255, 0.18);
-  --lumi-eye-core: #7dd3fc;
+  --lumi-halo-end: #0d9488;
+  --lumi-shell-start: #bae6fd;
+  --lumi-shell-mid: #38bdf8;
+  --lumi-shell-end: #0284c7;
+  --lumi-shell-deep: #0369a1;
+  --lumi-shell-stroke: rgba(255, 255, 255, 0.72);
+  --lumi-visor-start: #0f172a;
+  --lumi-visor-end: #1e293b;
+  --lumi-visor-sheen: rgba(255, 255, 255, 0.92);
+  --lumi-eye-core: #0f172a;
   --lumi-eye-outer: #38bdf8;
+  --lumi-cloud-fill: #ffffff;
+  --lumi-cloud-stroke: rgba(29, 78, 216, 0.16);
+  --lumi-glasses-frame: #0f172a;
+  --lumi-glasses-lens: rgba(255, 255, 255, 0.24);
+  --lumi-sweat-start: #fef3c7;
+  --lumi-sweat-end: #f59e0b;
+  --lumi-ground-shadow: rgba(15, 23, 42, 0.18);
   --lumi-stage-bg: radial-gradient(
     circle at 50% 38%,
-    #e0ecff 0%,
-    #eef3fb 64%,
-    #e2eaf6 100%
+    #e0f2fe 0%,
+    #eef5ff 64%,
+    #e2ecf8 100%
   );
-  --lumi-drop-shadow: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.22));
+  --lumi-drop-shadow: drop-shadow(0 6px 12px rgba(2, 132, 199, 0.24));
 
   /* 7. 出版级 ECharts 定制调色盘（饱满沉稳，告别浅淡粉蓝） */
   --chart-1: #1d4ed8;
@@ -251,6 +260,101 @@
   --liquid-progress-fill: linear-gradient(90deg, #1d4ed8 0%, #0284c7 100%);
   --liquid-divider: rgba(15, 23, 42, 0.09);
 
-  /* 10. 物理弹簧曲线 */
+  /* 10. AI 思考光球与流光输入坞令牌（适配浅色瓷白浮岛体系） */
+  --orb-dot-grid: rgba(29, 78, 216, 0.08);
+  --orb-stage-bg: radial-gradient(
+    ellipse 80% 90% at 50% 42%,
+    rgba(232, 240, 254, 0.72) 0%,
+    rgba(255, 255, 255, 0.96) 58%,
+    #ffffff 100%
+  );
+  --orb-surface-bg: rgba(255, 255, 255, 0.88);
+  --orb-surface-border: rgba(29, 78, 216, 0.14);
+  --orb-ring-cobalt: #2563eb;
+  --orb-ring-cyan: #0ea5e9;
+  --orb-ring-teal: #14b8a6;
+  --orb-ring-indigo: #6366f1;
+  --orb-ring-ok: #10b981;
+  --orb-ring-ok-soft: #6ee7b7;
+  --orb-underglow-cobalt: rgba(37, 99, 235, 0.28);
+  --orb-underglow-cyan: rgba(14, 165, 233, 0.26);
+  --orb-underglow-teal: rgba(20, 184, 166, 0.22);
+  --orb-underglow-ok: rgba(16, 185, 129, 0.28);
+  --orb-aurora-1: rgba(56, 189, 248, 0.26);
+  --orb-aurora-2: rgba(37, 99, 235, 0.2);
+  --orb-aurora-3: rgba(20, 184, 166, 0.22);
+  --orb-dot-primary: #1d4ed8;
+  --orb-dot-cyan: #0284c7;
+  --orb-dot-teal: #0d9488;
+  --orb-dot-ok: #059669;
+  --orb-dot-ok-hi: #34d399;
+  --orb-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 8px rgba(15, 23, 42, 0.05),
+    0 10px 26px -10px rgba(29, 78, 216, 0.16);
+  --orb-pill-shadow-focus: inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 4px 14px rgba(15, 23, 42, 0.06),
+    0 14px 32px -10px rgba(29, 78, 216, 0.24);
+
+  /* 10.5 Liquid Glass 浅岩蓝液态玻璃侧栏令牌（沉稳浅岩蓝底 × 镜面折射高光 × 冰蓝玻璃选中胶囊） */
+  --lg-sidebar-bg: linear-gradient(
+    162deg,
+    #2b3c56 0%,
+    #314461 52%,
+    #364c6b 100%
+  );
+  --lg-sidebar-sheen: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(186, 230, 253, 0.05) 42%,
+    transparent 70%
+  );
+  --lg-sidebar-border: rgba(255, 255, 255, 0.18);
+  --lg-sidebar-line: rgba(255, 255, 255, 0.11);
+  --lg-sidebar-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(147, 197, 253, 0.14),
+    inset 0 10px 14px -10px rgba(255, 255, 255, 0.22),
+    inset 0 -10px 14px -10px rgba(15, 23, 42, 0.35),
+    0 14px 30px -12px rgba(15, 23, 42, 0.32),
+    0 2px 8px -2px rgba(15, 23, 42, 0.14);
+  --lg-sidebar-selection-bg: linear-gradient(
+    135deg,
+    rgba(147, 197, 253, 0.28) 0%,
+    rgba(56, 189, 248, 0.18) 100%
+  );
+  --lg-sidebar-selection-border: rgba(191, 219, 254, 0.44);
+  --lg-sidebar-selection-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.18),
+    0 4px 12px -4px rgba(15, 23, 42, 0.25);
+  --lg-sidebar-hover-bg: rgba(255, 255, 255, 0.09);
+  --lg-sidebar-account-bg: rgba(255, 255, 255, 0.08);
+  --lg-sidebar-avatar-bg: linear-gradient(
+    135deg,
+    rgba(147, 197, 253, 0.32) 0%,
+    rgba(56, 189, 248, 0.26) 100%
+  );
+  --lg-sidebar-chip-bg: rgba(255, 255, 255, 0.12);
+  --lg-sidebar-dot: #7dd3fc;
+  --lg-sidebar-tooltip-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  /* 10.8 原版 Three.js 3D FrogMascot 语义色阶（100% 还原原版奶青青柠哑光软胶质感） */
+  --frog-top: #e4f78c;
+  --frog-mid: #a9d64a;
+  --frog-low: #5f9a24;
+  --frog-sheen: #eefcb4;
+  --frog-rim-light: #f2ffd0;
+  --frog-hemi-ground: #3a5a1a;
+  --frog-ink: #0a0c09;
+  --frog-frame: #121314;
+  --frog-white: #ffffff;
+  --frog-water: #bfe6ff;
+  --frog-bug: #20242b;
+  --frog-gloom: #c8d0c8;
+  --frog-shadow-center: rgba(0, 0, 0, 0.42);
+  --frog-shadow-mid: rgba(0, 0, 0, 0.2);
+  --frog-shadow-edge: rgba(0, 0, 0, 0);
+
+  /* 11. 物理弹簧曲线 */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }

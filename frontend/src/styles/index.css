@@ -69,6 +69,88 @@
   background-color: var(--sidebar-surface-hover);
   color: var(--sidebar-text);
 }
+/* ── Liquid Glass Expandable Sidebar（浅岩蓝深色液态玻璃 × 6层折射内高光） ── */
+.lg-sidebar {
+  position: relative;
+  background: var(--lg-sidebar-sheen), var(--lg-sidebar-bg);
+  border: 1px solid var(--lg-sidebar-border);
+  box-shadow: var(--lg-sidebar-shadow);
+  color: var(--sidebar-text);
+  contain: layout style;
+}
+
+.lg-sidebar-glow-top {
+  background: var(--liquid-orb-sky);
+  opacity: 0.24;
+}
+
+.lg-sidebar-glow-bottom {
+  background: var(--liquid-orb-teal);
+  opacity: 0.2;
+}
+
+.lg-sidebar-divider {
+  border-color: var(--lg-sidebar-line);
+}
+
+.lg-sidebar-text {
+  color: var(--sidebar-text);
+}
+
+.lg-sidebar-muted {
+  color: var(--sidebar-text-muted);
+}
+
+.lg-sidebar-item {
+  color: var(--sidebar-text-secondary);
+}
+
+.lg-sidebar-item:hover {
+  background: var(--lg-sidebar-hover-bg);
+  color: var(--sidebar-active-text);
+}
+
+.lg-sidebar-selection {
+  background: var(--lg-sidebar-selection-bg);
+  box-shadow: var(--lg-sidebar-selection-shadow);
+  border: 1px solid var(--lg-sidebar-selection-border);
+}
+
+.lg-sidebar-chip {
+  background: var(--lg-sidebar-chip-bg);
+  border: 1px solid var(--lg-sidebar-border);
+  color: var(--sidebar-text);
+}
+
+.lg-sidebar-chip:hover {
+  background: var(--lg-sidebar-selection-bg);
+  color: var(--sidebar-active-text);
+}
+
+.lg-sidebar-dot {
+  background-color: var(--lg-sidebar-dot);
+}
+
+.lg-sidebar-account {
+  background: var(--lg-sidebar-account-bg);
+  border: 1px solid var(--lg-sidebar-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.lg-sidebar-avatar {
+  background: var(--lg-sidebar-avatar-bg);
+  border: 1px solid var(--lg-sidebar-selection-border);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  color: var(--sidebar-active-text);
+}
+
+.lg-sidebar-tooltip {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--lg-sidebar-tooltip-shadow);
+  color: var(--text-primary);
+}
+
 .sidebar-scroll {
   scrollbar-width: none;
 }
@@ -313,73 +395,60 @@
   transition: opacity 200ms ease;
 }
 
-.lumi-eye-happy {
+.lumi-eye-happy,
+.lumi-eye-squint,
+.lumi-thought-cloud,
+.lumi-glasses,
+.lumi-orbit-flies,
+.lumi-sweat-drop {
   opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-.lumi-sparks,
-.lumi-wave,
-.lumi-qmark {
-  opacity: 0;
-  transition: opacity 220ms ease;
+  transition: opacity 220ms ease, transform 280ms var(--ease-spring);
 }
 
 [data-lumi-state='idle'] .lumi-body {
-  animation: lumiFloatIdle 3.2s ease-in-out infinite;
+  animation: lumiFloatIdle 3.4s ease-in-out infinite;
 }
 [data-lumi-state='idle'] .lumi-eye-pill {
-  animation: lumiBlink 4.8s infinite;
+  animation: lumiBlink 4.6s infinite;
 }
 [data-lumi-state='idle'] .lumi-halo {
-  animation: lumiBreathe 3.2s ease-in-out infinite;
-  opacity: 0.55;
+  opacity: 0.48;
 }
 
 [data-lumi-state='thinking'] .lumi-body {
-  animation: lumiHoverThink 1.8s ease-in-out infinite;
+  transform: rotate(5deg) translateY(-2px);
+  animation: lumiHoverThink 2.2s ease-in-out infinite;
+}
+[data-lumi-state='thinking'] .lumi-eye-pill {
+  opacity: 0;
+}
+[data-lumi-state='thinking'] .lumi-eye-squint {
+  opacity: 1;
+}
+[data-lumi-state='thinking'] .lumi-thought-cloud {
+  opacity: 1;
+  animation: lumiFloatQ 2.2s ease-in-out infinite;
 }
 [data-lumi-state='thinking'] .lumi-halo {
-  opacity: 1;
-  animation: lumiSpinOrbit 2.2s linear infinite;
-}
-[data-lumi-state='thinking'] .lumi-eye-group {
-  animation: lumiLookAround 1.8s ease-in-out infinite;
+  opacity: 0.85;
 }
 
 [data-lumi-state='streaming'] .lumi-body {
-  animation: lumiFloatIdle 1.6s ease-in-out infinite;
+  animation: lumiFloatIdle 1.8s ease-in-out infinite;
 }
-[data-lumi-state='streaming'] .lumi-halo {
-  opacity: 0.9;
-  animation: lumiPulseRing 1.4s ease-out infinite;
-}
-[data-lumi-state='streaming'] .lumi-wave {
+[data-lumi-state='streaming'] .lumi-glasses {
   opacity: 1;
 }
-[data-lumi-state='streaming'] .lumi-wave rect:nth-child(1) {
-  animation: lumiEq 0.7s ease-in-out infinite 0s;
-  transform-box: fill-box;
-  transform-origin: bottom;
+[data-lumi-state='streaming'] .lumi-orbit-flies {
+  opacity: 1;
+  animation: lumiFloatQ 1.5s ease-in-out infinite;
 }
-[data-lumi-state='streaming'] .lumi-wave rect:nth-child(2) {
-  animation: lumiEq 0.7s ease-in-out infinite 0.14s;
-  transform-box: fill-box;
-  transform-origin: bottom;
-}
-[data-lumi-state='streaming'] .lumi-wave rect:nth-child(3) {
-  animation: lumiEq 0.7s ease-in-out infinite 0.28s;
-  transform-box: fill-box;
-  transform-origin: bottom;
+[data-lumi-state='streaming'] .lumi-halo {
+  opacity: 0.82;
 }
 
 [data-lumi-state='celebrate'] .lumi-body {
   animation: lumiHopJoy 0.95s var(--ease-spring) 2;
-}
-[data-lumi-state='celebrate'] .lumi-sparks {
-  opacity: 1;
-  transform-origin: 60px 60px;
-  animation: lumiSparkle 1.1s ease-in-out infinite;
 }
 [data-lumi-state='celebrate'] .lumi-eye-pill {
   opacity: 0;
@@ -387,22 +456,32 @@
 [data-lumi-state='celebrate'] .lumi-eye-happy {
   opacity: 1;
 }
-[data-lumi-state='celebrate'] .lumi-wing-l {
-  animation: lumiFlapL 0.65s ease-in-out infinite;
-}
-[data-lumi-state='celebrate'] .lumi-wing-r {
-  animation: lumiFlapR 0.65s ease-in-out infinite;
+[data-lumi-state='celebrate'] .lumi-orbit-flies {
+  opacity: 1;
+  animation: lumiSparkle 1.2s ease-in-out infinite;
 }
 
 [data-lumi-state='empty'] .lumi-body {
-  transform: rotate(-7deg) translateY(3px);
+  transform: rotate(-4deg) translateY(2px);
 }
 [data-lumi-state='empty'] .lumi-halo {
-  opacity: 0.28;
+  opacity: 0.24;
 }
-[data-lumi-state='empty'] .lumi-qmark {
+[data-lumi-state='empty'] .lumi-sweat-drop {
   opacity: 1;
-  animation: lumiFloatQ 2.4s ease-in-out infinite;
+  animation: lumiSweatBob 2.2s ease-in-out infinite;
+}
+
+@keyframes lumiSweatBob {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.92;
+  }
+  55% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
 }
 
 @keyframes lumiFloatIdle {
@@ -704,6 +783,380 @@
   100% {
     transform: translateX(135%);
   }
+}
+
+/* ── AI Thinking Orb & Iridescent Command Input (adapted for QiMai Light Desk) ── */
+@property --orb-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --orb-ring-k {
+  syntax: '<number>';
+  initial-value: 0.42;
+  inherits: true;
+}
+
+@property --orb-glow-k {
+  syntax: '<number>';
+  initial-value: 0.28;
+  inherits: true;
+}
+
+@property --orb-au-k {
+  syntax: '<number>';
+  initial-value: 0.48;
+  inherits: true;
+}
+
+.ai-orb-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--orb-stage-bg);
+}
+
+.ai-orb-dot-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--orb-dot-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 85% at 50% 45%,
+    #000 18%,
+    transparent 82%
+  );
+  mask-image: radial-gradient(
+    ellipse 78% 85% at 50% 45%,
+    #000 18%,
+    transparent 82%
+  );
+}
+
+.ai-orb-pill-wrap {
+  position: relative;
+  --orb-ring-k: 0.42;
+  --orb-glow-k: 0.24;
+  --orb-au-k: 0.46;
+  transition:
+    --orb-ring-k 0.38s var(--ease-spring),
+    --orb-glow-k 0.38s var(--ease-spring),
+    --orb-au-k 0.38s var(--ease-spring);
+}
+
+.ai-orb-pill-wrap[data-typing='true'] {
+  --orb-au-k: 0.62;
+  --orb-ring-k: 0.62;
+}
+
+.ai-orb-pill-wrap:focus-within {
+  --orb-ring-k: 0.92;
+  --orb-glow-k: 0.56;
+  --orb-au-k: 0.85;
+}
+
+.ai-orb-pill-wrap[data-phase='thinking'] {
+  --orb-ring-k: 1;
+  --orb-glow-k: 0.72;
+  --orb-au-k: 0.95;
+}
+
+.ai-orb-pill-wrap[data-phase='resolved'] {
+  --orb-ring-k: 0.82;
+  --orb-glow-k: 0.48;
+  --orb-au-k: 0.65;
+}
+
+.ai-orb-pill-wrap[data-shake='true'] {
+  animation: aiOrbShake 0.26s ease-in-out;
+}
+
+.ai-orb-underglow {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -10px;
+  height: 26px;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: var(--orb-glow-k);
+  background: radial-gradient(
+    ellipse 55% 70% at 50% 35%,
+    var(--orb-underglow-cyan) 0%,
+    var(--orb-underglow-cobalt) 42%,
+    transparent 76%
+  );
+  transition: opacity 0.38s var(--ease-spring);
+}
+
+.ai-orb-pill-wrap[data-phase='resolved'] .ai-orb-underglow {
+  background: radial-gradient(
+    ellipse 55% 70% at 50% 35%,
+    var(--orb-underglow-ok) 0%,
+    var(--orb-underglow-teal) 45%,
+    transparent 76%
+  );
+}
+
+.ai-orb-surface {
+  position: relative;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--orb-surface-border);
+  box-shadow: var(--orb-pill-shadow);
+  transition: box-shadow 0.32s var(--ease-spring), border-color 0.28s ease;
+}
+
+.ai-orb-pill-wrap:focus-within .ai-orb-surface,
+.ai-orb-pill-wrap[data-phase='thinking'] .ai-orb-surface {
+  box-shadow: var(--orb-pill-shadow-focus);
+}
+
+.ai-orb-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: 15px;
+  padding: 1.5px;
+  pointer-events: none;
+  opacity: var(--orb-ring-k);
+  background: conic-gradient(
+    from var(--orb-angle),
+    transparent 0deg,
+    var(--orb-ring-cobalt) 65deg,
+    var(--orb-ring-cyan) 140deg,
+    var(--orb-ring-teal) 210deg,
+    var(--orb-ring-indigo) 275deg,
+    transparent 340deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  /* 常态静态精致描边，零主线程重绘；仅聚焦或思考态启动流光自转 */
+  animation: none;
+  transition: opacity 0.35s var(--ease-spring);
+}
+
+.ai-orb-pill-wrap:focus-within .ai-orb-ring {
+  animation: aiOrbSpin 6s linear infinite;
+}
+
+.ai-orb-pill-wrap[data-phase='thinking'] .ai-orb-ring {
+  animation: aiOrbSpin 2.6s linear infinite;
+}
+
+.ai-orb-pill-wrap[data-phase='resolved'] .ai-orb-ring {
+  background: conic-gradient(
+    from var(--orb-angle),
+    transparent 0deg,
+    var(--orb-ring-ok) 80deg,
+    var(--orb-ring-ok-soft) 160deg,
+    var(--orb-ring-teal) 240deg,
+    transparent 330deg
+  );
+  animation: none;
+}
+
+.ai-orb-aurora {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--orb-au-k);
+  transition: opacity 0.35s ease;
+}
+
+.ai-orb-aurora > i {
+  position: absolute;
+  bottom: -24px;
+  height: 52px;
+  border-radius: 9999px;
+  display: block;
+  will-change: transform;
+}
+
+.ai-orb-aurora > i:nth-child(1) {
+  left: 6%;
+  width: 34%;
+  background: radial-gradient(ellipse at center, var(--orb-aurora-1) 0%, transparent 72%);
+  animation: aiOrbDriftA 13s ease-in-out infinite alternate;
+}
+
+.ai-orb-aurora > i:nth-child(2) {
+  left: 36%;
+  width: 32%;
+  background: radial-gradient(ellipse at center, var(--orb-aurora-2) 0%, transparent 72%);
+  animation: aiOrbDriftB 15s ease-in-out infinite alternate;
+}
+
+.ai-orb-aurora > i:nth-child(3) {
+  right: 8%;
+  width: 30%;
+  background: radial-gradient(ellipse at center, var(--orb-aurora-3) 0%, transparent 72%);
+  animation: aiOrbDriftA 17s ease-in-out infinite alternate-reverse;
+}
+
+.ai-orb-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    var(--text-secondary) 0%,
+    var(--accent-primary) 42%,
+    var(--accent-cyan) 54%,
+    var(--text-secondary) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aiOrbTextShimmer 2.2s linear infinite;
+}
+
+.ai-orb-dot-pulse > span {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--accent-primary);
+  animation: aiOrbDotBounce 1.2s ease-in-out infinite;
+}
+.ai-orb-dot-pulse > span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.ai-orb-dot-pulse > span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes aiOrbSpin {
+  to {
+    --orb-angle: 360deg;
+  }
+}
+
+@keyframes aiOrbDriftA {
+  0% {
+    transform: translate3d(-16px, 0, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(26px, -4px, 0) scale(1.08);
+  }
+}
+
+@keyframes aiOrbDriftB {
+  0% {
+    transform: translate3d(22px, 0, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-22px, -3px, 0) scale(0.94);
+  }
+}
+
+@keyframes aiOrbTextShimmer {
+  0% {
+    background-position: 110% 50%;
+  }
+  100% {
+    background-position: -110% 50%;
+  }
+}
+
+@keyframes aiOrbDotBounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.32;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes aiOrbShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  55% {
+    transform: translateX(5px);
+  }
+  80% {
+    transform: translateX(-2px);
+  }
+}
+
+.animated-list-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 76%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 76%,
+    transparent 100%
+  );
+}
+
+@keyframes frog-mascot-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: -100% 50%;
+  }
+}
+
+.frog-mascot-shimmer {
+  background-image: linear-gradient(
+    to right,
+    var(--text-muted) 20%,
+    var(--text-primary) 50%,
+    var(--text-muted) 80%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: frog-mascot-shimmer 2.4s ease-in-out infinite;
+}
+
+.frog-mascot-pill {
+  position: relative;
+  isolation: isolate;
+  color: var(--text-primary);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72),
+    rgba(255, 255, 255, 0.4)
+  );
+  -webkit-backdrop-filter: blur(8px) saturate(180%);
+  backdrop-filter: blur(8px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -10px 16px -10px rgba(255, 255, 255, 0.75),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    0 10px 24px rgba(15, 23, 42, 0.12),
+    0 2px 5px rgba(15, 23, 42, 0.06);
+}
+
+.frog-mascot-status {
+  color: var(--text-muted);
+}
+
+.frog-mascot-status.frog-mascot-shimmer {
+  color: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
