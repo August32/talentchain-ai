@@ -1,6 +1,6 @@
 # 05. API 与通信契约设计
 
-**M0 · 待确认**　依据 [00 总控](00-项目总控与决策日志.md)、[01 需求](01-需求规格说明书.md)、[02 架构](02-系统与技术架构设计.md)、[03 AI 编排](03-AI能力与编排设计.md) 和 [04 数据模型](04-数据模型与存储设计.md)。第 3 节为 Lite 路由基线，第 4～5 节为 Standard 增量提案。M1 硬化后，微观字段由 FastAPI OpenAPI、[后端 Schema](../backend/app/schemas/common.py) 与[前端共享类型](../frontend/src/types/api.ts) 接管。
+**M0 · 已锁定**　依据 [00 总控](00-项目总控与决策日志.md)、[01 需求](01-需求规格说明书.md)、[02 架构](02-系统与技术架构设计.md)、[03 AI 编排](03-AI能力与编排设计.md) 和 [04 数据模型](04-数据模型与存储设计.md)。第 3 节为 Lite 路由基线，第 4～5 节为 Standard 增量提案。M1 硬化后，微观字段由 FastAPI OpenAPI、[后端 Schema](../backend/app/schemas/common.py) 与[前端共享类型](../frontend/src/types/api.ts) 接管。
 
 ## 1. 通用协议
 
