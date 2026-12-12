@@ -201,12 +201,21 @@ export function AnalyticsPage() {
     };
   }, []);
 
+  // 全局 ⌘K / Ctrl+K 快捷聚焦问数坞
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
     const onFocusEvent = () => {
       inputRef.current?.focus();
     };
+    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('talentchain:focus-ask-dock', onFocusEvent);
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('talentchain:focus-ask-dock', onFocusEvent);
     };
   }, []);
@@ -1448,6 +1457,8 @@ export function AnalyticsPage() {
             }
             submitLabel="安全问数"
             examplesLabel="快捷问数："
+            shortcutKey="⌘K"
+            shortcutText="快速聚焦提问"
             inputRef={inputRef}
             examples={STARTER_CARDS.map((card) => ({
               short: card.shortLabel,
