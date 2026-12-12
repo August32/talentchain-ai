@@ -3,6 +3,7 @@
 import os
 import re
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import dotenv_values
 from redis import Redis
@@ -10,7 +11,7 @@ from sqlalchemy import Column, MetaData, String, Table, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
 ROOT = Path(__file__).resolve().parents[3]
-STORE = ROOT / ".standard-local" / "storage"
+STORE = Path("D:/TalentChain-Standard/storage")
 PRIVATE = Path("D:/TalentChain-Standard/private")
 PREFIX = "tc:standard:m0:"
 metadata = MetaData()
@@ -82,11 +83,31 @@ def vector(settings, *, initial=False):
     return client
 
 
+def check_storage():
+    """Test effective write, read and delete permissions with the running interpreter."""
+    path = STORE / f".write-check-{uuid4().hex}"
+    try:
+        probe = path.open("xb")
+        try:
+            with probe:
+                probe.write(b"standard")
+            require(path.read_bytes() == b"standard", "storage readback failed")
+        finally:
+            path.unlink()
+    except OSError as exc:
+        raise RuntimeError(
+            f"Standard storage unavailable at {STORE}. Use D:/TalentChain-Standard/runtime "
+            "as UV_PROJECT_ENVIRONMENT and check the directory permissions."
+        ) from exc
+
+
 async def check(settings, *, initial=False):
     validate(settings, initial=initial)
     marker = secrets()["STD_MARK"]
     if initial:
         require(not (STORE / ".space").exists(), "space already initialized")
+        STORE.mkdir(parents=True, exist_ok=True)
+    check_storage()
     for dsn in (settings.mysql_dsn, settings.pg_dsn):
         engine = create_async_engine(dsn)
         try:
@@ -114,7 +135,6 @@ async def check(settings, *, initial=False):
         require(cache.get(key) == marker, "wrong cache marker")
     vector(settings, initial=initial).close()
     if initial:
-        STORE.mkdir(parents=True, exist_ok=True)
         if not (STORE / ".space").exists():
             with (STORE / ".space").open("x") as file:
                 file.write(marker)

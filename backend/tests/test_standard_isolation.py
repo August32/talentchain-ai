@@ -54,3 +54,17 @@ def test_missing_or_foreign_marker(space, tmp_path, monkeypatch):
     monkeypatch.delenv("TC_STANDARD")
     with pytest.raises(RuntimeError, match="standard.ps1"):
         standard.validate(space)
+
+
+def test_storage_probe_cleanup(space, tmp_path):
+    standard.check_storage()
+    assert list(tmp_path.iterdir()) == [tmp_path / ".space"]
+
+
+def test_storage_permission_error(space, monkeypatch):
+    def denied(*args, **kwargs):
+        raise PermissionError("restricted process")
+
+    monkeypatch.setattr(standard.Path, "open", denied)
+    with pytest.raises(RuntimeError, match="UV_PROJECT_ENVIRONMENT"):
+        standard.check_storage()

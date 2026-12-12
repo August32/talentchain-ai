@@ -1,6 +1,8 @@
 param([ValidateSet("up","check","probe","stop","init")][string]$Action="check")
 $ErrorActionPreference="Stop"
 $repo=Split-Path -Parent $PSScriptRoot
+$runtime="D:/TalentChain-Standard/runtime"
+$python=Join-Path $runtime "Scripts/python.exe"
 $private="D:/TalentChain-Standard/private"
 $envFile=Join-Path $private "space.env"
 $compose=@("compose","--env-file",$envFile,"-f",(Join-Path $repo "docker/standard.yml"),"-p","tcstd_m0")
@@ -35,6 +37,16 @@ if ($Action -eq "stop") {
     if ($LASTEXITCODE) { throw "Standard stop failed." }
     return
 }
+if (!(Test-Path $python -PathType Leaf)) {
+    $uv=Join-Path $HOME ".local/bin/uv.exe"
+    if (!(Test-Path $uv)) { $uv=(Get-Command uv -ErrorAction Stop).Source }
+    $oldEnv=$env:UV_PROJECT_ENVIRONMENT
+    try {
+        $env:UV_PROJECT_ENVIRONMENT=$runtime
+        & $uv sync --project "$repo/backend" --frozen --link-mode copy
+        if ($LASTEXITCODE) { throw "Standard runtime setup failed." }
+    } finally { $env:UV_PROJECT_ENVIRONMENT=$oldEnv }
+}
 if ($Action -in @("init","up")) {
     docker @compose up -d --pull never
     if ($LASTEXITCODE) { throw "Standard startup failed." }
@@ -42,6 +54,6 @@ if ($Action -in @("init","up")) {
 $previous=$env:TC_STANDARD
 try {
     $env:TC_STANDARD="m0"
-    & "$repo/backend/.venv/Scripts/python.exe" "$PSScriptRoot/standard_probe.py" $Action
+    & $python "$PSScriptRoot/standard_probe.py" $Action
     if ($LASTEXITCODE) { throw "Standard isolation check failed." }
 } finally { $env:TC_STANDARD=$previous }
