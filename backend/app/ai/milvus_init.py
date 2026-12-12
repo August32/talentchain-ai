@@ -3,7 +3,6 @@
 import hashlib
 import logging
 import math
-import os
 import re
 
 from pymilvus import DataType, MilvusClient
@@ -70,19 +69,14 @@ def get_milvus_client(
     db_name: str | None = None,
 ) -> MilvusClient:
     """获取隔离在专属 database 下的 MilvusClient 实例（不污染宿主机其他项目集合）."""
-    resolved_host = host or os.getenv("MILVUS_HOST", "127.0.0.1")
-    resolved_port = str(port or os.getenv("MILVUS_PORT", "19530"))
-    resolved_db = db_name or os.getenv("MILVUS_DB_NAME", "talentchain_2026")
-    uri = f"http://{resolved_host}:{resolved_port}"
+    from app.core.config import get_settings
+    from app.core.standard import require, vector
 
-    admin_client = MilvusClient(uri=uri)
-    existing_dbs = admin_client.list_databases()
-    if resolved_db not in existing_dbs:
-        admin_client.create_database(db_name=resolved_db)
-        logger.info("已创建 Milvus 专属数据库: %s", resolved_db)
-    admin_client.close()
-
-    return MilvusClient(uri=uri, db_name=resolved_db)
+    settings = get_settings()
+    require(host in (None, settings.milvus_host), "unexpected vector host")
+    require(port is None or str(port) == str(settings.milvus_port), "unexpected vector port")
+    require(db_name in (None, settings.milvus_db_name), "unexpected vector database")
+    return vector(settings)
 
 
 def init_milvus_collections(client: MilvusClient | None = None) -> dict[str, bool]:

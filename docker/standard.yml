@@ -1,0 +1,50 @@
+name: tcstd_m0
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${STD_MY_ROOT:?}
+      MYSQL_DATABASE: std_core
+      MYSQL_USER: std_app
+      MYSQL_PASSWORD: ${STD_MY:?}
+    ports: ["127.0.0.1:23306:3306"]
+    volumes: ["mysql:/var/lib/mysql"]
+  pg:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: std_analytics
+      POSTGRES_USER: std_owner
+      POSTGRES_PASSWORD: ${STD_PG:?}
+      STD_RO: ${STD_RO:?}
+    ports: ["127.0.0.1:25432:5432"]
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./standard-pg.sh:/docker-entrypoint-initdb.d/standard-pg.sh:ro
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--appendonly","yes","--requirepass","${STD_REDIS:?}"]
+    ports: ["127.0.0.1:26379:6379"]
+    volumes: ["redis:/data"]
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.18
+    command: ["etcd","--data-dir=/etcd","--advertise-client-urls=http://etcd:2379","--listen-client-urls=http://0.0.0.0:2379"]
+    volumes: ["etcd:/etcd"]
+  vector:
+    image: milvusdb/milvus:v2.6.1
+    command: ["milvus","run","standalone"]
+    depends_on: [etcd]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      COMMON_STORAGETYPE: local
+      MQ_TYPE: woodpecker
+      WOODPECKER_STORAGE_TYPE: local
+    ports: ["127.0.0.1:29530:19530"]
+    volumes:
+      - vector:/var/lib/milvus
+      - D:/TalentChain-Standard/private/milvus.yaml:/milvus/configs/user.yaml:ro
+volumes:
+  mysql:
+  pg:
+  redis:
+  etcd:
+  vector:

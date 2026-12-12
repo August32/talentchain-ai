@@ -1,5 +1,6 @@
 """全局环境变量配置管理（基于 Pydantic Settings，自动兼容阿里云 MaaS / 百炼地址归一化）."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -7,12 +8,11 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
-_ROOT_ENV = _BACKEND_DIR.parent / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(_ROOT_ENV) if _ROOT_ENV.exists() else ".env",
+        env_file=None,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_seconds: int = 86400
     enable_demo_quick_login: bool = True
-    seed_demo_data: bool = True
+    seed_demo_data: bool = False
 
     # 2. AI 网关配置（支持 AI_MOCK_MODE=auto|true|false 与阿里云 MaaS 专有域名自动适配）
     ai_mock_mode: Literal["auto", "true", "false"] = "auto"
@@ -96,4 +96,9 @@ class Settings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    return Settings()
+    if os.environ.get("TC_STANDARD") == "m0":
+        from app.core.standard import targets
+
+        return Settings(_env_file=None, **targets())
+    return Settings(_env_file=None, seed_demo_data=False, ai_mock_mode="true",
+                    storage_root=str(_BACKEND_DIR.parent / ".standard-local" / "storage"))

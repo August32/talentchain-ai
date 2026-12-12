@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
+    from app.core.standard import check
+
+    await check(settings)
     init_db_engines()
     try:
         await bootstrap_ai()

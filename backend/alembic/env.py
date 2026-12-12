@@ -6,22 +6,19 @@
 """
 
 import asyncio
-import os
 from logging.config import fileConfig
-from pathlib import Path
 
-from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+from app.core.config import get_settings
+from app.core.standard import check
 from app.models import MySQLBase, PgSQLBase
 
-# 自动加载根目录 .env
-_root_env = Path(__file__).resolve().parents[2] / ".env"
-if _root_env.exists():
-    load_dotenv(_root_env)
+settings = get_settings()
+asyncio.run(check(settings))
 
 config = context.config
 if config.config_file_name is not None:
@@ -31,17 +28,11 @@ x_args = context.get_x_argument(as_dictionary=True)
 target_db = x_args.get("db", "mysql").lower()
 
 if target_db == "pgsql":
-    target_dsn = os.getenv(
-        "PG_DSN",
-        "postgresql+asyncpg://talent_pg_admin:talent_pg_2026@127.0.0.1:5432/talent_analytics",
-    )
+    target_dsn = settings.pg_dsn
     target_metadata = PgSQLBase.metadata
     version_table = "alembic_version_pgsql"
 elif target_db == "mysql":
-    target_dsn = os.getenv(
-        "MYSQL_DSN",
-        "mysql+asyncmy://talent_app:talent_mysql_2026@127.0.0.1:3306/talent_core?charset=utf8mb4",
-    )
+    target_dsn = settings.mysql_dsn
     target_metadata = MySQLBase.metadata
     version_table = "alembic_version_mysql"
 else:

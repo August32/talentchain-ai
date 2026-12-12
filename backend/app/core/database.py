@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import redis.asyncio as aioredis
-from sqlalchemy import text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import get_settings
+from app.core.standard import validate
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ def init_db_engines() -> None:
     global _mysql_session_factory, _pg_session_factory, _pg_ro_session_factory
 
     settings = get_settings()
+    validate(settings)
     if _mysql_engine is None:
         _mysql_engine = create_async_engine(
             settings.mysql_dsn, pool_pre_ping=True, pool_size=10, max_overflow=20
@@ -52,6 +54,7 @@ def get_redis() -> aioredis.Redis:
     global _redis_client
     if _redis_client is None:
         settings = get_settings()
+        validate(settings)
         _redis_client = aioredis.from_url(settings.redis_url, encoding="utf-8", decode_responses=True)
     return _redis_client
 
@@ -110,7 +113,7 @@ async def check_infrastructure_health() -> dict[str, Any]:
     if _mysql_engine is not None:
         try:
             async with _mysql_engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
+                await conn.execute(select(1))
             status_map["mysql"] = "healthy"
         except Exception as exc:
             logger.warning("MySQL health probe failed: %s", exc)
@@ -119,7 +122,7 @@ async def check_infrastructure_health() -> dict[str, Any]:
     if _pg_engine is not None:
         try:
             async with _pg_engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
+                await conn.execute(select(1))
             status_map["pgsql"] = "healthy"
         except Exception as exc:
             logger.warning("PgSQL health probe failed: %s", exc)

@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import bcrypt
-from dotenv import load_dotenv
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -576,13 +575,19 @@ async def run_seed_if_needed(
     storage_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """幂等执行全链路四库（MySQL + PgSQL + Milvus）政企演示种子数据初始化."""
-    if os.getenv("SEED_DEMO_DATA", "true").lower() not in ("true", "1", "yes"):
+    from app.core.config import get_settings
+    from app.core.standard import check, require
+
+    settings = get_settings()
+    await check(settings)
+    require(not any((mysql_dsn, pg_dsn, storage_root)), "seed overrides disabled")
+    if not settings.seed_demo_data or os.getenv("SEED_DEMO_DATA", "false").lower() not in ("true", "1", "yes"):
         return {"seeded": False, "reason": "SEED_DEMO_DATA disabled"}
 
-    m_dsn = mysql_dsn or os.getenv("MYSQL_DSN", "")
-    p_dsn = pg_dsn or os.getenv("PG_DSN", "")
+    m_dsn = settings.mysql_dsn
+    p_dsn = settings.pg_dsn
     backend_dir = Path(__file__).resolve().parents[2]
-    raw_storage = Path(storage_root or os.getenv("STORAGE_ROOT", "../storage"))
+    raw_storage = Path(settings.storage_root)
     s_root = raw_storage.resolve() if raw_storage.is_absolute() else (backend_dir / raw_storage).resolve()
     (s_root / "policies").mkdir(parents=True, exist_ok=True)
     (s_root / "resumes").mkdir(parents=True, exist_ok=True)
@@ -1461,8 +1466,5 @@ async def run_seed_if_needed(
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    _env_file = Path(__file__).resolve().parents[3] / ".env"
-    if _env_file.exists():
-        load_dotenv(_env_file)
     result = asyncio.run(run_seed_if_needed())
     print("SEED_RESULT:", result)
