@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { ScoreRing } from '@/components/brand/ScoreRing';
+
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import { Badge, cn } from '@/components/ui';
@@ -32,20 +32,30 @@ export function RankedMatch({ match, rank, job, person, reverse, onOpen }: {
       rank === 1 ? 'bg-accent text-on-accent' : rank <= 3 ? 'bg-accent-subtle text-accent' : 'bg-elevated text-secondary')}>
       {String(rank).padStart(2,'0')}
     </span>
-    <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-2">
-        <strong className="truncate text-base text-primary group-hover:text-accent">{name}</strong>
-        {!reverse && status && <Badge tone={status === 'in_service' ? 'success' : 'neutral'}>
-          {status === 'in_service' ? '内部在职' : '外部储备'}
-        </Badge>}
-        <span className="truncate text-xs text-secondary">{details.filter(Boolean).join(' · ')}</span>
+    <span className="grid min-w-0 flex-1 grid-cols-3 items-start gap-4">
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-1">
+          <strong className="break-all text-base text-primary group-hover:text-accent">{name}</strong>
+          {!reverse && status && <Badge tone={status === 'in_service' ? 'success' : 'neutral'}>
+            {status === 'in_service' ? '内部在职' : '外部储备'}
+          </Badge>}
+        </span>
+        <span className="mt-1 block text-xs leading-5 text-secondary">{details.filter(Boolean).join(' · ')}</span>
       </span>
-      <span className="mt-2 grid grid-cols-2 gap-3 text-sm text-secondary">
-        <span className="truncate" title={strength}><span className="mr-2 font-medium text-status-success">{hits.length ? '技能匹配' : '优势'}</span>{strength}</span>
-        <span className="truncate" title={check}><span className="mr-2 font-medium text-status-warning">待核实</span>{check}</span>
+      {([ [hits.length ? '技能匹配' : '优势',strength,hits], ['待核实',check,missing] ] as const).map(([label,text,list],i) =>
+        <span key={label} className="min-w-0 text-sm text-secondary" title={text}>
+          <span className={cn('block text-xs font-medium',i ? 'text-status-warning' : 'text-status-success')}>{label}</span>
+          <span className="mt-1 block break-all">{list.length > 2 ? list.slice(0,2).join('、') : text}
+            {list.length > 2 && <span className="ml-1 text-xs text-accent">另 {list.length - 2} 项</span>}
+          </span>
+        </span>)}
+    </span>
+    <span className="w-20 shrink-0">
+      <strong className="text-xl text-accent tabular-nums">{match.total_score}</strong><span className="ml-1 text-xs text-secondary">分</span>
+      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-subtle">
+        <span className="block h-full rounded-full bg-accent" style={{width: Math.min(100,Math.max(0,match.total_score)) + '%'}}/>
       </span>
     </span>
-    <ScoreRing score={match.total_score} size={56} strokeWidth={5}/>
     <ChevronRight className="h-5 w-5 shrink-0 text-muted group-hover:text-accent"/>
   </button>;
 }

@@ -7,7 +7,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Badge, Button, cn } from '@/components/ui';
 import type { CitationItem, SSEStepStatusPayload } from '@/types';
 
@@ -128,11 +128,31 @@ function isSeparatorRow(line: string): boolean {
 /**
  * 轻量结构化 Markdown 渲染器（支持 ### 小标题、引用块、有序/无序列表、粗体、行内代码与 GFM 管道表格）
  */
+function InlineCitation({ source, number }: { source: CitationItem; number: number }) {
+  const id = useId();
+  return <>
+    <button type="button" popoverTarget={id} aria-label={'来源' + number + '，' + source.doc_title}
+      className="mx-1 inline-flex cursor-pointer rounded-md bg-accent-subtle px-1.5 align-middle text-xs font-semibold text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent">
+      来源 {number}
+    </button>
+    <span id={id} popover="auto" className="m-auto max-h-[60vh] w-md overflow-y-auto rounded-xl border border-border bg-surface p-5 text-left text-sm text-primary shadow-island backdrop:bg-inverse/20">
+      <span className="flex items-center justify-between gap-3">
+        <strong>来源 {number} · {source.doc_title}</strong>
+        <button type="button" popoverTarget={id} popoverTargetAction="hide" aria-label="关闭出处" className="cursor-pointer p-1"><X className="size-4"/></button>
+      </span>
+      <span className="mt-2 block font-medium text-accent">{source.section_title}</span>
+      <span className="mt-3 block whitespace-pre-wrap leading-relaxed text-secondary">{source.snippet}</span>
+    </span>
+  </>;
+}
+
 export function FormattedMarkdownText({
   text,
   className,
+  citations,
 }: {
   text: string;
+  citations?: CitationItem[] | null;
   className?: string;
 }) {
   if (!text) {
@@ -142,12 +162,19 @@ export function FormattedMarkdownText({
   const lines = text.split('\n');
 
   const renderInline = (raw: string): ReactNode[] => {
+    const withSources = (value: string) => citations?.length
+      ? value.split(/(\[来源\s*\d+\])/g).map((piece, index) => {
+          const number = Number(piece.match(/^\[来源\s*(\d+)\]$/)?.[1]);
+          const source = citations[number - 1];
+          return source ? <InlineCitation key={index} number={number} source={source}/> : piece;
+        })
+      : value;
     const tokens = raw.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
     return tokens.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**')) {
         return (
           <strong key={i} className="font-semibold text-primary">
-            {part.slice(2, -2)}
+            {withSources(part.slice(2, -2))}
           </strong>
         );
       }
@@ -161,7 +188,7 @@ export function FormattedMarkdownText({
           </code>
         );
       }
-      return <span key={i}>{part}</span>;
+      return <span key={i}>{withSources(part)}</span>;
     });
   };
 

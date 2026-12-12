@@ -43,6 +43,7 @@ import type {
 function DepartmentInsights({rows, reserve}: { rows: SSEChartDataPayload['rows']; reserve: number }) {
   const unassigned = Number(rows.find(r => r.所属部门 === '未分配部门')?.外部储备 ?? 0);
   const departments = rows.filter(r => r.所属部门 !== '未分配部门');
+  departments.sort((a,b) => Number(b.内部在职) - Number(a.内部在职));
   const max = Math.max(0, ...departments.map(r => Number(r.内部在职)));
   const leaders = departments.filter(r => r.内部在职 === max).map(r => r.所属部门);
   return (
@@ -55,6 +56,16 @@ function DepartmentInsights({rows, reserve}: { rows: SSEChartDataPayload['rows']
       </div>
       {max > 0 && <div>
         <h3 className="mb-1 font-semibold text-primary">在职人员分布</h3>
+        <ol className="my-3 space-y-2" aria-label="按在职人数排序">
+          {departments.map(row => <li key={String(row.所属部门)} className="flex items-center gap-2">
+            <span className="relative min-w-0 flex-1 overflow-hidden rounded-md bg-elevated">
+              <span aria-hidden="true" className="absolute inset-y-0 left-0 rounded-md bg-accent/15"
+                style={{width: (Number(row.内部在职) / max * 100) + '%'}}/>
+              <span className="relative block break-all px-2 py-1 text-primary">{String(row.所属部门)}</span>
+            </span>
+            <strong className="min-w-10 text-right tabular-nums">{Number(row.内部在职)} 人</strong>
+          </li>)}
+        </ol>
         <p>涉及 {departments.filter(r => Number(r.内部在职) > 0).length} 个部门。
           {leaders.join('、')}{leaders.length > 1 ? '各有' : '有'} {max} 人在职，{leaders.length > 1 ? '并列' : ''}人数最多。</p>
       </div>}
@@ -190,21 +201,12 @@ export function AnalyticsPage() {
     };
   }, []);
 
-  // 全局 ⌘K / Ctrl+K 快捷聚焦问数坞
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
     const onFocusEvent = () => {
       inputRef.current?.focus();
     };
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('talentchain:focus-ask-dock', onFocusEvent);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('talentchain:focus-ask-dock', onFocusEvent);
     };
   }, []);
@@ -1446,8 +1448,6 @@ export function AnalyticsPage() {
             }
             submitLabel="安全问数"
             examplesLabel="快捷问数："
-            shortcutKey="⌘K"
-            shortcutText="快速聚焦提问"
             inputRef={inputRef}
             examples={STARTER_CARDS.map((card) => ({
               short: card.shortLabel,

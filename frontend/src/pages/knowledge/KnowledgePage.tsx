@@ -481,7 +481,7 @@ export function KnowledgePage() {
                         </div>
 
                         <div className="space-y-3.5">
-                          <FormattedMarkdownText text={msg.content} />
+                          <FormattedMarkdownText text={msg.content} citations={msg.citations} />
                           {msg.citations && msg.citations.length > 0 ? (
                             <div className="border-t border-border pt-3">
                               <CitationCardList citations={msg.citations} />
@@ -514,7 +514,7 @@ export function KnowledgePage() {
                       <CitationCardList citations={sse.citations} />
                     )}
                     {sse.streamedText && (
-                      <FormattedMarkdownText text={sse.streamedText} />
+                      <FormattedMarkdownText text={sse.streamedText} citations={sse.citations} />
                     )}
                   </div>
                 )}

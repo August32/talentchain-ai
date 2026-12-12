@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -40,6 +40,78 @@ import {
 } from '@/stores/authStore';
 import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
+
+function PageSearch({ items }: { items: NavItemConfig[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(0);
+  const aliases: Record<string, string> = {
+    '/analytics': '问数 数据统计', '/talents': '简历 人才画像 人才对比',
+    '/training': '培训 课程', '/assessments': '考试 试卷', '/knowledge': '政策 制度问答',
+  };
+  const keyword = query.trim().toLowerCase();
+  const results = items.filter(item =>
+    [item.label, item.shortLabel, aliases[item.path]].some(text => text?.toLowerCase().includes(keyword))
+  );
+  const open = useCallback(() => {
+    setQuery('');
+    setIndex(0);
+    dialog.current?.showModal();
+    input.current?.focus();
+    document.getElementById("page-results")?.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !e.shiftKey) {
+        e.preventDefault();
+        open();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open]);
+  const visit = (path: string) => {
+    dialog.current?.close();
+    navigate(path);
+  };
+  return <>
+    <button type="button" onClick={open} aria-haspopup="dialog"
+      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-elevated px-3 py-1 text-sm text-secondary hover:border-border-accent">
+      <Search className="size-4"/>搜索页面<kbd className="ml-4 rounded-sm border border-border bg-surface px-1 text-xs">Ctrl K</kbd>
+    </button>
+    <dialog ref={dialog} aria-label="搜索页面" onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}
+      className="m-auto w-lg rounded-xl bg-surface text-primary shadow-island backdrop:bg-inverse/45">
+      <div className="flex items-center gap-3 border-b border-border p-4">
+        <Search className="size-5 text-accent"/>
+        <input ref={input} role="combobox" aria-expanded="true" aria-controls="page-results" aria-label="搜索可访问的页面"
+          aria-activedescendant={results[index] ? 'page-' + index : undefined}
+          className="flex-1 outline-none" placeholder="输入页面名称" value={query}
+          onChange={e => { setQuery(e.target.value); setIndex(0); document.getElementById("page-results")?.scrollTo(0, 0); }}
+          onKeyDown={e => {
+            if (e.nativeEvent.isComposing || !results.length) return;
+            if (e.key === 'Enter') visit(results[index].path);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const next = (index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+              setIndex(next);
+              document.getElementById('page-' + next)?.scrollIntoView({block:'nearest'});
+            }
+          }}/>
+        <button type="button" onClick={() => dialog.current?.close()} className="cursor-pointer text-sm text-secondary">Esc 关闭</button>
+      </div>
+      <div id="page-results" role="listbox" aria-label="可访问页面" className="max-h-[55vh] overflow-auto p-2">
+        {results.map((item,i) => <div key={item.path} role="option" id={'page-' + i} aria-selected={index === i}
+          onMouseMove={() => setIndex(i)} onClick={() => visit(item.path)}
+          className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm aria-selected:bg-accent-subtle aria-selected:text-accent">
+          {renderNavIcon(item.iconName)}{item.label}{index === i && <span className="ml-auto text-xs">回车打开</span>}
+        </div>)}
+      </div>
+      {!results.length && <p role="status" className="p-5 text-center text-secondary">没有匹配的页面，请换个关键词</p>}
+    </dialog>
+  </>;
+}
 
 function renderNavIcon(name: NavItemConfig['iconName']) {
   const cls = 'h-4 w-4 shrink-0';
@@ -563,18 +635,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
+            <PageSearch items={visibleNavItems} />
             {canAccessAnalytics && (
               <button
                 type="button"
                 onClick={handleQuickAskTrigger}
                 className="hidden cursor-pointer items-center gap-2 rounded-md border border-border bg-elevated px-2.5 py-1.5 text-xs text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent sm:inline-flex"
-                title="快速聚焦智能问数 (Ctrl+K / ⌘K)"
+                title="快速聚焦智能问数"
               >
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>向小呱问数</span>
-                <kbd className="rounded-sm border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                  ⌘K
-                </kbd>
+                <BarChart3 className="size-4 text-accent" />向小呱问数
               </button>
             )}
 

@@ -81,14 +81,15 @@ function Comparison({ people }: { people: TalentDetailOut[] }) {
       </section>
       <section className={panel + ' col-span-3'}>
         <div className="mb-2 flex items-center justify-between">
-          <h3 className={heading}>分项评分</h3><span className="text-xs text-secondary">满分 100 · 差值为最高分减最低分</span>
+          <h3 className={heading}>分项评分</h3><span className="text-xs text-secondary">满分 100 · 蓝底标出有差异项的最高分</span>
         </div>
         <table className="w-full table-fixed text-left text-sm tabular-nums">
-          <thead className="bg-elevated text-secondary"><tr><th className="w-24 px-2">能力维度</th>{namesRow}<th className="w-14">差值</th></tr></thead>
+          <thead className="sticky top-0 z-10 bg-elevated text-secondary"><tr><th className="w-24 px-2">能力维度</th>{namesRow}<th className="w-14">差值</th></tr></thead>
           <tbody>{view.rows.map(row => <tr key={row.name} className="border-b border-border">
             <th scope="row" className="break-all px-2 py-2.5 font-medium text-secondary">{row.name}</th>
-            {row.values.map((value,i) => <td key={people[i].id} className="px-2 font-semibold text-primary">{value ?? dash}</td>)}
-            <td className="text-secondary">{row.difference ?? dash}</td>
+            {row.values.map((value,i) => <td key={people[i].id} className={row.difference && value === Math.max(...row.values.map(v => v ?? 0))
+              ? 'bg-accent-subtle px-2 font-bold text-accent' : 'px-2 font-semibold text-primary'}>{value ?? dash}</td>)}
+            <td className={row.difference ? 'font-semibold text-accent' : 'text-secondary'}>{row.difference ?? dash}</td>
           </tr>)}</tbody>
           <tfoot className="bg-accent-subtle text-accent"><tr><th className="px-2 py-2.5">六维均分</th>
             {people.map(p => <td key={p.id} className="px-2 font-semibold">{computeAvgRadar(p.radar_scores) ?? dash}</td>)}<td/></tr></tfoot>
@@ -99,7 +100,7 @@ function Comparison({ people }: { people: TalentDetailOut[] }) {
     <section className={panel}>
       <h3 className={heading}>履历与技能</h3>
       <table className="mt-3 w-full table-fixed text-sm leading-relaxed">
-        <thead className="bg-elevated"><tr><th className="w-28 px-2 text-left text-secondary">档案信息</th>{namesRow}</tr></thead>
+        <thead className="sticky top-0 z-10 bg-elevated shadow-xs"><tr><th className="w-28 px-2 text-left text-secondary">档案信息</th>{namesRow}</tr></thead>
         <tbody>{fields.map(([title,render]) => <tr key={title} className="border-t border-border align-top">
           <th scope="row" className="px-2 py-3 text-left font-medium text-secondary">{title}</th>
           {people.map(p => <td key={p.id} className="break-words px-2 py-3 text-primary">{render(p)}</td>)}

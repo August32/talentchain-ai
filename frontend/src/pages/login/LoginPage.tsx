@@ -1,26 +1,20 @@
 import {
-  AlertTriangle,
   ArrowUpRight,
-  Award,
-  BarChart3,
-  FileSearch,
-  GitCompareArrows,
   KeyRound,
   Lock,
   Sparkles,
-  Target,
   UserCheck,
   UsersRound,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { FlowingStatusPill } from '@/components/brand/OpticalHeaderWidgets';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
-import { Badge, Button, Input, SkeletonBlock, cn } from '@/components/ui';
-import { AnimatedList } from '@/components/ui/AnimatedList';
+import { Badge, Button, Input, SkeletonBlock } from '@/components/ui';
+
 import {
   FloatingPanelBody,
   FloatingPanelButton,
@@ -42,80 +36,6 @@ const ROLE_BRIEF: Record<UserRole, string> = {
   admin: '组织架构与角色权限 · 知识库维护 · AI 技能与安全审计',
 };
 
-interface LiveFeedItem {
-  id: string;
-  tag: string;
-  title: string;
-  detail: string;
-  time: string;
-  metric: string;
-  tone: 'accent' | 'success' | 'warning';
-  icon: typeof FileSearch;
-}
-
-const LIVE_FEED_ITEMS: LiveFeedItem[] = [
-  {
-    id: 'archive',
-    tag: '识才建档',
-    title: 'AI 完成 12 份简历解析与查重',
-    detail: '已提炼六维能力画像 · 1 份疑似重复挂起待核对',
-    time: '刚刚',
-    metric: '均分 92',
-    tone: 'accent',
-    icon: FileSearch,
-  },
-  {
-    id: 'matching',
-    tag: '人岗匹配',
-    title: 'AI 智能体架构师候选匹配就绪',
-    detail: '林清源综合契合度位列首位，技能与履历全覆盖',
-    time: '1 分钟前',
-    metric: '契合 94%',
-    tone: 'success',
-    icon: Target,
-  },
-  {
-    id: 'gap-alert',
-    tag: '缺口预警',
-    title: '定位关键岗位人才梯队断层',
-    detail: '政务数据治理专家高潜储备不足，已生成补位推荐',
-    time: '3 分钟前',
-    metric: '需补位',
-    tone: 'warning',
-    icon: AlertTriangle,
-  },
-  {
-    id: 'assessment',
-    tag: '测训接力',
-    title: '限时能力测评自动阅卷完成',
-    detail: '张伟六维雷达研判已产出，自动接力生成培训建议',
-    time: '5 分钟前',
-    metric: '86 分',
-    tone: 'accent',
-    icon: Award,
-  },
-  {
-    id: 'analytics',
-    tag: '智能问数',
-    title: '35 岁以下青年骨干分布盘点完成',
-    detail: '覆盖 5 个核心部门 · 只读安全查库并支持导出报告',
-    time: '8 分钟前',
-    metric: '5 视图',
-    tone: 'success',
-    icon: BarChart3,
-  },
-  {
-    id: 'approval',
-    tag: '人工把关',
-    title: '职级晋升复核已批准并留痕',
-    detail: '经办与复核分离校验通过 · 成长台账已实时同步',
-    time: '12 分钟前',
-    metric: '已生效',
-    tone: 'success',
-    icon: GitCompareArrows,
-  },
-];
-
 export function LoginPage() {
   const navigate = useNavigate();
   const { setSession, backendMode } = useAuthStore();
@@ -129,7 +49,7 @@ export function LoginPage() {
 
   const [demoData, setDemoData] = useState<DemoAccountsData | null>(null);
   const [loadingDemos, setLoadingDemos] = useState(true);
-  const [feedPaused, setFeedPaused] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     void probeBackendHealth();
@@ -200,28 +120,14 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-canvas px-6 py-6 text-primary">
-      <div className="mx-auto grid w-full max-w-[1040px] grid-cols-12 items-stretch gap-5">
-        {/* 左侧 5 列：精致小巧 · 苹果风液态玻璃自动播放卡片舞台 */}
+      <div className="mx-auto grid w-full max-w-[1040px] grid-cols-12 items-stretch overflow-hidden rounded-xl border border-border bg-surface shadow-island">
+
         <motion.section
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="liquid-glass-stage col-span-12 flex flex-col justify-between rounded-xl border p-6 lg:col-span-5"
+          className="relative col-span-12 flex flex-col justify-between overflow-hidden bg-linear-to-br from-accent-subtle via-elevated to-accent-cyan/15 p-8 lg:col-span-6"
         >
-          {/* 柔和折射环境光斑（透过高饱和晶透玻璃形成 Apple Liquid Glass 光泽） */}
-          <span
-            aria-hidden="true"
-            className="liquid-orb liquid-orb-sky -top-16 -left-14 h-56 w-56"
-          />
-          <span
-            aria-hidden="true"
-            className="liquid-orb liquid-orb-teal -right-14 bottom-10 h-60 w-60"
-          />
-          <span
-            aria-hidden="true"
-            className="liquid-orb liquid-orb-pearl top-1/3 left-1/4 h-48 w-48"
-          />
-
           {/* 顶部精致品牌锁组 */}
           <div className="relative z-10 space-y-5">
             <div className="flex items-center justify-between gap-2">
@@ -239,99 +145,18 @@ export function LoginPage() {
               <FlowingStatusPill mode={backendMode} />
             </div>
 
-            {/* 精炼主标题 + 青脉小呱晶透玻璃徽章 */}
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <div className="min-w-0">
-                <h1 className="text-[20px] leading-[1.32] font-bold tracking-tight text-primary">
-                  识才、测才、配才、育才
-                  <br />
-                  数智协同决策工作台
-                </h1>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-secondary">
-                  {submitting || quickLoadingUser
-                    ? '正在校验角色权限并加载工作台...'
-                    : hoveredRole
-                      ? `点击可切换「${hoveredRole}」视角体验`
-                      : '青脉小呱全程伴随，选育用留一站闭环。'}
-                </p>
-              </div>
-              <div className="liquid-glass-chip flex h-13 w-13 shrink-0 items-center justify-center rounded-xl">
-                <LumiMascot state={lumiState} size={40} />
-              </div>
-            </div>
-
-            {/* Magic UI Animated List 实时工作台动态流 */}
-            <div
-              className="pt-1"
-              onMouseEnter={() => setFeedPaused(true)}
-              onMouseLeave={() => setFeedPaused(false)}
-            >
-              <div className="mb-2 flex items-center justify-between px-0.5 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-success" />
-                  工作台实时协同动态
-                </span>
-                <span className="text-[10.5px] text-secondary">
-                  {feedPaused ? '已暂停预览' : '实时推送中'}
-                </span>
-              </div>
-
-              <AnimatedList
-                items={LIVE_FEED_ITEMS}
-                delay={2300}
-                maxVisible={4}
-                paused={feedPaused}
-                className="h-[268px]"
-                renderItem={(item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div className="liquid-glass-card flex items-center gap-3 rounded-xl px-3.5 py-2.5 transition-transform duration-200 hover:scale-[1.015]">
-                      <span
-                        className={cn(
-                          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                          item.tone === 'accent' && 'bg-accent-subtle text-accent',
-                          item.tone === 'success' &&
-                            'bg-status-success-bg text-status-success',
-                          item.tone === 'warning' &&
-                            'bg-status-warning-bg text-status-warning',
-                        )}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[12.5px] font-semibold text-primary">
-                            {item.title}
-                          </span>
-                          <span className="shrink-0 text-[10px] text-muted">
-                            {item.time}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2">
-                          <span className="truncate text-[11px] text-secondary">
-                            {item.detail}
-                          </span>
-                          <span
-                            className={cn(
-                              'liquid-glass-chip shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
-                              item.tone === 'accent' && 'text-accent',
-                              item.tone === 'success' && 'text-status-success',
-                              item.tone === 'warning' && 'text-status-warning',
-                            )}
-                          >
-                            {item.metric}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }}
-              />
+            <div className="flex flex-col items-center gap-3 py-5 text-center">
+              <LumiMascot state={lumiState} size={196} />
+              <h1 className="text-2xl font-semibold tracking-tight text-primary">识才、测才、配才、育才</h1>
+              <p className="text-sm leading-relaxed text-secondary" aria-live="polite">
+                {submitting || quickLoadingUser ? '正在核验身份，准备工作台…'
+                  : hoveredRole ? '切换到' + hoveredRole + '视角'
+                  : '我是青脉小呱，陪你了解人才、匹配岗位、规划成长。'}
+              </p>
             </div>
           </div>
 
-          <div className="liquid-glass-divider relative z-10 mt-5 flex items-center justify-center border-t pt-3 text-[11px] text-secondary">
+          <div className="border-border relative z-10 mt-5 flex items-center justify-center border-t pt-3 text-[11px] text-secondary">
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话
@@ -339,12 +164,12 @@ export function LoginPage() {
           </div>
         </motion.section>
 
-        {/* 右侧 7 列：宽敞舒展的瓷白登录浮岛 + 收纳式测试账号弹出组件 */}
+
         <motion.section
-          initial={{ opacity: 0, y: 12 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="col-span-12 flex flex-col justify-center rounded-xl border border-border bg-surface p-8 shadow-island lg:col-span-7"
+          className="col-span-12 flex flex-col justify-center bg-surface p-10 lg:col-span-6"
         >
           <div className="mx-auto w-full max-w-[440px]">
             <div className="flex items-start justify-between gap-3">
@@ -353,7 +178,7 @@ export function LoginPage() {
                   登录工作台
                 </h2>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">
-                  按单位分配账号登录，系统将依据角色权限自动裁切导航与数据范围。
+                  请使用单位分配的账号登录。
                 </p>
               </div>
               <Badge tone="accent" className="shrink-0">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { BriefcaseBusiness, ChartNoAxesColumn, History, GraduationCap, FolderKanban } from 'lucide-react';
+import { Building2, BriefcaseBusiness, ChartNoAxesColumn, History, GraduationCap, FolderKanban } from 'lucide-react';
 import { LumiMascot } from '@/components/brand/LumiMascot';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -159,14 +159,18 @@ export function TalentProfile({ person }: { person: TalentDetailOut }) {
   const internal = person.person_status === 'in_service';
   const [page, setPage] = useState('overview');
   return <Tabs.Root value={page} onValueChange={setPage} className="space-y-4">
-    <div className="flex items-center gap-4 rounded-xl border border-border bg-linear-to-r from-accent-subtle to-surface p-5">
-      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-xl font-semibold text-on-accent">{person.full_name.slice(-1)}</span>
+    <div className="flex items-center gap-4 rounded-xl border border-border bg-linear-to-r from-accent-subtle to-surface px-4 py-3">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-xl font-semibold text-on-accent">{person.full_name.slice(-1)}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3"><h3 className="truncate text-xl font-semibold text-primary">{person.full_name}</h3>
           <Badge tone={internal ? 'success' : 'neutral'}>{internal ? '内部在职' : '外部储备'}</Badge></div>
-        <p className="mt-1 text-sm text-secondary">{person.dept_name || '未分配部门'} · {person.job_name || '待定岗'}</p>
+        <p className="mt-1 flex items-center gap-2 text-sm text-secondary">
+          <Building2 className="size-4 shrink-0"/>{person.dept_name || '未分配部门'}
+          <BriefcaseBusiness className="ml-1 size-4 shrink-0"/>{person.job_name || '待定岗'}
+          <Badge tone="accent">{person.talent_level || '职级待定'}</Badge>
+        </p>
       </div>
-      {[['职级',person.talent_level],['潜力',person.potential_grade],['工作年限',person.work_years + ' 年'],['学历',person.highest_education]].map(([key,value]) =>
+      {[['潜力',person.potential_grade],['工作年限',person.work_years + ' 年'],['学历',person.highest_education]].map(([key,value]) =>
         <div key={key} className="min-w-16 border-l border-border pl-4"><div className="text-xs text-secondary">{key}</div><div className="mt-1 text-base font-semibold text-primary">{value || '—'}</div></div>)}
     </div>
     <Tabs.List aria-label="人才画像" className="flex w-fit gap-1 rounded-lg bg-elevated p-1">
