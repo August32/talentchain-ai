@@ -1,0 +1,9 @@
+[project]
+name = "standard-evaluation"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["deepeval==4.3.7"]
+
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true

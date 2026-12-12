@@ -104,13 +104,25 @@ async def probe(s):
     try:
         init_milvus_collections(m)
         st.require(set(m.list_collections()) == set(ALL_COLLECTIONS), "collections")
-        m.create_collection(collection_name=run, dimension=1024, metric_type="COSINE")
+        m.create_database(run)
         try:
-            m.insert(run, {"id": 1, "vector": [1.0] + [0.0] * 1023})
-            st.require(len(m.get(run, ids=[1], consistency_level="Strong")) == 1, "vector readback")
+            m.use_database(run)
+            m.create_collection(collection_name=run, dimension=1024, metric_type="COSINE")
+            try:
+                row = {"id": 1, "vector": [1.0] + [0.0] * 1023}
+                st.require(m.list_indexes(run), "missing vector index")
+                for cycle in ("initial", "restored"):
+                    m.insert(run, row)
+                    hits = m.search(run, data=[row["vector"]], limit=1, consistency_level="Strong")
+                    st.require(hits[0][0]["id"] == 1, f"vector search {cycle}")
+                    m.delete(run, ids=[1])
+                    st.require(not m.get(run, ids=[1], consistency_level="Strong"), "vector deletion")
+            finally:
+                m.drop_collection(run)
         finally:
-            m.drop_collection(run)
-        st.require(not m.has_collection(run), "vector cleanup")
+            m.use_database(s.milvus_db_name)
+            m.drop_database(run)
+        st.require(run not in m.list_databases(), "vector cleanup")
     finally:
         m.close()
     path = st.STORE / run
@@ -127,6 +139,7 @@ async def probe(s):
 async def main():
     s = get_settings()
     action = sys.argv[1]
+    mode = sys.argv[2].lower() if len(sys.argv) > 2 else "core"
     if action in ("up", "init"):
         for port in (23306, 25432, 26379, 29530):
             for attempt in range(60):
@@ -140,6 +153,20 @@ async def main():
     if action == "init":
         await st.check(s, initial=True)
     await st.check(s)
+    from app.core.readiness import check_graph, check_queue, migration_status
+
+    versions = await migration_status(s)
+    print("Migration status:", json.dumps(versions))
+    if not all(item["ready"] for item in versions.values()):
+        print("Business services unavailable until both database branches are migrated.")
+    await check_queue(s)
+    print("Redis Streams delivery, reclaim and acknowledgement OK")
+    if mode in ("graph", "full"):
+        await check_graph(60 if action == "up" else 0)
+        print("Neo4j authenticated Bolt connection OK")
+    if mode in ("workflow", "full"):
+        from workflow import verify
+        verify(wait=action == "up")
     if action == "probe":
         before = await lite()
         run = await probe(s)

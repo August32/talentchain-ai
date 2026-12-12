@@ -1,0 +1,21 @@
+{
+  "templates": "9dcd47dbbcda466f62450f6ad38e669a4fadfe1c50fc4307cf16d16a63a786a9",
+  "images": {
+    "agent_backend": "langgenius/dify-agent-backend@sha256:005e04e83a54623fff131072000e76e99480aabc2773a08e848cc8aabf2eaf4c",
+    "agent_ssrf_proxy": "ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029",
+    "api": "langgenius/dify-api@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f",
+    "api_websocket": "langgenius/dify-api@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f",
+    "db_postgres": "postgres@sha256:23799e521dee9265a8b388ecf3bc0f1eaa34b95be67f5a76af4f8f6adb44c720",
+    "init_permissions": "busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4",
+    "local_sandbox": "langgenius/dify-agent-local-sandbox@sha256:ae762c685009e5a7d036be3bd903724f697d92ca4c17256398c1a2caaa64140c",
+    "nginx": "nginx@sha256:165ddde8751e75a1c907d24ef10d9f6deb08b57e0fe56caf67512486aff76d82",
+    "plugin_daemon": "langgenius/dify-plugin-daemon@sha256:17ee86306a35c2c7e5910016f72e441c0252f0416bb9a845862088e9f8efa873",
+    "redis": "redis@sha256:3f9c6e23ed6bea3b41d0ef709fc164c1a0b7c00d5a21a60e0e9c33ada5496881",
+    "sandbox": "langgenius/dify-sandbox@sha256:750e1111426ef31a9217b81c98cccfb750f17b182af3221102e420afa9f0928e",
+    "ssrf_proxy": "ubuntu/squid@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029",
+    "weaviate": "cr.weaviate.io/semitechnologies/weaviate@sha256:ad2b986bbe4666fbd5302a5ee0cc6c74a048c4c769198d46147ea232d46a2dd8",
+    "web": "langgenius/dify-web@sha256:f5f1ad000d6a268ae6b29b84c5095069fbd5994cbe43f937a3d32caa00038b4c",
+    "worker": "langgenius/dify-api@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f",
+    "worker_beat": "langgenius/dify-api@sha256:0d67842aedcb9b5884f75b88c4a5dd812e637916bff1ca892831f7ace2f3204f"
+  }
+}

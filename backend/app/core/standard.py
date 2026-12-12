@@ -36,6 +36,8 @@ def targets():
     d = secrets()
     return dict(
         app_env="standard",
+        dify_default_base_url="http://127.0.0.1:28088/v1",
+        dify_default_api_key="",
         mysql_dsn=f"mysql+asyncmy://std_app:{d['STD_MY']}@127.0.0.1:23306/std_core?charset=utf8mb4",
         pg_dsn=f"postgresql+asyncpg://std_owner:{d['STD_PG']}@127.0.0.1:25432/std_analytics",
         pg_readonly_dsn=f"postgresql+asyncpg://std_reader:{d['STD_RO']}@127.0.0.1:25432/std_analytics",

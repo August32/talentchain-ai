@@ -1,7 +1,7 @@
 name: tcstd_m0
 services:
   mysql:
-    image: mysql:8.0
+    image: mysql:8.0@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
     environment:
       MYSQL_ROOT_PASSWORD: ${STD_MY_ROOT:?}
       MYSQL_DATABASE: std_core
@@ -10,7 +10,7 @@ services:
     ports: ["127.0.0.1:23306:3306"]
     volumes: ["mysql:/var/lib/mysql"]
   pg:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614
     environment:
       POSTGRES_DB: std_analytics
       POSTGRES_USER: std_owner
@@ -21,16 +21,16 @@ services:
       - pg:/var/lib/postgresql/data
       - ./standard-pg.sh:/docker-entrypoint-initdb.d/standard-pg.sh:ro
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: ["redis-server","--appendonly","yes","--requirepass","${STD_REDIS:?}"]
     ports: ["127.0.0.1:26379:6379"]
     volumes: ["redis:/data"]
   etcd:
-    image: quay.io/coreos/etcd:v3.5.18
+    image: quay.io/coreos/etcd:v3.5.18@sha256:d0a641d5fbcc89678c931a61b7de7b8a1cf097149f135c9c73bc81d076a1494b
     command: ["etcd","--data-dir=/etcd","--advertise-client-urls=http://etcd:2379","--listen-client-urls=http://0.0.0.0:2379"]
     volumes: ["etcd:/etcd"]
   vector:
-    image: milvusdb/milvus:v2.6.1
+    image: milvusdb/milvus:v2.6.1@sha256:4251cb095b89ddadaf6cde87ad96f773b8010613ae47d70e545db94dab8dd3ff
     command: ["milvus","run","standalone"]
     depends_on: [etcd]
     environment:
@@ -42,7 +42,19 @@ services:
     volumes:
       - vector:/var/lib/milvus
       - D:/TalentChain-Standard/private/milvus.yaml:/milvus/configs/user.yaml:ro
+  graph:
+    profiles: [graph]
+    image: neo4j:2026.10.2-community@sha256:b7e43b361ed07269cd64dc00bfc8127f61606062dcf42fbbf12527071419bcd7
+    environment:
+      NEO4J_AUTH: neo4j/${STD_GRAPH:?}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_usage__report_enabled: "false"
+    ports: ["127.0.0.1:27687:7687"]
+    volumes: ["graph:/data"]
 volumes:
+  graph:
   mysql:
   pg:
   redis:
