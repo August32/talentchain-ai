@@ -4,7 +4,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy import select
 
-from app.ai.rag.policy import REFUSAL, PolicyRAG, allowed_levels
+from app.ai.rag.policy import REFUSAL, PolicyRAG, allowed_levels, policy_sources
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import KBDocument
 from app.services.chat_service import streaming
@@ -88,7 +88,7 @@ async def policy_stream(ctx, request, body):
             {
                 "question": body.question,
                 "chat_history": history,
-                "retrieved_chunks_with_id": [{"source_id": i + 1, **c} for i, c in enumerate(selected)],
+                "retrieved_chunks_with_id": policy_sources(selected),
             },
             mock_text=selected[0]["chunk_text"] + " [来源1]",
             preference=skill.custom_preference_rule,

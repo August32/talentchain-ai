@@ -4,6 +4,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.models.enums import TalentLevel
 from app.models.mysql_models import TrainingCourse
 
 
@@ -35,22 +36,32 @@ async def coach(ctx, talent, job, preference):
 
     async def courses(state):
         dims = [w["dimension"] for w in state["weaknesses"]]
-        courses = (
-            await ctx.mysql.scalars(
-                select(TrainingCourse).where(
-                    TrainingCourse.deleted_at.is_(None), TrainingCourse.target_dimension.in_(dims)
-                )
+        stmt = select(TrainingCourse).where(TrainingCourse.deleted_at.is_(None))
+        if dims:
+            stmt = stmt.where(TrainingCourse.target_dimension.in_(dims))
+        else:
+            levels = list(TalentLevel)
+            higher = levels[levels.index(talent.talent_level) + 1 :]
+            stmt = stmt.where(
+                TrainingCourse.target_dimension.in_(list(job.standard_radar_json)),
+                TrainingCourse.target_level.in_(higher),
             )
-        ).all()
+        courses = (await ctx.mysql.scalars(stmt)).all()
         if not courses:
             return {"course_items": [], "plan_title": talent.full_name + "岗位能力提升计划"}
         result = await ctx.gateway("skill_training_plan", "training_coach").structured(
             "structured",
             {
-                "scene": "基于短板从课程库生成个性化培训计划",
+                "scene": "training_plan",
+                "talent_level": talent.talent_level,
                 "weaknesses": state["weaknesses"],
                 "courses": [
-                    {"course_id": c.id, "course_title": c.course_title, "summary": c.course_summary}
+                    {
+                        "course_id": c.id,
+                        "course_title": c.course_title,
+                        "target_level": c.target_level,
+                        "summary": c.course_summary,
+                    }
                     for c in courses
                 ],
             },

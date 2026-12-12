@@ -16,6 +16,26 @@ async def test_login_and_live_profile_and_logout(world):
     assert bad.json()["code"] == 40101
 
 
+async def test_talent_summary_scopes_counts_and_core_pagination(world):
+    async with world.pg() as db:
+        for tid in (1, 2, 3):
+            talent = await db.get(TalentArchive, tid)
+            talent.talent_level = "L2" if tid == 1 else "L4"
+            talent.potential_grade = "B" if tid == 3 else "A"
+        await db.commit()
+    assert (await world.request("GET", "/talents/summary", role="employee")).status_code == 403
+    summary = (await world.request("GET", "/talents/summary")).json()["data"]
+    assert (summary["total"], summary["in_service"], summary["candidate_pool"]) == (3, 1, 2)
+    assert (summary["core"], summary["core_high_potential"]) == (2, 1)
+    scoped = (await world.request("GET", "/talents/summary", role="dept_hr")).json()["data"]
+    assert scoped["total"] == 2 and scoped["core_high_potential"] == 0
+    assert len(scoped["departments"]) == 1
+    page = (await world.request("GET", "/talents?core_only=true&page_size=1&page=2")).json()["data"]
+    assert page["total"] == 2 and [item["id"] for item in page["items"]] == [3]
+    assert (await world.request("DELETE", "/talents/3")).status_code == 200
+    assert (await world.request("GET", "/talents/summary")).json()["data"]["total"] == 2
+
+
 async def test_department_rename_updates_pg_snapshot(world):
     response = await world.request("PUT", "/departments/1", role="admin", json={"dept_name": "创新研发部"})
     assert response.status_code == 200

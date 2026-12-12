@@ -1,7 +1,10 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
-from app.models.mysql_models import TrainingCourse
+from app.core.exceptions import AppException, ErrorCode
+from app.models.mysql_models import HITLApproval, TrainingCourse
 from app.models.pgsql_models import GrowthEvent, TalentArchive, TrainingPlan
 from app.schemas.modules import (
     CourseCheckinRequest,
@@ -40,6 +43,32 @@ async def create_course(request: Request, body: TrainingCourseCreate, ctx=Depend
     ctx.mysql.add(row)
     await ctx.save()
     return ok(request, out(row, TrainingCourseOut))
+
+
+@router.delete("/training/courses/{id}")
+async def delete_course(id: int, request: Request, ctx=Depends(roles("hr", "admin"))):
+    row = await ctx.mysql.scalar(
+        select(TrainingCourse)
+        .where(TrainingCourse.id == id, TrainingCourse.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if not row:
+        raise AppException(ErrorCode.NOT_FOUND, "培训课程不存在或已被删除")
+    pending = await ctx.mysql.scalars(
+        select(HITLApproval.draft_payload).where(
+            HITLApproval.approval_type == "task_dispatch", HITLApproval.status == "pending"
+        )
+    )
+    if any(id in draft.get("recommended_course_ids", []) for draft in pending):
+        raise AppException(ErrorCode.INVALID_PARAMS, "该课程有待审批的培训计划，请先处理审批。")
+    assigned = await ctx.pg.scalars(
+        select(TrainingPlan.course_items_json).where(TrainingPlan.status.in_(["active", "overdue"]))
+    )
+    if any(item["course_id"] == id for courses in assigned for item in courses):
+        raise AppException(ErrorCode.INVALID_PARAMS, "该课程仍有学员在学习，请在培训结束后删除。")
+    row.deleted_at = datetime.now(UTC).replace(tzinfo=None)
+    await ctx.save()
+    return ok(request, {"deleted": True})
 
 
 @router.get("/training/diagnosis/{talent_id}")

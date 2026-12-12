@@ -239,7 +239,7 @@ export function LoginPage() {
               <FlowingStatusPill mode={backendMode} />
             </div>
 
-            {/* 精炼主标题 + 智羽小枭晶透玻璃徽章 */}
+            {/* 精炼主标题 + 青脉小呱晶透玻璃徽章 */}
             <div className="flex items-center justify-between gap-3 pt-1">
               <div className="min-w-0">
                 <h1 className="text-[20px] leading-[1.32] font-bold tracking-tight text-primary">
@@ -252,7 +252,7 @@ export function LoginPage() {
                     ? '正在校验角色权限并加载工作台...'
                     : hoveredRole
                       ? `点击可切换「${hoveredRole}」视角体验`
-                      : '智羽小枭全程伴随，选育用留一站闭环。'}
+                      : '青脉小呱全程伴随，选育用留一站闭环。'}
                 </p>
               </div>
               <div className="liquid-glass-chip flex h-13 w-13 shrink-0 items-center justify-center rounded-xl">

@@ -319,6 +319,7 @@ export function buildAskDataChartOption(
         fontSize: 11.5,
         margin: 12,
         interval: 0,
+        hideOverlap: true,
       },
     },
     yAxis: {
@@ -401,7 +402,7 @@ export function buildAskDataChartOption(
         animationDuration: 960,
         animationEasing: 'cubicOut',
         animationDelay: (dataIdx: number) => dataIdx * 120,
-        label: singleMetric
+        label: singleMetric || (activeMetrics.length === 2 && rows.length <= 8)
           ? {
               show: true,
               position: 'top',

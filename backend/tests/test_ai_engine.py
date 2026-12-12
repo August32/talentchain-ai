@@ -174,6 +174,22 @@ async def test_low_relevance_refuses_without_generation():
     assert citations == []
 
 
+async def test_policy_cites_only_evidence_at_or_above_threshold():
+    from app.ai.rag.policy import PolicyRAG
+
+    class Gateway:
+        async def rerank(self, question, chunks):
+            return [(1, 0.35), (0, 0.349)]
+
+    chunks = [
+        {"kb_doc_id": 1, "doc_title": "无关", "section_title": "第一条", "chunk_text": "福利"},
+        {"kb_doc_id": 2, "doc_title": "培训", "section_title": "第二条", "chunk_text": "每年24学时"},
+    ]
+    selected, citations = await PolicyRAG(Gateway()).select("培训学时", chunks)
+    assert selected == [chunks[1]]
+    assert [item["kb_doc_id"] for item in citations] == [2]
+
+
 async def test_mock_vectors_are_normalized_and_auto_respects_key():
     from app.ai.llm_gateway import LLMGateway
     from app.core.config import Settings

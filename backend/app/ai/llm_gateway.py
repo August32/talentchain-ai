@@ -390,7 +390,16 @@ class LLMGateway:
                     headers={"Authorization": f"Bearer {self.rerank_key}"},
                     json={
                         "model": self.settings.rerank_model,
-                        "input": {"query": question, "documents": [c["chunk_text"] for c in chunks]},
+                        "input": {
+                            "query": question,
+                            "documents": [
+                                (
+                                    f"{c.get('doc_title', '')} "
+                                    f"{c.get('section_title', '')}\n{c['chunk_text']}"
+                                ).strip()
+                                for c in chunks
+                            ],
+                        },
                         "parameters": {"top_n": 5, "return_documents": False},
                     },
                 )

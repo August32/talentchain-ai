@@ -13,6 +13,7 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
+  Trash2,
   TrendingUp,
   UserPlus,
 } from 'lucide-react';
@@ -126,10 +127,16 @@ export function TrainingPage() {
   // Course Library Drawer (HR/Admin)
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
   const [newCourseTitle, setNewCourseTitle] = useState('');
-  const [newCourseDim, setNewCourseDim] = useState('项目管理');
+  const [newCourseDim, setNewCourseDim] = useState('项目协同');
+  const [newCourseLevel, setNewCourseLevel] = useState<TalentLevel>('L3');
   const [newCourseHours, setNewCourseHours] = useState('2.5');
   const [newCourseSummary, setNewCourseSummary] = useState('');
   const [creatingCourse, setCreatingCourse] = useState(false);
+  const [courseError, setCourseError] = useState<string | null>(null);
+  const [courseNotice, setCourseNotice] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmDeleteCourseId, setConfirmDeleteCourseId] = useState<number | null>(null);
+  const [deletingCourseId, setDeletingCourseId] = useState<number | null>(null);
 
   const triggerCelebrate = useCallback(() => {
     setCelebrating(true);
@@ -211,8 +218,9 @@ export function TrainingPage() {
   }, [selectedTalentId, talents, timeline?.current_level]);
 
   const visiblePlans = useMemo(() => {
-    if (!isHrOrAdmin) return plans;
-    return plans.filter((p) => p.talent_id === selectedTalentId);
+    return plans.filter((p) =>
+      p.status !== 'draft' && (!isHrOrAdmin || p.talent_id === selectedTalentId),
+    );
   }, [isHrOrAdmin, plans, selectedTalentId]);
 
   const handleOpenGenerateModal = () => {
@@ -324,24 +332,52 @@ export function TrainingPage() {
   };
 
   const handleCreateCourse = async () => {
-    if (!newCourseTitle.trim() || !newCourseSummary.trim()) return;
+    setCourseNotice(null);
+    const hours = Number(newCourseHours);
+    if (newCourseTitle.trim().length < 2 || !newCourseSummary.trim()) {
+      setCourseError('请填写至少两个字的课程名称和课程摘要。');
+      return;
+    }
+    if (!(hours >= 0.5 && hours <= 999.5 && Number.isInteger(hours * 2))) {
+      setCourseError('请填写 0.5 至 999.5 之间的学时，每次增加 0.5 学时。');
+      return;
+    }
+    setCourseError(null);
     setCreatingCourse(true);
     try {
-      await trainingApi.createCourse({
+      const created = await trainingApi.createCourse({
         course_title: newCourseTitle.trim(),
         target_dimension: newCourseDim,
-        target_level: 'L3' as TalentLevel,
+        target_level: newCourseLevel,
         content_type: 'doc',
-        resource_url: 'storage/policies/course_custom_2026.pdf',
-        duration_hours: Math.max(0.5, Number(newCourseHours) || 2),
+        resource_url: '',
+        duration_hours: hours,
         course_summary: newCourseSummary.trim(),
       });
       setNewCourseTitle('');
       setNewCourseSummary('');
-      const refreshed = await trainingApi.listCourses();
-      setCourses(refreshed);
+      setCourses((prev) => [created, ...prev]);
+      setCourseNotice('课程已添加到资源库。');
+    } catch (err) {
+      setCourseError(err instanceof Error ? err.message : '添加课程失败，请稍后重试');
     } finally {
       setCreatingCourse(false);
+    }
+  };
+
+  const handleDeleteCourse = async (courseId: number) => {
+    setDeletingCourseId(courseId);
+    setDeleteError(null);
+    setCourseNotice(null);
+    try {
+      await trainingApi.deleteCourse(courseId);
+      setCourses((prev) => prev.filter((c) => c.id !== courseId));
+      setConfirmDeleteCourseId(null);
+      setCourseNotice('已从培训课程资源库移除该课程。');
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : '删除课程失败，请稍后重试');
+    } finally {
+      setDeletingCourseId(null);
     }
   };
 
@@ -542,7 +578,7 @@ export function TrainingPage() {
           {/* 2. 4:8 空间工作台：左深曜石短板诊断锚点 + 右 Things 3 质感打卡计划 */}
           <div className="grid grid-cols-12 items-start gap-4">
             {/* 左 4 列：深曜石岗位能力短板锚点卡 */}
-            <aside className="sidebar-obsidian col-span-12 min-w-0 rounded-xl border p-5 lg:col-span-4">
+            <aside className="sidebar-obsidian col-span-12 min-w-0 rounded-xl border p-5 lg:sticky lg:top-0 lg:col-span-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -640,7 +676,7 @@ export function TrainingPage() {
                   </span>
                   <div>
                     <h2 className="text-sm font-semibold text-primary">
-                      个性化培训计划与课件打卡管控
+                      已下发的培训计划与打卡进度
                     </h2>
                     <p className="text-xs text-secondary">
                       完成全部必修课件阅读打卡后解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
@@ -1188,7 +1224,7 @@ export function TrainingPage() {
               </div>
             ) : (
               <div className="rounded-xl border border-border bg-status-success-bg px-3.5 py-3 text-xs leading-relaxed text-status-success">
-                当前员工六维实测能力已全部达到岗位标准。点击确认后，AI 将按当前职级定向匹配高阶拔高与管理进阶课程草稿。
+                各项能力均已达标。系统将匹配本岗位更高职级的课程，未匹配到课程时不会生成草稿。
               </div>
             )}
 
@@ -1325,7 +1361,13 @@ export function TrainingPage() {
       {/* 课程资源库管理抽屉（HR/Admin） */}
       <SlideOverDrawer
         open={courseDrawerOpen}
-        onClose={() => setCourseDrawerOpen(false)}
+        onClose={() => {
+          setCourseDrawerOpen(false);
+          setCourseNotice(null);
+          setConfirmDeleteCourseId(null);
+          setCourseError(null);
+          setDeleteError(null);
+        }}
         title="培训课程资源库管理"
         subtitle="供 AI 培训顾问按短板能力维度自动配课及生成随堂测验"
         widthClass="max-w-xl"
@@ -1337,11 +1379,13 @@ export function TrainingPage() {
             </div>
             <Input
               value={newCourseTitle}
+              maxLength={255}
               onChange={(e) => setNewCourseTitle(e.target.value)}
               placeholder="输入课程名称，如：政企大模型安全护栏工程实务"
             />
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5">
               <Select
+                aria-label="提升维度"
                 value={newCourseDim}
                 onChange={(e) => setNewCourseDim(e.target.value)}
               >
@@ -1349,18 +1393,30 @@ export function TrainingPage() {
                   '专业技术',
                   '数智应用',
                   '业务理解',
-                  '项目管理',
-                  '协同沟通',
-                  '创新潜力',
+                  '项目协同',
+                  '管理潜质',
+                  '创新突破',
                 ].map((d) => (
                   <option key={d} value={d}>
-                    提升维度：{d}
+                    {d}
                   </option>
                 ))}
               </Select>
+              <Select
+                aria-label="课程目标职级"
+                value={newCourseLevel}
+                onChange={(e) => setNewCourseLevel(e.target.value as TalentLevel)}
+              >
+                {Object.keys(LEVEL_RANK_ORDER).map((level) => (
+                  <option key={level} value={level}>目标职级 {level}</option>
+                ))}
+              </Select>
               <Input
+                aria-label="课程学时"
                 type="number"
                 step="0.5"
+                min="0.5"
+                max="999.5"
                 value={newCourseHours}
                 onChange={(e) => setNewCourseHours(e.target.value)}
                 placeholder="学时"
@@ -1373,6 +1429,7 @@ export function TrainingPage() {
               onChange={(e) => setNewCourseSummary(e.target.value)}
               placeholder="输入核心知识点摘要（供 AI 自动生成课后随堂测验）"
             />
+            {courseError && <p role="alert" className="text-xs text-status-danger">{courseError}</p>}
             <Button
               variant="primary"
               size="sm"
@@ -1384,25 +1441,72 @@ export function TrainingPage() {
             </Button>
           </div>
 
+          {courseNotice && <p role="status" className="text-xs text-status-success">{courseNotice}</p>}
           <div className="space-y-2.5">
-            {courses.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-xl border border-border bg-surface p-3.5 text-xs transition-colors hover:border-border-accent"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-primary">
-                    {c.course_title}
-                  </span>
-                  <Badge tone="accent" className="shrink-0 tabular-nums">
-                    {c.target_dimension} · {c.duration_hours}h
-                  </Badge>
+            {courses.map((c) => {
+              const isConfirming = confirmDeleteCourseId === c.id;
+              const isDeleting = deletingCourseId === c.id;
+              return (
+                <div
+                  key={c.id}
+                  className="rounded-xl border border-border bg-surface p-3.5 text-xs transition-colors hover:border-border-accent"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="min-w-0 break-all font-semibold text-primary">
+                      {c.course_title}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge tone="accent" className="shrink-0 tabular-nums">
+                        {c.target_dimension} · {c.target_level} · {c.duration_hours} 学时
+                      </Badge>
+                      {isConfirming ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => void handleDeleteCourse(c.id)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-status-danger px-2 py-0.5 text-[11px] font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : null}
+                            确认删除
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteCourseId(null)}
+                            className="cursor-pointer rounded-md border border-border bg-elevated px-2 py-0.5 text-[11px] font-medium text-secondary hover:text-primary"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          title="删除该课程"
+                          aria-label={`删除课程 ${c.course_title}`}
+                          disabled={deletingCourseId !== null}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setConfirmDeleteCourseId(c.id);
+                          }}
+                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {isConfirming && deleteError && (
+                    <p role="alert" className="mt-1 text-xs text-status-danger">{deleteError}</p>
+                  )}
+                  <p className="mt-1 break-words leading-relaxed text-secondary">
+                    {c.course_summary}
+                  </p>
                 </div>
-                <p className="mt-1 leading-relaxed text-secondary">
-                  {c.course_summary}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </SlideOverDrawer>

@@ -8,6 +8,7 @@ export interface NavItemConfig {
   label: string;
   shortLabel: string;
   iconName:
+    | 'layout-dashboard'
     | 'users'
     | 'git-compare'
     | 'clipboard-check'
@@ -28,26 +29,33 @@ export const ROLE_DISPLAY_META: Record<
   employee: {
     label: '普通员工',
     description: '在线限时测评、短板课件打卡、成长台账与公开制度问答',
-    homePath: '/assessments',
+    homePath: '/dashboard',
   },
   hr: {
     label: 'HR 专员',
     description: '简历解析画像、人岗双向匹配、测训调配与人工审批把关',
-    homePath: '/talents',
+    homePath: '/dashboard',
   },
   executive: {
     label: '管理决策层',
     description: '智能口语化问数、缺口断层预警、高阶调级复核审批与决策制度',
-    homePath: '/analytics',
+    homePath: '/dashboard',
   },
   admin: {
     label: '系统管理员',
     description: '组织架构权限、分级知识库维护、AI 技能管理与安全审计',
-    homePath: '/admin',
+    homePath: '/dashboard',
   },
 };
 
 export const APP_NAV_ITEMS: NavItemConfig[] = [
+  {
+    path: '/dashboard',
+    label: '我的工作台',
+    shortLabel: '首页',
+    iconName: 'layout-dashboard',
+    roles: ['hr', 'executive', 'employee', 'admin'],
+  },
   {
     path: '/talents',
     label: '人才档案与画像',
@@ -78,7 +86,7 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     path: '/analytics',
-    label: '自然语言问数台',
+    label: '智能分析',
     shortLabel: '析才',
     iconName: 'bar-chart-3',
     roles: ['executive', 'hr', 'admin'],

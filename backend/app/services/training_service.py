@@ -34,6 +34,16 @@ async def diagnosis(ctx, talent, job):
 async def draft_plan(ctx, talent, job, source_assessment_id=None):
     skill = await ctx.skill("skill_training_plan")
     state = await coach(ctx, talent, job, skill.custom_preference_rule)
+    if not state["course_items"]:
+        if source_assessment_id is not None:
+            # Preserve the assessment and any level recommendation without an empty dispatch.
+            return None
+        message = (
+            "未匹配到对应短板的课程，请先补充课程资源。"
+            if state["weaknesses"]
+            else "该员工已达到岗位标准，当前没有匹配的更高职级课程。"
+        )
+        raise AppException(ErrorCode.INVALID_PARAMS, message)
     row = TrainingPlan(
         talent_id=talent.id,
         source_assessment_id=source_assessment_id,
@@ -56,7 +66,9 @@ async def draft_plan(ctx, talent, job, source_assessment_id=None):
             "due_days": 21,
         },
         talent.full_name + "个性化培训计划下发确认",
-        "依据测评与岗位能力差距配课，待HR确认后下发",
+        "依据岗位能力差距配课，待 HR 确认后下发"
+        if state["weaknesses"]
+        else "岗位能力已达标，推荐进阶课程，待 HR 确认后下发",
     )
     return {"approval_id": approval.id, "plan": out(row, TrainingPlanOut)}
 

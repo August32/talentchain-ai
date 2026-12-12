@@ -103,7 +103,24 @@ export const authOrgApi = {
     apiRequest<{ updated: boolean }>('/notifications/read-all', { method: 'POST' }),
 };
 
+export interface TalentSummary {
+  total: number;
+  in_service: number;
+  candidate_pool: number;
+  core: number;
+  core_high_potential: number;
+  departments: Array<{
+    dept_id: number | null;
+    dept_name: string | null;
+    in_service: number;
+    candidate_pool: number;
+    core: number;
+    core_high_potential: number;
+  }>;
+}
+
 export interface TalentListFilters {
+  core_only?: boolean;
   page?: number;
   page_size?: number;
   dept_id?: number | null;
@@ -114,6 +131,7 @@ export interface TalentListFilters {
 }
 
 export const talentApi = {
+  summary: () => apiRequest<TalentSummary>('/talents/summary'),
   list: (filters: TalentListFilters = {}) =>
     apiRequest<PaginatedData<TalentListItemOut>>('/talents', {
       query: { ...filters },
@@ -172,16 +190,25 @@ export const matchingApi = {
     >('/positions/shortage-alerts').then(unwrapItems),
 };
 
+export async function employeeTasks<T extends AssessmentOut | TrainingPlanOut>(
+  path: '/assessments' | '/training/plans',
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const result = await apiRequest<PaginatedData<T> | T[]>(path, { query: { page, page_size: 100 } });
+    if (Array.isArray(result)) return result;
+    rows.push(...result.items);
+    if (!result.items.length || rows.length >= result.total) return rows;
+  }
+}
+
 export const assessmentApi = {
   generate: (body: AssessmentGenerateRequest) =>
     apiRequest<AssessmentGenerateData>('/assessments/generate', {
       method: 'POST',
       body,
     }),
-  list: () =>
-    apiRequest<AssessmentOut[] | { items: AssessmentOut[] }>(
-      '/assessments',
-    ).then(unwrapItems),
+  list: () => employeeTasks<AssessmentOut>('/assessments'),
   getDetail: (id: number) => apiRequest<AssessmentOut>(`/assessments/${id}`),
   recordTabSwitch: (id: number) =>
     apiRequest<TabSwitchData>(`/assessments/${id}/tab-switch`, {
@@ -201,6 +228,10 @@ export const trainingApi = {
     ).then(unwrapItems),
   createCourse: (body: TrainingCourseCreate) =>
     apiRequest<TrainingCourseOut>('/training/courses', { method: 'POST', body }),
+  deleteCourse: (id: number) =>
+    apiRequest<{ deleted: boolean }>(`/training/courses/${id}`, {
+      method: 'DELETE',
+    }),
   getDiagnosis: (talentId: number) =>
     apiRequest<CapabilityDiagnosisData>(`/training/diagnosis/${talentId}`),
   generatePlan: (talentId: number) =>
@@ -355,11 +386,18 @@ export const skillsHitlAdminApi = {
     };
   },
 
-  listApprovals: (filters: { status?: ApprovalStatus | ''; approval_type?: ApprovalType | '' } = {}) =>
+  listApprovals: (filters: {
+    status?: ApprovalStatus | '';
+    approval_type?: ApprovalType | '';
+    page?: number;
+    page_size?: number;
+  } = {}) =>
     apiRequest<PaginatedData<HITLApprovalOut>>('/approvals', {
       query: {
         status: filters.status || undefined,
         approval_type: filters.approval_type || undefined,
+        page: filters.page,
+        page_size: filters.page_size,
       },
     }),
   approveHitl: (id: number, body: HITLApproveRequest) =>

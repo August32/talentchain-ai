@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   GitCompare,
   GraduationCap,
+  LayoutDashboard,
   Loader2,
   LogOut,
   Search,
@@ -43,6 +44,8 @@ import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
 function renderNavIcon(name: NavItemConfig['iconName']) {
   const cls = 'h-4 w-4 shrink-0';
   switch (name) {
+    case 'layout-dashboard':
+      return <LayoutDashboard className={cls} aria-hidden="true" />;
     case 'users':
       return <Users className={cls} aria-hidden="true" />;
     case 'git-compare':
@@ -325,12 +328,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const avatarInitial = (user.display_name || user.username || '启').slice(-1);
 
   return (
-    <div className="flex min-h-screen w-full gap-2.5 bg-canvas p-2.5 text-primary">
-      {/* 左侧 Liquid Glass Expandable Sidebar：展开 204px / 折叠 66px 浮岛图标轨 */}
+    <div className="flex h-screen w-full gap-2.5 overflow-hidden bg-canvas p-2.5 text-primary">
+      {/* 左侧 Liquid Glass Expandable Sidebar：展开 204px / 折叠 66px 浮岛图标轨，锁定视口高度 */}
       <aside
         data-expanded={sidebarCollapsed ? 'false' : 'true'}
         className={cn(
-          'lg-sidebar sticky top-2.5 z-30 flex h-[calc(100vh-20px)] shrink-0 flex-col transition-[width,border-radius] duration-250 ease-out',
+          'lg-sidebar z-30 flex h-full shrink-0 flex-col transition-[width,border-radius] duration-250 ease-out',
           sidebarCollapsed ? 'w-[66px] rounded-2xl' : 'w-[204px] rounded-2xl',
         )}
       >
@@ -396,7 +399,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {
               key: 'talent',
               label: '人才全周期',
-              paths: ['/talents', '/matching', '/assessments', '/training'],
+              paths: ['/dashboard', '/talents', '/matching', '/assessments', '/training'],
             },
             {
               key: 'insight',
@@ -547,12 +550,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* 右侧主空间列 */}
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+      {/* 右侧主空间列：顶部状态岛固定，仅主画布区独立滚动 */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
         {/* 顶部悬浮状态岛 */}
-        <header className="sticky top-2.5 z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
+        <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="text-muted">工作台</span>
+            <Link to="/dashboard" className="text-muted hover:text-accent">启脉智才</Link>
             <span className="text-border-strong">/</span>
             <span className="truncate font-semibold text-primary">
               {activeNav?.label ?? '业务总览'}
@@ -568,7 +571,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 title="快速聚焦智能问数 (Ctrl+K / ⌘K)"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>向小枭问数</span>
+                <span>向小呱问数</span>
                 <kbd className="rounded-sm border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
                   ⌘K
                 </kbd>
@@ -594,9 +597,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* 主画布区：最大宽度 1440px 居中，min-w-0 杜绝 1280px 横向溢出 */}
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-1 pb-4">
-          {children}
+        {/* 主画布区：独立视口滚动容器，最大宽度 1440px 居中，min-w-0 杜绝 1280px 横向溢出 */}
+        <main key={location.pathname} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-1 pb-4">
+          <div className="mx-auto w-full max-w-[1440px] min-w-0">
+            {children}
+          </div>
         </main>
       </div>
 

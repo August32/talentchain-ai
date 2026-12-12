@@ -532,8 +532,7 @@ export function ApprovalsPage() {
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
   const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
 
-  const [items, setItems] = useState<HITLApprovalOut[]>([]);
-  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
+  const [allItems, setAllItems] = useState<HITLApprovalOut[]>([]);
   const [statusFilter, setStatusFilter] = useState<ApprovalStatus | ''>('pending');
   const [typeFilter, setTypeFilter] = useState<ApprovalType | ''>('');
   const [loading, setLoading] = useState(true);
@@ -581,35 +580,18 @@ export function ApprovalsPage() {
     }
     setErrorMsg(null);
     try {
-      const [listRes, allRes] = await Promise.all([
-        skillsHitlAdminApi.listApprovals({
-          status: statusFilter,
-          approval_type: typeFilter,
-        }),
-        skillsHitlAdminApi.listApprovals({}),
-      ]);
-      setItems(listRes.items);
+      const records = new Map<number, HITLApprovalOut>();
+      for (let page = 1; ; page++) {
+        const result = await skillsHitlAdminApi.listApprovals({ page, page_size: 100 });
+        for (const item of result.items) records.set(item.id, item);
+        if (!result.items.length || page * result.page_size >= result.total) break;
+      }
+      const approvals = Array.from(records.values());
+      setAllItems(approvals);
       hasLoadedRef.current = true;
 
-      const counts: Record<string, number> = {
-        '': allRes.items.length,
-        pending: 0,
-        approved: 0,
-        rejected: 0,
-        superseded: 0,
-      };
-      allRes.items.forEach((it) => {
-        counts[it.status] = (counts[it.status] ?? 0) + 1;
-      });
-      setStatusCounts(counts);
-      setPendingApprovalCount(counts.pending ?? 0);
-
-      setSelectedId((prev) => {
-        if (prev && listRes.items.some((x) => x.id === prev)) {
-          return prev;
-        }
-        return listRes.items[0]?.id ?? null;
-      });
+      const pendingCnt = approvals.filter((it) => it.status === 'pending').length;
+      setPendingApprovalCount(pendingCnt);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : '加载待办审批列表失败',
@@ -618,11 +600,33 @@ export function ApprovalsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [setPendingApprovalCount, statusFilter, typeFilter]);
+  }, [setPendingApprovalCount]);
 
   useEffect(() => {
     void loadApprovals();
   }, [loadApprovals]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      '': allItems.length,
+      pending: 0,
+      approved: 0,
+      rejected: 0,
+      superseded: 0,
+    };
+    allItems.forEach((it) => {
+      counts[it.status] = (counts[it.status] ?? 0) + 1;
+    });
+    return counts;
+  }, [allItems]);
+
+  const items = useMemo(() => {
+    return allItems.filter((it) => {
+      if (statusFilter && it.status !== statusFilter) return false;
+      if (typeFilter && it.approval_type !== typeFilter) return false;
+      return true;
+    });
+  }, [allItems, statusFilter, typeFilter]);
 
   const activeItem = useMemo(() => {
     return items.find((it) => it.id === selectedId) ?? items[0] ?? null;
@@ -833,9 +837,9 @@ export function ApprovalsPage() {
                         layoutId="approval-status-pill"
                         transition={{
                           type: 'spring',
-                          stiffness: 320,
-                          damping: 23,
-                          mass: 0.9,
+                          stiffness: 480,
+                          damping: 36,
+                          mass: 0.7,
                         }}
                         aria-hidden="true"
                         className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
@@ -937,8 +941,8 @@ export function ApprovalsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-12 items-start gap-4">
-          {/* 左 4 列：待办分诊队列 */}
-          <aside className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-4">
+          {/* 左 4 列：待办分诊队列（右侧审批详情滚动时保持常驻可视） */}
+          <aside className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-0 lg:col-span-4">
             <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                 <Inbox className="h-3.5 w-3.5 text-accent" />
@@ -1089,7 +1093,7 @@ export function ApprovalsPage() {
                       <LumiMascot state={lumiState} size={36} />
                       <div className="text-[11px] leading-snug text-on-inverse/85">
                         <div className="font-semibold text-on-inverse">
-                          智羽小枭 · 人工把关护栏
+                          青脉小呱 · 人工把关护栏
                         </div>
                         <div className="text-on-inverse/65">
                           {activeItem.status === 'pending'

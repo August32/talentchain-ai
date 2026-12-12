@@ -17,6 +17,18 @@ def allowed_levels(role: str):
     }[role]
 
 
+def policy_sources(selected):
+    return [
+        {
+            "source_id": i + 1,
+            "doc_title": c["doc_title"],
+            "section_title": c["section_title"],
+            "chunk_text": c["chunk_text"],
+        }
+        for i, c in enumerate(selected)
+    ]
+
+
 class PolicyRAG:
     def __init__(self, gateway: LLMGateway):
         self.gateway = gateway
@@ -30,9 +42,12 @@ class PolicyRAG:
             + " and kb_doc_id in "
             + json.dumps(document_ids)
         )
+        fields = ["chunk_id", "kb_doc_id", "visibility_level", "doc_title", "section_title", "chunk_text"]
         embedding = (await self.gateway.embed([question]))[0]
-        semantic = await vectors.search("col_policy_chunks", embedding, filter=filter, limit=15)
-        corpus = await vectors.query("col_policy_chunks", filter=filter)
+        semantic = await vectors.search(
+            "col_policy_chunks", embedding, filter=filter, limit=15, fields=fields
+        )
+        corpus = await vectors.query("col_policy_chunks", filter=filter, fields=fields)
 
         # BM25 lexical channel; Chinese character bigrams avoid an extra tokenizer dependency.
         def tokens(text):
@@ -80,7 +95,7 @@ class PolicyRAG:
                 text
                 async for text in self.gateway.stream(
                     "policy_rag",
-                    {"question": question, "retrieved_chunks_with_id": selected},
+                    {"question": question, "retrieved_chunks_with_id": policy_sources(selected)},
                     mock_text=selected[0]["chunk_text"] + " [来源1]",
                 )
             ]

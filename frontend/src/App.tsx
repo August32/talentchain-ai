@@ -1,12 +1,13 @@
-import { type ReactNode } from 'react';
 import {
   BrowserRouter,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
 } from 'react-router-dom';
 import { AppShell, ForbiddenPage } from '@/components/layout/AppShell';
+import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { AdminPage } from '@/pages/admin/AdminPage';
 import { AnalyticsPage } from '@/pages/analytics/AnalyticsPage';
 import { ApprovalsPage } from '@/pages/approvals/ApprovalsPage';
@@ -23,7 +24,7 @@ import {
   useAuthStore,
 } from '@/stores/authStore';
 
-function ProtectedWorkspace({ children }: { children: ReactNode }) {
+function ProtectedWorkspaceLayout() {
   const location = useLocation();
   const { token, user } = useAuthStore();
 
@@ -39,7 +40,11 @@ function ProtectedWorkspace({ children }: { children: ReactNode }) {
     );
   }
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
 }
 
 function RootRedirect() {
@@ -57,78 +62,18 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<RootRedirect />} />
 
-        <Route
-          path="/talents"
-          element={
-            <ProtectedWorkspace>
-              <TalentsPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/matching"
-          element={
-            <ProtectedWorkspace>
-              <MatchingPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/assessments"
-          element={
-            <ProtectedWorkspace>
-              <AssessmentsPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/training"
-          element={
-            <ProtectedWorkspace>
-              <TrainingPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/analytics"
-          element={
-            <ProtectedWorkspace>
-              <AnalyticsPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/knowledge"
-          element={
-            <ProtectedWorkspace>
-              <KnowledgePage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/approvals"
-          element={
-            <ProtectedWorkspace>
-              <ApprovalsPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/skills"
-          element={
-            <ProtectedWorkspace>
-              <SkillsPage />
-            </ProtectedWorkspace>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <ProtectedWorkspace>
-              <AdminPage />
-            </ProtectedWorkspace>
-          }
-        />
+        <Route element={<ProtectedWorkspaceLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/talents" element={<TalentsPage />} />
+          <Route path="/matching" element={<MatchingPage />} />
+          <Route path="/assessments" element={<AssessmentsPage />} />
+          <Route path="/training" element={<TrainingPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path="/approvals" element={<ApprovalsPage />} />
+          <Route path="/skills" element={<SkillsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
 
         <Route path="*" element={<RootRedirect />} />
       </Routes>

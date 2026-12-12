@@ -19,7 +19,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
-import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
+import { AssessmentCard } from './AssessmentCard';
+import { displayPaper, readAnswers, scoreSummary, secondsLeft } from './progress';
 import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -53,15 +54,17 @@ const STATUS_META: Record<
   }
 > = {
   draft: { label: '草稿待审批', tone: 'warning' },
-  assigned: { label: '已派发待作答', tone: 'accent' },
+  assigned: { label: '待作答', tone: 'accent' },
   grading: { label: 'AI 阅卷中', tone: 'warning' },
-  completed: { label: '已完成研判', tone: 'success' },
+  completed: { label: '已完成', tone: 'success' },
   expired: { label: '逾期已失效', tone: 'danger' },
 };
 
 const FILTER_TABS: Array<{ value: AssessmentStatus | ''; label: string }> = [
   { value: '', label: '全部测评' },
   { value: 'assigned', label: '待作答' },
+  { value: 'grading', label: '阅卷中' },
+  { value: 'expired', label: '已失效' },
   { value: 'completed', label: '已完成' },
   { value: 'draft', label: '草稿待审' },
 ];
@@ -77,16 +80,63 @@ function formatCountdown(sec: number): string {
   return `${mm}:${ss}`;
 }
 
+function localAnswers(paper: AssessmentOut) {
+  try {
+    return readAnswers(paper, window.localStorage.getItem(draftStorageKey(paper.id)));
+  } catch {
+    return readAnswers(paper, null);
+  }
+}
+
+async function loadCandidates() {
+  const people: TalentListItemOut[] = [];
+  for (let page = 1; ; page++) {
+    const result = await talentApi.list({ page, page_size: 100 });
+    people.push(...result.items);
+    if (!result.items.length || people.length >= result.total) return people;
+  }
+}
+
+function DimensionReport({scores}: {scores:AssessmentOut['dimension_scores']}) {
+  const values = Object.entries(scores ?? {}).filter(([,v])=>Number.isFinite(v) && v >= 0 && v <= 100).sort((a,b)=>b[1]-a[1]);
+  const low = values.at(-1);
+  if (!low) return <p className="rounded-lg bg-elevated p-4 text-sm text-secondary">本次测评暂无分维度成绩。</p>;
+  return <section className="rounded-xl border border-border p-5">
+    <h3 className="text-base font-semibold text-primary">能力表现</h3>
+    <div className={cn('mt-3 items-center gap-6',values.length === 6 && 'grid grid-cols-2')}>
+      {values.length === 6 && <EChartBox height="18rem" option={buildCapabilityRadarOption(Object.fromEntries(values),null,'本次测评')}/>}
+      <div className="space-y-3">{values.map(([key,value]) => <div key={key} className="flex items-center gap-3 text-sm text-secondary">
+        <span className="w-20">{key}</span>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-subtle">
+          <div className="table-bar-grad h-full rounded-full" style={{width:value+'%'}}/>
+        </div><strong className="w-10 text-right text-primary tabular-nums">{value}</strong>
+      </div>)}</div>
+    </div>
+    {low[1] < values[0][1] && <p className="mt-3 rounded-lg bg-accent-subtle p-3 text-sm text-primary">
+      本次相对薄弱的维度 · {values.filter(v=>v[1]===low[1]).map(v=>v[0]).join('、')}（{low[1]} 分）
+    </p>}
+  </section>;
+}
+
 export function AssessmentsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
   const isEmployee = user?.role_code === 'employee';
 
-  const [assessments, setAssessments] = useState<AssessmentOut[]>([]);
+  const [records, setAssessments] = useState<AssessmentOut[]>([]);
+  const assessments = useMemo(() => records.map(displayPaper), [records]);
   const [positions, setPositions] = useState<PositionOut[]>([]);
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
   const [statusFilter, setStatusFilter] = useState<AssessmentStatus | ''>('');
+  const [query, setQuery] = useState('');
+  const [preview, setPreview] = useState<AssessmentOut | null>(null);
+  const [startPaper, setStartPaper] = useState<AssessmentOut | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [genError, setGenError] = useState('');
+  const [genCount, setGenCount] = useState('10');
+  const [saved, setSaved] = useState(true);
+  const deadline = useRef(0);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -123,12 +173,12 @@ export function AssessmentsPage() {
       if (isHrOrAdmin) {
         const [posRes, talRes] = await Promise.all([
           matchingApi.listPositions(),
-          talentApi.list({ page: 1, page_size: 50 }),
+          loadCandidates(),
         ]);
         setPositions(posRes);
-        setTalents(talRes.items);
+        setTalents(talRes);
         setGenJobId((prev) => prev || String(posRes[0]?.id ?? ''));
-        setGenTalentId((prev) => prev || String(talRes.items[0]?.id ?? ''));
+        setGenTalentId((prev) => prev || String(talRes[0]?.id ?? ''));
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '加载测评任务失败');
@@ -143,54 +193,49 @@ export function AssessmentsPage() {
 
   // Enter timed exam room (fetch authoritative server remaining_seconds + restore localStorage draft)
   const handleStartExam = async (paperId: number) => {
+    setOpening(true);
     setExamError(null);
+    setSaved(true);
     setTabSwitchWarning(null);
     setConfirmEarlySubmit(false);
     autoSubmittedRef.current = false;
     try {
       const detail = await assessmentApi.getDetail(paperId);
+      setStartPaper(null);
+      if (detail.status !== 'assigned' || displayPaper(detail).status === 'expired') {
+        if (detail.status === 'completed') setReportPaper(detail);
+        void loadData();
+        return;
+      }
+      deadline.current = Date.now() + (detail.remaining_seconds ?? detail.time_limit_minutes * 60) * 1000;
       setTakingPaper(detail);
       setTabSwitchCount(detail.tab_switch_count ?? 0);
       setRemainingSec(
         detail.remaining_seconds ?? detail.time_limit_minutes * 60,
       );
 
-      // Restore localStorage draft if exists (Rule 3: prevent losing answers on refresh)
-      try {
-        const savedRaw = window.localStorage.getItem(draftStorageKey(paperId));
-        if (savedRaw) {
-          const parsed = JSON.parse(savedRaw) as Record<number, string>;
-          setAnswersMap(parsed);
-          setRestoredFromDraft(Object.keys(parsed).length > 0);
-        } else {
-          setAnswersMap({});
-          setRestoredFromDraft(false);
-        }
-      } catch {
-        setAnswersMap({});
-        setRestoredFromDraft(false);
-      }
+      const restored = localAnswers(detail);
+      setAnswersMap(restored);
+      setRestoredFromDraft(Object.keys(restored).length > 0);
     } catch (err) {
+      setStartPaper(null);
       setErrorMsg(err instanceof Error ? err.message : '打开试卷失败');
+    } finally {
+      setOpening(false);
     }
   };
 
-  // Persist every single answer change immediately to localStorage
   const handleAnswerChange = (qIdx: number, val: string) => {
-    if (!takingPaper) return;
+    if (!takingPaper || submittingExam || takingPaper.submitted_at || Date.now() >= deadline.current) return;
     setConfirmEarlySubmit(false);
-    setAnswersMap((prev) => {
-      const next = { ...prev, [qIdx]: val };
-      try {
-        window.localStorage.setItem(
-          draftStorageKey(takingPaper.id),
-          JSON.stringify(next),
-        );
-      } catch {
-        // ignore quota errors
-      }
-      return next;
-    });
+    const next = { ...answersMap, [qIdx]: val };
+    setAnswersMap(next);
+    try {
+      window.localStorage.setItem(draftStorageKey(takingPaper.id),JSON.stringify(next));
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
   };
 
   const toggleMultiOption = (qIdx: number, optionLetter: string) => {
@@ -227,7 +272,7 @@ export function AssessmentsPage() {
           // ignore
         }
         setTakingPaper(null);
-        setReportPaper(graded);
+        if (graded.status === 'completed') setReportPaper(graded);
         void loadData();
       } catch (err) {
         setExamError(
@@ -240,23 +285,27 @@ export function AssessmentsPage() {
     [answersMap, loadData, submittingExam, takingPaper],
   );
 
-  // Authoritative countdown tick + auto submit on zero (only for employee examinee)
   useEffect(() => {
-    if (!takingPaper || !isEmployee) return;
-    const timer = window.setInterval(() => {
-      setRemainingSec((prev) => {
-        if (prev <= 1) {
-          if (!autoSubmittedRef.current) {
-            autoSubmittedRef.current = true;
-            void submitExam(true);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isEmployee, submitExam, takingPaper]);
+    if (!takingPaper || !isEmployee || takingPaper.submitted_at || remainingSec > 0 ||
+        autoSubmittedRef.current || submittingExam || examError) return;
+    autoSubmittedRef.current = true;
+    void submitExam(true);
+  }, [examError, isEmployee, remainingSec, submitExam, submittingExam, takingPaper]);
+
+  useEffect(() => {
+    if (!takingPaper || !isEmployee || takingPaper.submitted_at) return;
+    const tick = () => {
+      const left = secondsLeft(deadline.current, Date.now());
+      setRemainingSec(left);
+    };
+    tick();
+    const timer = window.setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [isEmployee, takingPaper]);
 
   // Gentle tab-switch detection (`visibilitychange` & `blur`)
   useEffect(() => {
@@ -297,24 +346,33 @@ export function AssessmentsPage() {
   }, [takingPaper]);
 
   const handleGeneratePaper = async () => {
-    if (!genTalentId || !genJobId) return;
+    if (!genTalentId || !genJobId || generating) return;
+    setGenError('');
+    if (![genCount,genLimit].every(n => Number.isInteger(Number(n))) ||
+      +genCount < 3 || +genCount > 20 || +genLimit < 5 || +genLimit > 120) {
+      setGenError('题量须为 3～20 道，限时须为 5～120 分钟，请输入整数。');
+      return;
+    }
     setGenerating(true);
     setGenNotice(null);
     try {
-      await assessmentApi.generate({
+      const result = await assessmentApi.generate({
         talent_ids: [Number(genTalentId)],
         job_id: Number(genJobId),
         difficulty_level: genLevel,
-        question_count: 10,
-        time_limit_minutes: Math.max(10, Number(genLimit) || 30),
+        question_count: Number(genCount),
+        time_limit_minutes: Number(genLimit),
       });
+      setPreview(result.preview_papers[0] ?? null);
+      setStatusFilter('');
+      setQuery('');
       setGenOpen(false);
       setGenNotice(
-        'AI 千人千卷草稿已生成并挂起至【AI 待办审批中心】，请 HR 核准后正式下发员工。',
+        '试卷草稿已提交审批，核准后下发。',
       );
       void loadData();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'AI 自适应组卷失败');
+      setGenError(err instanceof Error ? err.message : 'AI 组卷失败');
     } finally {
       setGenerating(false);
     }
@@ -331,14 +389,7 @@ export function AssessmentsPage() {
     const assigned = assessments.filter((a) => a.status === 'assigned').length;
     const completedList = assessments.filter((a) => a.status === 'completed');
     const drafts = assessments.filter((a) => a.status === 'draft').length;
-    const scored = completedList.filter((a) => a.total_score !== null);
-    const avgScore =
-      scored.length > 0
-        ? Math.round(
-            scored.reduce((acc, cur) => acc + (cur.total_score ?? 0), 0) /
-              scored.length,
-          )
-        : 0;
+    const avgScore = scoreSummary(assessments) ?? '—';
     return {
       total: assessments.length,
       assigned,
@@ -377,9 +428,11 @@ export function AssessmentsPage() {
   );
 
   const visibleAssessments = useMemo(() => {
-    if (!statusFilter) return assessments;
-    return assessments.filter((a) => a.status === statusFilter);
-  }, [assessments, statusFilter]);
+    const term = query.trim().toLowerCase();
+    return assessments.filter(p => (!statusFilter || p.status === statusFilter) &&
+      (!term || [p.paper_title, resolveExaminee(p).name].some(t => t.toLowerCase().includes(term))))
+      .sort((a,b) => Number(b.status === 'assigned') - Number(a.status === 'assigned'));
+  }, [assessments,statusFilter,query,resolveExaminee]);
 
   const scrollToQuestion = (qIdx: number) => {
     const el = document.getElementById(`exam-q-${qIdx}`);
@@ -422,7 +475,7 @@ export function AssessmentsPage() {
                   题（{progressPct}%）
                 </span>
                 <span>·</span>
-                <span>本地防刷新存稿实时同步</span>
+                <span>{!saved ? '本机暂存失败，请勿离开' : restoredFromDraft || answeredCount ? '已暂存在本机' : '作答后自动暂存'}</span>
                 {restoredFromDraft && (
                   <Badge tone="success">已自动恢复上次未交卷草稿</Badge>
                 )}
@@ -451,10 +504,11 @@ export function AssessmentsPage() {
 
               <button
                 type="button"
-                onClick={() => setTakingPaper(null)}
+                disabled={submittingExam || !saved}
+                onClick={() => {setTakingPaper(null);void loadData();}}
                 className="sidebar-btn-subtle cursor-pointer rounded-md border border-border-strong px-3 py-1.5 text-xs font-medium transition-colors"
               >
-                暂退保留草稿
+                暂退（继续计时）
               </button>
 
               <Button
@@ -462,6 +516,7 @@ export function AssessmentsPage() {
                 size="sm"
                 loading={submittingExam}
                 onClick={() => {
+                  if (!remainingSec || takingPaper.submitted_at) {void submitExam(!remainingSec);return;}
                   if (unansweredCount > 0 && !confirmEarlySubmit) {
                     setConfirmEarlySubmit(true);
                     return;
@@ -470,7 +525,7 @@ export function AssessmentsPage() {
                 }}
               >
                 <Send className="h-3.5 w-3.5" />
-                立即交卷并 AI 阅卷
+                {takingPaper.submitted_at ? '重试阅卷' : '提交试卷'}
               </Button>
             </div>
           </div>
@@ -551,11 +606,11 @@ export function AssessmentsPage() {
           )}
         </AnimatePresence>
 
-        {examError && <ErrorState message={examError} />}
+        {examError && <ErrorState message={examError} onRetry={() => void submitExam(!remainingSec)} />}
 
         {/* 3:9 专注考场双栏：左题卡导航 + 右沉浸答题流 */}
         <div className="grid grid-cols-12 items-start gap-4">
-          <aside className="col-span-12 min-w-0 rounded-xl border border-border bg-surface p-4 shadow-island lg:sticky lg:top-36 lg:col-span-3">
+          <aside className="col-span-12 min-w-0 rounded-xl border border-border bg-surface p-4 shadow-island lg:sticky lg:top-28 lg:col-span-3">
             <div className="flex items-center gap-2.5 border-b border-border pb-3">
               <div className="lumi-stage flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border">
                 <LumiMascot state={examLumiState} size={34} />
@@ -603,6 +658,10 @@ export function AssessmentsPage() {
                 未作答
               </span>
             </div>
+            {unansweredCount > 0 && <Button variant="secondary" className="mt-4 w-full" onClick={() => {
+              const next = takingPaper.questions_snapshot.find(q => !answersMap[q.question_idx]?.trim());
+              if (next) scrollToQuestion(next.question_idx);
+            }}>定位首道未答题</Button>}
           </aside>
 
           {/* 右 9 列：题目作答流 */}
@@ -666,6 +725,8 @@ export function AssessmentsPage() {
                         return (
                           <button
                             key={opt}
+                            aria-pressed={isChecked}
+                            disabled={submittingExam || !remainingSec || !!takingPaper.submitted_at}
                             type="button"
                             onClick={() =>
                               q.question_type === 'multi'
@@ -704,11 +765,12 @@ export function AssessmentsPage() {
                     <div className="mt-4">
                       <Textarea
                         rows={5}
+                        disabled={submittingExam || !remainingSec || !!takingPaper.submitted_at}
                         value={currentAns}
                         onChange={(e) =>
                           handleAnswerChange(q.question_idx, e.target.value)
                         }
-                        placeholder="请结合政企架构规范与业务落地风险条理作答，交卷后由大模型按评分 Rubric 语义判分..."
+                        placeholder="请写下你的判断、依据和具体做法…"
                       />
                     </div>
                   )}
@@ -726,15 +788,28 @@ export function AssessmentsPage() {
   // =========================================================================
   return (
     <div className="min-w-0 space-y-3.5">
-      {/* 1. 顶部 4 栏交互式高管 KPI 读数带 */}
+      <header className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-5 py-4 shadow-island">
+        <div className="flex items-center gap-4">
+          <LumiMascot state={loading || generating ? 'thinking' : 'idle'} size={52} />
+          <div>
+            <h1 className="text-xl font-semibold text-primary">{isEmployee ? '我的测评' : '智能测评'}</h1>
+            <p className="mt-1 text-sm text-secondary">{isEmployee
+              ? '开始后持续计时，答案自动保存在当前浏览器。'
+              : '按岗位要求生成试卷，审批通过后下发。'}</p>
+          </div>
+        </div>
+        {isHrOrAdmin && <Button variant="primary" disabled={loading} onClick={() => {setGenError('');setGenOpen(true);}}>
+          <FilePlus2 className="h-4 w-4"/>AI 按岗出卷
+        </Button>}
+      </header>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
             key: 'all',
-            label: '全部测评试卷',
+            label: '全部测评',
             value: stats.total,
             unit: '份',
-            sub: '千人千卷自适应能力评估',
+            sub: isEmployee ? '我的测评记录' : '草稿待审 ' + stats.drafts + ' 份',
             icon: FileText,
             tone: 'accent' as const,
             active: statusFilter === '',
@@ -742,10 +817,10 @@ export function AssessmentsPage() {
           },
           {
             key: 'assigned',
-            label: '待在线作答',
+            label: '待作答',
             value: stats.assigned,
             unit: '份',
-            sub: '支持防刷新存稿与权威锁时',
+            sub: isEmployee ? '已下发且仍可作答' : '已下发的测评任务',
             icon: Clock,
             tone: 'warning' as const,
             active: statusFilter === 'assigned',
@@ -754,10 +829,10 @@ export function AssessmentsPage() {
           },
           {
             key: 'completed',
-            label: '已完成 AI 研判',
+            label: '已完成',
             value: stats.completed,
             unit: '份',
-            sub: `草稿待审批 ${stats.drafts} 份`,
+            sub: '查看能力报告',
             icon: CheckCircle2,
             tone: 'success' as const,
             active: statusFilter === 'completed',
@@ -766,10 +841,10 @@ export function AssessmentsPage() {
           },
           {
             key: 'avg',
-            label: '已完卷均分',
+            label: '测评均分',
             value: stats.avgScore,
             unit: '分',
-            sub: '交卷秒出六维能力雷达报告',
+            sub: '仅统计已出分的试卷',
             icon: Award,
             tone: 'neutral' as const,
             active: false,
@@ -848,19 +923,14 @@ export function AssessmentsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <LayoutGroup id="assessment-status-tabs">
             <div className="inline-flex flex-wrap rounded-lg border border-border bg-subtle p-1">
-              {FILTER_TABS.map((tab) => {
+              {FILTER_TABS.filter(t => (!isEmployee || t.value !== 'draft') &&
+                (!['grading','expired'].includes(t.value) || assessments.some(p => p.status === t.value))).map((tab) => {
                 const active = statusFilter === tab.value;
-                const cnt =
-                  tab.value === ''
-                    ? stats.total
-                    : tab.value === 'assigned'
-                      ? stats.assigned
-                      : tab.value === 'completed'
-                        ? stats.completed
-                        : stats.drafts;
+                const cnt = tab.value ? assessments.filter(p => p.status === tab.value).length : stats.total;
                 return (
                   <button
                     key={tab.value || 'all'}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => setStatusFilter(tab.value)}
                     className={cn(
@@ -900,19 +970,11 @@ export function AssessmentsPage() {
             </div>
           </LayoutGroup>
 
-          <p className="hidden text-xs text-muted xl:block">
-            {isHrOrAdmin
-              ? '智能生成差异化试卷草稿，经人工确认下发，交卷自动产出调级与培训建议'
-              : '未交卷期间隐藏标准答案并启用统一倒计时与自动暂存，交卷即出六维雷达研判'}
-          </p>
         </div>
-
-        {isHrOrAdmin && (
-          <Button variant="primary" onClick={() => setGenOpen(true)}>
-            <FilePlus2 className="h-4 w-4" />
-            AI 按岗自适应组卷
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <Input className="w-64" aria-label="搜索测评" value={query} placeholder={isEmployee ? '搜索试卷名称' : '搜索姓名或试卷名称'} onChange={e => setQuery(e.target.value)}/>
+          <Button size="sm" variant="secondary" disabled={loading} onClick={() => void loadData()}>刷新</Button>
+        </div>
       </div>
 
       {/* 组卷成功提示条 */}
@@ -950,135 +1012,60 @@ export function AssessmentsPage() {
       ) : visibleAssessments.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-10 shadow-island">
           <EmptyState
-            title="当前筛选条件下暂无能力测评任务"
-            description={
-              isHrOrAdmin
-                ? '点击右上角「AI 按岗自适应组卷」，按目标岗位标准生成千人千卷草稿。'
-                : '当前暂无已派发的在线测评任务，HR 下发新测评后将通过顶栏小铃铛实时通知您。'
-            }
+            title="暂无符合条件的测评"
+            description={query || statusFilter ? '请更换关键词或筛选状态。' : isEmployee ? '收到新试卷后可以在这里开始作答。' : '点击右上角「AI 按岗出卷」创建测评。'}
             icon={<ClipboardCheck className="h-5 w-5" />}
           />
+          {(query || statusFilter) && <div className="mt-3 text-center"><Button variant="secondary" onClick={() => {setQuery('');setStatusFilter('');}}>清除筛选</Button></div>}
         </div>
       ) : (
-        <div className="space-y-3">
-          {visibleAssessments.map((paper, idx) => {
-            const meta = STATUS_META[paper.status] ?? {
-              label: paper.status,
-              tone: 'neutral' as const,
-            };
-            const examinee = resolveExaminee(paper);
-            return (
-              <motion.div
-                key={paper.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.24,
-                  delay: Math.min(idx * 0.04, 0.24),
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="rounded-xl border border-border bg-surface p-5 shadow-island transition-all duration-150 hover:border-border-accent"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={meta.tone}>{meta.label}</Badge>
-                      {paper.suggested_level && (
-                        <span className="rounded-md bg-inverse px-2 py-0.5 font-mono text-[11px] font-bold text-on-inverse">
-                          建议 {paper.suggested_level}
-                        </span>
-                      )}
-                      <h2 className="text-[15.5px] font-semibold text-primary">
-                        {paper.paper_title}
-                      </h2>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-secondary tabular-nums">
-                      <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-elevated px-2.5 py-0.5 font-medium text-primary">
-                        <PersonaAvatar
-                          name={examinee.name}
-                          jobName={examinee.jobName}
-                          size="xs"
-                          showPip={false}
-                        />
-                        <span>被测人：{examinee.name}</span>
-                        {examinee.meta && (
-                          <span className="text-[11px] font-normal text-muted">
-                            （{examinee.meta}）
-                          </span>
-                        )}
-                      </span>
-                      <span className="rounded-md bg-elevated px-2 py-0.5">
-                        题量：{paper.questions_snapshot.length} 题
-                      </span>
-                      <span className="rounded-md bg-elevated px-2 py-0.5">
-                        限时：{paper.time_limit_minutes} 分钟
-                      </span>
-                      {paper.tab_switch_count > 0 && (
-                        <Badge tone="warning" className="text-[11px]">
-                          切屏记录 {paper.tab_switch_count} 次
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-4">
-                    {paper.status === 'completed' &&
-                      paper.total_score !== null && (
-                        <ScoreRing
-                          score={paper.total_score}
-                          size={60}
-                          strokeWidth={5}
-                          label="测评总分"
-                        />
-                      )}
-
-                    {paper.status === 'assigned' &&
-                      (isEmployee ? (
-                        <Button
-                          variant="primary"
-                          onClick={() => void handleStartExam(paper.id)}
-                        >
-                          <Clock className="h-4 w-4" />
-                          进入限时作答
-                        </Button>
-                      ) : (
-                        <Badge tone="neutral">待员工本人限时作答</Badge>
-                      ))}
-
-                    {paper.status === 'completed' && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => setReportPaper(paper)}
-                      >
-                        <Eye className="h-4 w-4 text-accent" />
-                        查看雷达研判报告
-                      </Button>
-                    )}
-
-                    {paper.status === 'draft' && isHrOrAdmin && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => navigate('/approvals')}
-                      >
-                        去审批派发
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {paper.status === 'completed' && paper.ai_evaluation_report && (
-                  <div className="mt-3.5 flex items-start gap-2.5 rounded-lg border border-border bg-elevated px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
-                    <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-                    <p className="line-clamp-2">{paper.ai_evaluation_report}</p>
-                  </div>
-                )}
-              </motion.div>
-            );
+        <div className={cn('grid grid-cols-2 items-stretch gap-4', visibleAssessments.length >= 3 && 'xl:grid-cols-3')}>
+          {visibleAssessments.map(paper => {
+            const resume = !!paper.started_at;
+            const local = isEmployee && paper.status === 'assigned' ? localAnswers(paper) : {};
+            const meta = STATUS_META[paper.status];
+            return <AssessmentCard key={paper.id} paper={paper} person={resolveExaminee(paper)}
+              saved={Object.values(local).filter(a => a.trim()).length} employee={isEmployee}
+              status={<Badge tone={meta.tone}>{paper.status === 'assigned' && resume ? paper.submitted_at ? '已交卷' : '作答中' : meta.label}</Badge>}>
+              {isHrOrAdmin && paper.status === 'draft' && <>
+                <Button variant="secondary" size="sm" onClick={() => setPreview(paper)}>预览试卷</Button>
+                <Button size="sm" onClick={() => navigate('/approvals')}>前往审批</Button>
+              </>}
+              {paper.status === 'grading' && isEmployee && records.find(r => r.id === paper.id)?.status === 'assigned' &&
+                <Button size="sm" disabled={opening} onClick={() => void handleStartExam(paper.id)}>重试阅卷</Button>}
+              {paper.status === 'expired' && <span className="text-sm text-secondary">{isEmployee ? '已结束，如需重测请联系 HR' : '作答时间已结束'}</span>}
+              {paper.status === 'assigned' && (isEmployee ?
+                <Button size="sm" disabled={opening} onClick={() => resume ? void handleStartExam(paper.id) : setStartPaper(paper)}>
+                  {resume ? '继续作答' : '开始作答'}
+                </Button> : <Badge tone="neutral">{paper.submitted_at ? '待阅卷' : resume ? '员工已开始作答' : '等待员工开始'}</Badge>)}
+              {paper.status === 'completed' && <Button variant="secondary" size="sm" onClick={() => setReportPaper(paper)}>
+                <Eye className="h-4 w-4 text-accent"/>查看报告
+              </Button>}
+            </AssessmentCard>;
           })}
         </div>
       )}
+
+      <ModalDialog open={!!startPaper} title="准备开始测评" onClose={() => {if (!opening) setStartPaper(null);}}
+        footer={<><Button variant="secondary" disabled={opening} onClick={() => setStartPaper(null)}>取消</Button>
+          <Button variant="primary" loading={opening} onClick={() => startPaper && void handleStartExam(startPaper.id)}>确认开始计时</Button></>}>
+        <p className="text-base font-semibold text-primary">{startPaper?.paper_title}</p>
+        <p className="mt-3 text-sm text-secondary">限时 {startPaper?.time_limit_minutes} 分钟。确认后开始计时，退出或刷新不会暂停。请在同一浏览器内完成作答，切屏将被记录。</p>
+      </ModalDialog>
+
+      <SlideOverDrawer open={!!preview && isHrOrAdmin} title="试卷预览" subtitle={preview?.paper_title}
+        onClose={() => setPreview(null)} footer={<Button onClick={() => navigate('/approvals')}>前往审批中心</Button>}>
+        {preview && <div className="space-y-4">
+          <p className="text-sm text-secondary">{preview.questions_snapshot.length} 题 · 限时 {preview.time_limit_minutes} 分钟 · 核准后下发</p>
+          {preview.questions_snapshot.map((q,i) => <article key={q.question_idx} className="space-y-3 rounded-xl border border-border p-4">
+            <Badge tone="accent">{q.capability_dim} · {q.score_weight} 分</Badge>
+            <h3 className="font-medium text-primary">{i+1}. {q.stem}</h3>
+            {q.options_json?.map(opt => <p className="text-sm text-secondary" key={opt}>{opt}</p>)}
+            {q.reference_answer && <details><summary className="cursor-pointer text-sm text-accent">参考答案</summary>
+              <p className="mt-2 text-sm text-secondary">{q.reference_answer}</p></details>}
+          </article>)}
+        </div>}
+      </SlideOverDrawer>
 
       {/* 测评能力雷达研判报告右侧抽屉 */}
       <SlideOverDrawer
@@ -1089,11 +1076,11 @@ export function AssessmentsPage() {
           reportPaper
             ? (() => {
                 const ex = resolveExaminee(reportPaper);
-                return `被测人：${ex.name}${ex.meta ? `（${ex.meta}）` : ''} · 建议职级 ${reportPaper.suggested_level ?? '维持现级'}`;
+                return `被测人：${ex.name}${ex.meta ? `（${ex.meta}）` : ''} · 建议职级 ${reportPaper.suggested_level ?? '暂无建议'}`;
               })()
             : undefined
         }
-        widthClass="max-w-2xl"
+        widthClass="max-w-5xl"
         footer={
           reportPaper ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -1121,20 +1108,20 @@ export function AssessmentsPage() {
             <div className="sidebar-obsidian flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
               <div className="flex items-center gap-4">
                 <div className="rounded-xl bg-surface p-2 shadow-island">
-                  <ScoreRing
-                    score={reportPaper.total_score ?? 0}
+                  {reportPaper.total_score === null ? <span className="text-sm text-secondary">暂无成绩</span> : <ScoreRing
+                    score={reportPaper.total_score}
                     size={72}
                     strokeWidth={6}
                     label="实测总分"
-                  />
+                  />}
                 </div>
                 <div>
                   <div className="text-xs text-on-inverse/70">
-                    AI 综合定级与考纪遥测
+                    AI 建议职级
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="font-mono text-2xl font-bold text-on-inverse">
-                      {reportPaper.suggested_level ?? '维持现级'}
+                      {reportPaper.suggested_level ?? '暂无建议'}
                     </span>
                     <Badge
                       tone={reportPaper.tab_switch_count > 0 ? 'warning' : 'success'}
@@ -1154,37 +1141,22 @@ export function AssessmentsPage() {
               </div>
             </div>
 
-            {reportPaper.dimension_scores && (
-              <div className="rounded-xl border border-border bg-surface p-4">
-                <div className="mb-2 text-xs font-semibold text-primary">
-                  六维能力实测雷达图
-                </div>
-                <EChartBox
-                  key={`report-radar-${reportPaper.id}`}
-                  height={264}
-                  option={buildCapabilityRadarOption(
-                    reportPaper.dimension_scores,
-                    null,
-                    '本次测评维度分',
-                  )}
-                />
-              </div>
-            )}
+            <DimensionReport scores={reportPaper.dimension_scores} />
 
             <div className="rounded-xl border border-border bg-elevated p-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <Sparkles className="h-4 w-4 text-accent" />
-                AI 深度短板剖析与测训接力说明
+                AI 评价与培养建议
               </div>
               <p className="mt-2 max-w-3xl text-sm leading-relaxed text-secondary">
-                {reportPaper.ai_evaluation_report}
+                {reportPaper.ai_evaluation_report || '暂无 AI 评价'}
               </p>
             </div>
 
             <div className="flex items-start gap-2 rounded-xl border border-border-accent bg-accent-subtle p-3.5 text-xs text-accent">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                人机协同红线：动态调级与个性化短板培训计划已自动生成草稿并推送至 HR 审批中心，经人工核准后方可正式生效。
+                职级调整和培训计划须经人工审批后生效。请以审批记录为准。
               </span>
             </div>
           </div>
@@ -1194,29 +1166,32 @@ export function AssessmentsPage() {
       {/* HR 自适应组卷弹窗 */}
       <ModalDialog
         open={genOpen}
-        onClose={() => setGenOpen(false)}
-        title="AI 按岗自适应出卷（千人千卷）"
+        onClose={() => {if (!generating) setGenOpen(false);}}
+        title="AI 按岗出卷"
         subtitle="生成试卷草稿后自动提交至审批中心，HR 核准下发后员工端立即收到站内提醒"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setGenOpen(false)}>
+            <Button variant="secondary" disabled={generating} onClick={() => setGenOpen(false)}>
               取消
             </Button>
             <Button
               variant="primary"
+              disabled={!genJobId || !genTalentId}
               loading={generating}
               onClick={() => void handleGeneratePaper()}
             >
               <Sparkles className="h-4 w-4" />
-              生成差异化试卷草稿
+              生成草稿并提交审批
             </Button>
           </>
         }
       >
-        <div className="space-y-4">
+        <fieldset disabled={generating} className="space-y-4">
+          {genError && <p role="alert" className="rounded-lg bg-status-danger-bg p-3 text-sm text-status-danger">{genError}</p>}
+          {(!genTalentId || !genJobId) && <p className="text-sm text-secondary">请先维护人才与岗位档案。</p>}
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary">
-              选择被测评员工 / 候选人
+              测评对象
             </label>
             <Select
               className="w-full"
@@ -1225,7 +1200,7 @@ export function AssessmentsPage() {
             >
               {talents.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.full_name}（{t.dept_name} · {t.talent_level}）
+                  {t.full_name}（{t.dept_name || '未分配部门'} · {t.talent_level}）
                 </option>
               ))}
             </Select>
@@ -1233,7 +1208,7 @@ export function AssessmentsPage() {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary">
-              对标目标岗位数字模型
+              目标岗位
             </label>
             <Select
               className="w-full"
@@ -1242,13 +1217,16 @@ export function AssessmentsPage() {
             >
               {positions.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.job_name}（{p.dept_name}）
+                  {p.job_name}{p.dept_name ? '（' + p.dept_name + '）' : ''}
                 </option>
               ))}
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
+            <label className="text-xs font-medium text-secondary">题量（3～20）
+              <Input type="number" min={3} max={20} value={genCount} onChange={e=>setGenCount(e.target.value)} className="mt-1"/>
+            </label>
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary">
                 考察目标难度层级
@@ -1271,7 +1249,7 @@ export function AssessmentsPage() {
               </label>
               <Input
                 type="number"
-                min={10}
+                min={5}
                 max={120}
                 value={genLimit}
                 onChange={(e) => setGenLimit(e.target.value)}
@@ -1279,7 +1257,8 @@ export function AssessmentsPage() {
               />
             </div>
           </div>
-        </div>
+          {generating && <p role="status" className="text-sm text-accent">正在生成试题和参考答案，完成后将打开预览…</p>}
+        </fieldset>
       </ModalDialog>
     </div>
   );

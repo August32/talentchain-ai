@@ -3,7 +3,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, TalentLevel
@@ -75,6 +75,41 @@ async def progress(task_id: str, request: Request, ctx=Depends(writer)):
     )
 
 
+CORE_LEVELS = (TalentLevel.L3, TalentLevel.L4, TalentLevel.L5)
+
+
+@router.get("/talents/summary")
+async def talent_summary(request: Request, ctx=Depends(reader)):
+    t = TalentArchive
+    core = t.talent_level.in_(CORE_LEVELS)
+    stmt = ctx.scope(
+        select(
+            t.dept_id,
+            t.dept_name,
+            func.count().filter(t.person_status == PersonStatus.IN_SERVICE).label("in_service"),
+            func.count().filter(t.person_status == PersonStatus.CANDIDATE_POOL).label("candidate_pool"),
+            func.count().filter(core).label("core"),
+            func.count().filter(core, t.potential_grade == "A").label("core_high_potential"),
+        )
+        .where(t.deleted_at.is_(None))
+        .group_by(t.dept_id, t.dept_name)
+        .order_by(t.dept_id)
+    )
+    departments = [dict(row) for row in (await ctx.pg.execute(stmt)).mappings()]
+    counts = {
+        key: sum(row[key] for row in departments)
+        for key in ("in_service", "candidate_pool", "core", "core_high_potential")
+    }
+    return ok(
+        request,
+        {
+            **counts,
+            "total": counts["in_service"] + counts["candidate_pool"],
+            "departments": departments,
+        },
+    )
+
+
 @router.get("/talents")
 async def talents(
     request: Request,
@@ -84,6 +119,7 @@ async def talents(
     person_status: PersonStatus | None = None,
     highest_education: EducationLevel | None = None,
     talent_level: TalentLevel | None = None,
+    core_only: bool = False,
     keyword: str | None = None,
     ctx=Depends(reader),
 ):
@@ -96,6 +132,8 @@ async def talents(
     }.items():
         if value is not None:
             stmt = stmt.where(getattr(TalentArchive, key) == value)
+    if core_only:
+        stmt = stmt.where(TalentArchive.talent_level.in_(CORE_LEVELS))
     if keyword:
         stmt = stmt.where(TalentArchive.full_name.contains(keyword, autoescape=True))
     return ok(request, await page(ctx.pg, stmt.order_by(TalentArchive.id), page_no, page_size, talent_out))

@@ -5,14 +5,6 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export type FrogMascotState = 'idle' | 'thinking' | 'working' | 'done' | 'limit';
 
-export const FROG_MASCOT_STATES: readonly { id: FrogMascotState; label: string }[] = [
-  { id: 'idle', label: '待机' },
-  { id: 'thinking', label: '思考中' },
-  { id: 'working', label: '工作中' },
-  { id: 'done', label: '已完成' },
-  { id: 'limit', label: '提醒' },
-];
-
 const DEFAULT_STATUS: Record<FrogMascotState, string | null> = {
   idle: null,
   thinking: '思考中…',
@@ -30,6 +22,8 @@ interface FrogOptions {
 interface FrogHandle {
   update(options: Partial<FrogOptions>): void;
   resize(): void;
+  pause(): void;
+  resume(): void;
   destroy(): void;
 }
 
@@ -114,7 +108,7 @@ function build(): Shared {
   const low = new THREE.Color(readToken('--frog-low'));
 
   const centre = new THREE.Vector3(0, 0.1, 0);
-  const body = new THREE.SphereGeometry(1, 96, 72);
+  const body = new THREE.SphereGeometry(1, 64, 48);
   const pos = body.attributes.position as THREE.BufferAttribute;
   const nor = body.attributes.normal as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
@@ -579,6 +573,7 @@ function mountFrog(
   let last = start;
   let raf = 0;
   let visible = true;
+  let paused = false;
   let stateSince = 0;
   let lastState = options.state;
   let pose = rest();
@@ -811,7 +806,7 @@ function mountFrog(
 
   const tick = (now: number) => {
     raf = 0;
-    if (!visible || document.hidden) return;
+    if (paused || !visible || document.hidden) return;
     const t = now / 1000 - start;
     if (!moving()) {
       pose = rest();
@@ -841,7 +836,7 @@ function mountFrog(
     raf = requestAnimationFrame(tick);
   };
   const schedule = () => {
-    if (!raf) raf = requestAnimationFrame(tick);
+    if (!paused && !raf) raf = requestAnimationFrame(tick);
   };
 
   const observer =
@@ -891,8 +886,34 @@ function mountFrog(
       resize();
       schedule();
     },
-    destroy() {
+    pause() {
+      paused = true;
       cancelAnimationFrame(raf);
+      raf = 0;
+      pointer = null;
+      observer?.disconnect();
+      window.removeEventListener('pointermove', onPointer);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
+      motion?.removeEventListener('change', onMotion);
+    },
+    resume() {
+      paused = false;
+      visible = true;
+      last = performance.now() / 1000;
+      lastDraw = 0;
+      observer?.observe(canvas);
+      window.addEventListener('pointermove', onPointer, { passive: true });
+      document.documentElement.addEventListener('pointerleave', onLeave);
+      document.addEventListener('visibilitychange', onVisibility);
+      motion?.addEventListener('change', onMotion);
+      resize();
+      schedule();
+    },
+    destroy() {
+      paused = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
       observer?.disconnect();
       window.removeEventListener('pointermove', onPointer);
       document.documentElement.removeEventListener('pointerleave', onLeave);
@@ -910,6 +931,52 @@ function mountFrog(
   };
 }
 
+interface PooledFrog {
+  canvas: HTMLCanvasElement;
+  handle: FrogHandle;
+}
+
+const MAX_FROG_POOL = 2;
+const frogPool: PooledFrog[] = [];
+
+function acquireFrog(
+  host: HTMLElement,
+  initial: FrogOptions,
+  ariaLabel: string,
+): PooledFrog | null {
+  const reused = frogPool.pop();
+  if (reused) {
+    reused.canvas.setAttribute('aria-label', ariaLabel);
+    host.appendChild(reused.canvas);
+    reused.handle.update(initial);
+    reused.handle.resume();
+    return reused;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', ariaLabel);
+  canvas.style.width = '100%';
+  canvas.style.aspectRatio = '1 / 1';
+  canvas.style.display = 'block';
+  host.appendChild(canvas);
+  const handle = mountFrog(canvas, initial);
+  if (!handle) {
+    canvas.remove();
+    return null;
+  }
+  return { canvas, handle };
+}
+
+function releaseFrog(entry: PooledFrog) {
+  entry.handle.pause();
+  entry.canvas.remove();
+  if (frogPool.length < MAX_FROG_POOL) {
+    frogPool.push(entry);
+  } else {
+    entry.handle.destroy();
+  }
+}
+
 export interface FrogMascotProps {
   state?: FrogMascotState;
   size?: number;
@@ -924,48 +991,57 @@ export interface FrogMascotProps {
 export function FrogMascot({
   state = 'idle',
   size = 120,
-  name = '智羽小枭',
+  name = '青脉小呱',
   showTag = false,
   statusLabels,
   animate = true,
   followPointer = true,
   className = '',
 }: FrogMascotProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const handleRef = useRef<FrogHandle | null>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const entryRef = useRef<PooledFrog | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const labels = { ...DEFAULT_STATUS, ...statusLabels };
+  const status = labels[state] ?? null;
+  const shownStatus = useRef(status);
+  if (status) shownStatus.current = status;
+  const ariaLabel = `${name}${status ? `, ${status}` : ''}`;
+
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const handle = mountFrog(canvas, { state, animate, followPointer });
-    if (!handle) {
+    const host = hostRef.current;
+    if (!host) return;
+    const entry = acquireFrog(
+      host,
+      { state, animate, followPointer },
+      ariaLabel,
+    );
+    if (!entry) {
       setFailed(true);
       return;
     }
-    handleRef.current = handle;
+    entryRef.current = entry;
     const sizes =
       typeof ResizeObserver === 'undefined'
         ? null
-        : new ResizeObserver(() => handle.resize());
-    sizes?.observe(canvas);
+        : new ResizeObserver(() => entry.handle.resize());
+    sizes?.observe(host);
     return () => {
       sizes?.disconnect();
-      handle.destroy();
-      handleRef.current = null;
+      releaseFrog(entry);
+      entryRef.current = null;
     };
     // Mounted once; later updates flow through handle.update().
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    handleRef.current?.update({ state, animate, followPointer });
-  }, [state, animate, followPointer]);
+    entryRef.current?.handle.update({ state, animate, followPointer });
+    if (entryRef.current) {
+      entryRef.current.canvas.setAttribute('aria-label', ariaLabel);
+    }
+  }, [state, animate, followPointer, ariaLabel]);
 
-  const labels = { ...DEFAULT_STATUS, ...statusLabels };
-  const status = labels[state] ?? null;
-  const shownStatus = useRef(status);
-  if (status) shownStatus.current = status;
   const shimmer = state === 'thinking' || state === 'working';
   const font = clamp(size * 0.11, 12, 36);
   const wrap: CSSProperties = { width: size, maxWidth: '100%' };
@@ -987,10 +1063,8 @@ export function FrogMascot({
           <ellipse cx="130" cy="70" rx="8" ry="14" fill="var(--frog-ink)" />
         </svg>
       ) : (
-        <canvas
-          ref={canvasRef}
-          role="img"
-          aria-label={`${name}${status ? `, ${status}` : ''}`}
+        <div
+          ref={hostRef}
           style={{ width: '100%', aspectRatio: '1 / 1', display: 'block' }}
         />
       )}

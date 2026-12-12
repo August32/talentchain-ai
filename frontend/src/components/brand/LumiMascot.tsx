@@ -41,7 +41,7 @@ export function LumiMascot({
       <FrogMascot
         state={STATE_MAP[state]}
         size={size}
-        name="智羽小枭"
+        name="青脉小呱"
         showTag={showTag}
         followPointer={followPointer}
       />

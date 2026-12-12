@@ -30,7 +30,7 @@ import {
   useState,
   type ChangeEvent,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import {
   FormattedMarkdownText,
@@ -39,11 +39,11 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
-import { LumiMascot } from '@/components/brand/LumiMascot';
-import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
+import { TalentComparison } from './TalentComparison';
+import { TalentProfile } from './TalentProfile';
+import { canCompare, computeAvgRadar } from './scores';
 import { ScoreRing } from '@/components/brand/ScoreRing';
-import { EChartBox } from '@/components/charts/EChartBox';
-import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
+import { TalentIdentityCell } from '@/components/brand/TalentIdentityCell';
 import {
   Badge,
   Button,
@@ -100,13 +100,6 @@ const SEMANTIC_EXAMPLES = [
   },
 ];
 
-function computeAvgRadar(scores?: Record<string, number> | null): number {
-  if (!scores) return 0;
-  const vals = Object.values(scores).filter((v) => Number.isFinite(v));
-  if (vals.length === 0) return 0;
-  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-}
-
 export function TalentsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -118,20 +111,23 @@ export function TalentsPage() {
   const [departments, setDepartments] = useState<DepartmentOut[]>([]);
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
   const [talentNameMap, setTalentNameMap] = useState<Record<number, string>>({});
-  const [globalSnapshot, setGlobalSnapshot] = useState<{
-    total: number;
-    inService: number;
-    candidates: number;
-    backbone: number;
-    highPot: number;
-  } | null>(null);
+  const [globalSnapshot, setGlobalSnapshot] = useState<Awaited<ReturnType<typeof talentApi.summary>>>();
+  const [totalRows, setTotalRows] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const [pageNumber, setPageNumber] = useState(1);
+  const latestFetch = useRef(0);
+  const pageCount = Math.max(1, Math.ceil(totalRows / pageSize));
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [deptId, setDeptId] = useState<string>('');
-  const [personStatus, setPersonStatus] = useState<string>('');
+  const [params] = useSearchParams();
+  const [personStatus, setPersonStatus] = useState<string>(() => {
+    const status = params.get('status');
+    return status === 'in_service' || status === 'candidate_pool' ? status : '';
+  });
   const [education, setEducation] = useState<string>('');
   const [level, setLevel] = useState<string>('');
   const [onlyCoreHighPot, setOnlyCoreHighPot] = useState(false);
@@ -150,8 +146,12 @@ export function TalentsPage() {
 
   // Selected rows for multi-candidate RAG comparison
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const selectionAction = canCompare(selectedIds.length) ? '对比画像' :
+    selectedIds.length > 10 ? '研判最多选 10 人' : selectedIds.length === 1 ? 'AI 研判' : 'AI 对比研判';
 
   // Detail profile drawer
+  const detailRequest = useRef(0);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeTalent, setActiveTalent] = useState<TalentDetailOut | null>(null);
@@ -241,6 +241,7 @@ export function TalentsPage() {
   }, [triggerCelebrate, uploadCelebrateTick]);
 
   const fetchTalents = useCallback(async () => {
+    const id = ++latestFetch.current;
     if (!hasLoadedRef.current) {
       setLoading(true);
     } else {
@@ -248,13 +249,13 @@ export function TalentsPage() {
     }
     setErrorMsg(null);
     try {
-      const isUnfiltered =
-        !deptId && !personStatus && !education && !level && !keyword.trim();
-      const [deptRes, listRes] = await Promise.all([
+      const [deptRes, summary, listRes] = await Promise.all([
         authOrgApi.listDepartments(),
+        talentApi.summary(),
         talentApi.list({
-          page: 1,
-          page_size: 50,
+          page: pageNumber,
+          page_size: pageSize,
+          core_only: onlyCoreHighPot || undefined,
           dept_id: deptId ? Number(deptId) : undefined,
           person_status: (personStatus || undefined) as PersonStatus | undefined,
           highest_education: (education || undefined) as
@@ -264,6 +265,10 @@ export function TalentsPage() {
           keyword: keyword.trim() || undefined,
         }),
       ]);
+      if (id !== latestFetch.current) return;
+      setGlobalSnapshot(summary);
+      setTotalRows(listRes.total);
+      setPageNumber(Math.min(pageNumber, Math.max(1, Math.ceil(listRes.total / pageSize))));
       setDepartments(deptRes);
       setTalents(listRes.items);
       setTalentNameMap((prev) => {
@@ -274,34 +279,24 @@ export function TalentsPage() {
         return next;
       });
       hasLoadedRef.current = true;
-      if (isUnfiltered) {
-        const inSvc = listRes.items.filter(
-          (t) => t.person_status === 'in_service',
-        ).length;
-        const bk = listRes.items.filter(
-          (t) =>
-            t.talent_level === 'L3' ||
-            t.talent_level === 'L4' ||
-            t.talent_level === 'L5',
-        ).length;
-        const hp = listRes.items.filter((t) => t.potential_grade === 'A').length;
-        setGlobalSnapshot({
-          total: listRes.total,
-          inService: inSvc,
-          candidates: listRes.items.length - inSvc,
-          backbone: bk,
-          highPot: hp,
-        });
-      }
     } catch (err) {
+      if (id !== latestFetch.current) return;
       setErrorMsg(
         err instanceof Error ? err.message : '加载人才档案列表失败',
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === latestFetch.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [deptId, education, keyword, level, personStatus]);
+  }, [deptId, education, keyword, level, personStatus, onlyCoreHighPot, pageNumber, pageSize]);
+
+  useEffect(() => {
+    setPageNumber(1);
+    setSelectedIds([]);
+    setConfirmBatchDeleteOpen(false);
+  }, [deptId, education, keyword, level, personStatus, onlyCoreHighPot, pageSize]);
 
   useEffect(() => {
     void fetchTalents();
@@ -315,6 +310,9 @@ export function TalentsPage() {
   }, [fetchTalents, uploadRefreshTick]);
 
   const handleOpenDetail = useCallback(async (talentId: number) => {
+    const version = ++detailRequest.current;
+    setDetailId(talentId);
+    setActiveTalent(null);
     setDetailOpen(true);
     setDetailLoading(true);
     setConfirmDeleteOpen(false);
@@ -322,11 +320,11 @@ export function TalentsPage() {
     setActionHasApprovalJump(false);
     try {
       const detail = await talentApi.getDetail(talentId);
-      setActiveTalent(detail);
+      if (version === detailRequest.current) setActiveTalent(detail);
     } catch {
-      setActiveTalent(null);
+      if (version === detailRequest.current) setActiveTalent(null);
     } finally {
-      setDetailLoading(false);
+      if (version === detailRequest.current) setDetailLoading(false);
     }
   }, []);
 
@@ -368,6 +366,9 @@ export function TalentsPage() {
   }, []);
 
   const handleOpenRag = (ids: number[]) => {
+    setRagQuestion(ids.length === 1
+      ? '总结核心技术优势、短板弱项及近期培养重点'
+      : '请客观对比所选人才的技术优势、政企项目适配度与潜在培养风险');
     setRagTargetIds(ids);
     ragSSE.resetStreamState();
     setRagOpen(true);
@@ -569,15 +570,7 @@ export function TalentsPage() {
     setUploadError(null);
   };
 
-  const visibleTalents = useMemo(() => {
-    if (!onlyCoreHighPot) return talents;
-    return talents.filter(
-      (t) =>
-        t.talent_level === 'L3' ||
-        t.talent_level === 'L4' ||
-        t.talent_level === 'L5',
-    );
-  }, [onlyCoreHighPot, talents]);
+  const visibleTalents = talents;
 
   const allVisibleSelected = useMemo(() => {
     return (
@@ -660,46 +653,12 @@ export function TalentsPage() {
         header: '人才档案',
         cell: ({ row }) => {
           const t = row.original;
-          const age = t.birth_year ? 2026 - t.birth_year : null;
-          const isIn = t.person_status === 'in_service';
-          const suggested = t.profile_tags?.suggested_level;
-          const hasLevelDiff = Boolean(suggested && suggested !== t.talent_level);
-
           return (
-            <div className="flex min-w-[160px] items-center gap-2.5">
-              <PersonaAvatar
-                name={t.full_name}
-                jobName={t.job_name}
-                personStatus={t.person_status}
-                size="sm"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="font-semibold text-primary">
-                    {t.full_name}
-                  </span>
-                  <Badge
-                    tone={isIn ? 'success' : 'neutral'}
-                    className="shrink-0 px-1.5 py-0 text-[10.5px] whitespace-nowrap"
-                  >
-                    {isIn ? '在职' : '储备'}
-                  </Badge>
-                  {hasLevelDiff && (
-                    <Badge
-                      tone="warning"
-                      className="shrink-0 px-1.5 py-0 text-[10px] whitespace-nowrap"
-                      title={`AI 建议定级 ${suggested}，与当前 ${t.talent_level} 不一致`}
-                    >
-                      建议 {suggested}
-                    </Badge>
-                  )}
-                </div>
-                <div className="mt-0.5 whitespace-nowrap text-xs text-muted tabular-nums">
-                  {t.highest_education} · {t.work_years} 年
-                  {age ? ` · ${age} 岁` : ''}
-                </div>
-              </div>
-            </div>
+            <TalentIdentityCell
+              talent={t}
+              avgScore={computeAvgRadar(t.radar_scores)}
+              onOpenDetail={(id) => void handleOpenDetail(id)}
+            />
           );
         },
       }),
@@ -749,6 +708,7 @@ export function TalentsPage() {
         header: '六维均分',
         cell: ({ row }) => {
           const avg = computeAvgRadar(row.original.radar_scores);
+          if (avg === null) return <span className="text-xs text-muted">暂无评估</span>;
           return (
             <div className="flex min-w-[96px] items-center gap-2">
               <span className="w-6 shrink-0 font-mono text-xs font-bold text-primary tabular-nums">
@@ -834,27 +794,13 @@ export function TalentsPage() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const kpiStats = useMemo(() => {
-    if (globalSnapshot) {
-      return globalSnapshot;
-    }
-    const inService = talents.filter((t) => t.person_status === 'in_service').length;
-    const candidates = talents.length - inService;
-    const backbone = talents.filter(
-      (t) =>
-        t.talent_level === 'L3' ||
-        t.talent_level === 'L4' ||
-        t.talent_level === 'L5',
-    ).length;
-    const highPot = talents.filter((t) => t.potential_grade === 'A').length;
-    return {
-      total: talents.length,
-      inService,
-      candidates,
-      backbone,
-      highPot,
-    };
-  }, [globalSnapshot, talents]);
+  const kpiStats = {
+    total: globalSnapshot?.total ?? '—',
+    inService: globalSnapshot?.in_service ?? '—',
+    candidates: globalSnapshot?.candidate_pool ?? '—',
+    backbone: globalSnapshot?.core ?? '—',
+    highPot: globalSnapshot?.core_high_potential ?? '—',
+  };
 
   const selectedTalentsList = useMemo(() => {
     return selectedIds.map((id) => ({
@@ -896,7 +842,7 @@ export function TalentsPage() {
             label: '在库数字人才',
             value: kpiStats.total,
             unit: '人',
-            sub: `覆盖 ${departments.length || 5} 个核心部门`,
+            sub: `覆盖 ${globalSnapshot?.departments.filter((d) => d.dept_id != null).length ?? '—'} 个核心部门`,
             icon: Users,
             tone: 'accent' as const,
             active: !personStatus && !onlyCoreHighPot && !level,
@@ -911,7 +857,7 @@ export function TalentsPage() {
             label: '内部在职员工',
             value: kpiStats.inService,
             unit: '人',
-            sub: '已绑定内部身份与成长台账',
+            sub: '查看内部在职人才档案',
             icon: UserCheck,
             tone: 'success' as const,
             active: personStatus === 'in_service' && !onlyCoreHighPot,
@@ -925,7 +871,7 @@ export function TalentsPage() {
             label: '外部储备候选池',
             value: kpiStats.candidates,
             unit: '人',
-            sub: '已完成 AI 简历建模入库',
+            sub: '查看外部储备人才档案',
             icon: Briefcase,
             tone: 'neutral' as const,
             active: personStatus === 'candidate_pool' && !onlyCoreHighPot,
@@ -938,7 +884,7 @@ export function TalentsPage() {
           },
           {
             key: 'core',
-            label: 'L3+ 核心与高潜',
+            label: 'L3 及以上人才',
             value: kpiStats.backbone,
             unit: '人',
             sub: `其中 A 级高潜骨干 ${kpiStats.highPot} 人`,
@@ -947,6 +893,7 @@ export function TalentsPage() {
             active: onlyCoreHighPot,
             onClick: () => {
               setLevel('');
+              setPersonStatus('');
               setOnlyCoreHighPot((prev) => !prev);
             },
           },
@@ -1336,7 +1283,7 @@ export function TalentsPage() {
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="筛选姓名 / 院校 / 技能..."
+              placeholder="按姓名筛选…"
               className="h-8 w-48 text-xs"
             />
             <Select
@@ -1368,7 +1315,7 @@ export function TalentsPage() {
             <Select
               aria-label="按职级筛选"
               value={level}
-              onChange={(e) => setLevel(e.target.value)}
+              onChange={(e) => { setOnlyCoreHighPot(false); setLevel(e.target.value); }}
               className="h-8 text-xs"
             >
               <option value="">全部职级</option>
@@ -1424,7 +1371,7 @@ export function TalentsPage() {
               </Badge>
             )}
             <span className="font-mono text-xs text-muted tabular-nums">
-              共 {visibleTalents.length} 条记录
+              共 {totalRows} 条记录
             </span>
           </div>
         </div>
@@ -1449,7 +1396,7 @@ export function TalentsPage() {
                     位人才
                   </span>
                   <span className="font-normal text-secondary">
-                    · 可直接基于真实履历与测评雷达发起多候选人深度对比研判
+                    · 勾选 2～3 人可对比画像，AI 研判最多支持 10 人
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1473,10 +1420,10 @@ export function TalentsPage() {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => handleOpenRag(selectedIds)}
+                    disabled={selectedIds.length > 10} onClick={() => handleOpenRag(selectedIds)}
                   >
                     <MessageSquareText className="h-3.5 w-3.5" />
-                    多候选人 AI 对比研判
+                    {selectionAction}
                   </Button>
                 </div>
               </div>
@@ -1572,6 +1519,21 @@ export function TalentsPage() {
             </table>
           </div>
         )}
+        {!loading && !errorMsg && totalRows > 0 && (
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-secondary">
+            <span className="tabular-nums">
+              第 {(pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, totalRows)} 条，共 {totalRows} 条
+            </span>
+            <div className="flex items-center gap-3">
+              <Select aria-label="每页条数" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
+                {[20, 50, 100].map((size) => <option key={size} value={size}>每页 {size} 条</option>)}
+              </Select>
+              <Button size="sm" variant="secondary" disabled={refreshing || pageNumber <= 1} onClick={() => setPageNumber(pageNumber - 1)}>上一页</Button>
+              <span className="shrink-0 tabular-nums">{pageNumber} / {pageCount}</span>
+              <Button size="sm" variant="secondary" disabled={refreshing || pageNumber >= pageCount} onClick={() => setPageNumber(pageNumber + 1)}>下一页</Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 勾选后从底部平滑弹出的深曜石多候选人 RAG 悬浮命令坞（滚动到任意行都立即可见） */}
@@ -1645,11 +1607,11 @@ export function TalentsPage() {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => handleOpenRag(selectedIds)}
+                disabled={selectedIds.length > 10} onClick={() => handleOpenRag(selectedIds)}
                 className="whitespace-nowrap"
               >
                 <MessageSquareText className="h-3.5 w-3.5" />
-                多候选人 AI 对比研判
+                {selectionAction}
               </Button>
             </div>
           </motion.div>
@@ -1663,17 +1625,9 @@ export function TalentsPage() {
           setConfirmDeleteOpen(false);
           setDetailOpen(false);
         }}
-        title={
-          activeTalent
-            ? `${activeTalent.full_name} · 数字化人才全景画像`
-            : '正在加载人才画像...'
-        }
-        subtitle={
-          activeTalent
-            ? `${activeTalent.dept_name ?? '公共人才池'} · ${activeTalent.job_name ?? '待定岗'} · ${activeTalent.highest_education}（${activeTalent.school_name ?? '高校'}）`
-            : undefined
-        }
-        widthClass="max-w-3xl"
+        title="人才全景画像"
+        subtitle={activeTalent ? '档案更新于 ' + activeTalent.updated_at.slice(0, 10) : undefined}
+        widthClass="max-w-5xl"
         footer={
           activeTalent ? (
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -1760,7 +1714,7 @@ export function TalentsPage() {
             <SkeletonBlock className="h-32 w-full rounded-xl" />
           </div>
         ) : !activeTalent ? (
-          <ErrorState message="无法加载该人才详细画像，请关闭重试。" />
+          <ErrorState message="无法加载人才画像" onRetry={() => { if (detailId) void handleOpenDetail(detailId); }} />
         ) : (
           <div className="space-y-5">
             {actionNotice && (
@@ -1785,200 +1739,7 @@ export function TalentsPage() {
               </div>
             )}
 
-            {/* 基础档案四格指标卡 */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-border bg-elevated p-3.5">
-                <div className="text-[11px] font-medium text-muted">身份状态</div>
-                <div className="mt-1.5">
-                  <Badge
-                    tone={
-                      activeTalent.person_status === 'in_service'
-                        ? 'success'
-                        : 'neutral'
-                    }
-                  >
-                    {activeTalent.person_status === 'in_service'
-                      ? '在职正式员工'
-                      : '外部储备人才'}
-                  </Badge>
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-elevated p-3.5">
-                <div className="text-[11px] font-medium text-muted">
-                  能力职级 / 潜力
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-sm font-bold text-primary tabular-nums">
-                    {activeTalent.talent_level} · {activeTalent.potential_grade} 潜
-                  </span>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={handleOpenLevelModal}
-                      className="cursor-pointer rounded-md bg-accent-subtle px-1.5 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent hover:text-on-accent"
-                    >
-                      调级
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-elevated p-3.5">
-                <div className="text-[11px] font-medium text-muted">
-                  累计年限 / 出生年
-                </div>
-                <div className="mt-1.5 font-mono text-sm font-bold text-primary tabular-nums">
-                  {activeTalent.work_years} 年 / {activeTalent.birth_year ?? '-'}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border bg-elevated p-3.5">
-                <div className="text-[11px] font-medium text-muted">
-                  联系电话（{canEdit ? 'HR全显' : '脱敏'}）
-                </div>
-                <div className="mt-1.5 font-mono text-sm font-medium text-primary tabular-nums">
-                  {activeTalent.phone ?? '-'}
-                </div>
-              </div>
-            </div>
-
-            {/* Lumi AI 综合研判小结 */}
-            {activeTalent.ai_summary && (
-              <div className="flex items-start gap-3.5 rounded-xl border border-border-accent bg-accent-subtle/50 p-4">
-                <div className="lumi-stage flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border">
-                  <LumiMascot state="idle" size={34} showHalo={false} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-accent">
-                    智羽小枭 · AI 全景画像研判
-                  </div>
-                  <p className="mt-1 text-[13.5px] leading-relaxed text-primary">
-                    {activeTalent.ai_summary}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* 六维能力动态雷达 + AI 多维标签 */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-border bg-surface p-4">
-                <div className="mb-2 flex items-center justify-between text-xs font-semibold text-primary">
-                  <span>六维能力动态雷达画像</span>
-                  <span className="font-mono text-accent tabular-nums">
-                    均分 {computeAvgRadar(activeTalent.radar_scores)}
-                  </span>
-                </div>
-                <EChartBox
-                  key={`talent-radar-${activeTalent.id}`}
-                  height={235}
-                  option={buildCapabilityRadarOption(activeTalent.radar_scores)}
-                />
-              </div>
-
-              <div className="space-y-3.5 rounded-xl border border-border bg-surface p-4">
-                <div className="text-xs font-semibold text-primary">
-                  AI 多维分类标签体系
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted">
-                    核心专业技能
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(activeTalent.profile_tags?.skills ?? []).map((sk) => (
-                      <Badge key={sk} tone="accent">
-                        {sk}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted">
-                    行业域与潜力特征
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(activeTalent.profile_tags?.domain_tags ?? []).map((tg) => (
-                      <Badge key={tg} tone="neutral">
-                        {tg}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-muted">
-                    AI 推荐适配岗位
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Array.from(
-                      new Set(activeTalent.profile_tags?.fit_positions ?? []),
-                    ).map((fp) => (
-                      <Badge key={fp} tone="success">
-                        {fp}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 工作履历与重点项目时间轴 */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-primary">
-                  结构化工作履历
-                </h3>
-                {activeTalent.work_experiences.map((w, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-border bg-elevated/70 p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-primary">
-                        {w.company}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted tabular-nums">
-                        {w.period}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 font-medium text-accent">
-                      {w.title}
-                    </div>
-                    <p className="mt-1.5 leading-relaxed text-secondary">
-                      {w.highlights}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-primary">
-                  重点项目与技术栈
-                </h3>
-                {activeTalent.project_experiences.map((p, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-border bg-elevated/70 p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-primary">
-                        {p.name}
-                      </span>
-                      <Badge tone="neutral">{p.role}</Badge>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {p.tech_stack.map((ts) => (
-                        <span
-                          key={ts}
-                          className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10.5px] text-secondary"
-                        >
-                          {ts}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="mt-1.5 leading-relaxed text-secondary">
-                      {p.summary}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <TalentProfile key={activeTalent.id} person={activeTalent} />
           </div>
         )}
       </SlideOverDrawer>
@@ -2310,10 +2071,11 @@ export function TalentsPage() {
           ragSSE.stopStreaming();
           setRagOpen(false);
         }}
-        title="人才档案 AI 对比研判"
-        subtitle={`当前比对对象：${ragTargetNames}`}
-        widthClass="max-w-2xl"
+        title={canCompare(ragTargetIds.length) ? '多人画像对比' : ragTargetIds.length === 1 ? '人才档案 AI 研判' : '人才档案 AI 对比研判'}
+        subtitle={`研判对象：${ragTargetNames}`}
+        widthClass={canCompare(ragTargetIds.length) ? 'max-w-6xl' : 'max-w-2xl'}
       >
+        <TalentComparison ids={ragTargetIds}>
         <div className="space-y-4">
           <div className="space-y-2">
             <label className="block text-xs font-medium text-secondary">
@@ -2339,12 +2101,14 @@ export function TalentsPage() {
                   type="button"
                   onClick={() =>
                     setRagQuestion(
-                      '若需立即顶岗 AI智能体架构师，谁的综合匹配风险更低？',
+                      ragTargetIds.length === 1
+                        ? '请结合履历说明推荐岗位的匹配依据和待核实条件'
+                        : '若需立即顶岗 AI智能体架构师，谁的综合匹配风险更低？',
                     )
                   }
                   className="cursor-pointer rounded-full border border-border bg-elevated px-2.5 py-1 text-secondary hover:border-border-accent hover:text-accent"
                 >
-                  关键岗位顶岗风险比选
+                  {ragTargetIds.length === 1 ? '岗位匹配依据' : '关键岗位顶岗风险比选'}
                 </button>
               </div>
               <Button
@@ -2384,14 +2148,15 @@ export function TalentsPage() {
               )}
             </div>
           ) : (
-            !ragSSE.isStreaming && (
+            !ragSSE.isStreaming && !ragSSE.error && (
               <EmptyState
-                title="点击上方「开始深度研判」生成结论"
+                title="点击上方「发起流式研判」生成结论"
                 description="系统将提取所选档案的工作项目经历与最新测评能力雷达，实时生成对比结论。"
               />
             )
           )}
         </div>
+        </TalentComparison>
       </SlideOverDrawer>
 
       {/* 申请调整人才能力职级（触发 HITL 人工审批门禁）弹窗 */}

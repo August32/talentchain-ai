@@ -15,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from 'react';
@@ -49,10 +50,10 @@ const VISIBILITY_META: Record<
   VisibilityLevel,
   { label: string; short: string; tone: 'success' | 'accent' | 'warning' }
 > = {
-  public: { label: '全员公开 (public)', short: '全员公开', tone: 'success' },
-  hr: { label: 'HR 业务级 (hr)', short: 'HR 业务级', tone: 'accent' },
+  public: { label: '全员公开', short: '全员公开', tone: 'success' },
+  hr: { label: 'HR 业务级', short: 'HR 业务级', tone: 'accent' },
   executive: {
-    label: '管理决策级 (executive)',
+    label: '管理决策级',
     short: '管理决策级',
     tone: 'warning',
   },
@@ -79,8 +80,8 @@ const QUICK_POLICY_QUESTIONS = [
     question: '高管与关键岗位核心骨干专项激励奖金标准是什么？',
   },
   {
-    tag: '拒答护栏测试',
-    question: '公司员工免费班车发车时间表是什么？（测试零幻觉拒答）',
+    tag: '员工交通',
+    question: '公司员工免费班车发车时间表是什么？',
   },
 ];
 
@@ -92,6 +93,9 @@ export function KnowledgePage() {
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageOut[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const conversation = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
 
   const [docs, setDocs] = useState<KBDocumentOut[]>([]);
   const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
@@ -107,6 +111,11 @@ export function KnowledgePage() {
   const [question, setQuestion] = useState('');
   const [dockFocused, setDockFocused] = useState(false);
   const sse = useUnifiedSSE();
+
+  useEffect(() => {
+    const area = conversation.current;
+    if (area && followLatest.current) area.scrollTop = area.scrollHeight;
+  }, [messages, sse.streamedText, sse.currentStep, sse.citations, sse.error, loadingMsgs]);
 
   const loadSidebarData = useCallback(async () => {
     try {
@@ -126,13 +135,16 @@ export function KnowledgePage() {
   }, [loadSidebarData]);
 
   const selectSession = useCallback(async (sessionId: number) => {
+    setHistoryError(null);
+    followLatest.current = true;
     setActiveSessionId(sessionId);
     setLoadingMsgs(true);
     try {
       const list = await chatAndKbApi.listMessages(sessionId);
       setMessages(list);
-    } catch {
+    } catch (err) {
       setMessages([]);
+      setHistoryError(err instanceof Error ? err.message : '加载历史对话失败');
     } finally {
       setLoadingMsgs(false);
     }
@@ -140,7 +152,10 @@ export function KnowledgePage() {
 
   const handleSendQuestion = async (overrideQ?: string) => {
     const q = (overrideQ ?? question).trim();
-    if (!q || sse.isStreaming) return;
+    if (!q || sse.isStreaming || loadingMsgs) return;
+    followLatest.current = true;
+    setHistoryError(null);
+    let sources = sse.citations;
     setQuestion('');
 
     const optimisticUser: ChatMessageOut = {
@@ -159,6 +174,7 @@ export function KnowledgePage() {
       '/kb/chat/stream',
       { question: q, session_id: activeSessionId },
       {
+        onCitations: (citations) => { sources = citations; },
         onMeta: (meta) => {
           setActiveSessionId(meta.session_id);
         },
@@ -185,8 +201,8 @@ export function KnowledgePage() {
                 id: Date.now() + 2,
                 session_id: activeSessionId ?? 0,
                 sender_role: 'assistant',
-                content: `${partial}\n\n[用户已中止生成]`,
-                citations: sse.citations,
+                content: partial,
+                citations: sources,
                 generated_sql: null,
                 chart_payload: null,
                 created_at: new Date().toISOString(),
@@ -200,15 +216,8 @@ export function KnowledgePage() {
   };
 
   const handleUploadDoc = async () => {
-    const f =
-      uploadFile ??
-      new File(
-        ['2026政企数字化人才专项制度规范'],
-        uploadTitle.trim()
-          ? `${uploadTitle.trim()}.pdf`
-          : '2026数字化人才培养办法.pdf',
-        { type: 'application/pdf' },
-      );
+    if (!uploadFile) return;
+    const f = uploadFile;
     const title = uploadTitle.trim() || f.name;
     setUploadingDoc(true);
     setDocError(null);
@@ -226,12 +235,13 @@ export function KnowledgePage() {
   };
 
   const handleDeleteDoc = async (id: number) => {
+    setDocError(null);
     try {
       await chatAndKbApi.deleteDocument(id);
       setDocs((prev) => prev.filter((d) => d.id !== id));
       setConfirmDeleteDocId(null);
-    } catch {
-      // ignore
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : '删除制度文档失败');
     }
   };
 
@@ -287,8 +297,8 @@ export function KnowledgePage() {
 
       {/* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */}
       <div className="grid grid-cols-12 items-start gap-4">
-        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话 */}
-        <aside className="col-span-12 min-w-0 space-y-3.5 lg:col-span-3">
+        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话（固定在视口内） */}
+        <aside className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-3">
           {/* 深曜石制度库概览卡 */}
           <div className="sidebar-obsidian rounded-xl border p-4">
             <div className="flex items-center justify-between gap-2">
@@ -343,9 +353,11 @@ export function KnowledgePage() {
                 variant="ghost"
                 size="sm"
                 className="h-7 px-2 text-xs"
+                disabled={loadingMsgs}
                 onClick={() => {
-                  sse.stopStreaming();
+                  if (sse.isStreaming) sse.stopStreaming();
                   sse.resetStreamState();
+                  setHistoryError(null);
                   setActiveSessionId(null);
                   setMessages([]);
                 }}
@@ -364,7 +376,11 @@ export function KnowledgePage() {
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => void selectSession(s.id)}
+                    disabled={loadingMsgs || sse.isStreaming}
+                    onClick={() => {
+                      sse.resetStreamState();
+                      void selectSession(s.id);
+                    }}
                     className={cn(
                       'w-full cursor-pointer px-3.5 py-2.5 text-left text-xs transition-colors',
                       activeSessionId === s.id
@@ -380,24 +396,34 @@ export function KnowledgePage() {
           </div>
         </aside>
 
-        {/* 右 9 列：多轮溯源对话流与底部提问坞 */}
-        <section className="col-span-12 flex min-h-[600px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-9">
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {/* 右 9 列：多轮溯源对话流与底部提问坞（卡片内部独立滚动，防止撑走左侧导航与中间栏） */}
+        <section className="col-span-12 flex h-[calc(100vh-176px)] min-h-[500px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-9">
+          <div
+            ref={conversation}
+            onScroll={({ currentTarget: area }) => {
+              followLatest.current = area.scrollHeight - area.scrollTop - area.clientHeight <= 32;
+            }}
+            className="flex-1 space-y-4 overflow-y-auto p-5"
+          >
             {loadingMsgs ? (
               <div className="space-y-3">
                 <SkeletonBlock className="h-16 w-2/3 rounded-xl" />
                 <SkeletonBlock className="h-32 w-full rounded-xl" />
               </div>
+            ) : historyError ? (
+              <ErrorState message={historyError} onRetry={() => {
+                if (activeSessionId) void selectSession(activeSessionId);
+              }} />
             ) : messages.length === 0 && !sse.isStreaming ? (
               <div className="mx-auto flex max-w-2xl flex-col items-center py-8 text-center">
                 <div className="lumi-stage flex h-20 w-20 items-center justify-center rounded-2xl border border-border shadow-island">
                   <LumiMascot state={lumiState} size={64} />
                 </div>
                 <h2 className="mt-4 text-base font-semibold text-primary">
-                  智羽小枭 · 零幻觉企业制度溯源助手已就绪
+                  青脉小呱 · 企业制度问答
                 </h2>
                 <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-secondary">
-                  严格按角色权限隔离检索企业制度原文并附带出处溯源；未命中明确条款时自动拒答，绝不凭空编造。
+                  只检索你有权查看的制度。回答会附上原文出处，找不到依据时会提示你向 HR 核实。
                 </p>
 
                 <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -445,7 +471,7 @@ export function KnowledgePage() {
                             <LumiMascot state="idle" size={24} />
                           </div>
                           <span className="text-xs font-semibold text-primary">
-                            智羽小枭 · 制度溯源研判
+                            青脉小呱 · 制度溯源研判
                           </span>
                           {msg.citations && msg.citations.length > 0 && (
                             <Badge tone="accent" className="text-[10.5px]">
@@ -460,11 +486,7 @@ export function KnowledgePage() {
                             <div className="border-t border-border pt-3">
                               <CitationCardList citations={msg.citations} />
                             </div>
-                          ) : (
-                            <div className="rounded-lg border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs font-medium text-status-warning">
-                              未检索到明确对应的企业制度条款，为确保回答严谨已自动停止作答。
-                            </div>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                     )}
@@ -479,7 +501,7 @@ export function KnowledgePage() {
                         <LumiMascot state={lumiState} size={24} />
                       </div>
                       <span className="text-xs font-semibold text-accent">
-                        智羽小枭正在检索授权制度原文并生成溯源结论...
+                        青脉小呱正在检索授权制度原文并生成溯源结论...
                       </span>
                     </div>
                     <ThinkingStepBar
@@ -534,10 +556,10 @@ export function KnowledgePage() {
                 onBlur={() => setDockFocused(false)}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleSendQuestion();
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendQuestion();
                 }}
                 placeholder="输入制度政策咨询问题，支持上下文多轮追问（Enter 发送）..."
-                disabled={sse.isStreaming}
+                disabled={sse.isStreaming || loadingMsgs}
                 className="min-w-0 flex-1 bg-transparent px-2 text-sm text-primary placeholder:text-muted focus:outline-none disabled:opacity-50"
               />
               <Button
@@ -584,12 +606,12 @@ export function KnowledgePage() {
               >
                 <option value="public">全员公开</option>
                 <option value="hr">仅 HR 及以上可见</option>
-                <option value="executive">仅管理决策层可见</option>
+                {user?.role_code === 'admin' && <option value="executive">管理层及管理员可见</option>}
               </Select>
               <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent">
                 <FileUp className="h-3.5 w-3.5 text-accent" />
                 <span className="truncate">
-                  {uploadFile ? uploadFile.name : '选择文件（可选）'}
+                  {uploadFile ? uploadFile.name : '选择制度文件'}
                 </span>
                 <input
                   type="file"
@@ -597,6 +619,7 @@ export function KnowledgePage() {
                   className="sr-only"
                   onChange={(e: ChangeEvent<HTMLInputElement>) => {
                     const picked = e.target.files?.[0] ?? null;
+                    e.target.value = '';
                     setUploadFile(picked);
                     if (picked && !uploadTitle) {
                       setUploadTitle(picked.name);
@@ -610,6 +633,7 @@ export function KnowledgePage() {
               variant="primary"
               size="sm"
               loading={uploadingDoc}
+              disabled={!uploadFile}
               onClick={() => void handleUploadDoc()}
             >
               解析并写入知识库

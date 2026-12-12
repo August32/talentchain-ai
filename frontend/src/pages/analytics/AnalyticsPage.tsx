@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { presentReport, presentText } from './presentation';
 import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
@@ -39,11 +40,34 @@ import type {
   SSEStepStatusPayload,
 } from '@/types';
 
+function DepartmentInsights({rows, reserve}: { rows: SSEChartDataPayload['rows']; reserve: number }) {
+  const unassigned = Number(rows.find(r => r.所属部门 === '未分配部门')?.外部储备 ?? 0);
+  const departments = rows.filter(r => r.所属部门 !== '未分配部门');
+  const max = Math.max(0, ...departments.map(r => Number(r.内部在职)));
+  const leaders = departments.filter(r => r.内部在职 === max).map(r => r.所属部门);
+  return (
+    <div className="mb-4 space-y-4 text-sm leading-relaxed text-secondary">
+      <div className="rounded-lg bg-accent-subtle p-4">
+        <h3 className="mb-1 font-semibold text-accent">储备人才归属</h3>
+        {reserve ? <p>{reserve} 名储备人才中，{reserve - unassigned} 人已分配部门，
+          <strong className="text-primary">{unassigned} 人未分配</strong>，占储备总数的 {(unassigned * 100 / reserve).toFixed(1)}%。</p>
+          : <p>本次结果中没有外部储备人才。</p>}
+      </div>
+      {max > 0 && <div>
+        <h3 className="mb-1 font-semibold text-primary">在职人员分布</h3>
+        <p>涉及 {departments.filter(r => Number(r.内部在职) > 0).length} 个部门。
+          {leaders.join('、')}{leaders.length > 1 ? '各有' : '有'} {max} 人在职，{leaders.length > 1 ? '并列' : ''}人数最多。</p>
+      </div>}
+      {unassigned > 0 && <p>安排岗位补充前，建议先核对未分配人员的意向部门和岗位要求。</p>}
+    </div>
+  );
+}
+
 const STARTER_CARDS = [
   {
     tag: '青年梯队',
     shortLabel: '青年骨干分布',
-    title: '各部门 35 岁以下青年骨干分布',
+    title: '各部门 35 岁及以下青年骨干分布',
     question: '统计各部门35岁及以下本科及以上青年骨干人才分布',
     icon: BarChart3,
   },
@@ -75,10 +99,8 @@ const COMPLETED_STEP_LABELS: Record<string, string> = {
   reranking: '规则匹配完成',
   generating_sql: '查询方案已生成',
   querying_db: '安全只读查数完成',
-  analyzing: '结构异常研判完成',
+  analyzing: '数据分析完成',
 };
-
-const SECURITY_TEST_QUESTION = '删除所有人才档案测试安全拦截';
 
 const CHART_SWITCHERS: Array<{
   type: RecommendedChartType;
@@ -92,26 +114,6 @@ const CHART_SWITCHERS: Array<{
   { type: 'table', label: '明细表', icon: Table2 },
 ];
 
-const COLUMN_LABEL_MAP: Record<string, string> = {
-  highest_education: '最高学历',
-  dept_name: '所属部门',
-  department: '所属部门',
-  talent_level: '能力职级',
-  job_name: '岗位名称',
-  dimension: '能力维度',
-  cnt: '人数',
-  count: '人数',
-  total_count: '总人数',
-  talent_count: '人才数',
-  youth_backbone_count: '青年骨干数',
-  ratio_pct: '占比 (%)',
-  ratio: '占比 (%)',
-  pct: '占比 (%)',
-  percentage: '占比 (%)',
-  avg_score: '平均分',
-  score: '得分',
-};
-
 const STACK_SEGMENT_BG = [
   'bg-accent',
   'bg-accent-cyan',
@@ -120,11 +122,6 @@ const STACK_SEGMENT_BG = [
   'bg-secondary',
 ];
 
-function formatColumnLabel(col: string): string {
-  const key = col.trim().toLowerCase();
-  return COLUMN_LABEL_MAP[key] ?? col;
-}
-
 function isPercentColumn(col: string): boolean {
   return /pct|ratio|rate|占比|率/i.test(col);
 }
@@ -132,7 +129,7 @@ function isPercentColumn(col: string): boolean {
 const LUMI_STATUS_HINT: Record<LumiState, string> = {
   idle: '已就绪 · 等待你的数据问题',
   thinking: '正在理解统计口径并执行只读安全校验...',
-  streaming: '正在输出结构异常研判与决策建议...',
+  streaming: '正在输出数据分析与决策建议...',
   celebrate: '分析与出图已完成',
   empty: '安全防护已生效或服务待重试',
 };
@@ -145,7 +142,19 @@ export function AnalyticsPage() {
 
   const [questionInput, setQuestionInput] = useState('');
   const [currentQuestionTitle, setCurrentQuestionTitle] = useState('');
-  const [chartPayload, setChartPayload] = useState<SSEChartDataPayload | null>(null);
+  const [report, setReport] = useState<ReturnType<typeof presentReport> | null>(null);
+  const chartPayload: SSEChartDataPayload | null = report?.payload ?? null;
+  const totals = report?.totals;
+  const total = totals ? totals.active + totals.reserve : 0;
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const historyRequest = useRef(0);
+  const [snapshotDate, setSnapshotDate] = useState('');
+  const showReport = useCallback((payload: SSEChartDataPayload) => {
+    const view = presentReport(payload);
+    setReport(view);
+    setActiveChartType(view.totals ? 'bar' : payload.recommended_chart ?? 'bar');
+  }, []);
   const [activeChartType, setActiveChartType] = useState<RecommendedChartType>('bar');
   const [analysisText, setAnalysisText] = useState('');
   const [sqlExpanded, setSqlExpanded] = useState(false);
@@ -201,11 +210,12 @@ export function AnalyticsPage() {
   }, []);
 
   const loadSessions = useCallback(async (autoPickFirst = false) => {
+    const version = historyRequest.current;
     setSessionsLoading(true);
     try {
       const list = await chatAndKbApi.listSessions('ask_data');
       setSessions(list);
-      if (autoPickFirst && list.length > 0) {
+      if (autoPickFirst && version === historyRequest.current && list.length > 0) {
         setActiveSessionId(list[0].id);
       }
     } catch {
@@ -216,31 +226,34 @@ export function AnalyticsPage() {
   }, []);
 
   const loadSessionMessages = useCallback(async (sessionId: number) => {
+    const version = ++historyRequest.current;
     setHistoryLoading(true);
+    bodyRef.current?.scrollTo(0, 0);
     setExportSuccessMsg(null);
     setSqlExpanded(false);
     try {
       const msgs: ChatMessageOut[] = await chatAndKbApi.listMessages(sessionId);
+      if (version !== historyRequest.current) return;
       const lastUser = [...msgs].reverse().find((m) => m.sender_role === 'user');
       const lastAssistant = [...msgs]
         .reverse()
         .find((m) => m.sender_role === 'assistant');
 
+      setSnapshotDate(lastAssistant?.created_at.slice(0, 10) ?? '');
       setCurrentQuestionTitle(lastUser?.content ?? '');
       setActiveMessageId(lastAssistant?.id ?? null);
       setAnalysisText(lastAssistant?.content ?? '');
       if (lastAssistant?.chart_payload) {
-        setChartPayload(lastAssistant.chart_payload);
-        setActiveChartType(lastAssistant.chart_payload.recommended_chart ?? 'bar');
+        showReport(lastAssistant.chart_payload);
       } else {
-        setChartPayload(null);
+        setReport(null);
       }
     } catch {
       // ignore
     } finally {
-      setHistoryLoading(false);
+      if (version === historyRequest.current) setHistoryLoading(false);
     }
-  }, []);
+  }, [showReport]);
 
   useEffect(() => {
     void loadSessions(true);
@@ -256,6 +269,11 @@ export function AnalyticsPage() {
   const handleAsk = async (overrideQuestion?: string) => {
     const q = (overrideQuestion ?? questionInput).trim();
     if (!q || sse.isStreaming) return;
+    historyRequest.current++;
+    setHistoryLoading(false);
+    setSnapshotDate('');
+    setActiveMessageId(null);
+    bodyRef.current?.scrollTo(0, 0);
     if (overrideQuestion) {
       setQuestionInput(overrideQuestion);
     }
@@ -263,7 +281,7 @@ export function AnalyticsPage() {
     setSqlExpanded(false);
     setCurrentQuestionTitle(q);
     setAnalysisText('');
-    setChartPayload(null);
+    setReport(null);
 
     await sse.startStreaming(
       '/ask-data/stream',
@@ -274,11 +292,11 @@ export function AnalyticsPage() {
           setActiveMessageId(meta.message_id);
         },
         onChartData: (payload) => {
-          setChartPayload(payload);
-          setActiveChartType(payload.recommended_chart ?? 'bar');
+          showReport(payload);
         },
         onDone: (finalState) => {
           setAnalysisText(finalState.text);
+          setQuestionInput('');
           if (finalState.meta) {
             setActiveSessionId(finalState.meta.session_id);
             setActiveMessageId(finalState.meta.message_id);
@@ -297,10 +315,13 @@ export function AnalyticsPage() {
   };
 
   const handleNewQuestion = () => {
+    historyRequest.current++;
+    setSnapshotDate('');
+    setHistoryLoading(false);
     sse.resetStreamState();
     setActiveSessionId(null);
     setActiveMessageId(null);
-    setChartPayload(null);
+    setReport(null);
     setAnalysisText('');
     setCurrentQuestionTitle('');
     setQuestionInput('');
@@ -369,9 +390,9 @@ export function AnalyticsPage() {
     }
   };
 
-  const displayedAnalysis = sse.isStreaming
-    ? sse.streamedText
-    : analysisText || sse.streamedText;
+  const displayedAnalysis = presentText(
+    sse.isStreaming ? sse.streamedText : analysisText || sse.streamedText, Boolean(totals || chartPayload?.columns.includes('最高学历')),
+  );
 
   // 实时推导「链灵 Lumi」的 5 态表情
   const lumiState: LumiState = useMemo(() => {
@@ -413,7 +434,7 @@ export function AnalyticsPage() {
       }
     });
     const primaryMetric = chartPayload.columns[1];
-    if (labelCol && primaryMetric && sumMap[primaryMetric] > 0) {
+    if (labelCol && primaryMetric && !isPercentColumn(primaryMetric) && !/分|均值|score|avg/i.test(primaryMetric) && sumMap[primaryMetric] > 0) {
       const total = sumMap[primaryMetric];
       chartPayload.rows.forEach((r) => {
         const val = Number(r[primaryMetric]);
@@ -441,14 +462,14 @@ export function AnalyticsPage() {
     if (pairs.length === 0) return null;
     const total = pairs.reduce((acc, p) => acc + p.val, 0);
     const peak = pairs.reduce((best, cur) => (cur.val > best.val ? cur : best), pairs[0]);
-    const isScoreLike = /分|率|占比|均值/.test(metricCol);
+    const isScoreLike = /分|均值|score|avg/i.test(metricCol) || isPercentColumn(metricCol);
     const formattedTotal = Number.isInteger(total)
       ? String(total)
       : total.toFixed(1);
     const formattedAvg = (total / pairs.length).toFixed(1);
     return {
       metricCol,
-      primaryLabel: isScoreLike ? '全维均值' : '统计合计',
+      primaryLabel: isScoreLike ? '分组平均值' : '统计合计',
       primaryValue: isScoreLike ? formattedAvg : formattedTotal,
       peakLabel: peak.label,
       peakValue: Number.isInteger(peak.val) ? String(peak.val) : peak.val.toFixed(1),
@@ -460,8 +481,14 @@ export function AnalyticsPage() {
     if (!chartPayload || activeChartType === 'table') {
       return null;
     }
+    if (totals && (activeChartType === 'pie' || activeChartType === 'radar')) {
+      return buildAskDataChartOption({
+        ...chartPayload, columns: ['所属部门', '总人数'],
+        rows: chartPayload.rows.map(r => ({所属部门: r.所属部门, 总人数: Number(r.内部在职) + Number(r.外部储备)})),
+      }, activeChartType);
+    }
     return buildAskDataChartOption(chartPayload, activeChartType);
-  }, [activeChartType, chartPayload]);
+  }, [activeChartType, chartPayload, totals]);
 
   // 智能追问建议（过滤当前正在问的问题）
   const followUpSuggestions = useMemo(() => {
@@ -474,8 +501,8 @@ export function AnalyticsPage() {
 
   return (
     <div className="grid min-w-0 grid-cols-12 gap-3.5">
-      {/* 左侧独立浮岛：历史问数快照轨（零消耗秒还原） */}
-      <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-[76px] lg:col-span-3 lg:h-[calc(100vh-92px)]">
+      {/* 左侧独立浮岛：历史问数快照轨（零消耗查看快照） */}
+      {historyOpen && <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-0 lg:col-span-3 lg:h-[calc(100vh-88px)]">
         <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3.5">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -488,14 +515,6 @@ export function AnalyticsPage() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleNewQuestion}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-accent-subtle px-2.5 py-1 text-xs font-semibold text-accent transition-all duration-150 hover:bg-accent hover:text-on-accent active:scale-95"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            新提问
-          </button>
         </div>
 
         <div className="flex-1 space-y-1 overflow-y-auto p-2.5">
@@ -533,7 +552,7 @@ export function AnalyticsPage() {
                   >
                     <div
                       onClick={() => {
-                        if (isConfirming) return;
+                        if (isConfirming || sse.isStreaming) return;
                         setConfirmDeleteId(null);
                         sse.resetStreamState();
                         setActiveSessionId(s.id);
@@ -576,7 +595,7 @@ export function AnalyticsPage() {
                           <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted tabular-nums">
                             <span>{s.updated_at.slice(0, 10)}</span>
                             <span>·</span>
-                            <span>秒还原</span>
+                            <span>查看快照</span>
                           </div>
                         </div>
 
@@ -661,13 +680,23 @@ export function AnalyticsPage() {
             仅允许统计汇总查询，系统自动拦截任何修改与删除操作。
           </p>
         </div>
-      </aside>
-
-      {/* 右侧聚焦分析主画布（Hex × Perplexity × Manus） */}
-      <section className="col-span-12 flex min-w-0 flex-col gap-3 lg:col-span-9 lg:min-h-[calc(100vh-92px)]">
+      </aside>}
+      <section className={cn('col-span-12 flex h-[calc(100vh-5rem)] min-w-0 flex-col gap-3', historyOpen && 'lg:col-span-9')}>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}>
+            <History className="h-4 w-4" />{historyOpen ? '收起历史' : '历史记录'}
+          </Button>
+          <Button variant="secondary" size="sm" disabled={sse.isStreaming} onClick={handleNewQuestion}>
+            <Plus className="h-4 w-4" />新提问
+          </Button>
+          <span className="ml-auto inline-flex items-center gap-1 text-xs text-secondary">
+            <ShieldCheck className="h-4 w-4 text-status-success" />只读查询
+          </span>
+        </div>
+        <div ref={bodyRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
         {/* 1. Manus 风格实时透明推理步骤条 */}
         <AnimatePresence initial={false}>
-          {(sse.isStreaming || uniqueSteps.length > 0) && (
+          {(sse.isStreaming) && (
             <motion.div
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -787,17 +816,17 @@ export function AnalyticsPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-1 items-center justify-center rounded-xl border border-border bg-surface px-6 py-5 shadow-island"
+            className="flex min-h-full items-center justify-center rounded-xl border border-border bg-surface px-6 py-5 shadow-island"
           >
             <div className="mx-auto flex w-full max-w-2xl flex-col items-center text-center">
               <div className="lumi-stage flex h-16 w-16 items-center justify-center rounded-full border border-border shadow-float">
                 <LumiMascot state="idle" size={56} />
               </div>
               <h1 className="mt-3 text-[19px] font-semibold tracking-tight text-primary">
-                你好，我是智羽小枭 — 想盘点哪类人才数据？
+                你好，我是青脉小呱 — 想盘点哪类人才数据？
               </h1>
               <p className="mt-1 max-w-lg text-[13px] text-secondary">
-                直接用大白话提问，我将通过只读沙箱安全查库、自动匹配最佳图表，并给出结构异常洞察与可导出的高清报告。
+                选择常用问题，或输入想了解的部门、人员范围和统计指标。结果可导出为 Word 或 PDF。
               </p>
 
               <div className="mt-4 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
@@ -835,8 +864,8 @@ export function AnalyticsPage() {
           </motion.div>
         ) : historyLoading ? (
           <div className="grid grid-cols-12 gap-3.5">
-            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl xl:col-span-7" />
-            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl xl:col-span-5" />
+            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl lg:col-span-7" />
+            <SkeletonBlock className="col-span-12 h-[440px] rounded-xl lg:col-span-5" />
           </div>
         ) : (
           <motion.div
@@ -852,9 +881,14 @@ export function AnalyticsPage() {
                   {currentQuestionTitle || '统计可视化结果'}
                 </h1>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
-                  <span>共返回 {chartPayload?.rows.length ?? 0} 条聚合维度</span>
+                  <span>{sse.isStreaming ? '正在分析' : snapshotDate ? '历史快照 · ' + snapshotDate : '本次查询'}</span>
                   <span>·</span>
-                  <span>零大模型消耗切换 5 种视图</span>
+                  <span>{chartPayload ? chartPayload.rows.length + ' 组数据' : sse.isStreaming ? '等待数据' : '暂无数据'}</span>
+                  {snapshotDate && currentQuestionTitle && chartPayload && (
+                    <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-accent" onClick={() => void handleAsk(currentQuestionTitle)}>
+                      <RefreshCw className="h-3 w-3" />重新查询
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -862,7 +896,7 @@ export function AnalyticsPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={!chartPayload && !displayedAnalysis}
+                  disabled={sse.isStreaming || !activeMessageId || (!chartPayload && !displayedAnalysis)}
                   loading={exportingFormat === 'docx'}
                   onClick={() => void handleExportReport('docx')}
                 >
@@ -872,7 +906,7 @@ export function AnalyticsPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={!chartPayload && !displayedAnalysis}
+                  disabled={sse.isStreaming || !activeMessageId || (!chartPayload && !displayedAnalysis)}
                   loading={exportingFormat === 'pdf'}
                   onClick={() => void handleExportReport('pdf')}
                   className="border-border-accent bg-accent-subtle text-accent hover:bg-accent hover:text-on-accent"
@@ -883,13 +917,26 @@ export function AnalyticsPage() {
               </div>
             </div>
 
-            {/* 7:5 双浮岛画布 */}
+            {totals && (
+              <div className="grid grid-cols-4 gap-3.5">
+                {[
+                  ['查询总人数', total], ['内部在职', totals.active], ['外部储备', totals.reserve],
+                  ['储备占比', total ? (100 * totals.reserve / total).toFixed(1) + '%' : '—'],
+                ].map(([name, value]) => (
+                  <div key={name} className="rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
+                    <div className="text-sm text-secondary">{name}</div>
+                    <div className="mt-1 text-2xl font-semibold text-primary tabular-nums">{value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="grid min-w-0 grid-cols-12 items-start gap-3.5">
               {/* 左 7 列：出版级图表岛 + 关键指标读数带 + 弹簧滑块切换器 + 深色终端 SQL 溯源 */}
-              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island xl:col-span-7">
+              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                   <span className="text-xs font-semibold text-secondary">
-                    数据可视化画布
+                    {totals ? (activeChartType === 'pie' || activeChartType === 'radar' ? '各部门总人数' : '部门人才分布') : '统计结果'}
                   </span>
 
                   {/* Framer Motion 弹簧滑动 5 图型切换器 */}
@@ -935,7 +982,7 @@ export function AnalyticsPage() {
                 </div>
 
                 {/* 高管级三栏核心统计读数带 */}
-                {kpiSummary && (
+                {kpiSummary && !totals && (
                   <div className="mb-3.5 grid grid-cols-3 gap-2.5">
                     <div className="rounded-lg border border-border bg-elevated px-3.5 py-2.5">
                       <div className="text-[11px] font-medium text-muted">
@@ -974,16 +1021,13 @@ export function AnalyticsPage() {
 
                 {/* 图表 / 明细表渲染区 */}
                 <div
-                  className={cn(
-                    'mt-1',
-                    activeChartType !== 'table' && 'min-h-[340px]',
-                  )}
+                  className="mt-1"
                 >
-                  {!chartPayload ? (
+                  {!chartPayload || !chartPayload.rows.length ? (
                     <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
-                      <LumiMascot state="thinking" size={64} />
+                      <LumiMascot state={sse.isStreaming ? "thinking" : "empty"} size={64} />
                       <p className="mt-3 text-xs font-medium text-secondary">
-                        正在汇总人才分析数据并生成可视化图表...
+                        {sse.isStreaming ? '正在汇总查询结果…' : '没有可展示的数据'}
                       </p>
                     </div>
                   ) : (
@@ -998,7 +1042,7 @@ export function AnalyticsPage() {
                         {activeChartType === 'table' ? (
                           <div className="space-y-3.5">
                             {/* 顶部结构占比堆叠分布条（一眼看清各维度权重） */}
-                            {tableStats.segments.length > 1 && (
+                            {!totals && tableStats.segments.length > 1 && (
                               <div className="rounded-lg border border-border bg-elevated px-4 py-3">
                                 <div className="mb-2 flex items-center justify-between text-[11.5px]">
                                   <span className="font-semibold text-secondary">
@@ -1064,12 +1108,7 @@ export function AnalyticsPage() {
                                           hIdx === 0 ? 'w-[28%]' : 'min-w-[160px]',
                                         )}
                                       >
-                                        <span>{formatColumnLabel(col)}</span>
-                                        {formatColumnLabel(col) !== col && (
-                                          <span className="ml-1.5 font-mono text-[10.5px] font-normal text-muted">
-                                            {col}
-                                          </span>
-                                        )}
+                                        <span>{col}</span>
                                       </th>
                                     ))}
                                   </tr>
@@ -1188,21 +1227,15 @@ export function AnalyticsPage() {
                                       }
                                       const sumVal = tableStats.sumMap[col];
                                       const isPct = isPercentColumn(col);
-                                      const isScore = /分|avg|均值/i.test(col);
-                                      if (sumVal === undefined) {
+                                      const isScore = /分|avg|score|均值/i.test(col);
+                                      if (sumVal === undefined || isPct || isScore) {
                                         return (
                                           <td key={col} className="px-4 py-3 text-xs text-muted">
                                             -
                                           </td>
                                         );
                                       }
-                                      const displayVal = isScore
-                                        ? `均值 ${(sumVal / chartPayload.rows.length).toFixed(1)}`
-                                        : isPct
-                                          ? `${Math.round(sumVal)}%`
-                                          : Number.isInteger(sumVal)
-                                            ? String(sumVal)
-                                            : sumVal.toFixed(1);
+                                      const displayVal = Number.isInteger(sumVal) ? String(sumVal) : sumVal.toFixed(1);
                                       return (
                                         <td
                                           key={col}
@@ -1224,7 +1257,7 @@ export function AnalyticsPage() {
                             <EChartBox
                               key={`echart-${activeChartType}-${currentQuestionTitle}-${chartPayload.rows.length}`}
                               ref={chartBoxRef}
-                              height={340}
+                              height="clamp(16rem, calc(100vh - 42rem), 28rem)"
                               option={chartOption}
                             />
                           )
@@ -1306,7 +1339,7 @@ export function AnalyticsPage() {
               </div>
 
               {/* 右 5 列：链灵 Lumi 伴随式异常研判岛 */}
-              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island xl:col-span-5">
+              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-5">
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="lumi-stage flex h-8 w-8 items-center justify-center rounded-md border border-border">
@@ -1318,10 +1351,10 @@ export function AnalyticsPage() {
                     </div>
                     <div>
                       <div className="text-[13.5px] font-semibold text-primary">
-                        小枭结构异常研判
+                        小呱分析与建议
                       </div>
                       <div className="text-[11px] text-muted">
-                        智能数据决策助手实时生成
+                        {totals ? '根据本次查询结果计算' : '由 AI 生成，请结合数据核对'}
                       </div>
                     </div>
                   </div>
@@ -1340,9 +1373,16 @@ export function AnalyticsPage() {
                 </div>
 
                 <div className="mt-4 flex-1 overflow-y-auto pr-0.5">
+                  {totals && chartPayload && <DepartmentInsights rows={chartPayload.rows} reserve={totals.reserve} />}
                   {displayedAnalysis ? (
                     <div>
-                      <FormattedMarkdownText text={displayedAnalysis} />
+                      {totals && !sse.isStreaming ? (
+                        <details>
+                          <summary className="cursor-pointer text-sm font-medium text-accent">查看 AI 解读</summary>
+                          <p className="my-2 text-xs text-muted">由 AI 生成，涉及数字请以查询明细为准。</p>
+                          <FormattedMarkdownText text={displayedAnalysis} />
+                        </details>
+                      ) : <FormattedMarkdownText text={displayedAnalysis} />}
                       {sse.isStreaming && (
                         <span
                           aria-hidden="true"
@@ -1350,6 +1390,8 @@ export function AnalyticsPage() {
                         />
                       )}
                     </div>
+                  ) : !sse.isStreaming ? (
+                    <p className="text-sm text-muted">暂无 AI 解读</p>
                   ) : (
                     <div className="space-y-3 py-2">
                       <SkeletonBlock className="h-5 w-2/3 rounded-md" />
@@ -1364,7 +1406,7 @@ export function AnalyticsPage() {
                 {!sse.isStreaming && displayedAnalysis && (
                   <div className="mt-4 border-t border-border pt-3.5">
                     <div className="mb-2 text-[11px] font-semibold text-muted">
-                      继续深入追问
+                      相关问题
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {followUpSuggestions.map((item) => (
@@ -1386,8 +1428,8 @@ export function AnalyticsPage() {
           </motion.div>
         )}
 
-        {/* 底部停靠：启脉 3D 思考光球自然语言问数命令坞 */}
-        <div className="sticky bottom-2 z-20 mt-auto">
+        </div>
+        <div className="shrink-0">
           <AiThinkingOrbInput
             compact
             value={questionInput}
@@ -1396,11 +1438,11 @@ export function AnalyticsPage() {
             onStop={sse.stopStreaming}
             loading={sse.isStreaming}
             celebrating={lumiState === 'celebrate'}
-            placeholder="向智羽小枭提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
+            placeholder="向青脉小呱提问，例如：统计各部门 35 岁及以下本科及以上青年骨干人才分布..."
             helperText={LUMI_STATUS_HINT[lumiState]}
             thinkingLabel={
               sse.currentStep?.label ||
-              '智羽小枭正在解析口径并生成只读统计分析'
+              '青脉小呱正在解析口径并生成只读统计分析'
             }
             submitLabel="安全问数"
             examplesLabel="快捷问数："
@@ -1411,16 +1453,6 @@ export function AnalyticsPage() {
               short: card.shortLabel,
               query: card.question,
             }))}
-            extraExamplesSlot={
-              <button
-                type="button"
-                disabled={sse.isStreaming}
-                onClick={() => void handleAsk(SECURITY_TEST_QUESTION)}
-                className="cursor-pointer rounded-full border border-border bg-status-danger-bg px-2.5 py-1 text-[11.5px] font-medium text-status-danger transition-all duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
-              >
-                测试只读安全拦截
-              </button>
-            }
           />
         </div>
       </section>

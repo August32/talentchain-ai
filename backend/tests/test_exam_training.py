@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models.mysql_models import HITLApproval
+from app.models.mysql_models import HITLApproval, TrainingCourse
 from app.models.pgsql_models import AssessmentTask, GrowthEvent, TalentArchive, TrainingPlan
 
 
@@ -181,3 +181,92 @@ async def test_training_checkin_quiz_and_growth_are_owned_and_idempotent(world):
     assert (await world.request("GET", "/talents/1/growth-timeline", role="employee")).json()["data"][
         "events"
     ]
+
+
+async def test_training_course_create_and_soft_delete(world):
+    created = await world.request(
+        "POST",
+        "/training/courses",
+        role="hr",
+        json={
+            "course_title": "政企 AI 安全护栏实战",
+            "target_dimension": "项目管理",
+            "target_level": "L3",
+            "content_type": "doc",
+            "resource_url": "https://learn.talentchain.local/guardrails",
+            "duration_hours": 2.5,
+            "course_summary": "覆盖提示词防注入与人工审批编排。",
+        },
+    )
+    assert created.status_code == 200
+    course_id = created.json()["data"]["id"]
+
+    # 员工角色无权删除课程
+    forbidden = await world.request("DELETE", f"/training/courses/{course_id}", role="employee")
+    assert forbidden.status_code == 403
+
+    # HR 软删除成功，列表不再出现且重复删除返回 404
+    deleted = await world.request("DELETE", f"/training/courses/{course_id}", role="hr")
+    assert deleted.status_code == 200
+    assert deleted.json()["data"]["deleted"] is True
+
+    listing = await world.request("GET", "/training/courses", role="hr")
+    assert all(item["id"] != course_id for item in listing.json()["data"]["items"])
+
+    again = await world.request("DELETE", f"/training/courses/{course_id}", role="hr")
+    assert again.status_code == 404
+
+
+async def test_qualified_talent_needs_advanced_course_before_creating_draft(world):
+    async with world.pg() as db:
+        talent = await db.get(TalentArchive, 1)
+        talent.radar_scores = {"专业技术": 90, "业务理解": 90}
+        talent.talent_level = "L3"
+        await db.commit()
+    path = "/training/plans/generate"
+    blocked = await world.request("POST", path, json={"talent_id": 1})
+    assert blocked.status_code == 400
+    async with world.pg() as db:
+        assert await db.scalar(select(TrainingPlan)) is None
+    async with world.mysql() as db:
+        assert await db.scalar(select(HITLApproval)) is None
+        course = await db.get(TrainingCourse, 1)
+        course.target_level = "L4"
+        await db.commit()
+    generated = await world.request("POST", path, json={"talent_id": 1})
+    assert generated.status_code == 200
+    async with world.mysql() as db:
+        approval = await db.get(HITLApproval, generated.json()["data"]["approval_id"])
+        assert approval.status == "pending"
+        assert approval.draft_payload["recommended_course_ids"] == [1]
+
+
+async def test_course_required_by_pending_or_active_training_cannot_be_removed(world):
+    async with world.mysql() as db:
+        approval = HITLApproval(
+            approval_type="task_dispatch",
+            thread_id="course-in-use",
+            target_talent_id=1,
+            title="培训下发",
+            ai_reason="岗位培训",
+            draft_payload={"dispatch_kind": "training_plan", "recommended_course_ids": [1]},
+        )
+        db.add(approval)
+        await db.commit()
+        assert (await world.request("DELETE", "/training/courses/1", role="admin")).status_code == 400
+        approval.status = "approved"
+        await db.commit()
+    async with world.pg() as db:
+        plan = TrainingPlan(
+            talent_id=1,
+            plan_title="岗位培训",
+            status="active",
+            weakness_diagnosis=[],
+            course_items_json=[{"course_id": 1, "course_title": "技术进阶"}],
+        )
+        db.add(plan)
+        await db.commit()
+        assert (await world.request("DELETE", "/training/courses/1")).status_code == 400
+        plan.status = "completed"
+        await db.commit()
+    assert (await world.request("DELETE", "/training/courses/1", role="admin")).status_code == 200

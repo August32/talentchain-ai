@@ -149,12 +149,16 @@ class InMemoryMockBackend {
   private getCurrentUser() {
     const storeUser = useAuthStore.getState().user;
     if (storeUser) {
-      const found = this.users.find((u) => u.id === storeUser.id);
+      // Live and offline accounts do not share numeric IDs.
+      const found = this.users.find(
+        (u) => u.username === storeUser.username && u.role_code === storeUser.role_code,
+      );
       if (found) {
         return found;
       }
+      return { ...storeUser, is_active: 1, created_at: '' };
     }
-    return this.users[1]; // default hr_demo
+    throw new ApiBusinessError(BUSINESS_ERROR_CODES.UNAUTHORIZED, '请先登录工作台', 401);
   }
 
   private recordAudit(action: string, resourceType: string, resourceId: string, detail: Record<string, unknown>) {
@@ -754,7 +758,27 @@ class InMemoryMockBackend {
       return wrap(res);
     }
 
-    if (m === 'GET' && path === '/talents') {
+    if (m === 'GET' && (path === '/talents' || path === '/talents/summary')) {
+      const user = this.getCurrentUser();
+      if (user.role_code === 'employee') {
+        throw new ApiBusinessError(BUSINESS_ERROR_CODES.FORBIDDEN, '无权查看人才档案', 403);
+      }
+      const pool = this.talents.filter((t) => user.data_scope === 'all' ||
+        (user.data_scope === 'dept' ? t.dept_id === user.dept_id : t.id === user.bound_talent_id));
+      const core = (t: TalentDetailOut) => ['L3', 'L4', 'L5'].includes(t.talent_level);
+      if (path === '/talents/summary') {
+        const counts = (rows: TalentDetailOut[]) => ({
+          in_service: rows.filter((t) => t.person_status === 'in_service').length,
+          candidate_pool: rows.filter((t) => t.person_status === 'candidate_pool').length,
+          core: rows.filter(core).length,
+          core_high_potential: rows.filter((t) => core(t) && t.potential_grade === 'A').length,
+        });
+        const departments = [...new Set(pool.map((t) => t.dept_id))].map((dept_id) => {
+          const rows = pool.filter((t) => t.dept_id === dept_id);
+          return { dept_id, dept_name: rows[0].dept_name, ...counts(rows) };
+        });
+        return wrap({ ...counts(pool), total: pool.length, departments });
+      }
       const page = Math.max(1, Number(params.get('page') ?? 1));
       const pageSize = Math.min(100, Math.max(1, Number(params.get('page_size') ?? 20)));
       const deptId = params.get('dept_id') ? Number(params.get('dept_id')) : null;
@@ -763,7 +787,7 @@ class InMemoryMockBackend {
       const level = params.get('talent_level') as TalentLevel | null;
       const keyword = (params.get('keyword') ?? '').trim().toLowerCase();
 
-      let filtered = [...this.talents];
+      let filtered = params.get('core_only') === 'true' ? pool.filter(core) : pool;
       if (deptId) filtered = filtered.filter((t) => t.dept_id === deptId);
       if (personStatus) filtered = filtered.filter((t) => t.person_status === personStatus);
       if (edu) filtered = filtered.filter((t) => t.highest_education === edu);
@@ -1395,7 +1419,33 @@ class InMemoryMockBackend {
 
     // 5. Training & Growth
     if (m === 'GET' && path === '/training/courses') {
-      return wrap(this.courses);
+      return wrap([...this.courses]);
+    }
+
+    const deleteCourse = path.match(/^\/training\/courses\/(\d+)$/);
+    if ((m === 'DELETE' && deleteCourse) || (m === 'POST' && path === '/training/courses')) {
+      if (!['admin', 'hr'].includes(this.getCurrentUser().role_code)) {
+        throw new ApiBusinessError(BUSINESS_ERROR_CODES.FORBIDDEN, '无权管理课程', 403);
+      }
+    }
+    if (m === 'DELETE' && deleteCourse) {
+      const id = Number(deleteCourse[1]);
+      const course = this.courses.find((item) => item.id === id);
+      if (!course) {
+        throw new ApiBusinessError(BUSINESS_ERROR_CODES.NOT_FOUND, '培训课程不存在或已被删除', 404);
+      }
+      const pending = this.approvals.some((item) => {
+        const after = item.draft_payload.after as { recommended_courses?: string[] } | undefined;
+        return item.status === 'pending' && after?.recommended_courses?.includes(course.course_title);
+      });
+      const assigned = this.trainingPlans.some((plan) =>
+        ['active', 'overdue'].includes(plan.status) && plan.course_items_json.some((c) => c.course_id === id),
+      );
+      if (pending || assigned) {
+        throw new ApiBusinessError(BUSINESS_ERROR_CODES.INVALID_PARAMS, '该课程仍有待审批或未完成的培训计划。', 400);
+      }
+      this.courses = this.courses.filter((item) => item.id !== id);
+      return wrap({ deleted: true });
     }
 
     if (m === 'POST' && path === '/training/courses') {
@@ -1437,6 +1487,9 @@ class InMemoryMockBackend {
     }
 
     if (m === 'POST' && path === '/training/plans/generate') {
+      if (!this.courses.length) {
+        throw new ApiBusinessError(BUSINESS_ERROR_CODES.INVALID_PARAMS, '请先添加培训课程。', 400);
+      }
       this.ensureSkillEnabled('skill_training_coach');
       const req = body as { talent_id: number };
       const talent = this.talents.find((t) => t.id === req.talent_id) ?? this.talents[0];
@@ -1466,10 +1519,7 @@ class InMemoryMockBackend {
           after: {
             plan_title: `${talent.full_name} · 岗位胜任力短板靶向提升计划`,
             due_days: 21,
-            recommended_courses: [
-              this.courses[0].course_title,
-              this.courses[1].course_title,
-            ],
+            recommended_courses: this.courses.slice(0, 2).map((c) => c.course_title),
           },
         },
         status: 'pending',
@@ -1828,7 +1878,7 @@ class InMemoryMockBackend {
           } else {
             const coursesList = Array.isArray(afterBlock.recommended_courses)
               ? afterBlock.recommended_courses.map(String)
-              : [this.courses[0].course_title, this.courses[1].course_title];
+              : this.courses.slice(0, 2).map((c) => c.course_title);
             this.trainingPlans.unshift({
               id: this.nextId(),
               talent_id: talent.id,
@@ -1842,7 +1892,7 @@ class InMemoryMockBackend {
                 { dimension: '项目管理', standard_score: 78, actual_score: 72, gap: 6 },
               ],
               course_items_json: coursesList.map((title, idx) => ({
-                course_id: idx + 1,
+                course_id: this.courses.find((c) => c.course_title === title)?.id ?? idx + 1,
                 course_title: title,
                 checked_in: false,
                 checked_in_at: null,
