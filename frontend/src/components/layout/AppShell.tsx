@@ -599,7 +599,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* 主画布区：独立视口滚动容器，最大宽度 1440px 居中，min-w-0 杜绝 1280px 横向溢出 */}
         <main key={location.pathname} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-1 pb-4">
-          <div className="mx-auto w-full max-w-[1440px] min-w-0">
+          <div className={cn('mx-auto w-full max-w-[1440px] min-w-0', location.pathname === '/analytics' && 'lg:h-full')}>
             {children}
           </div>
         </main>

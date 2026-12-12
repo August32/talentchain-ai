@@ -511,9 +511,9 @@ export function AnalyticsPage() {
   );
 
   return (
-    <div className="grid min-w-0 grid-cols-12 gap-3.5">
+    <div className="grid min-w-0 grid-cols-12 gap-3.5 lg:h-full lg:grid-rows-1">
       {/* 左侧独立浮岛：历史问数快照轨（零消耗查看快照） */}
-      {historyOpen && <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:sticky lg:top-0 lg:col-span-3 lg:h-[calc(100vh-88px)]">
+      {historyOpen && <aside className="col-span-12 flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:min-h-0 lg:col-span-3">
         <div className="flex items-center justify-between border-b border-border bg-elevated px-4 py-3.5">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -692,7 +692,7 @@ export function AnalyticsPage() {
           </p>
         </div>
       </aside>}
-      <section className={cn('col-span-12 flex h-[calc(100vh-5rem)] min-w-0 flex-col gap-3', historyOpen && 'lg:col-span-9')}>
+      <section className={cn('col-span-12 flex h-[calc(100vh-5rem)] min-h-0 min-w-0 flex-col gap-3 lg:h-full', historyOpen && 'lg:col-span-9')}>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}>
             <History className="h-4 w-4" />{historyOpen ? '收起历史' : '历史记录'}
@@ -704,7 +704,7 @@ export function AnalyticsPage() {
             <ShieldCheck className="h-4 w-4 text-status-success" />只读查询
           </span>
         </div>
-        <div ref={bodyRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
+        <div ref={bodyRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 lg:flex lg:flex-col lg:[&>*]:shrink-0">
         {/* 1. Manus 风格实时透明推理步骤条 */}
         <AnimatePresence initial={false}>
           {(sse.isStreaming) && (
@@ -883,7 +883,7 @@ export function AnalyticsPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-3.5"
+            className="space-y-3.5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
           >
             {/* 当前问数上下文与一键高清图文导出栏 */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
@@ -942,9 +942,11 @@ export function AnalyticsPage() {
               </div>
             )}
 
-            <div className="grid min-w-0 grid-cols-12 items-start gap-3.5">
+            {/* 结果两栏分别滚动，避免长解读把图表推离视口。切换会话时重置阅读位置。 */}
+            <div key={activeSessionId} className="grid min-w-0 grid-cols-12 gap-3.5 lg:min-h-48 lg:flex-1 lg:grid-rows-1">
               {/* 左 7 列：出版级图表岛 + 关键指标读数带 + 弹簧滑块切换器 + 深色终端 SQL 溯源 */}
-              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-7">
+              <div role="region" aria-label="统计图表和明细" tabIndex={0}
+                className="col-span-12 min-h-0 min-w-0 overflow-y-auto overscroll-y-contain rounded-xl border border-border bg-surface p-5 shadow-island focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                   <span className="text-xs font-semibold text-secondary">
                     {totals ? (activeChartType === 'pie' || activeChartType === 'radar' ? '各部门总人数' : '部门人才分布') : '统计结果'}
@@ -1350,7 +1352,7 @@ export function AnalyticsPage() {
               </div>
 
               {/* 右 5 列：链灵 Lumi 伴随式异常研判岛 */}
-              <div className="col-span-12 flex min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-5">
+              <div className="col-span-12 flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-5">
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="lumi-stage flex h-8 w-8 items-center justify-center rounded-md border border-border">
@@ -1383,7 +1385,8 @@ export function AnalyticsPage() {
                   </Badge>
                 </div>
 
-                <div className="mt-4 flex-1 overflow-y-auto pr-0.5">
+                <div role="region" aria-label="小呱分析与建议" tabIndex={0}
+                  className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
                   {totals && chartPayload && <DepartmentInsights rows={chartPayload.rows} reserve={totals.reserve} />}
                   {displayedAnalysis ? (
                     <div>
@@ -1411,29 +1414,28 @@ export function AnalyticsPage() {
                       <SkeletonBlock className="h-4 w-4/5 rounded-md" />
                     </div>
                   )}
+                  {/* 智能追问推荐胶囊（Hex / Perplexity 延续感） */}
+                  {!sse.isStreaming && displayedAnalysis && (
+                    <div className="mt-4 border-t border-border pt-3.5">
+                      <div className="mb-2 text-[11px] font-semibold text-muted">
+                        相关问题
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {followUpSuggestions.map((item) => (
+                          <button
+                            key={item.question}
+                            type="button"
+                            onClick={() => void handleAsk(item.question)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
+                          >
+                            <span>{item.title}</span>
+                            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-
-                {/* 智能追问推荐胶囊（Hex / Perplexity 延续感） */}
-                {!sse.isStreaming && displayedAnalysis && (
-                  <div className="mt-4 border-t border-border pt-3.5">
-                    <div className="mb-2 text-[11px] font-semibold text-muted">
-                      相关问题
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {followUpSuggestions.map((item) => (
-                        <button
-                          key={item.question}
-                          type="button"
-                          onClick={() => void handleAsk(item.question)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent active:scale-95"
-                        >
-                          <span>{item.title}</span>
-                          <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </motion.div>
