@@ -45,7 +45,16 @@ def test_lite_operations():
     baseline = json.loads(FIXTURE.read_text(encoding="utf8"))
     assert len(baseline) == 64
     current = signature(spec)
-    assert set(current) - set(baseline) == {"GET /api/v1/capabilities"}
+    assert set(current) - set(baseline) == {
+        "GET /api/v1/capabilities",
+        "GET /api/v1/tasks",
+        "GET /api/v1/tasks/{id}",
+        "POST /api/v1/tasks/{id}/actions",
+        "GET /api/v1/backups",
+        "POST /api/v1/backups",
+        "PUT /api/v1/backup-schedules/{id}",
+        "POST /api/v1/backups/{id}/actions",
+    }
     for key, old in baseline.items():
         now = current[key]
         assert now["body"] == old["body"] and now["body_required"] == old["body_required"], key
@@ -135,7 +144,10 @@ async def test_capabilities_and_health(world, monkeypatch):
     assert public.status_code == 401
     for role in ("hr", "employee", "executive", "admin"):
         data = (await world.request("GET", "/capabilities", role)).json()["data"]
-        assert data == {"features": [], "actions": ["health:probe"] if role == "admin" else []}
+        assert data == {
+            "features": ["backups", "tasks"] if role == "admin" else ["tasks"],
+            "actions": ["backups:manage", "health:probe"] if role == "admin" else [],
+        }
     assert (await world.request("GET", "/health?probe_db=true", "employee")).status_code == 403
 
     async def probe():
@@ -143,7 +155,7 @@ async def test_capabilities_and_health(world, monkeypatch):
 
     monkeypatch.setattr("app.main.check_infrastructure_health", probe)
     assert (await world.request("GET", "/health?probe_db=true", "admin")).status_code == 200
-    assert (await world.request("GET", "/tasks")).status_code == 404
+    assert (await world.request("GET", "/tasks")).status_code == 200
 
 
 async def test_conditional_put_and_legacy_client(world):

@@ -11,14 +11,16 @@ router = APIRouter()
 
 async def permissions(ctx=Depends(get_context)) -> PermissionContext:
     epoch = await ctx.mysql.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == ctx.user.user_id))
-    # An unprovisioned identity is never granted an incremental feature.
+    admin = ctx.user.role_code == "admin"
+    ops = admin and ctx.user.data_scope == "all"
     return PermissionContext(
         user_id=ctx.user.user_id,
         role_code=ctx.user.role_code,
         dept_id=ctx.user.dept_id,
         scope=ctx.user.data_scope,
         auth_epoch=epoch if epoch is not None else 1,
-        actions=frozenset({"health:probe"}) if ctx.user.role_code == "admin" else frozenset(),
+        features=frozenset({"tasks", "backups"} if ops else {"tasks"}),
+        actions=frozenset({"health:probe"} if admin else set()) | ({"backups:manage"} if ops else set()),
     )
 
 
