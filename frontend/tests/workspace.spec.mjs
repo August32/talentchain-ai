@@ -75,7 +75,7 @@ for (const [role,[heading,paths]] of Object.entries(roles)) {
     await expect(page.getByText('当前没有待办事项')).toBeVisible();
     const links = page.getByRole('navigation',{name:'主业务导航'}).getByRole('link');
     expect(await links.evaluateAll(nodes => nodes.map(n => n.pathname).sort()))
-      .toEqual(paths.split(' ').map(p => '/' + p).sort());
+      .toEqual([...paths.split(' '), 'operations'].map(p => '/' + p).sort());
     await expect(page.getByRole('navigation',{name:'常用操作'})).toBeInViewport({ratio:0.99});
     if (role === 'employee') {
       await expect(page.getByText('暂无可展示的记录')).toBeVisible();

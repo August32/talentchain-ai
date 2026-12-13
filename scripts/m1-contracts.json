@@ -1,0 +1,68 @@
+{
+  "added": [
+    "GET /api/v1/backups",
+    "GET /api/v1/capabilities",
+    "GET /api/v1/tasks",
+    "GET /api/v1/tasks/{id}",
+    "POST /api/v1/backups",
+    "POST /api/v1/backups/{id}/actions",
+    "POST /api/v1/tasks/{id}/actions",
+    "PUT /api/v1/backup-schedules/{id}"
+  ],
+  "business_codes": [
+    0,
+    40001,
+    40002,
+    40003,
+    40004,
+    40101,
+    40301,
+    40401,
+    40901,
+    40902,
+    40903,
+    42301,
+    42901,
+    50000,
+    50001,
+    50301,
+    50302
+  ],
+  "event_names": [
+    "chart_data",
+    "citations",
+    "delta",
+    "done",
+    "error",
+    "meta",
+    "step_status"
+  ],
+  "legacy_missing": [],
+  "openapi_sha256": "6a356496bcb97674ea219c157508cdae4372837b589a065284ef8eda367c3cb6",
+  "operations": 72,
+  "schema_tables": [
+    38,
+    34
+  ],
+  "sources": {
+    "backend/alembic/versions/mysql/0001_mysql_core.py": "64a2326d3b6e0213bfa59522a3c3277bcd287c922335ff6925935facb536b871",
+    "backend/alembic/versions/mysql/0002_mysql_standard.py": "20c9d17bc8bedd83f3dcb06dd718b2c8da0aa0fb95fd463dce6865fa2debe570",
+    "backend/alembic/versions/pgsql/0001_pgsql_analytics.py": "26fad9006ce704db5d70e554b871fa9d2746f66d142991580fb68fa1938774b9",
+    "backend/alembic/versions/pgsql/0002_pgsql_standard.py": "04796ebe951f09f4fce83ec565c5ba88612915ae6877627d00fc39997aee853c",
+    "backend/app/models/__init__.py": "a2c7b21eb3d6d81709d996c469921f19dfe3b288474a5c08250f5fa6a794bb29",
+    "backend/app/models/base.py": "06bdce164065dc2612bf9b4505ed8368c124f88a6d323a88231a022b354d144e",
+    "backend/app/models/enums.py": "cb8d71660d09473c8bb1a1fc430cf0e4d7674197254a085b0468c2b1a2eb9a62",
+    "backend/app/models/evaluation.py": "21fcf0acda3b93b4c32068169adc0fa524f6e4a7f63e203d5aed2aa754f9ca61",
+    "backend/app/models/governance.py": "aee61da17f4f9d915e07edf1aa2c3939af4ae9e5a116e317e92e68dc22db6f88",
+    "backend/app/models/history.py": "b65cdf622c35c595747bb3360093933507e8d37e4aeaa33c7092c98b080017f8",
+    "backend/app/models/mysql_models.py": "eb7554de24a019f4e3d8fdd24afb988387cbf62b2f163dd5498cf46d9d92d2ca",
+    "backend/app/models/pgsql_models.py": "20a896eaac74afac432123e390b3062d853d8a4fce307e9b2f6bcc3daceab5d7",
+    "backend/app/models/records.py": "3bc15859dea3a9cd8e33cfd122376104083d483122e1cdf7d83f0ef3c429a5ca",
+    "backend/app/models/talent_history.py": "5630972e6f06a0e8f6d0b81661c8ad40e3c28b24b37a416f4ac8dbde7bd04434",
+    "frontend/src/styles/tokens.css": "222071ceb2d7226704a0f401dca70b4076d527a3640eb8b65b4aa984ac3e8180",
+    "frontend/src/types/api.ts": "9bc76582c13e852a59dff7576f00a959c799a720fb4c4b363acbe5d8ad7cc9cc",
+    "frontend/src/types/enums.ts": "e7b460ed457c8e0f2069de3dc5377813a7b899935ddb545e08339ec18fd03ff1",
+    "frontend/src/types/index.ts": "0169b47075055db0763a2aeb97a54945ea9e3dab97718852e553a30aefe7fc10",
+    "frontend/src/types/standard.ts": "77e2c0c6cc661f7482ab8eb591a58e14bc3d10e268099da39d0eb4ca963fcb5d"
+  }
+}

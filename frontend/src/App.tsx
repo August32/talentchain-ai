@@ -15,6 +15,7 @@ import { AssessmentsPage } from '@/pages/assessments/AssessmentsPage';
 import { KnowledgePage } from '@/pages/knowledge/KnowledgePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MatchingPage } from '@/pages/matching/MatchingPage';
+import { OperationsPage } from '@/pages/operations/OperationsPage';
 import { SkillsPage } from '@/pages/skills/SkillsPage';
 import { TalentsPage } from '@/pages/talents/TalentsPage';
 import { TrainingPage } from '@/pages/training/TrainingPage';
@@ -76,6 +77,7 @@ export function App() {
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/skills" element={<SkillsPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/operations" element={<OperationsPage />} />
         </Route>
 
         <Route path="*" element={<RootRedirect />} />

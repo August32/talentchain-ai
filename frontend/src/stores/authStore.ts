@@ -17,6 +17,7 @@ export interface NavItemConfig {
     | 'book-open-check'
     | 'shield-check'
     | 'blocks'
+    | 'activity'
     | 'settings-2';
   roles: UserRole[];
   badgeKey?: 'approvals';
@@ -112,6 +113,13 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
     shortLabel: '编排',
     iconName: 'blocks',
     roles: ['hr', 'admin'],
+  },
+  {
+    path: '/operations',
+    label: '任务中心',
+    shortLabel: '任务',
+    iconName: 'activity',
+    roles: ['admin', 'employee', 'hr', 'executive'],
   },
   {
     path: '/admin',

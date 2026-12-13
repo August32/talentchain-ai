@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
   Blocks,
@@ -64,6 +65,8 @@ function renderNavIcon(name: NavItemConfig['iconName']) {
       return <Blocks className={cls} aria-hidden="true" />;
     case 'settings-2':
       return <Settings2 className={cls} aria-hidden="true" />;
+    case 'activity':
+      return <Activity className={cls} aria-hidden="true" />;
   }
 }
 
@@ -409,7 +412,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {
               key: 'govern',
               label: '协同治理',
-              paths: ['/approvals', '/skills', '/admin'],
+              paths: ['/approvals', '/skills', '/operations', '/admin'],
             },
           ]
             .map((group) => ({
