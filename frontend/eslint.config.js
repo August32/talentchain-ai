@@ -6,7 +6,9 @@ import tseslint from 'typescript-eslint';
 
 const HEX_COLOR_RE =
   /(?:^|[\s:;,('"[\]])#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-fA-F_-])/;
-const FUNC_COLOR_RE = /\b(?:rgb|rgba|hsl|hsla|oklch)\s*\(/i;
+const FUNC_COLOR_RE = /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\s*\(/i;
+const FIXED_SPACING = /\b(?:[mp][xytrblse]?|gap(?:-[xy])?|space-[xy])-\[-?[\d.]+(?:px|r?em)\]/;
+const SPACING_KEY = /^(?:(?:padding|margin)(?:Top|Right|Bottom|Left|Inline|Block)?|gap|rowGap|columnGap)$/;
 const BANNED_AI_SLOP_CLASS_RE =
   /\b(?:bg|text|border|ring|from|to|via)-(?:indigo|purple|violet|fuchsia|pink)-\d{2,3}\b/;
 
@@ -17,6 +19,28 @@ const BANNED_AI_SLOP_CLASS_RE =
  */
 const talentchainDesignPlugin = {
   rules: {
+    'no-hardcoded-spacing': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        function report(node) {
+          context.report({ node, message: '请使用标准间距类或设计令牌。' });
+        }
+        return {
+          Literal(node) {
+            if (typeof node.value === 'string' && FIXED_SPACING.test(node.value)) report(node);
+          },
+          TemplateElement(node) {
+            if (FIXED_SPACING.test(node.value.raw)) report(node);
+          },
+          'JSXAttribute[name.name="style"] Property'(node) {
+            if (!SPACING_KEY.test(node.key.name ?? node.key.value)) return;
+            const value = node.value;
+            if (value.type === 'Literal' && (typeof value.value === 'number'
+              ? value.value !== 0 : /-?[\d.]+(?:px|r?em)\b/.test(value.value))) report(node);
+          },
+        };
+      },
+    },
     'no-hardcoded-colors': {
       meta: {
         type: 'problem',
@@ -88,6 +112,7 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
       'talentchain/no-hardcoded-colors': 'error',
+      'talentchain/no-hardcoded-spacing': 'error',
     },
   },
 );

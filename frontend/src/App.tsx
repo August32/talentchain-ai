@@ -19,8 +19,8 @@ import { SkillsPage } from '@/pages/skills/SkillsPage';
 import { TalentsPage } from '@/pages/talents/TalentsPage';
 import { TrainingPage } from '@/pages/training/TrainingPage';
 import {
+  APP_NAV_ITEMS,
   ROLE_DISPLAY_META,
-  canRoleAccessPath,
   useAuthStore,
 } from '@/stores/authStore';
 
@@ -28,11 +28,14 @@ function ProtectedWorkspaceLayout() {
   const location = useLocation();
   const { token, user } = useAuthStore();
 
-  if (!token || !user) {
+  if (!token || !user || !Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (!canRoleAccessPath(user.role_code, location.pathname)) {
+  // React Router also matches encoded and mixed-case URLs. Only allow declared paths.
+  const path = location.pathname.replace(/\/+$/, '');
+  const item = APP_NAV_ITEMS.find(entry => entry.path === path);
+  if (!item?.roles.includes(user.role_code)) {
     return (
       <AppShell>
         <ForbiddenPage />
@@ -49,7 +52,7 @@ function ProtectedWorkspaceLayout() {
 
 function RootRedirect() {
   const { token, user } = useAuthStore();
-  if (!token || !user) {
+  if (!token || !user || !Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
     return <Navigate to="/login" replace />;
   }
   return <Navigate to={ROLE_DISPLAY_META[user.role_code].homePath} replace />;

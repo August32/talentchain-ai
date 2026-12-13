@@ -167,7 +167,7 @@ export function TalentIdentityCell({
             </span>
             <span
               className={cn(
-                'inline-flex items-center rounded-full px-1.5 py-[1px] text-[10px] font-medium',
+                'inline-flex items-center rounded-full px-1.5 py-px text-[10px] font-medium',
                 isInService
                   ? 'bg-status-success-bg text-status-success'
                   : 'bg-subtle text-secondary',
@@ -177,7 +177,7 @@ export function TalentIdentityCell({
             </span>
             {hasLevelDiff && (
               <span
-                className="inline-flex items-center gap-0.5 rounded-full border border-status-warning/30 bg-status-warning-bg px-1.5 py-[1px] text-[10px] font-semibold text-status-warning"
+                className="inline-flex items-center gap-0.5 rounded-full border border-status-warning/30 bg-status-warning-bg px-1.5 py-px text-[10px] font-semibold text-status-warning"
                 title={`AI 建议定级 ${suggested}，与当前 ${talent.talent_level} 不一致`}
               >
                 <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
