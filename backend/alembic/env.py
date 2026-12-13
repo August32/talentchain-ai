@@ -38,6 +38,15 @@ elif target_db == "mysql":
 else:
     raise ValueError(f"未知的 -x db={target_db}，仅支持 mysql 或 pgsql")
 
+# Each branch owns one database. Reject ambiguous heads before Alembic emits any DDL.
+requested = getattr(config.cmd_opts, "revision", None)
+if isinstance(requested, str) and requested not in (
+    f"{target_db}@head",
+    "0001_mysql_core" if target_db == "mysql" else "0001_pgsql_analytics",
+    f"0002_{target_db}_standard",
+):
+    raise ValueError(f"Use -x db={target_db} upgrade {target_db}@head")
+
 config.set_main_option("sqlalchemy.url", target_dsn)
 
 

@@ -212,3 +212,98 @@ def init_milvus_collections(client: MilvusClient | None = None) -> dict[str, boo
     finally:
         if own_client:
             mc.close()
+
+
+# Generation-specific collections coexist with the five compatibility collections.
+STANDARD_SPACE = "standard_m0"
+STANDARD_FILTERS = {
+    COL_TALENT_RESUMES: {
+        "dept_id": DataType.INT64,
+        "person_status": DataType.VARCHAR,
+        "highest_education": DataType.VARCHAR,
+        "work_years": DataType.FLOAT,
+        "talent_level": DataType.VARCHAR,
+    },
+    COL_JOB_MODELS: {"dept_id": DataType.INT64, "job_category": DataType.VARCHAR},
+    COL_POLICY_CHUNKS: {
+        "document_id": DataType.INT64,
+        "policy_version_id": DataType.INT64,
+        "visibility": DataType.VARCHAR,
+        "valid_from": DataType.INT64,
+        "valid_to": DataType.INT64,
+    },
+    COL_EXAM_QUESTIONS: {
+        "knowledge_point": DataType.VARCHAR,
+        "difficulty": DataType.INT64,
+        "question_type": DataType.VARCHAR,
+    },
+    COL_VANNA_TRAINING: {"schema_version": DataType.VARCHAR, "domain": DataType.VARCHAR},
+}
+
+
+def physical_collection(logical: str, generation: int) -> str:
+    if logical not in STANDARD_FILTERS or type(generation) is not int or generation < 1:
+        raise ValueError("Invalid Standard collection or generation")
+    return f"{STANDARD_SPACE}_{logical}_g{generation}"
+
+
+def normalized_embedding(values: list[float]) -> list[float]:
+    length = math.hypot(*values)
+    if len(values) != EMBEDDING_DIM or not math.isfinite(length) or not length:
+        raise ValueError("Invalid embedding dimension or norm")
+    return [v / length for v in values]
+
+
+def ensure_projections(client: MilvusClient, generation: int = 1) -> list[str]:
+    """Only call after standard.vector has validated the database marker."""
+    names = []
+    for logical, filters in STANDARD_FILTERS.items():
+        name = physical_collection(logical, generation)
+        fields = {
+            "source_id": DataType.INT64,
+            "source_version": DataType.INT64,
+            "scope_key": DataType.VARCHAR,
+            "model_version": DataType.VARCHAR,
+            "chunk_version": DataType.INT64,
+            **filters,
+        }
+        if not client.has_collection(name):
+            schema = client.create_schema(auto_id=False, enable_dynamic_field=False)
+            schema.add_field("id", DataType.INT64, is_primary=True)
+            for field, kind in fields.items():
+                options = {"max_length": 128} if kind == DataType.VARCHAR else {}
+                schema.add_field(field, kind, **options)
+            schema.add_field("embedding", DataType.FLOAT_VECTOR, dim=EMBEDDING_DIM)
+            client.create_collection(collection_name=name, schema=schema)
+        actual = client.describe_collection(name)
+        columns = {col["name"]: col for col in actual["fields"]}
+        expected = {"id": DataType.INT64, "embedding": DataType.FLOAT_VECTOR, **fields}
+        if (
+            actual["auto_id"]
+            or not columns.get("id", {}).get("is_primary")
+            or {k: v["type"] for k, v in columns.items()} != expected
+            or columns["embedding"]["params"]["dim"] != EMBEDDING_DIM
+            or columns["scope_key"]["params"]["max_length"] != 128
+        ):
+            raise RuntimeError(f"Incompatible projection schema: {name}")
+        indexes = set(client.list_indexes(name))
+        missing = (set(fields) | {"embedding"}) - indexes
+        if missing:
+            params = client.prepare_index_params()
+            for field in sorted(missing):
+                if field == "embedding":
+                    params.add_index(
+                        field_name=field,
+                        index_type="HNSW",
+                        metric_type="COSINE",
+                        params={"M": 16, "efConstruction": 200},
+                    )
+                else:
+                    params.add_index(field_name=field, index_type="INVERTED")
+            client.create_index(name, params)
+        index = client.describe_index(name, "embedding")
+        if index["metric_type"] != "COSINE" or index["index_type"] != "HNSW":
+            raise RuntimeError(f"Incompatible projection index: {name}")
+        client.load_collection(name, timeout=60)
+        names.append(name)
+    return names

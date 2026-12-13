@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.mysql import DATETIME as MYSQL_DATETIME
@@ -21,13 +23,20 @@ from sqlalchemy.dialects.mysql import TINYINT
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import MySQLBase
+from app.models.records import (
+    KEY,
+    PAYLOAD,
+    STAMP,
+    Versioned,
+    reference,
+)
 
 
 def _mysql_dt3() -> Any:
     return MYSQL_DATETIME(fsp=3).with_variant(DateTime(), "sqlite")
 
 
-class Department(MySQLBase):
+class Department(Versioned, MySQLBase):
     """3.1 组织部门表（departments）."""
 
     __tablename__ = "departments"
@@ -45,10 +54,18 @@ class Department(MySQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_mysql_dt3(), nullable=True, default=None)
 
 
-class Position(MySQLBase):
+class Position(Versioned, MySQLBase):
     """3.2 岗位数字模型与编制主表（positions）."""
 
     __tablename__ = "positions"
+    current_version_id: Mapped[int | None] = mapped_column(
+        KEY,
+        ForeignKey("position_versions.id", use_alter=True, name="fk_position_versions_current"),
+        index=True,
+    )
+    current_weight_id: Mapped[int | None] = mapped_column(
+        KEY, ForeignKey("weight_versions.id", use_alter=True, name="fk_weight_versions_current"), index=True
+    )
     __table_args__ = (Index("idx_positions_dept", "dept_id", "deleted_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -68,7 +85,7 @@ class Position(MySQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_mysql_dt3(), nullable=True, default=None)
 
 
-class User(MySQLBase):
+class User(Versioned, MySQLBase):
     """3.3 系统登录账号与 RBAC 角色表（users）."""
 
     __tablename__ = "users"
@@ -93,10 +110,13 @@ class User(MySQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_mysql_dt3(), nullable=True, default=None)
 
 
-class KBDocument(MySQLBase):
+class KBDocument(Versioned, MySQLBase):
     """3.4 企业人才制度知识库文档元数据表（kb_documents）."""
 
     __tablename__ = "kb_documents"
+    current_version_id: Mapped[int | None] = mapped_column(
+        KEY, ForeignKey("policy_versions.id", use_alter=True, name="fk_policy_versions_current"), index=True
+    )
     __table_args__ = (Index("idx_kb_visibility_status", "visibility_level", "index_status", "deleted_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -114,10 +134,13 @@ class KBDocument(MySQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_mysql_dt3(), nullable=True, default=None)
 
 
-class TrainingCourse(MySQLBase):
+class TrainingCourse(Versioned, MySQLBase):
     """3.5 培训课程资源库表（training_courses）."""
 
     __tablename__ = "training_courses"
+    current_version_id: Mapped[int | None] = mapped_column(
+        KEY, ForeignKey("course_versions.id", use_alter=True, name="fk_course_versions_current"), index=True
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     course_title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -134,7 +157,7 @@ class TrainingCourse(MySQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_mysql_dt3(), nullable=True, default=None)
 
 
-class SkillComponent(MySQLBase):
+class SkillComponent(Versioned, MySQLBase):
     """3.6 可编排技能组件与 Dify 扩展注册表（skill_components）."""
 
     __tablename__ = "skill_components"
@@ -154,11 +177,20 @@ class SkillComponent(MySQLBase):
     )
 
 
-class HITLApproval(MySQLBase):
+class HITLApproval(Versioned, MySQLBase):
     """3.7 HR 人工介入确认待办表（hitl_approvals）."""
 
     __tablename__ = "hitl_approvals"
+    template_id: Mapped[int | None] = reference("approval_templates", optional=True)
+    initiator_id: Mapped[int | None] = reference("users", optional=True)
+    before_snapshot: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    after_snapshot: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    evidence_refs: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    draft_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     __table_args__ = (
+        UniqueConstraint(
+            "thread_id", "approval_type", "target_talent_id", "draft_version", name="uq_approval_draft"
+        ),
         Index("idx_hitl_status_created", "status", "created_at"),
         Index("idx_hitl_thread", "thread_id"),
     )
@@ -179,11 +211,19 @@ class HITLApproval(MySQLBase):
     created_at: Mapped[datetime] = mapped_column(_mysql_dt3(), nullable=False, server_default=func.now())
 
 
-class Notification(MySQLBase):
+class Notification(Versioned, MySQLBase):
     """3.8.1 站内小铃铛通知表（notifications）."""
 
     __tablename__ = "notifications"
-    __table_args__ = (Index("idx_notify_user_unread", "receiver_user_id", "is_read", "created_at"),)
+    read_at: Mapped[datetime | None] = mapped_column(STAMP)
+    target_type: Mapped[str | None] = mapped_column(String(64))
+    target_id: Mapped[int | None] = mapped_column(KEY)
+    event_key: Mapped[str] = mapped_column(String(128), default=lambda: uuid4().hex)
+    __table_args__ = (
+        UniqueConstraint("receiver_user_id", "event_key", "notify_type", name="uq_notify_event"),
+        Index("idx_notify_read", "receiver_user_id", "read_at", "created_at"),
+        Index("idx_notify_user_unread", "receiver_user_id", "is_read", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     receiver_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -201,7 +241,14 @@ class AuditLog(MySQLBase):
     """3.8.2 业务安全审计表（audit_logs）."""
 
     __tablename__ = "audit_logs"
-    __table_args__ = (Index("idx_audit_created", "created_at"),)
+    purpose: Mapped[str | None] = mapped_column(String(64))
+    access_decision: Mapped[str | None] = mapped_column(String(64))
+    masked_diff: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    __table_args__ = (
+        Index("idx_audit_trace", "request_id"),
+        Index("idx_audit_actor", "user_id", "created_at"),
+        Index("idx_audit_created", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, default=None)
@@ -220,7 +267,14 @@ class AICallLog(MySQLBase):
     """3.8.3 AI 调用耗时与 Token 监控表（ai_call_logs）."""
 
     __tablename__ = "ai_call_logs"
-    __table_args__ = (Index("idx_aicall_agent_created", "agent_type", "created_at"),)
+    task_id: Mapped[int | None] = reference("tasks", optional=True)
+    prompt_version_id: Mapped[int | None] = reference("prompt_versions", optional=True)
+    batch_id: Mapped[int | None] = reference("budget_batches", optional=True)
+    __table_args__ = (
+        Index("idx_call_model_time", "model_name", "created_at"),
+        Index("idx_call_trace", "request_id"),
+        Index("idx_aicall_agent_created", "agent_type", "created_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)

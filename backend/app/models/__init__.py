@@ -1,5 +1,8 @@
 """双库 ORM 模型与全局枚举统一导出."""
 
+from app.models import governance as governance
+from app.models import history as history
+from app.models import talent_history as talent_history
 from app.models.base import MySQLBase, PgSQLBase
 from app.models.enums import (
     ApprovalStatus,

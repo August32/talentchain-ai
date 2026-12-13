@@ -31,9 +31,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
-    from app.core.standard import check
+    from app.core.readiness import migration_status
+    from app.core.standard import check, require
 
     await check(settings)
+    versions = await migration_status(settings)
+    require(all(item["ready"] for item in versions.values()), "incomplete Standard migrations")
     init_db_engines()
     try:
         await bootstrap_ai()

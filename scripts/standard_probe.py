@@ -17,7 +17,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-from app.ai.milvus_init import ALL_COLLECTIONS, init_milvus_collections
+from app.ai.milvus_init import ALL_COLLECTIONS, init_milvus_collections, physical_collection
 from app.core import standard as st
 from app.core.config import get_settings
 
@@ -103,7 +103,9 @@ async def probe(s):
     m = st.vector(s)
     try:
         init_milvus_collections(m)
-        st.require(set(m.list_collections()) == set(ALL_COLLECTIONS), "collections")
+        legacy = set(ALL_COLLECTIONS)
+        projections = {physical_collection(name, 1) for name in legacy}
+        st.require(set(m.list_collections()) in (legacy, legacy | projections), "collections")
         m.create_database(run)
         try:
             m.use_database(run)

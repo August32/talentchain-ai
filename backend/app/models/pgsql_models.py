@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -23,6 +25,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import PgSQLBase
+from app.models.records import (
+    KEY,
+    PAYLOAD,
+    STAMP,
+    Versioned,
+    reference,
+)
 
 
 def _pg_jsonb() -> Any:
@@ -33,11 +42,22 @@ def _pg_timestamptz() -> Any:
     return DateTime(timezone=True)
 
 
-class TalentArchive(PgSQLBase):
+class TalentArchive(Versioned, PgSQLBase):
     """3.9 人才主档案与百级数字画像分析宽表（talent_archives）."""
 
     __tablename__ = "talent_archives"
+    current_archive_id: Mapped[int | None] = mapped_column(
+        KEY,
+        ForeignKey("archive_versions.id", use_alter=True, name="fk_archive_versions_current"),
+        index=True,
+    )
+    current_profile_id: Mapped[int | None] = mapped_column(
+        KEY,
+        ForeignKey("profile_versions.id", use_alter=True, name="fk_profile_versions_current"),
+        index=True,
+    )
     __table_args__ = (
+        Index("idx_archive_assignment", "dept_id", "job_id", "person_status"),
         Index(
             "idx_ta_dept_status",
             "dept_id",
@@ -90,10 +110,15 @@ class TalentArchive(PgSQLBase):
     deleted_at: Mapped[datetime | None] = mapped_column(_pg_timestamptz(), nullable=True, default=None)
 
 
-class ExamQuestion(PgSQLBase):
+class ExamQuestion(Versioned, PgSQLBase):
     """3.10.1 自适应测评题库表（exam_questions）."""
 
     __tablename__ = "exam_questions"
+    current_version_id: Mapped[int | None] = mapped_column(
+        KEY,
+        ForeignKey("question_versions.id", use_alter=True, name="fk_question_versions_current"),
+        index=True,
+    )
     __table_args__ = (Index("idx_exam_q_cat_dim", "job_category", "capability_dim"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -110,11 +135,17 @@ class ExamQuestion(PgSQLBase):
     )
 
 
-class AssessmentTask(PgSQLBase):
+class AssessmentTask(Versioned, PgSQLBase):
     """3.10.2 测评答卷与研判记录表（assessment_tasks）."""
 
     __tablename__ = "assessment_tasks"
-    __table_args__ = (Index("idx_assess_talent_status", "talent_id", "status"),)
+    paper_version_id: Mapped[int | None] = reference("paper_versions", optional=True)
+    deadline_at: Mapped[datetime | None] = mapped_column(STAMP)
+    dispatch_key: Mapped[str] = mapped_column(String(128), default=lambda: uuid4().hex)
+    __table_args__ = (
+        UniqueConstraint("dispatch_key", "talent_id", name="uq_dispatch_recipient"),
+        Index("idx_assess_talent_status", "talent_id", "status"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     talent_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("talent_archives.id"), nullable=False)
@@ -147,7 +178,16 @@ class JobMatchResult(PgSQLBase):
     """3.11 人岗双向精准匹配报告表（job_match_results）."""
 
     __tablename__ = "job_match_results"
+    position_version_id: Mapped[int | None] = mapped_column(KEY)
+    profile_version_id: Mapped[int | None] = reference("profile_versions", optional=True)
+    weight_version_id: Mapped[int | None] = mapped_column(KEY)
+    hard_conditions: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    run_key: Mapped[str] = mapped_column(String(128), default=lambda: uuid4().hex)
     __table_args__ = (
+        UniqueConstraint("run_key", "job_id", "talent_id", name="uq_run_match"),
+        Index("idx_run_score", "run_key", "job_id", "total_score"),
+        Index("idx_run_talent", "talent_id", "run_key"),
         Index("idx_match_job_score", "job_id", "total_score"),
         Index("idx_match_talent", "talent_id", "total_score"),
     )
@@ -165,10 +205,14 @@ class JobMatchResult(PgSQLBase):
     )
 
 
-class TrainingPlan(PgSQLBase):
+class TrainingPlan(Versioned, PgSQLBase):
     """3.12.1 个性化培训计划表（training_plans）."""
 
     __tablename__ = "training_plans"
+    baseline_id: Mapped[int | None] = reference("assessment_tasks", optional=True)
+    retest_id: Mapped[int | None] = reference("assessment_tasks", optional=True)
+    comparable_dimensions: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
+    differences: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
     __table_args__ = (Index("idx_tp_talent_status", "talent_id", "status"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -201,6 +245,9 @@ class GrowthEvent(PgSQLBase):
     """3.12.2 个人全周期成长台账表（growth_events）."""
 
     __tablename__ = "growth_events"
+    source_type: Mapped[str | None] = mapped_column(String(64))
+    source_id: Mapped[int | None] = mapped_column(KEY)
+    source_version: Mapped[int | None] = mapped_column(Integer)
     __table_args__ = (Index("idx_growth_talent_time", "talent_id", "occurred_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -214,10 +261,12 @@ class GrowthEvent(PgSQLBase):
     )
 
 
-class ChatSession(PgSQLBase):
+class ChatSession(Versioned, PgSQLBase):
     """3.13.1 历史会话主表（chat_sessions）."""
 
     __tablename__ = "chat_sessions"
+    page_tag: Mapped[str | None] = mapped_column(String(64))
+    metric_definition: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD)
     __table_args__ = (Index("idx_chat_user_type", "user_id", "session_type", "updated_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -233,10 +282,13 @@ class ChatSession(PgSQLBase):
     )
 
 
-class ChatMessage(PgSQLBase):
+class ChatMessage(Versioned, PgSQLBase):
     """3.13.2 消息、制度出处引用与问数图表快照表（chat_messages）."""
 
     __tablename__ = "chat_messages"
+    generation_status: Mapped[str] = mapped_column(
+        String(64), default="completed", server_default="completed"
+    )
     __table_args__ = (Index("idx_msg_session_time", "session_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
