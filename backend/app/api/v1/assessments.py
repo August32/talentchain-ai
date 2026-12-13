@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
 from app.models.pgsql_models import AssessmentTask, TalentArchive
+from app.schemas import responses as r
 from app.schemas.modules import AssessmentGenerateRequest, AssessmentSubmitRequest
 from app.services.assessment_service import assessment_out, generate, submit, tab_switch, task
 from app.services.context import get_context, ok, page, roles
@@ -9,14 +10,14 @@ from app.services.context import get_context, ok, page, roles
 router = APIRouter()
 
 
-@router.post("/assessments/generate")
+@router.post("/assessments/generate", responses=r.documented(r.mod.AssessmentGenerateData))
 async def generate_route(
     request: Request, body: AssessmentGenerateRequest, ctx=Depends(roles("hr", "admin"))
 ):
     return ok(request, await generate(ctx, body))
 
 
-@router.get("/assessments")
+@router.get("/assessments", responses=r.documented(r.Page[r.mod.AssessmentOut]))
 async def listing(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
@@ -41,7 +42,7 @@ async def listing(
     return ok(request, await page(ctx.pg, stmt, page_no, page_size, project))
 
 
-@router.get("/assessments/{id}")
+@router.get("/assessments/{id}", responses=r.documented(r.mod.AssessmentOut))
 async def detail(id: int, request: Request, ctx=Depends(roles("hr", "admin", "employee"))):
     row = await task(ctx, id, start=True)
     result = assessment_out(row, ctx.user)
@@ -49,12 +50,12 @@ async def detail(id: int, request: Request, ctx=Depends(roles("hr", "admin", "em
     return ok(request, result)
 
 
-@router.post("/assessments/{id}/tab-switch")
+@router.post("/assessments/{id}/tab-switch", responses=r.documented(r.mod.TabSwitchData))
 async def switch(id: int, request: Request, ctx=Depends(roles("employee"))):
     return ok(request, await tab_switch(ctx, await task(ctx, id)))
 
 
-@router.post("/assessments/{id}/submit")
+@router.post("/assessments/{id}/submit", responses=r.documented(r.mod.AssessmentOut))
 async def submit_route(
     id: int, request: Request, body: AssessmentSubmitRequest, ctx=Depends(roles("employee"))
 ):

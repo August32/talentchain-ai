@@ -71,7 +71,9 @@ async def begin(ctx, type, question, session_id=None, meta=None):
     ).all()
     history = [{"role": m.sender_role, "content": m.content[:600]} for m in reversed(history_rows)]
     ctx.pg.add(ChatMessage(session_id=session.id, sender_role="user", content=question))
-    message = ChatMessage(session_id=session.id, sender_role="assistant", content="")
+    message = ChatMessage(
+        session_id=session.id, sender_role="assistant", content="", generation_status="streaming"
+    )
     ctx.pg.add(message)
     await ctx.save()
     return session, message, history
@@ -86,11 +88,12 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
         interrupted = False
         persisted = False
 
-        async def persist():
+        async def persist(status="completed"):
             with anyio.CancelScope(shield=True):
                 async with AsyncSession(bind=ctx.pg.bind, expire_on_commit=False) as db:
                     stored = await db.get(ChatMessage, message.id)
                     if stored:
+                        stored.generation_status = status
                         stored.content = content + ("[用户已中止生成]" if interrupted else "")
                         stored.citations, stored.chart_payload = citations, chart
                         stored.generated_sql = chart.get("generated_sql") if chart else None
@@ -152,7 +155,7 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
             )
         finally:
             if not persisted:
-                await persist()
+                await persist("interrupted" if interrupted else "failed")
 
     return StreamingResponse(
         generate(),

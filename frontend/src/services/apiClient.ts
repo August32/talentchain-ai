@@ -1,6 +1,7 @@
 import { BUSINESS_ERROR_CODES, type ApiResponse } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
-import { ApiBusinessError, mockBackend } from './mockServer';
+import { checkIds, preconditions } from './contracts';
+import { ApiBusinessError } from './mockServer';
 
 const API_BASE = '/api/v1';
 
@@ -9,6 +10,8 @@ export interface RequestOptions {
   body?: unknown;
   query?: Record<string, string | number | boolean | null | undefined>;
   signal?: AbortSignal;
+  version?: number;
+  idempotencyKey?: string;
 }
 
 export function buildApiPath(
@@ -43,13 +46,18 @@ function isJsonEnvelope(payload: unknown): payload is ApiResponse<unknown> {
   );
 }
 
-/**
- * 统一请求客户端：
- * 1. 默认优先请求真实后端 `/api/v1`；
- * 2. 当真实后端返回标准 JSON 响应信封 `{ code, message, data }` 时自动切换状态为 `live`；
- * 3. 当后端 `:8000` 尚未启动或尚未合入路由（网络异常、Vite 代理 500/502/504 非信封响应或未挂载 404）时，
- *    自动无感平滑回退至贴合 `04` 种子数据的高保真 `mockBackend`，而后端一旦启动即自动走真实接口。
- */
+let session = new AbortController();
+useAuthStore.subscribe((current, previous) => {
+  if (current.token !== previous.token) {
+    session.abort();
+    session = new AbortController();
+  }
+});
+
+export function sessionSignal(): AbortSignal {
+  return session.signal;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -58,7 +66,10 @@ export async function apiRequest<T>(
   const fullUrl = buildApiPath(path, options.query);
   const token = useAuthStore.getState().token;
 
-  const headers: Record<string, string> = {};
+  const headers = preconditions(options.version, options.idempotencyKey);
+  checkIds(options.query);
+  checkIds(options.body);
+  const signal = options.signal ? AbortSignal.any([session.signal, options.signal]) : session.signal;
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -76,51 +87,37 @@ export async function apiRequest<T>(
       method,
       headers,
       body: fetchBody,
-      signal: options.signal,
+      signal,
     });
 
     const contentType = res.headers.get('content-type') ?? '';
     if (contentType.includes('application/json')) {
       const parsed: unknown = await res.json();
+      signal.throwIfAborted();
       if (isJsonEnvelope(parsed)) {
         useAuthStore.getState().setBackendMode('live');
-        if (parsed.code !== BUSINESS_ERROR_CODES.OK) {
+        if (!res.ok || parsed.code !== BUSINESS_ERROR_CODES.OK) {
           if (parsed.code === BUSINESS_ERROR_CODES.UNAUTHORIZED && !path.includes('/auth/login')) {
             useAuthStore.getState().clearSession();
           }
           throw new ApiBusinessError(parsed.code, parsed.message, res.status);
         }
+        checkIds(parsed.data);
         return parsed.data as T;
       }
     }
 
-    // Proxy ECONNREFUSED (Vite returns 500/502/504 plain text) or unmounted route during parallel dev
-    if (res.status >= 500 || res.status === 404) {
-      useAuthStore.getState().setBackendMode('mock');
-      const mockEnvelope = await mockBackend.handle<T>(method, fullUrl, options.body);
-      return mockEnvelope.data;
-    }
-
     throw new ApiBusinessError(
-      res.status,
-      `接口请求异常（HTTP ${res.status}）`,
-      res.status,
+      res.status >= 500 ? BUSINESS_ERROR_CODES.DEPENDENCY_UNAVAILABLE : res.status,
+      `接口请求异常（HTTP ${res.status}）`, res.status,
     );
   } catch (err) {
-    if (err instanceof ApiBusinessError) {
-      throw err;
-    }
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
-    }
-    // Network unreachable -> seamless fallback to high-fidelity mock engine
-    useAuthStore.getState().setBackendMode('mock');
-    const mockEnvelope = await mockBackend.handle<T>(method, fullUrl, options.body);
-    return mockEnvelope.data;
+    if (err instanceof ApiBusinessError || err instanceof RangeError || signal.aborted) throw err;
+    throw new ApiBusinessError(BUSINESS_ERROR_CODES.DEPENDENCY_UNAVAILABLE, '服务暂不可用，请稍后重试', 503);
   }
 }
 
-export async function probeBackendHealth(): Promise<'live' | 'mock'> {
+export async function probeBackendHealth(): Promise<'live' | 'checking'> {
   try {
     const res = await fetch('/api/v1/health', { method: 'GET' });
     if (res.ok) {
@@ -133,6 +130,6 @@ export async function probeBackendHealth(): Promise<'live' | 'mock'> {
   } catch {
     // ignore
   }
-  useAuthStore.getState().setBackendMode('mock');
-  return 'mock';
+  useAuthStore.getState().setBackendMode('checking');
+  return 'checking';
 }

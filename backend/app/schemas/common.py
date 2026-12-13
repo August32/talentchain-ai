@@ -2,13 +2,20 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StrictSnakeModel(BaseModel):
     """全项目 Pydantic 基类：允许从 ORM 对象读取，严格保持 snake_case 字段."""
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+    @model_validator(mode="after")
+    def validate_ids(self):
+        from app.schemas.standard import check_ids
+
+        check_ids(vars(self))
+        return self
 
 
 class ApiResponse[T](StrictSnakeModel):

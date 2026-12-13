@@ -1,9 +1,12 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy import select
 
+from app.core.contracts import check_version
+from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import Position
+from app.schemas import responses as r
 from app.schemas.modules import (
     JobToTalentsMatchRequest,
     PositionOut,
@@ -19,12 +22,12 @@ reader = roles("hr", "executive", "admin")
 writer = roles("hr", "admin")
 
 
-@router.get("/positions/shortage-alerts")
+@router.get("/positions/shortage-alerts", responses=r.documented(r.Items[r.mod.PositionShortageAlertOut]))
 async def alerts(request: Request, ctx=Depends(reader)):
     return ok(request, {"items": await shortages(ctx)})
 
 
-@router.get("/positions")
+@router.get("/positions", responses=r.documented(r.Items[r.mod.PositionOut]))
 async def positions(request: Request, ctx=Depends(reader)):
     stmt = select(Position).where(Position.deleted_at.is_(None)).order_by(Position.id)
     if ctx.user.data_scope != "all":
@@ -33,17 +36,33 @@ async def positions(request: Request, ctx=Depends(reader)):
     return ok(request, {"items": [out(r, PositionOut) for r in rows]})
 
 
-@router.post("/positions/parse-jd")
+@router.post("/positions/parse-jd", responses=r.documented(r.mod.PositionOut))
 async def jd(request: Request, body: PositionParseJDRequest, ctx=Depends(writer)):
     return ok(request, out(await parse_jd(ctx, body), PositionOut))
 
 
-@router.put("/positions/{id}")
-async def edit(id: int, request: Request, body: PositionUpdateRequest, ctx=Depends(writer)):
-    return ok(request, out(await update_job(ctx, await position(ctx, id), body), PositionOut))
+@router.put("/positions/{id}", responses=r.documented(r.mod.PositionOut))
+async def edit(
+    id: int,
+    request: Request,
+    body: PositionUpdateRequest,
+    response: Response,
+    if_match: str | None = Header(None),
+    ctx=Depends(writer),
+):
+    job = await position(ctx, id)
+    await ctx.mysql.refresh(job, with_for_update=True)
+    if job.deleted_at:
+        raise AppException(ErrorCode.NOT_FOUND)
+    ctx.check_dept(job.dept_id)
+    if if_match is not None:
+        check_version(if_match, job.row_version)
+    updated = await update_job(ctx, job, body)
+    response.headers["ETag"] = f'"{updated.row_version}"'
+    return ok(request, out(updated, PositionOut))
 
 
-@router.delete("/positions/{id}")
+@router.delete("/positions/{id}", responses=r.documented(None))
 async def delete(id: int, request: Request, ctx=Depends(writer)):
     job = await position(ctx, id)
     job.deleted_at = datetime.now(UTC).replace(tzinfo=None)
@@ -52,7 +71,7 @@ async def delete(id: int, request: Request, ctx=Depends(writer)):
     return ok(request)
 
 
-@router.post("/matching/job-to-talents")
+@router.post("/matching/job-to-talents", responses=r.documented(r.Items[r.mod.JobMatchResultOut]))
 async def forward(request: Request, body: JobToTalentsMatchRequest, ctx=Depends(reader)):
     skill = await ctx.skill("skill_job_match", rate=True)
     job = await position(ctx, body.job_id)
@@ -68,7 +87,7 @@ async def forward(request: Request, body: JobToTalentsMatchRequest, ctx=Depends(
     return ok(request, {"items": result})
 
 
-@router.post("/matching/talent-to-jobs")
+@router.post("/matching/talent-to-jobs", responses=r.documented(r.Items[r.mod.JobMatchResultOut]))
 async def reverse(request: Request, body: TalentToJobsMatchRequest, ctx=Depends(reader)):
     from app.services.match_service import reverse_matches
 

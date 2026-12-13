@@ -74,8 +74,9 @@ async def test_live_four_db_infrastructure_probe() -> None:
     test_app = _build_test_app()
     async with AsyncClient(transport=ASGITransport(app=test_app), base_url="http://test") as client:
         resp = await client.get("/api/v1/health?probe_db=true")
-        assert resp.status_code == 200
-        infra = resp.json()["data"]["infrastructure"]
+        assert resp.status_code == 401
+        from app.core import check_infrastructure_health
+        infra = await check_infrastructure_health()
         assert infra["mysql"] == "healthy"
         assert infra["pgsql"] == "healthy"
         assert infra["redis"] == "healthy"

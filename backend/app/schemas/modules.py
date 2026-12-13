@@ -109,6 +109,7 @@ class PositionUpdateRequest(StrictSnakeModel):
 
 
 class PositionOut(StrictSnakeModel):
+    row_version: int = 1
     id: int
     dept_id: int
     dept_name: str | None = None
@@ -308,6 +309,7 @@ class ChatSessionOut(StrictSnakeModel):
 
 
 class ChatMessageOut(StrictSnakeModel):
+    generation_status: Literal["streaming", "completed", "interrupted", "failed"] = "completed"
     id: int
     session_id: int
     sender_role: Literal["user", "assistant"]

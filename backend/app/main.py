@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.bootstrap import bootstrap_ai
@@ -20,6 +20,12 @@ from app.core import (
     init_db_engines,
     register_exception_handlers,
 )
+from app.core.database import get_mysql_db
+from app.core.exceptions import AppException, ErrorCode
+from app.core.security import bearer_scheme, get_current_user
+from app.models import User
+from app.schemas.common import ApiResponse
+from app.schemas.responses import ERROR_RESPONSES, Health
 
 logging.basicConfig(
     level=logging.INFO,
@@ -68,13 +74,24 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["X-Request-ID", "Content-Disposition"],
+        expose_headers=["X-Request-ID", "Content-Disposition", "ETag"],
     )
     application.add_middleware(RequestContextMiddleware)
     register_exception_handlers(application)
 
-    @application.get("/api/v1/health", tags=["System"])
-    async def health_check(request: Request, probe_db: bool = False) -> dict[str, Any]:
+    @application.get(
+        "/api/v1/health", tags=["System"], response_model=ApiResponse[Health], responses=ERROR_RESPONSES
+    )
+    async def health_check(
+        request: Request, probe_db: bool = False, mysql=Depends(get_mysql_db)
+    ) -> dict[str, Any]:
+        if probe_db:
+            identity = await get_current_user(await bearer_scheme(request))
+            account = await mysql.get(User, identity.user_id)
+            if not account or account.deleted_at or not account.is_active:
+                raise AppException(ErrorCode.UNAUTHORIZED)
+            if account.role_code != "admin":
+                raise AppException(ErrorCode.FORBIDDEN)
         infra = await check_infrastructure_health() if probe_db else {"mode": "fast"}
         return build_envelope(
             request,

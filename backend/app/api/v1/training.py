@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import HITLApproval, TrainingCourse
 from app.models.pgsql_models import GrowthEvent, TalentArchive, TrainingPlan
+from app.schemas import responses as r
 from app.schemas.modules import (
     CourseCheckinRequest,
     GrowthEventOut,
@@ -29,7 +30,7 @@ from app.services.training_service import (
 router = APIRouter()
 
 
-@router.get("/training/courses")
+@router.get("/training/courses", responses=r.documented(r.Items[r.mod.TrainingCourseOut]))
 async def courses(request: Request, ctx=Depends(get_context)):
     rows = (
         await ctx.mysql.scalars(select(TrainingCourse).where(TrainingCourse.deleted_at.is_(None)))
@@ -37,7 +38,7 @@ async def courses(request: Request, ctx=Depends(get_context)):
     return ok(request, {"items": [out(c, TrainingCourseOut) for c in rows]})
 
 
-@router.post("/training/courses")
+@router.post("/training/courses", responses=r.documented(r.mod.TrainingCourseOut))
 async def create_course(request: Request, body: TrainingCourseCreate, ctx=Depends(roles("hr", "admin"))):
     row = TrainingCourse(**body.model_dump())
     ctx.mysql.add(row)
@@ -45,7 +46,7 @@ async def create_course(request: Request, body: TrainingCourseCreate, ctx=Depend
     return ok(request, out(row, TrainingCourseOut))
 
 
-@router.delete("/training/courses/{id}")
+@router.delete("/training/courses/{id}", responses=r.documented(r.Deleted))
 async def delete_course(id: int, request: Request, ctx=Depends(roles("hr", "admin"))):
     row = await ctx.mysql.scalar(
         select(TrainingCourse)
@@ -71,13 +72,13 @@ async def delete_course(id: int, request: Request, ctx=Depends(roles("hr", "admi
     return ok(request, {"deleted": True})
 
 
-@router.get("/training/diagnosis/{talent_id}")
+@router.get("/training/diagnosis/{talent_id}", responses=r.documented(r.mod.CapabilityDiagnosisData))
 async def diagnose(talent_id: int, request: Request, ctx=Depends(roles("employee", "hr", "admin"))):
     talent = await ctx.talent(talent_id)
     return ok(request, await diagnosis(ctx, talent, await position_for_exam(ctx, talent.job_id)))
 
 
-@router.post("/training/plans/generate")
+@router.post("/training/plans/generate", responses=r.documented(r.PlanDraft))
 async def generate(request: Request, body: TrainingPlanGenerateRequest, ctx=Depends(roles("hr", "admin"))):
     await ctx.skill("skill_training_plan", rate=True)
     talent = await ctx.talent(body.talent_id, lock=True)
@@ -86,7 +87,7 @@ async def generate(request: Request, body: TrainingPlanGenerateRequest, ctx=Depe
     return ok(request, result)
 
 
-@router.get("/training/plans")
+@router.get("/training/plans", responses=r.documented(r.Page[r.mod.TrainingPlanOut]))
 async def plans(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
@@ -103,26 +104,26 @@ async def plans(
     return ok(request, await page(ctx.pg, stmt, page_no, page_size, lambda p: plan_out(p, ctx.user)))
 
 
-@router.post("/training/plans/{id}/checkin")
+@router.post("/training/plans/{id}/checkin", responses=r.documented(r.mod.TrainingPlanOut))
 async def checkin_route(
     id: int, request: Request, body: CourseCheckinRequest, ctx=Depends(roles("employee"))
 ):
     return ok(request, await checkin(ctx, await plan(ctx, id), body.course_id))
 
 
-@router.post("/training/plans/{id}/quiz/generate")
+@router.post("/training/plans/{id}/quiz/generate", responses=r.documented(r.QuizPlan))
 async def quiz(id: int, request: Request, ctx=Depends(roles("employee"))):
     return ok(request, await quiz_generate(ctx, await plan(ctx, id)))
 
 
-@router.post("/training/plans/{id}/quiz/submit")
+@router.post("/training/plans/{id}/quiz/submit", responses=r.documented(r.mod.TrainingPlanOut))
 async def quiz_submit_route(
     id: int, request: Request, body: QuizSubmitRequest, ctx=Depends(roles("employee"))
 ):
     return ok(request, await quiz_submit(ctx, await plan(ctx, id), body.answers))
 
 
-@router.get("/talents/{id}/growth-timeline")
+@router.get("/talents/{id}/growth-timeline", responses=r.documented(r.mod.GrowthTimelineData))
 async def growth(id: int, request: Request, ctx=Depends(get_context)):
     talent = await ctx.talent(id)
     rows = (

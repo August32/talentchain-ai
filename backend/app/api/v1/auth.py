@@ -6,6 +6,7 @@ from app.core.database import get_mysql_db, get_pg_db
 from app.core.exceptions import AppException, ErrorCode
 from app.core.security import create_access_token, hash_password, revoke_token_jti, verify_password
 from app.models.mysql_models import Department, Notification, User
+from app.schemas import responses as r
 from app.schemas.auth_org import (
     DepartmentCreate,
     DepartmentOut,
@@ -22,7 +23,7 @@ from app.services.org_service import delete_department, department_update, profi
 router = APIRouter()
 
 
-@router.get("/auth/demo-accounts")
+@router.get("/auth/demo-accounts", responses=r.documented(r.auth.DemoAccountsData))
 async def demos(request: Request, db=Depends(get_mysql_db)):
     enabled = get_settings().enable_demo_quick_login
     rows = (
@@ -61,7 +62,7 @@ async def demos(request: Request, db=Depends(get_mysql_db)):
     )
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", responses=r.documented(r.auth.LoginResponseData))
 async def login(request: Request, body: LoginRequest, mysql=Depends(get_mysql_db), pg=Depends(get_pg_db)):
     row = await mysql.scalar(select(User).where(User.username == body.username, User.deleted_at.is_(None)))
     if not row or not row.is_active or not verify_password(body.password, row.password_hash):
@@ -83,18 +84,18 @@ async def login(request: Request, body: LoginRequest, mysql=Depends(get_mysql_db
     return ok(request, {"access_token": token, "expires_in": ttl, "user": data})
 
 
-@router.get("/auth/me")
+@router.get("/auth/me", responses=r.documented(r.auth.UserProfileOut))
 async def me(request: Request, ctx=Depends(get_context)):
     return ok(request, await profile(ctx, await ctx.mysql.get(User, ctx.user.user_id)))
 
 
-@router.post("/auth/logout")
+@router.post("/auth/logout", responses=r.documented(None))
 async def logout(request: Request, ctx=Depends(get_context)):
     await revoke_token_jti(ctx.user.jti, ctx.user.exp)
     return ok(request)
 
 
-@router.get("/departments")
+@router.get("/departments", responses=r.documented(r.Items[r.auth.DepartmentOut]))
 async def departments(request: Request, ctx=Depends(get_context)):
     rows = (
         await ctx.mysql.scalars(
@@ -106,7 +107,7 @@ async def departments(request: Request, ctx=Depends(get_context)):
     return ok(request, {"items": [out(r, DepartmentOut) for r in rows]})
 
 
-@router.post("/departments")
+@router.post("/departments", responses=r.documented(r.auth.DepartmentOut))
 async def department_create(request: Request, body: DepartmentCreate, ctx=Depends(roles("admin"))):
     row = Department(**body.model_dump())
     ctx.mysql.add(row)
@@ -119,18 +120,18 @@ async def department_create(request: Request, body: DepartmentCreate, ctx=Depend
     return ok(request, out(row, DepartmentOut))
 
 
-@router.put("/departments/{id}")
+@router.put("/departments/{id}", responses=r.documented(r.auth.DepartmentOut))
 async def department_edit(id: int, request: Request, body: DepartmentUpdate, ctx=Depends(roles("admin"))):
     return ok(request, out(await department_update(ctx, id, body.model_dump()), DepartmentOut))
 
 
-@router.delete("/departments/{id}")
+@router.delete("/departments/{id}", responses=r.documented(None))
 async def department_delete(id: int, request: Request, ctx=Depends(roles("admin"))):
     await delete_department(ctx, id)
     return ok(request)
 
 
-@router.get("/users")
+@router.get("/users", responses=r.documented(r.Page[r.auth.UserOut]))
 async def users(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
@@ -156,7 +157,7 @@ async def validate_user(ctx, data):
             raise AppException(ErrorCode.INVALID_PARAMS, "部门不存在")
 
 
-@router.post("/users")
+@router.post("/users", responses=r.documented(r.auth.UserOut))
 async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("admin"))):
     data = body.model_dump(exclude={"password"})
     await validate_user(ctx, data)
@@ -169,7 +170,7 @@ async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("adm
     return ok(request, out(row, UserOut))
 
 
-@router.put("/users/{id}")
+@router.put("/users/{id}", responses=r.documented(r.auth.UserOut))
 async def user_edit(id: int, request: Request, body: UserUpdate, ctx=Depends(roles("admin"))):
     row = await ctx.mysql.get(User, id)
     if not row or row.deleted_at:
@@ -184,7 +185,7 @@ async def user_edit(id: int, request: Request, body: UserUpdate, ctx=Depends(rol
     return ok(request, out(row, UserOut))
 
 
-@router.get("/notifications")
+@router.get("/notifications", responses=r.documented(r.auth.NotificationListData))
 async def notifications(request: Request, unread_only: bool = False, ctx=Depends(get_context)):
     rows = (
         await ctx.mysql.scalars(
@@ -202,7 +203,7 @@ async def notifications(request: Request, unread_only: bool = False, ctx=Depends
     )
 
 
-@router.post("/notifications/read-all")
+@router.post("/notifications/read-all", responses=r.documented(None))
 async def notifications_read_all(request: Request, ctx=Depends(get_context)):
     await ctx.mysql.execute(
         update(Notification).where(Notification.receiver_user_id == ctx.user.user_id).values(is_read=1)
@@ -211,7 +212,7 @@ async def notifications_read_all(request: Request, ctx=Depends(get_context)):
     return ok(request)
 
 
-@router.post("/notifications/{id}/read")
+@router.post("/notifications/{id}/read", responses=r.documented(None))
 async def notification_read(id: int, request: Request, ctx=Depends(get_context)):
     row = await ctx.mysql.get(Notification, id)
     if not row or row.receiver_user_id != ctx.user.user_id:

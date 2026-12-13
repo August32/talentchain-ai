@@ -1,7 +1,22 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.v1 import approvals, ask_data, assessments, audit, auth, jobs, kb, skills, talents, training
+from app.api.v1 import (
+    approvals,
+    ask_data,
+    assessments,
+    audit,
+    auth,
+    capabilities,
+    jobs,
+    kb,
+    skills,
+    talents,
+    training,
+)
+from app.core.contracts import request_guard
+from app.schemas.responses import ERROR_RESPONSES
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES, dependencies=[Depends(request_guard)])
+router.include_router(capabilities.router)
 for module in (auth, jobs, talents, assessments, training, ask_data, kb, skills, approvals, audit):
     router.include_router(module.router)

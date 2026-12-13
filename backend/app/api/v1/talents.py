@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, TalentLevel
 from app.models.pgsql_models import TalentArchive
+from app.schemas import responses as r
 from app.schemas.talent import SemanticSearchRequest, TalentRAGStreamRequest, TalentUpdateRequest
 from app.services.context import get_context, ok, page, roles
 from app.services.document_service import save_upload
@@ -19,7 +20,7 @@ router = APIRouter()
 reader, writer = roles("hr", "executive", "admin"), roles("hr", "admin")
 
 
-@router.post("/talents/upload")
+@router.post("/talents/upload", responses=r.documented(r.talent.UploadTaskInitData))
 async def upload(
     request: Request,
     background: BackgroundTasks,
@@ -57,7 +58,7 @@ async def upload(
     return ok(request, {"task_id": task_id, "file_count": len(files), "status": "pending"})
 
 
-@router.get("/talents/tasks/{task_id}")
+@router.get("/talents/tasks/{task_id}", responses=r.documented(r.talent.UploadTaskProgressData))
 async def progress(task_id: str, request: Request, ctx=Depends(writer)):
     data = await ctx.redis.hgetall("tc:task_prog:" + task_id)
     if not data:
@@ -78,7 +79,7 @@ async def progress(task_id: str, request: Request, ctx=Depends(writer)):
 CORE_LEVELS = (TalentLevel.L3, TalentLevel.L4, TalentLevel.L5)
 
 
-@router.get("/talents/summary")
+@router.get("/talents/summary", responses=r.documented(r.TalentSummary))
 async def talent_summary(request: Request, ctx=Depends(reader)):
     t = TalentArchive
     core = t.talent_level.in_(CORE_LEVELS)
@@ -110,7 +111,7 @@ async def talent_summary(request: Request, ctx=Depends(reader)):
     )
 
 
-@router.get("/talents")
+@router.get("/talents", responses=r.documented(r.Page[r.talent.TalentListItemOut]))
 async def talents(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
@@ -139,7 +140,7 @@ async def talents(
     return ok(request, await page(ctx.pg, stmt.order_by(TalentArchive.id), page_no, page_size, talent_out))
 
 
-@router.post("/talents/semantic-search")
+@router.post("/talents/semantic-search", responses=r.documented(r.talent.SemanticSearchData))
 async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(reader)):
     await ctx.skill("skill_semantic_search", rate=True)
     if body.dept_id:
@@ -174,26 +175,26 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(re
     return ok(request, {"items": items})
 
 
-@router.post("/talents/rag/stream")
+@router.post("/talents/rag/stream", response_class=r.StreamingResponse, responses=r.STREAM)
 async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(reader)):
     from app.services.chat_service import talent_stream
 
     return await talent_stream(ctx, request, body)
 
 
-@router.get("/talents/{id}")
+@router.get("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))
 async def detail(id: int, request: Request, ctx=Depends(get_context)):
     row = await ctx.talent(id)
     return ok(request, talent_out(row, detail=True, private=ctx.user.role_code in ("hr", "admin")))
 
 
-@router.put("/talents/{id}")
+@router.put("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))
 async def edit(id: int, request: Request, body: TalentUpdateRequest, ctx=Depends(writer)):
     row = await update_talent(ctx, id, body)
     return ok(request, talent_out(row, detail=True, private=True))
 
 
-@router.delete("/talents/{id}")
+@router.delete("/talents/{id}", responses=r.documented(None))
 async def delete(id: int, request: Request, ctx=Depends(writer)):
     await delete_talent(ctx, await ctx.talent(id))
     return ok(request)

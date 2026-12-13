@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import case, func, select
 
 from app.models.mysql_models import AICallLog, AuditLog
+from app.schemas import responses as r
 from app.schemas.modules import AICallLogOut, AuditLogOut
 from app.services.context import ok, out, page, roles
 
@@ -11,7 +12,7 @@ router = APIRouter()
 admin = roles("admin")
 
 
-@router.get("/admin/audit-logs")
+@router.get("/admin/audit-logs", responses=r.documented(r.Page[r.mod.AuditLogOut]))
 async def logs(
     request: Request,
     action: str | None = None,
@@ -42,7 +43,7 @@ async def logs(
     )
 
 
-@router.get("/admin/ai-call-logs")
+@router.get("/admin/ai-call-logs", responses=r.documented(r.mod.AICallLogPageData))
 async def calls(
     request: Request,
     agent_type: str | None = None,

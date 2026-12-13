@@ -1,0 +1,248 @@
+"""Lite wire baseline captured from 7b53189 before registering any Standard routes."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.core.contracts import Intent, check_version
+from app.core.exceptions import DEFAULT_ERROR_MESSAGES, AppException, ErrorCode
+from app.main import app
+from app.models import HITLApproval
+from app.schemas.responses import EVENTS
+from app.schemas.standard import ReviewDecision, TaskDetails
+from app.services.chat_service import event
+
+FIXTURE = Path(__file__).parent / "lite_contract.json"
+TYPES = FIXTURE.parents[2] / "frontend/src/types"
+
+
+def signature(spec):
+    operations = {}
+    for path, methods in spec["paths"].items():
+        for verb, op in methods.items():
+            key = verb.upper() + " " + path
+            body = op.get("requestBody", {})
+            fields = {}
+            for mime, d in body.get("content", {}).items():
+                ref = d["schema"].get("$ref", "").split("/")[-1]
+                model = spec["components"]["schemas"].get(ref, {})
+                fields[mime] = [ref, sorted(model.get("required", [])), sorted(model.get("properties", {}))]
+            operations[key] = {
+                "params": sorted(
+                    [p["in"], p["name"], p.get("required", False)] for p in op.get("parameters", [])
+                ),
+                "body_required": body.get("required", False),
+                "body": fields,
+            }
+    return operations
+
+
+def test_lite_operations():
+    spec = app.openapi()
+    baseline = json.loads(FIXTURE.read_text(encoding="utf8"))
+    assert len(baseline) == 64
+    current = signature(spec)
+    assert set(current) - set(baseline) == {"GET /api/v1/capabilities"}
+    for key, old in baseline.items():
+        now = current[key]
+        assert now["body"] == old["body"] and now["body_required"] == old["body_required"], key
+        assert all(p in now["params"] for p in old["params"]), key
+        assert not any(p[2] for p in now["params"] if p not in old["params"]), key
+        method, path = key.split()
+        responses = spec["paths"][path][method.lower()]["responses"]
+        content = responses["200"]["content"]
+        if path.endswith("/stream"):
+            assert set(content) == {"text/event-stream"}
+            assert set(content["text/event-stream"]["examples"]) == set(EVENTS)
+        elif path.endswith("/export"):
+            assert len(content) == 2 and all(d["schema"]["format"] == "binary" for d in content.values())
+        else:
+            assert "$ref" in content["application/json"]["schema"], key
+
+
+def test_shared_enums():
+    from enum import StrEnum
+
+    from app.models import enums
+    from app.schemas.standard import Scope, TaskStatus
+
+    unions = {}
+    for filename in ("enums.ts", "standard.ts"):
+        source = (TYPES / filename).read_text(encoding="utf8")
+        unions.update(re.findall(r"export type (\w+) =([^;]+);", source))
+    shared = {
+        name: cls
+        for name, cls in vars(enums).items()
+        if isinstance(cls, type) and issubclass(cls, StrEnum) and cls is not StrEnum
+    }
+    shared.update(StandardScope=Scope, TaskStatus=TaskStatus)
+    for name, cls in shared.items():
+        assert set(re.findall(r"'([^']+)'", unions[name])) == set(cls), name
+
+
+async def test_extended_scope_cannot_fall_through_to_all():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.services.context import get_context
+
+    live = SimpleNamespace(is_active=True, deleted_at=None, role_code="hr", data_scope="dept_tree")
+    mysql = SimpleNamespace(get=AsyncMock(return_value=live))
+    with pytest.raises(AppException) as error:
+        await anext(get_context(mysql, None, SimpleNamespace(user_id=2)))
+    assert error.value.code == ErrorCode.FORBIDDEN
+
+
+def test_errors_and_events():
+    expected = [
+        0,
+        40001,
+        40002,
+        40003,
+        40004,
+        40101,
+        40301,
+        40401,
+        40901,
+        42301,
+        42901,
+        50000,
+        50001,
+        50301,
+    ]
+    values = {k: v for k, v in vars(ErrorCode).items() if k.isupper()}
+    assert sorted(values.values()) == sorted([*expected, 40902, 40903, 50302])
+    ts = (TYPES / "enums.ts").read_text(encoding="utf8")
+    for k, v in values.items():
+        assert f"{k}: {v}," in ts
+        if v:
+            assert DEFAULT_ERROR_MESSAGES[v][0] == (502 if v == 50001 else v // 100)
+    assert len(EVENTS) == 7
+    assert set(EVENTS) == set(
+        re.findall(r"event: '([a-z_]+)'", (TYPES / "api.ts").read_text(encoding="utf8"))
+    )
+    for name, (cls, sample) in EVENTS.items():
+        frame = event(name, sample)
+        assert frame.startswith(f"event: {name}\ndata: ") and frame.endswith("\n\n")
+        assert json.loads(frame.splitlines()[1][6:]) == cls.model_validate(sample).model_dump()
+
+
+async def test_capabilities_and_health(world, monkeypatch):
+    public = await world.client.get("/api/v1/capabilities")
+    assert public.status_code == 401
+    for role in ("hr", "employee", "executive", "admin"):
+        data = (await world.request("GET", "/capabilities", role)).json()["data"]
+        assert data == {"features": [], "actions": ["health:probe"] if role == "admin" else []}
+    assert (await world.request("GET", "/health?probe_db=true", "employee")).status_code == 403
+
+    async def probe():
+        return {"mysql": "healthy"}
+
+    monkeypatch.setattr("app.main.check_infrastructure_health", probe)
+    assert (await world.request("GET", "/health?probe_db=true", "admin")).status_code == 200
+    assert (await world.request("GET", "/tasks")).status_code == 404
+
+
+async def test_conditional_put_and_legacy_client(world):
+    path = "/positions/1"
+    first = await world.request("PUT", path, json={"job_name": "岗位甲"})
+    assert first.status_code == 200
+    version = first.json()["data"]["row_version"]
+    assert first.headers["etag"] == f'"{version}"'
+    # world.request attaches identity. Use the same test session for explicit headers.
+    from app.core.security import create_access_token
+
+    token = create_access_token(
+        user_id=2, username="hr2", display_name="hr", role_code="hr", dept_id=1, data_scope="all"
+    )[0]
+
+    async def edit(tag):
+        return await world.client.put(
+            "/api/v1" + path,
+            json={"job_name": "岗位乙"},
+            headers={"Authorization": f"Bearer {token}", "If-Match": tag},
+        )
+
+    assert (await edit("1")).json()["code"] == 40001
+    assert (await edit(f'"{version + 1}"')).json()["code"] == 40902
+    assert (await edit(first.headers["etag"])).status_code == 200
+    assert (await edit(first.headers["etag"])).status_code == 409
+
+
+async def test_unsafe_ids_and_new_approval_not_exposed(world):
+    unsafe = 2**53
+    assert (await world.request("GET", f"/talents/{unsafe}")).json()["code"] == 40001
+    assert (await world.request("POST", "/matching/job-to-talents", json={"job_id": unsafe})).json()[
+        "code"
+    ] == 40001
+    async with world.mysql() as db:
+        db.add(
+            HITLApproval(
+                id=991,
+                thread_id="two-step",
+                draft_version=2,
+                target_talent_id=1,
+                approval_type="level_change",
+                title="draft",
+                ai_reason="sample",
+                draft_payload={},
+            )
+        )
+        await db.commit()
+    result = (await world.request("GET", "/approvals")).json()["data"]
+    assert result["total"] == 0
+    for decision in ("approve", "reject"):
+        response = await world.request("POST", f"/approvals/991/{decision}", json={})
+        assert response.status_code == 409 and response.json()["code"] == 40903
+
+
+def test_intent_and_preconditions():
+    op = Intent("std", 3, "POST", "/tasks/2/actions", "opaque")
+    body = {"action": "cancel"}
+    scope, digest = op.fingerprint(body)
+    assert Intent("std", 4, op.method, op.path, op.key).fingerprint(body)[0] != scope
+    assert op.check(body, recorded_digest=digest, if_match='"1"', current=2)
+    with pytest.raises(AppException) as exc:
+        op.check({"action": "retry"}, recorded_digest=digest, if_match='"2"', current=2)
+    assert exc.value.code == 40902
+    with pytest.raises(AppException) as exc:
+        check_version(None, 1)
+    assert exc.value.code == 40001
+    for data in ({"action": "return"}, {"action": "approve", "modified_payload": {"approver_id": 4}}):
+        with pytest.raises(ValidationError):
+            ReviewDecision(**data)
+    with pytest.raises(ValidationError):
+        TaskDetails(
+            task_id=1,
+            status="waiting_approval",
+            stage="review",
+            progress=10,
+            row_version=1,
+            actions=["resume"],
+            succeeded=0,
+            failed=0,
+            unexecuted=1,
+            result_refs=[],
+            error_code=None,
+        )
+
+
+def test_mcp_transport_and_read_only_authorization():
+    from app.schemas.mcp import PROTOCOL, ToolCall, authorized_tools, negotiate
+
+    accepted = "application/json, text/event-stream"
+    assert negotiate("2025-03-26", accepted)["protocolVersion"] == PROTOCOL
+    with pytest.raises(ValueError):
+        negotiate(PROTOCOL, "application/json")
+    actions = frozenset({"mcp:search_policy", "mcp:delete_policy"})
+    assert authorized_tools(PROTOCOL, actions) == ["search_policy"]
+    with pytest.raises(ValueError):
+        authorized_tools("unsupported", actions)
+    ToolCall(name="search_policy").authorize(actions)
+    with pytest.raises(PermissionError):
+        ToolCall(name="query_metrics").authorize(actions)
+    with pytest.raises(ValidationError):
+        ToolCall(name="delete_policy")

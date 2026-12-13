@@ -6,6 +6,7 @@ from app.core.database import get_pg_readonly_db
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import SessionType
 from app.models.pgsql_models import ChatMessage, ChatSession
+from app.schemas import responses as r
 from app.schemas.modules import AskDataExportRequest, AskDataStreamRequest, ChatMessageOut, ChatSessionOut
 from app.services.chat_service import owned_session, streaming
 from app.services.context import get_context, ok, out, page, roles
@@ -15,7 +16,7 @@ router = APIRouter()
 reader = roles("hr", "executive", "admin")
 
 
-@router.post("/ask-data/stream")
+@router.post("/ask-data/stream", response_class=r.StreamingResponse, responses=r.STREAM)
 async def ask(
     request: Request, body: AskDataStreamRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
 ):
@@ -31,7 +32,7 @@ async def ask(
     return await streaming(ctx, request, "ask_data", body, gateway, produce)
 
 
-@router.post("/ask-data/export")
+@router.post("/ask-data/export", response_class=r.Response, responses=r.EXPORT)
 async def export(request: Request, body: AskDataExportRequest, ctx=Depends(reader)):
     await owned_session(ctx, body.session_id, "ask_data")
     message = await ctx.pg.get(ChatMessage, body.message_id)
@@ -54,7 +55,7 @@ async def export(request: Request, body: AskDataExportRequest, ctx=Depends(reade
     )
 
 
-@router.get("/chat/sessions")
+@router.get("/chat/sessions", responses=r.documented(r.Page[r.mod.ChatSessionOut]))
 async def sessions(
     request: Request,
     session_type: SessionType | None = None,
@@ -77,7 +78,7 @@ async def sessions(
     )
 
 
-@router.get("/chat/sessions/{id}/messages")
+@router.get("/chat/sessions/{id}/messages", responses=r.documented(r.Items[r.mod.ChatMessageOut]))
 async def messages(id: int, request: Request, ctx=Depends(get_context)):
     await owned_session(ctx, id)
     rows = (
@@ -88,7 +89,7 @@ async def messages(id: int, request: Request, ctx=Depends(get_context)):
     return ok(request, {"items": [out(row, ChatMessageOut) for row in rows]})
 
 
-@router.delete("/chat/sessions/{id}")
+@router.delete("/chat/sessions/{id}", responses=r.documented(None))
 async def delete_session(id: int, request: Request, ctx=Depends(get_context)):
     await owned_session(ctx, id)
     await ctx.pg.execute(delete(ChatMessage).where(ChatMessage.session_id == id))

@@ -410,6 +410,7 @@ export interface PositionUpdateRequest {
 }
 
 export interface PositionOut {
+  row_version?: number;
   id: number;
   dept_id: number;
   dept_name?: string | null;
@@ -610,6 +611,7 @@ export interface ChatSessionOut {
 }
 
 export interface ChatMessageOut {
+  generation_status?: 'streaming' | 'completed' | 'interrupted' | 'failed';
   id: number;
   session_id: number;
   sender_role: 'user' | 'assistant';

@@ -1,4 +1,4 @@
-"""统一业务错误码、业务异常与全局异常拦截器（严格对齐 05 §1 & §4 的 13 个错误码，绝不泄露内部堆栈）."""
+"""统一业务错误码、业务异常与全局异常拦截器（对齐 05 §6，绝不泄露内部堆栈）."""
 
 import logging
 from typing import Any
@@ -20,6 +20,9 @@ class ErrorCode:
     FORBIDDEN = 40301
     NOT_FOUND = 40401
     APPROVAL_ALREADY_PROCESSED = 40901
+    VERSION_CONFLICT = 40902
+    WORKFLOW_REQUIRED = 40903
+    DEPENDENCY_UNAVAILABLE = 50302
     SKILL_DISABLED = 42301
     RATE_LIMITED = 42901
     INTERNAL_ERROR = 50000
@@ -36,6 +39,9 @@ DEFAULT_ERROR_MESSAGES: dict[int, tuple[int, str]] = {
     ErrorCode.FORBIDDEN: (403, "当前账号角色无权执行此操作"),
     ErrorCode.NOT_FOUND: (404, "请求的数据不存在或已被删除"),
     ErrorCode.APPROVAL_ALREADY_PROCESSED: (409, "该审批事项已处理，请勿重复提交"),
+    ErrorCode.VERSION_CONFLICT: (409, "版本已变化或同一请求标识被用于不同内容，请刷新后核对"),
+    ErrorCode.WORKFLOW_REQUIRED: (409, "请进入新版审批流程处理"),
+    ErrorCode.DEPENDENCY_UNAVAILABLE: (503, "依赖服务暂不可用，请稍后重试"),
     ErrorCode.SKILL_DISABLED: (423, "该 AI 技能当前已被管理员停用"),
     ErrorCode.RATE_LIMITED: (429, "AI 调用过于频繁，请稍候再试"),
     ErrorCode.INTERNAL_ERROR: (500, "系统内部服务异常，请稍后重试"),
@@ -75,6 +81,9 @@ def build_envelope(
     code: int = ErrorCode.OK,
     message: str = "ok",
 ) -> dict[str, Any]:
+    from app.schemas.standard import check_ids
+
+    check_ids(data)
     return {
         "code": code,
         "message": message,

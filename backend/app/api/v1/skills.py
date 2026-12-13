@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.ai.dify_bridge import execute_workflow
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import SkillComponent
+from app.schemas import responses as r
 from app.schemas.modules import (
     DifySkillRegisterRequest,
     SkillComponentOut,
@@ -38,13 +39,13 @@ def validate_url(url):
         raise AppException(ErrorCode.INVALID_PARAMS, "Dify地址必须为合法HTTP(S)地址")
 
 
-@router.get("/skills")
+@router.get("/skills", responses=r.documented(r.Items[r.mod.SkillComponentOut]))
 async def listing(request: Request, ctx=Depends(staff)):
     rows = (await ctx.mysql.scalars(select(SkillComponent).order_by(SkillComponent.id))).all()
     return ok(request, {"items": [safe_skill(row) for row in rows]})
 
 
-@router.put("/skills/{skill_code}")
+@router.put("/skills/{skill_code}", responses=r.documented(r.mod.SkillComponentOut))
 async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequest, ctx=Depends(staff)):
     row = await ctx.mysql.scalar(select(SkillComponent).where(SkillComponent.skill_code == skill_code))
     if not row:
@@ -74,7 +75,7 @@ async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequ
     return ok(request, safe_skill(row))
 
 
-@router.post("/skills/dify/register")
+@router.post("/skills/dify/register", responses=r.documented(r.mod.SkillComponentOut))
 async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends(roles("admin"))):
     validate_url(body.dify_base_url)
     row = SkillComponent(
@@ -92,7 +93,7 @@ async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends
     return ok(request, safe_skill(row))
 
 
-@router.post("/skills/{skill_code}/execute")
+@router.post("/skills/{skill_code}/execute", responses=r.documented(dict[str, object]))
 async def execute(skill_code: str, request: Request, body: SkillExecuteRequest, ctx=Depends(staff)):
     skill = await ctx.skill(skill_code, rate=True)
     if skill.provider_type == "dify":

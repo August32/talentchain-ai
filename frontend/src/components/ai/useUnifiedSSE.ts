@@ -1,7 +1,8 @@
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useCallback, useRef, useState } from 'react';
-import { buildApiPath } from '@/services/apiClient';
-import { ApiBusinessError, mockBackend } from '@/services/mockServer';
+import { checkIds, streamGuard } from '@/services/contracts';
+import { buildApiPath, sessionSignal } from '@/services/apiClient';
+import { ApiBusinessError } from '@/services/mockServer';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   CitationItem,
@@ -38,12 +39,6 @@ export interface StreamStartCallbacks {
     done: SSEDonePayload;
   }) => void;
   onAborted?: (partialText: string) => void;
-}
-
-class FallbackToMockStreamError extends Error {
-  constructor() {
-    super('FallbackToMockStream');
-  }
 }
 
 export function useUnifiedSSE() {
@@ -214,12 +209,25 @@ export function useUnifiedSSE() {
 
       const fullUrl = buildApiPath(path);
       const token = useAuthStore.getState().token;
+      const account = sessionSignal();
+      const stream = streamGuard();
+      const onRevoke = () => {
+        ctrl.abort();
+        if (abortRef.current === ctrl) {
+          abortRef.current = null;
+          accRef.current = { meta: null, text: '', citations: [], chartData: null };
+          resetStreamState();
+        }
+      };
+      account.addEventListener('abort', onRevoke, {once: true});
 
       try {
+        checkIds(body);
         await fetchEventSource(fullUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify(body),
@@ -230,6 +238,14 @@ export function useUnifiedSSE() {
             if (response.ok && ct.includes('text/event-stream')) {
               useAuthStore.getState().setBackendMode('live');
               return;
+            }
+            if (response.status === 401 || response.status === 403) {
+              const expired = response.status === 401;
+              throw new ApiBusinessError(
+                expired ? 40101 : 40301,
+                expired ? '登录已过期，请重新登录' : '当前权限已失效',
+                response.status,
+              );
             }
             if (ct.includes('application/json')) {
               const json = (await response.json()) as {
@@ -245,75 +261,41 @@ export function useUnifiedSSE() {
                 );
               }
             }
-            throw new FallbackToMockStreamError();
+            throw new ApiBusinessError(50302, '流式服务暂不可用', response.status);
           },
           onmessage(msg) {
             if (!msg.event || !msg.data) {
               return;
             }
-            try {
-              const parsedData = JSON.parse(msg.data) as unknown;
-              handleEvent({
-                event: msg.event,
-                data: parsedData,
-              } as UnifiedSSEEvent);
-            } catch {
-              // ignore malformed keepalive comment
+            const evt = stream.accept(msg.event, JSON.parse(msg.data));
+            if (evt.event === 'error' && [40101, 40301].includes(evt.data.code)) {
+              throw new ApiBusinessError(evt.data.code, evt.data.message);
             }
+            handleEvent(evt);
+          },
+          onclose() {
+            stream.close();
           },
           onerror(err) {
             throw err;
           },
         });
       } catch (err) {
-        if (ctrl.signal.aborted) {
-          if (!abortedNotifiedRef.current) {
-            abortedNotifiedRef.current = true;
-            const partial = accRef.current.text;
-            callbacks?.onAborted?.(partial ? `${partial}\n\n[已停止生成]` : '');
-          }
-          return;
-        }
-        if (err instanceof ApiBusinessError) {
-          abortRef.current = null;
-          setState((prev) => ({
-            ...prev,
-            isStreaming: false,
-            currentStep: null,
-            error: { code: err.code, message: err.message },
-          }));
-          return;
-        }
-        // Backend :8000 unreachable -> seamlessly fallback to high-fidelity mock SSE stream
-        try {
-          useAuthStore.getState().setBackendMode('mock');
-          await mockBackend.streamSSE(fullUrl, body, ctrl.signal, handleEvent);
-        } catch (mockErr) {
-          if (ctrl.signal.aborted) {
-            if (!abortedNotifiedRef.current) {
-              abortedNotifiedRef.current = true;
-              const partial = accRef.current.text;
-              callbacks?.onAborted?.(partial ? `${partial}\n\n[已停止生成]` : '');
-            }
-            return;
-          }
-          const code =
-            mockErr instanceof ApiBusinessError ? mockErr.code : 50001;
-          const message =
-            mockErr instanceof Error
-              ? mockErr.message
-              : 'AI 流式服务连接异常，请点击重试';
-          abortRef.current = null;
-          setState((prev) => ({
-            ...prev,
-            isStreaming: false,
-            currentStep: null,
-            error: { code, message },
-          }));
-        }
+        if (ctrl.signal.aborted || abortRef.current !== ctrl) return;
+        const code = err instanceof ApiBusinessError ? err.code : 50302;
+        const message = err instanceof ApiBusinessError ? err.message : '连接异常，本次回答未完成';
+        const revoked = code === 40101 || code === 40301;
+        if (revoked) onRevoke();
+        if (code === 40101) useAuthStore.getState().clearSession();
+        abortRef.current = null;
+        setState((prev) => ({
+          ...prev, isStreaming: false, currentStep: null, error: { code, message },
+        }));
+      } finally {
+        account.removeEventListener('abort', onRevoke);
       }
     },
-    [],
+    [resetStreamState],
   );
 
   return {

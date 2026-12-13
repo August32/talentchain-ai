@@ -58,8 +58,10 @@ import type {
   VisibilityLevel,
 } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
-import { apiRequest } from './apiClient';
-import { mockBackend } from './mockServer';
+import type { Capabilities } from '@/types';
+import { checkIds } from './contracts';
+import { apiRequest, sessionSignal } from './apiClient';
+import { ApiBusinessError } from './mockServer';
 
 function unwrapItems<T>(payload: T[] | { items?: T[] }): T[] {
   if (Array.isArray(payload)) {
@@ -69,10 +71,22 @@ function unwrapItems<T>(payload: T[] | { items?: T[] }): T[] {
 }
 
 export const authOrgApi = {
+  capabilities: async (): Promise<Capabilities> => {
+    try {
+      const result = await apiRequest<Capabilities>('/capabilities');
+      if (![result?.features, result?.actions].every(a => Array.isArray(a) && a.every(v => typeof v === 'string'))) {
+        throw new ApiBusinessError(50302, '功能权限响应不完整', 503);
+      }
+      return result;
+    } catch (err) {
+      if (err instanceof ApiBusinessError && err.status === 404) return { features: [], actions: [] };
+      throw err;
+    }
+  },
   getDemoAccounts: () => apiRequest<DemoAccountsData>('/auth/demo-accounts'),
   login: (body: LoginRequest) =>
     apiRequest<LoginResponseData>('/auth/login', { method: 'POST', body }),
-  logout: () => apiRequest<{ logged_out: boolean }>('/auth/logout', { method: 'POST' }),
+  logout: () => apiRequest<null>('/auth/logout', { method: 'POST' }),
   getMe: () => apiRequest<UserProfileOut>('/auth/me'),
 
   listDepartments: () =>
@@ -84,7 +98,7 @@ export const authOrgApi = {
   updateDepartment: (id: number, body: DepartmentUpdate) =>
     apiRequest<DepartmentOut>(`/departments/${id}`, { method: 'PUT', body }),
   deleteDepartment: (id: number) =>
-    apiRequest<{ deleted: boolean }>(`/departments/${id}`, { method: 'DELETE' }),
+    apiRequest<null>(`/departments/${id}`, { method: 'DELETE' }),
 
   listUsers: () =>
     apiRequest<UserOut[] | { items: UserOut[] }>('/users').then(unwrapItems),
@@ -98,9 +112,9 @@ export const authOrgApi = {
       query: unreadOnly ? { unread_only: true } : undefined,
     }),
   markNotificationRead: (id: number) =>
-    apiRequest<{ updated: boolean }>(`/notifications/${id}/read`, { method: 'POST' }),
+    apiRequest<null>(`/notifications/${id}/read`, { method: 'POST' }),
   markAllNotificationsRead: () =>
-    apiRequest<{ updated: boolean }>('/notifications/read-all', { method: 'POST' }),
+    apiRequest<null>('/notifications/read-all', { method: 'POST' }),
 };
 
 export interface TalentSummary {
@@ -140,7 +154,7 @@ export const talentApi = {
   update: (id: number, body: TalentUpdateRequest) =>
     apiRequest<TalentDetailOut>(`/talents/${id}`, { method: 'PUT', body }),
   remove: (id: number) =>
-    apiRequest<{ deleted: boolean }>(`/talents/${id}`, { method: 'DELETE' }),
+    apiRequest<null>(`/talents/${id}`, { method: 'DELETE' }),
   uploadResumes: (formData: FormData) =>
     apiRequest<UploadTaskInitData>('/talents/upload', {
       method: 'POST',
@@ -164,10 +178,10 @@ export const matchingApi = {
     ),
   parseJD: (body: PositionParseJDRequest) =>
     apiRequest<PositionOut>('/positions/parse-jd', { method: 'POST', body }),
-  updatePosition: (id: number, body: PositionUpdateRequest) =>
-    apiRequest<PositionOut>(`/positions/${id}`, { method: 'PUT', body }),
+  updatePosition: (id: number, body: PositionUpdateRequest, version?: number) =>
+    apiRequest<PositionOut>(`/positions/${id}`, { method: 'PUT', body, version }),
   deletePosition: (id: number) =>
-    apiRequest<{ deleted: boolean }>(`/positions/${id}`, { method: 'DELETE' }),
+    apiRequest<null>(`/positions/${id}`, { method: 'DELETE' }),
   matchJobToTalents: (body: JobToTalentsMatchRequest) =>
     apiRequest<JobMatchResultOut[] | { items: JobMatchResultOut[] }>(
       '/matching/job-to-talents',
@@ -229,13 +243,13 @@ export const trainingApi = {
   createCourse: (body: TrainingCourseCreate) =>
     apiRequest<TrainingCourseOut>('/training/courses', { method: 'POST', body }),
   deleteCourse: (id: number) =>
-    apiRequest<{ deleted: boolean }>(`/training/courses/${id}`, {
+    apiRequest<{deleted:boolean}>(`/training/courses/${id}`, {
       method: 'DELETE',
     }),
   getDiagnosis: (talentId: number) =>
     apiRequest<CapabilityDiagnosisData>(`/training/diagnosis/${talentId}`),
   generatePlan: (talentId: number) =>
-    apiRequest<{ approval_id: number; status: string }>('/training/plans/generate', {
+    apiRequest<{ approval_id: number; plan: TrainingPlanOut }>('/training/plans/generate', {
       method: 'POST',
       body: { talent_id: talentId },
     }),
@@ -272,7 +286,7 @@ export const chatAndKbApi = {
       `/chat/sessions/${sessionId}/messages`,
     ).then(unwrapItems),
   deleteSession: (sessionId: number) =>
-    apiRequest<{ deleted: boolean }>(`/chat/sessions/${sessionId}`, {
+    apiRequest<null>(`/chat/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
   listDocuments: () =>
@@ -284,46 +298,39 @@ export const chatAndKbApi = {
     fd.append('file', file);
     fd.append('doc_title', docTitle);
     fd.append('visibility_level', visibilityLevel);
-    return apiRequest<KBDocumentOut>('/kb/documents/upload', {
+    return apiRequest<Pick<KBDocumentOut, 'id' | 'chunk_count' | 'index_status'>>('/kb/documents/upload', {
       method: 'POST',
       body: fd,
     });
   },
   deleteDocument: (id: number) =>
-    apiRequest<{ deleted: boolean }>(`/kb/documents/${id}`, {
+    apiRequest<null>(`/kb/documents/${id}`, {
       method: 'DELETE',
     }),
   exportAskDataReport: async (body: AskDataExportRequest): Promise<void> => {
     const token = useAuthStore.getState().token;
-    let blob: Blob | null = null;
-    try {
-      const res = await fetch('/api/v1/ask-data/export', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(body),
-      });
-      const ct = res.headers.get('content-type') ?? '';
-      if (
-        res.ok &&
-        (ct.includes('application/pdf') ||
-          ct.includes('application/vnd.openxmlformats') ||
-          ct.includes('application/octet-stream'))
-      ) {
-        useAuthStore.getState().setBackendMode('live');
-        blob = await res.blob();
-      }
-    } catch {
-      // fallback to mock report generator below
+    checkIds(body);
+    const signal = sessionSignal();
+    const res = await fetch('/api/v1/ask-data/export', {
+      method: 'POST', signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const ct = res.headers.get('content-type')?.split(';')[0];
+    if (ct === 'application/json') {
+      const error = await res.json();
+      signal.throwIfAborted();
+      if (error.code === 40101) useAuthStore.getState().clearSession();
+      throw new ApiBusinessError(error.code ?? 50302, error.message ?? '导出失败', res.status);
     }
-
-    if (!blob) {
-      useAuthStore.getState().setBackendMode('mock');
-      blob = await mockBackend.generateReportBlob(body);
+    if (!res.ok || !ct || !['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream'].includes(ct)) {
+      throw new ApiBusinessError(50302, '无法获取有效报告', res.status);
     }
-
+    const blob = await res.blob();
+    signal.throwIfAborted();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
