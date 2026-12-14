@@ -8,6 +8,7 @@ import {
   Database,
   Edit2,
   FlaskConical,
+  KeyRound,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -32,6 +33,7 @@ import {
   cn,
 } from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import type {
   AICallLogPageData,
   AuditLogOut,
@@ -41,11 +43,28 @@ import type {
   UserRole,
 } from '@/types';
 import { DataQualityPanel } from './DataQualityPanel';
+import { RolesAndMaskingPanel } from './RolesAndMaskingPanel';
 import { SimulationManagementPanel } from './SimulationManagementPanel';
+import { TemporaryAccessGrantsPanel } from './TemporaryAccessGrantsPanel';
 
-type AdminTab = 'org' | 'audit' | 'ai_monitor' | 'simulations' | 'quality';
+type AdminTab =
+  | 'org'
+  | 'audit'
+  | 'ai_monitor'
+  | 'roles_mask'
+  | 'grants'
+  | 'simulations'
+  | 'quality';
 
-const VALID_ADMIN_TABS = new Set<AdminTab>(['ai_monitor', 'audit', 'org', 'simulations', 'quality']);
+const VALID_ADMIN_TABS = new Set<AdminTab>([
+  'ai_monitor',
+  'audit',
+  'org',
+  'roles_mask',
+  'grants',
+  'simulations',
+  'quality',
+]);
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: '系统管理员',
@@ -65,14 +84,47 @@ const ROLE_BADGE_TONES: Record<
 };
 
 export function AdminPage() {
+  const sessionNonce = useAuthStore((s) => s.sessionNonce);
+  const storeCapabilities = useAuthStore((s) => s.capabilities);
+  const setStoreCapabilities = useAuthStore((s) => s.setCapabilities);
   const [client] = useState(() => new QueryClient());
   const caps = useQuery({
-    queryKey: ['capabilities'],
-    queryFn: authOrgApi.capabilities,
+    queryKey: ['capabilities', sessionNonce],
+    queryFn: async () => {
+      const result = await authOrgApi.capabilities();
+      setStoreCapabilities(result);
+      return result;
+    },
     retry: false,
   }, client);
-  const qualityEnabled = caps.data?.features.includes('quality') && caps.data.actions.includes('quality:scan');
-  const simulationsEnabled = caps.data?.features.includes('simulations') && caps.data.actions.includes('simulations:manage');
+  const effectiveCaps = caps.data ?? storeCapabilities;
+  const qualityEnabled = Boolean(
+    effectiveCaps?.features.includes('quality') &&
+      effectiveCaps.actions.includes('quality:scan'),
+  );
+  const simulationsEnabled = Boolean(
+    effectiveCaps?.features.includes('simulations') &&
+      effectiveCaps.actions.includes('simulations:manage'),
+  );
+  const canManageRoles = Boolean(
+    effectiveCaps?.features.includes('access:roles') ||
+      effectiveCaps?.actions.includes('roles:manage'),
+  );
+  const canManageMaskRules = Boolean(
+    effectiveCaps?.features.includes('access:mask_rules') ||
+      effectiveCaps?.actions.includes('mask_rules:manage'),
+  );
+  const rolesMaskEnabled = canManageRoles || canManageMaskRules;
+  const grantsEnabled = Boolean(effectiveCaps?.features.includes('access:grants'));
+  const canApplyGrants = Boolean(
+    effectiveCaps?.actions.includes('access_grants:apply'),
+  );
+  const canApproveGrants = Boolean(
+    effectiveCaps?.actions.includes('access_grants:approve'),
+  );
+  const canRevokeGrants = Boolean(
+    effectiveCaps?.actions.includes('access_grants:revoke'),
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as AdminTab | null;
   const tab: AdminTab = requestedTab && VALID_ADMIN_TABS.has(requestedTab) ? requestedTab : 'ai_monitor';
@@ -97,6 +149,9 @@ export function AdminPage() {
             next.delete('sim_mock');
           } else if (nextTab === 'simulations') {
             next.delete('quality_mock');
+          }
+          if (nextTab !== 'roles_mask' && nextTab !== 'grants') {
+            next.delete('access_mock');
           }
           return next;
         },
@@ -300,6 +355,16 @@ export function AdminPage() {
                 icon: Building2,
               },
               {
+                id: 'roles_mask' as const,
+                label: '角色与字段脱敏',
+                icon: KeyRound,
+              },
+              {
+                id: 'grants' as const,
+                label: '限时访问授权',
+                icon: Clock,
+              },
+              {
                 id: 'simulations' as const,
                 label: '模拟数据管理',
                 icon: FlaskConical,
@@ -310,6 +375,8 @@ export function AdminPage() {
                 icon: Database,
               },
             ].map((t) => {
+              if (t.id === 'roles_mask' && !rolesMaskEnabled) return null;
+              if (t.id === 'grants' && !grantsEnabled) return null;
               if (t.id === 'quality' && !qualityEnabled) return null;
               if (t.id === 'simulations' && !simulationsEnabled) return null;
               const Icon = t.icon;
@@ -371,7 +438,48 @@ export function AdminPage() {
         )}
       </AnimatePresence>
 
-      {errorMsg && tab !== 'simulations' && tab !== 'quality' && <ErrorState message={errorMsg} />}
+      {errorMsg &&
+        tab !== 'simulations' &&
+        tab !== 'quality' &&
+        tab !== 'roles_mask' &&
+        tab !== 'grants' && <ErrorState message={errorMsg} />}
+
+      {/* Tab 6: 角色、六类范围与动态字段脱敏 */}
+      {tab === 'roles_mask' &&
+        (caps.isPending && !effectiveCaps ? (
+          <SkeletonBlock className="h-32" />
+        ) : rolesMaskEnabled ? (
+          <RolesAndMaskingPanel
+            key={`${sessionNonce}:${searchParams.get('access_mock') ?? 'live'}`}
+            canManageRoles={canManageRoles}
+            canManageMaskRules={canManageMaskRules}
+          />
+        ) : (
+          <ErrorState
+            title="角色与脱敏配置不可用"
+            message="当前账号有效能力未开放角色范围或字段脱敏维护权限，深链访问已被拦截。"
+            onRetry={() => void caps.refetch()}
+          />
+        ))}
+
+      {/* Tab 7: 限时访问授权管理 */}
+      {tab === 'grants' &&
+        (caps.isPending && !effectiveCaps ? (
+          <SkeletonBlock className="h-32" />
+        ) : grantsEnabled ? (
+          <TemporaryAccessGrantsPanel
+            key={`${sessionNonce}:${searchParams.get('access_mock') ?? 'live'}`}
+            canApply={canApplyGrants}
+            canApprove={canApproveGrants}
+            canRevoke={canRevokeGrants}
+          />
+        ) : (
+          <ErrorState
+            title="限时访问授权不可用"
+            message="当前账号有效能力未开放限时访问授权入口，深链访问已被拦截。"
+            onRetry={() => void caps.refetch()}
+          />
+        ))}
 
       {/* Tab 5: 数据质量中心 */}
       {tab === 'quality' && (qualityEnabled ? <DataQualityPanel /> : <ErrorState message="当前环境或账号未开放质量中心" />)}

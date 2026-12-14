@@ -26,7 +26,12 @@ import {
 } from '@/components/ui/FloatingPanel';
 import { authOrgApi } from '@/services/api';
 import { probeBackendHealth } from '@/services/apiClient';
-import { ROLE_DISPLAY_META, useAuthStore } from '@/stores/authStore';
+import {
+  clearStaleBusinessStorage,
+  resolveHomePath,
+  useAuthStore,
+} from '@/stores/authStore';
+import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type { DemoAccountsData, UserRole } from '@/types';
 
 const ROLE_BRIEF: Record<UserRole, string> = {
@@ -87,8 +92,10 @@ export function LoginPage() {
     }
     try {
       const res = await authOrgApi.login({ username: u.trim(), password: p });
+      useResumeUploadStore.getState().reset();
+      clearStaleBusinessStorage();
       setSession(res.access_token, res.user);
-      const target = ROLE_DISPLAY_META[res.user.role_code].homePath;
+      const target = resolveHomePath(res.user, null);
       navigate(target, { replace: true });
     } catch (err) {
       setErrorMsg(

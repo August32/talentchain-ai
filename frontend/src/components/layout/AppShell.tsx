@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   GitCompare,
   GraduationCap,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -32,10 +33,16 @@ import {
 } from '@/components/brand/OpticalHeaderWidgets';
 import { Badge, Button, cn, EmptyState, SkeletonBlock } from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
-import { probeBackendHealth } from '@/services/apiClient';
+import { TemporaryAccessGrantsPanel } from '@/pages/admin/TemporaryAccessGrantsPanel';
 import {
-  APP_NAV_ITEMS,
-  ROLE_DISPLAY_META,
+  canAccessRouteWithCapabilities,
+  hasCapabilityAction,
+  hasExplicitNavCapabilities,
+  isAdminSensitiveDetailBlocked,
+  resolveHomePath,
+  resolveRoleDisplayLabel,
+  resolveScopeLabel,
+  resolveVisibleNavItems,
   type NavItemConfig,
   useAuthStore,
 } from '@/stores/authStore';
@@ -143,18 +150,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const {
+    token,
     user,
+    capabilities,
+    capabilitiesStatus,
+    capabilitiesError,
+    sessionNonce,
     sidebarCollapsed,
     unreadCount,
     pendingApprovalCount,
     backendMode,
     toggleSidebar,
     clearSession,
+    setCapabilities,
+    setCapabilitiesStatus,
     setUnreadCount,
     setPendingApprovalCount,
+    setBackendMode,
   } = useAuthStore();
 
   const [bellOpen, setBellOpen] = useState(false);
+  const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
   const [recentApprovals, setRecentApprovals] = useState<HITLApprovalOut[]>([]);
@@ -178,9 +194,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [resumeUploadIfActive, user]);
 
   const visibleNavItems = useMemo(() => {
-    if (!user) return [];
-    return APP_NAV_ITEMS.filter((item) => item.roles.includes(user.role_code));
-  }, [user]);
+    return resolveVisibleNavItems(user, capabilities);
+  }, [user, capabilities]);
 
   const activeNav = useMemo(() => {
     return (
@@ -196,6 +211,81 @@ export function AppShell({ children }: { children: ReactNode }) {
     () => visibleNavItems.some((item) => item.path === '/analytics'),
     [visibleNavItems],
   );
+
+  const canAccessApprovals = useMemo(
+    () => visibleNavItems.some((item) => item.path === '/approvals'),
+    [visibleNavItems],
+  );
+
+  const canAccessAdmin = useMemo(
+    () => visibleNavItems.some((item) => item.path === '/admin'),
+    [visibleNavItems],
+  );
+
+  const showHeaderGrantApprover = useMemo(
+    () =>
+      !canAccessAdmin &&
+      hasCapabilityAction(capabilities, 'access_grants:approve'),
+    [canAccessAdmin, capabilities],
+  );
+
+  // Clear local transient UI caches whenever account or session changes
+  useEffect(() => {
+    setBellOpen(false);
+    setGrantDrawerOpen(false);
+    setUnreadOnly(false);
+    setNotifications([]);
+    setRecentApprovals([]);
+  }, [sessionNonce, user?.id]);
+
+  // Probe health and load Standard capabilities when infrastructure metadata is present
+  useEffect(() => {
+    if (!token || !user) return;
+    let cancelled = false;
+    const syncHealthAndCapabilities = async () => {
+      let supportsStandardCapabilities = false;
+      try {
+        const res = await fetch('/api/v1/health', { method: 'GET' });
+        if (res.ok) {
+          const ct = res.headers.get('content-type') ?? '';
+          if (ct.includes('application/json')) {
+            const parsed = (await res.json()) as {
+              data?: { infrastructure?: unknown };
+            };
+            if (!cancelled) setBackendMode('live');
+            if (parsed?.data && 'infrastructure' in parsed.data) {
+              supportsStandardCapabilities = true;
+            }
+          }
+        } else if (!cancelled) {
+          setBackendMode('checking');
+        }
+      } catch {
+        if (!cancelled) setBackendMode('checking');
+      }
+
+      if (!supportsStandardCapabilities || cancelled) return;
+      setCapabilitiesStatus('loading', null);
+      try {
+        const nextCaps = await authOrgApi.capabilities();
+        if (!cancelled) {
+          setCapabilities(nextCaps);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCapabilities(null);
+          setCapabilitiesStatus(
+            'error',
+            err instanceof Error ? err.message : '能力授权信息拉取失败',
+          );
+        }
+      }
+    };
+    void syncHealthAndCapabilities();
+    return () => {
+      cancelled = true;
+    };
+  }, [setBackendMode, setCapabilities, setCapabilitiesStatus, sessionNonce, token, user]);
 
   const fetchNotifications = useCallback(
     async (onlyUnread: boolean, silent = false) => {
@@ -220,12 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const fetchPendingApprovals = useCallback(
     async (withDetails = false) => {
-      if (
-        !user ||
-        (user.role_code !== 'hr' &&
-          user.role_code !== 'executive' &&
-          user.role_code !== 'admin')
-      ) {
+      if (!user || !canAccessApprovals) {
         return;
       }
       try {
@@ -250,11 +335,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         // ignore
       }
     },
-    [setPendingApprovalCount, user],
+    [canAccessApprovals, setPendingApprovalCount, user],
   );
 
   useEffect(() => {
-    void probeBackendHealth();
     void fetchNotifications(unreadOnly, true);
     void fetchPendingApprovals(false);
 
@@ -327,8 +411,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     return null;
   }
 
-  const roleMeta = ROLE_DISPLAY_META[user.role_code];
+  const roleLabel = resolveRoleDisplayLabel(user.role_code, capabilities);
+  const homePath = resolveHomePath(user, capabilities);
+  const scopeLabel = resolveScopeLabel(user.data_scope);
   const avatarInitial = (user.display_name || user.username || '启').slice(-1);
+
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
+  const adminSensitiveBlocked =
+    normalizedPath === '/talents' &&
+    isAdminSensitiveDetailBlocked(user, capabilities);
+  const capabilityRouteDenied =
+    hasExplicitNavCapabilities(capabilities) &&
+    !canAccessRouteWithCapabilities(user, capabilities, location.pathname);
 
   return (
     <div className="flex h-screen w-full gap-2.5 overflow-hidden bg-canvas p-2.5 text-primary">
@@ -359,7 +453,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         >
           <Link
-            to={roleMeta.homePath}
+            to={homePath}
             className="group flex min-w-0 items-center gap-2.5 overflow-hidden"
           >
             <BrandLogo size={32} />
@@ -522,7 +616,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             title={
               sidebarCollapsed
-                ? `${user.display_name} · ${roleMeta.label}`
+                ? `${user.display_name} · ${roleLabel}`
                 : undefined
             }
           >
@@ -536,16 +630,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user.display_name}
                   </span>
                   <span className="lg-sidebar-chip shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
-                    {roleMeta.label}
+                    {roleLabel}
                   </span>
                 </div>
                 <div className="lg-sidebar-muted mt-0.5 truncate text-[10.5px]">
-                  {user.username} ·{' '}
-                  {user.data_scope === 'all'
-                    ? '全单位视角'
-                    : user.data_scope === 'dept'
-                      ? '本部门视角'
-                      : '个人视角'}
+                  {user.username} · {scopeLabel}
                 </div>
               </div>
             )}
@@ -583,6 +672,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <FlowingStatusPill mode={backendMode} />
 
+            {showHeaderGrantApprover && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setGrantDrawerOpen(true)}
+                title="审批系统管理员提交的限时访问申请"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                临时授权审批
+              </Button>
+            )}
+
             <TactileBellButton
               unreadCount={unreadCount}
               onClick={handleOpenBell}
@@ -600,10 +701,42 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* 主画布区：独立视口滚动容器，最大宽度 1440px 居中，min-w-0 杜绝 1280px 横向溢出 */}
-        <main key={location.pathname} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-1 pb-4">
+        {/* 主画布区：独立视口滚动容器，按 sessionNonce + pathname 键隔离不同账号旧组件状态 */}
+        <main
+          key={`${sessionNonce}:${location.pathname}`}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto px-1 pb-4"
+        >
           <div className={cn('mx-auto w-full max-w-[1440px] min-w-0', location.pathname === '/analytics' && 'lg:h-full')}>
-            {children}
+            {capabilitiesStatus === 'error' && capabilitiesError && (
+              <div
+                role="alert"
+                className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-status-danger-bg px-4 py-2.5 text-xs font-medium text-status-danger"
+              >
+                <span>
+                  有效能力核验失败（{capabilitiesError}），系统未放行额外权限，请稍后刷新重试。
+                </span>
+              </div>
+            )}
+            {capabilitiesStatus === 'loading' && !capabilities ? (
+              <div aria-label="正在核验有效权限" className="space-y-3 py-4">
+                <SkeletonBlock className="h-20 w-full rounded-xl" />
+                <SkeletonBlock className="h-44 w-full rounded-xl" />
+              </div>
+            ) : adminSensitiveBlocked ? (
+              <ForbiddenPage
+                title="管理员默认不可查看敏感人才详情"
+                description="运维管理身份不默认授予敏感业务档案详情查看权。如需核查，请先前往「限时访问授权」按对象与用途提交申请，经 HR 负责人或管理层批准后在有效期内只读查看。"
+                ctaPath="/admin?tab=grants"
+                ctaLabel="前往限时访问授权"
+              />
+            ) : capabilityRouteDenied ? (
+              <ForbiddenPage
+                title="当前有效能力未开放该业务模块"
+                description="系统已按服务端有效权限实时裁剪导航并阻断受限深链。如需调整权限，请联系权限管理员或切换至授权账号。"
+              />
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>
@@ -719,6 +852,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {/* HR 负责人 / 管理层临时访问授权审批抽屉 */}
+      {showHeaderGrantApprover && (
+        <SlideOverDrawer
+          open={grantDrawerOpen}
+          onClose={() => setGrantDrawerOpen(false)}
+          title="临时访问授权审批"
+          subtitle="仅批准明确用途、范围与有效期限的只读核查申请，严禁自审"
+          widthClass="max-w-4xl"
+        >
+          <TemporaryAccessGrantsPanel
+            compact
+            canApply={hasCapabilityAction(capabilities, 'access_grants:apply')}
+            canApprove={hasCapabilityAction(capabilities, 'access_grants:approve')}
+            canRevoke={hasCapabilityAction(capabilities, 'access_grants:revoke')}
+          />
+        </SlideOverDrawer>
+      )}
+
       {/* 站内消息小铃铛抽屉 */}
       <SlideOverDrawer
         open={bellOpen}
@@ -812,10 +963,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function ForbiddenPage() {
+export function ForbiddenPage({
+  title = '当前账号角色无权访问该业务模块',
+  description = '系统严格执行分角色权限与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应演示身份。',
+  ctaPath,
+  ctaLabel = '返回我的工作台首页',
+}: {
+  title?: string;
+  description?: string;
+  ctaPath?: string;
+  ctaLabel?: string;
+} = {}) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
-  const homePath = user ? ROLE_DISPLAY_META[user.role_code].homePath : '/login';
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const homePath = ctaPath ?? resolveHomePath(user, capabilities);
 
   return (
     <div className="mx-auto max-w-lg py-16">
@@ -823,19 +985,15 @@ export function ForbiddenPage() {
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-status-danger-bg text-status-danger">
           <ShieldAlert className="h-5 w-5" />
         </div>
-        <h2 className="text-base font-semibold text-primary">
-          当前账号角色无权访问该业务模块
-        </h2>
-        <p className="mt-1.5 text-sm text-secondary">
-          系统严格执行分角色权限与数据范围隔离，如需跨角色体验请通过右上角「切换账号」登录对应演示身份。
-        </p>
+        <h2 className="text-base font-semibold text-primary">{title}</h2>
+        <p className="mt-1.5 text-sm text-secondary">{description}</p>
         <Button
           variant="primary"
           size="md"
           className="mt-5"
           onClick={() => navigate(homePath, { replace: true })}
         >
-          返回我的工作台首页
+          {ctaLabel}
         </Button>
       </div>
     </div>
