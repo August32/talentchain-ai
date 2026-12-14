@@ -8,12 +8,15 @@
 import asyncio
 import logging
 import os
-from datetime import UTC, datetime, timedelta
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from random import Random
 from typing import Any
 
 import bcrypt
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -45,6 +48,7 @@ from app.models.pgsql_models import (
     TalentArchive,
     TrainingPlan,
 )
+from app.services.tasks.ledger import digest
 
 logger = logging.getLogger(__name__)
 
@@ -1462,6 +1466,147 @@ async def run_seed_if_needed(
     finally:
         await mysql_engine.dispose()
         await pg_engine.dispose()
+
+
+# Standard uses a pure, versioned plan. The disabled legacy entry point above is never invoked.
+GENERATOR = "enterprise-1"
+DICTIONARY = "digital-1"
+COMPANY = "澄川国有数字科技有限公司"
+DOMAINS = (
+    "数据治理",
+    "软件研发",
+    "云平台",
+    "信息安全",
+    "智能应用",
+    "数字政务",
+    "产品设计",
+    "系统集成",
+    "项目交付",
+    "质量管理",
+    "客户服务",
+    "人力资源",
+    "财务管理",
+    "战略规划",
+    "综合管理",
+)
+TOPICS = (
+    "人才引进",
+    "试用期考核",
+    "职级评审",
+    "导师培养",
+    "年度绩效",
+    "跨部门借调",
+    "项目表彰",
+    "专业认证",
+    "岗位竞聘",
+    "人才储备",
+    "继续教育",
+    "轮岗交流",
+    "骨干选拔",
+    "成果认定",
+)
+
+
+class Scale(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    employees: int = Field(500, ge=1, le=2000)
+    candidates: int = Field(1000, ge=0, le=4000)
+    departments: int = Field(15, ge=1, le=30)
+    positions: int = Field(50, ge=1, le=150)
+    policies: int = Field(70, ge=1, le=140)
+
+    @model_validator(mode="after")
+    def cover_departments(self):
+        if self.positions < self.departments:
+            raise ValueError("每个部门至少需要一个岗位")
+        return self
+
+
+@dataclass(frozen=True)
+class Person:
+    key: str
+    name: str
+    job: int | None
+    previous: int
+    project: int
+    years: int
+    level: int
+    education: str
+    scores: dict[str, int]
+
+
+@dataclass(frozen=True)
+class Enterprise:
+    seed: int
+    base: str
+    departments: list[str]
+    jobs: list[tuple[int, str]]
+    people: list[Person]
+    policies: list[tuple[str, str, int]]
+
+    def fingerprint(self):
+        return digest([GENERATOR, DICTIONARY, asdict(self)])
+
+
+def enterprise(seed: int, base: date, scale: Scale) -> Enterprise:
+    """Keys are local ordinals, never database IDs. No global PRNG or wall clock."""
+    rng = Random(seed)
+    departments = [
+        DOMAINS[i % len(DOMAINS)] + ("部" if i < len(DOMAINS) else "中心") for i in range(scale.departments)
+    ]
+    jobs = []
+    for i in range(scale.positions):
+        group, dept = divmod(i, len(departments))
+        suffix = ("专员", "顾问", "主管", "负责人", "分析师")
+        role = suffix[group] if group < len(suffix) else f"专项经理{group - 4}"
+        jobs.append((dept, departments[dept].removesuffix("部") + role))
+    surnames = "林周陈李王赵孙郑吴冯许沈杨徐何高唐黄杜叶江陆董谢朱严曹秦苏梁"
+    given = "晨岚清予宁佳言知文雨柏思远若昕辰轩安泽月嘉明卓秋涵熙哲航星竹"
+    names = rng.sample(range(len(surnames) * len(given) ** 2), scale.employees + scale.candidates)
+    assignments = [i % len(jobs) for i in range(scale.employees)]
+    rng.shuffle(assignments)
+    people = []
+    for i, code in enumerate(names):
+        a, b = divmod(code, len(given))
+        c, d = divmod(a, len(given))
+        job = assignments[i] if i < scale.employees else None
+        prior = (job + 1) % len(jobs) if job is not None else rng.randrange(len(jobs))
+        people.append(
+            Person(
+                ("E" if job is not None else "C") + f"{i + 1:05}",
+                surnames[c] + given[d] + given[b],
+                job,
+                prior,
+                jobs[prior][0],
+                rng.randint(3, 21),
+                rng.randint(2, 4),
+                rng.choice(("本科", "本科", "硕士", "博士")),
+                {dim: rng.randint(60, 98) for dim in SIX_DIMS},
+            )
+        )
+    policies = []
+    for i in range(scale.policies):
+        group, topic = divmod(i, len(TOPICS))
+        audience = (
+            "技术序列",
+            "管理序列",
+            "业务序列",
+            "项目团队",
+            "分支机构",
+            "总部",
+            "研发中心",
+            "业务中心",
+            "区域团队",
+            "职能部门",
+        )[group]
+        policies.append(
+            (
+                audience + TOPICS[topic] + "实施细则",
+                ("public", "hr", "executive")[i % 3],
+                rng.randint(3, 15),
+            )
+        )
+    return Enterprise(seed, base.isoformat(), departments, jobs, people, policies)
 
 
 if __name__ == "__main__":
