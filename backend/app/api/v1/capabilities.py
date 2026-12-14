@@ -19,9 +19,9 @@ async def permissions(ctx=Depends(get_context)) -> PermissionContext:
         dept_id=ctx.user.dept_id,
         scope=ctx.user.data_scope,
         auth_epoch=epoch if epoch is not None else 1,
-        features=frozenset({"tasks", "backups", "simulations"} if ops else {"tasks"}),
+        features=frozenset({"tasks", "backups", "simulations", "quality"} if ops else {"tasks"}),
         actions=frozenset({"health:probe"} if admin else set())
-        | ({"backups:manage", "simulations:manage"} if ops else set()),
+        | ({"backups:manage", "simulations:manage", "quality:scan"} if ops else set()),
     )
 
 

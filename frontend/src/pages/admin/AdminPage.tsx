@@ -71,6 +71,7 @@ export function AdminPage() {
     queryFn: authOrgApi.capabilities,
     retry: false,
   }, client);
+  const qualityEnabled = caps.data?.features.includes('quality') && caps.data.actions.includes('quality:scan');
   const simulationsEnabled = caps.data?.features.includes('simulations') && caps.data.actions.includes('simulations:manage');
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as AdminTab | null;
@@ -309,6 +310,7 @@ export function AdminPage() {
                 icon: Database,
               },
             ].map((t) => {
+              if (t.id === 'quality' && !qualityEnabled) return null;
               if (t.id === 'simulations' && !simulationsEnabled) return null;
               const Icon = t.icon;
               const active = tab === t.id;
@@ -372,7 +374,7 @@ export function AdminPage() {
       {errorMsg && tab !== 'simulations' && tab !== 'quality' && <ErrorState message={errorMsg} />}
 
       {/* Tab 5: 数据质量中心 */}
-      {tab === 'quality' && <DataQualityPanel />}
+      {tab === 'quality' && (qualityEnabled ? <DataQualityPanel /> : <ErrorState message="当前环境或账号未开放质量中心" />)}
 
       {/* Tab 4: 合成数据与模拟运行管理 */}
       {tab === 'simulations' && (caps.isPending ? <SkeletonBlock className="h-32" /> :

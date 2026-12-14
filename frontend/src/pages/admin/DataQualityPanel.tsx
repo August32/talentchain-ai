@@ -46,6 +46,7 @@ import {
   type QualityIssuesPage,
   type QualitySeverity,
 } from '@/services/quality';
+import { loadSimulationWorkspace } from '@/services/simulations';
 import { useAuthStore } from '@/stores/authStore';
 import type { TaskDetails, TaskStatus } from '@/types';
 
@@ -532,7 +533,7 @@ export function DataQualityPanel() {
   const userKey = user ? `${user.id}:${user.username}` : 'anonymous';
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialSpace = searchParams.get('space') || DEFAULT_QUALITY_SPACES[0].value;
+  const initialSpace = searchParams.get('space') || loadSimulationWorkspace(userKey).activeSpace || DEFAULT_QUALITY_SPACES[0].value;
   const initialMode: QualityDataMode = searchParams.get('quality_mock') === '1' ? 'mock' : 'live';
 
   const [space, setSpace] = useState(initialSpace);
@@ -796,7 +797,7 @@ export function DataQualityPanel() {
         scheduleScanPoll(res.task.task_id, boundSpace, boundEpoch, dataMode);
       } else {
         setScanning(false);
-        setNotice(`空间「${boundSpace}」质量扫描已完成（任务 #${res.task.task_id}）。`);
+        setNotice(res.unavailable?.length ? "扫描已结束，以下规则未完成检查：" + res.unavailable.join("、") : `空间「${boundSpace}」质量扫描已完成（任务 #${res.task.task_id}）。`);
         void loadIssues({ space: boundSpace, mode: dataMode });
       }
     } catch (err) {

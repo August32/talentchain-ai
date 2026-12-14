@@ -110,6 +110,7 @@ export interface QualityScanResponse {
   space: string;
   task: TaskDetails;
   receipt: TaskReceipt;
+  unavailable?: string[];
 }
 
 export interface CreateDraftInput {
@@ -1015,7 +1016,13 @@ export const qualityApi = {
     const raw = await apiRequest<unknown>('/quality/scans', {
       method: 'POST',
       idempotencyKey,
-      body: input,
+      body: {
+        space: input.space, as_of: new Date().toISOString().slice(0,10),
+        rules: (input.categories ?? QUALITY_CATEGORIES.map(c => c.key)).map(c => ({
+          completeness:'missing', duplicate:'duplicate', time_conflict:'time_conflict',
+          expired_certificate:'expired', orphan_record:'orphan', index_drift:'index'
+        }[c]))
+      },
     });
     const root = asRecord(raw);
     const task = normalizeTask(root.task ?? root) ?? {
@@ -1033,6 +1040,7 @@ export const qualityApi = {
     };
     return {
       space: asString(root.space, input.space),
+      unavailable: Array.isArray(root.unavailable) ? root.unavailable.map(String) : [],
       task,
       receipt: { task_id: task.task_id, status: task.status, progress: task.progress },
     };
@@ -1053,7 +1061,7 @@ export const qualityApi = {
       method: 'POST',
       version,
       idempotencyKey,
-      body: input,
+      body: {space: input.space},
     });
     const root = asRecord(raw);
     const issueRaw = root.issue ?? root;

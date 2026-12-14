@@ -9,6 +9,7 @@ from app.api.v1 import (
     capabilities,
     jobs,
     kb,
+    quality,
     simulations,
     skills,
     talents,
@@ -22,5 +23,6 @@ router = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES, dependencies=[De
 router.include_router(capabilities.router)
 router.include_router(tasks.router)
 router.include_router(simulations.router)
+router.include_router(quality.router)
 for module in (auth, jobs, talents, assessments, training, ask_data, kb, skills, approvals, audit):
     router.include_router(module.router)

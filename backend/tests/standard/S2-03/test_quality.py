@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.api.v1.quality import binding, router
+from app.api.v1.quality import binding
 from app.core.exceptions import AppException
 from app.models import TalentArchive
 from app.models.governance import QualityIssue
@@ -77,7 +77,6 @@ async def test_scan_draft_idempotence_and_source_preserved(world):
 
 
 async def test_api_permissions_replay_versions(world):
-    world.app.include_router(router, prefix="/api/v1")
 
     from fastapi import Depends
 
@@ -230,3 +229,60 @@ async def test_partial_index_inventory_is_reported(world):
             "index:exam_questions",
         }
         assert result["index_checked_tables"] == ["talent_archives"]
+
+
+async def test_integrated_binding_rejects_other_spaces(world, tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from app.core import standard as st
+    from app.models.governance import SimulationRun
+    from app.workers import simulation
+    from app.workers.simulation import provision
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "S2-01"))
+    from test_simulations import target
+
+    monkeypatch.setenv("TC_STANDARD", "m0")
+    monkeypatch.setattr(st, "STORE", tmp_path.resolve())
+
+    async def head(_):
+        return SimpleNamespace(object_id=10, payload_ref="")
+
+    monkeypatch.setattr(simulation, "pointer", head)
+
+    async with world.mysql() as db:
+        db.add(
+            SimulationRun(
+                id=10,
+                seed=1,
+                base_date=date(2026, 12, 14),
+                scale={},
+                generator_version="test",
+                dictionary_version="test",
+                virtual_at=__import__("datetime").datetime(2026, 12, 14),
+                cursor_no=0,
+                status="running",
+            )
+        )
+        await db.commit()
+
+    async with target(tmp_path / "simulations", "demo-10") as space:
+
+        async def resolve(root, name, settings):
+            assert name == "demo-10" and root == tmp_path / "simulations" / "demo-10"
+            return space
+
+        monkeypatch.setattr(provision, "open_space", resolve)
+        assert (await world.request("GET", "/quality/issues?space=demo-10", "admin")).status_code == 200
+        assert (await world.request("GET", "/quality/issues?space=demo-11", "admin")).status_code == 403
+        assert (await world.request("GET", "/quality/issues?space=demo-10", "employee")).status_code == 403
+        assert (
+            await world.request(
+                "POST",
+                "/quality/scans",
+                "admin",
+                json={"space": "sim-frozen-eval", "as_of": "2026-12-14"},
+            )
+        ).status_code == 403

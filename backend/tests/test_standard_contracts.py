@@ -47,6 +47,9 @@ def test_lite_operations():
     current = signature(spec)
     assert set(current) - set(baseline) == {
         "GET /api/v1/capabilities",
+        "GET /api/v1/quality/issues",
+        "POST /api/v1/quality/scans",
+        "POST /api/v1/quality/issues/{id}/drafts",
         "POST /api/v1/simulations",
         "GET /api/v1/simulations/{id}",
         "POST /api/v1/simulations/{id}/actions",
@@ -148,8 +151,10 @@ async def test_capabilities_and_health(world, monkeypatch):
     for role in ("hr", "employee", "executive", "admin"):
         data = (await world.request("GET", "/capabilities", role)).json()["data"]
         assert data == {
-            "features": ["backups", "simulations", "tasks"] if role == "admin" else ["tasks"],
-            "actions": ["backups:manage", "health:probe", "simulations:manage"] if role == "admin" else [],
+            "features": ["backups", "quality", "simulations", "tasks"] if role == "admin" else ["tasks"],
+            "actions": ["backups:manage", "health:probe", "quality:scan", "simulations:manage"]
+            if role == "admin"
+            else [],
         }
     assert (await world.request("GET", "/health?probe_db=true", "employee")).status_code == 403
 
