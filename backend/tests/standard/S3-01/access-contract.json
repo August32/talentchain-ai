@@ -1,0 +1,1292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AccessAction": {
+      "enum": [
+        "read",
+        "read_sensitive_detail",
+        "edit",
+        "export",
+        "approve",
+        "manage",
+        "apply",
+        "revoke"
+      ],
+      "title": "AccessAction",
+      "type": "string"
+    },
+    "AccessResource": {
+      "enum": [
+        "talent_archive",
+        "position_matching",
+        "assessment",
+        "training",
+        "analytics",
+        "policy_kb",
+        "approval",
+        "access_governance",
+        "access_grant",
+        "operations",
+        "skills"
+      ],
+      "title": "AccessResource",
+      "type": "string"
+    },
+    "AccessTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "object_type": {
+          "enum": [
+            "department",
+            "project"
+          ],
+          "title": "Object Type",
+          "type": "string"
+        },
+        "object_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Object Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "object_type",
+        "object_id"
+      ],
+      "title": "AccessTarget",
+      "type": "object"
+    },
+    "Scope": {
+      "enum": [
+        "self",
+        "dept",
+        "dept_tree",
+        "selected_depts",
+        "project",
+        "all"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "AccessRuleInput": {
+      "additionalProperties": false,
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/AccessResource"
+        },
+        "action": {
+          "$ref": "#/$defs/AccessAction"
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "scope_type": {
+          "$ref": "#/$defs/Scope"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/AccessTarget"
+          },
+          "maxItems": 100,
+          "title": "Targets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "resource",
+        "action",
+        "effect",
+        "scope_type"
+      ],
+      "title": "AccessRuleInput",
+      "type": "object"
+    },
+    "AccessRuleOut": {
+      "additionalProperties": false,
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/AccessResource"
+        },
+        "action": {
+          "$ref": "#/$defs/AccessAction"
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "scope_type": {
+          "$ref": "#/$defs/Scope"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/AccessTarget"
+          },
+          "maxItems": 100,
+          "title": "Targets",
+          "type": "array"
+        },
+        "id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resource",
+        "action",
+        "effect",
+        "scope_type",
+        "id"
+      ],
+      "title": "AccessRuleOut",
+      "type": "object"
+    },
+    "AccessBindingInput": {
+      "additionalProperties": false,
+      "properties": {
+        "role_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Role Id",
+          "type": "integer"
+        },
+        "scope_type": {
+          "enum": [
+            "self",
+            "dept",
+            "dept_tree",
+            "all"
+          ],
+          "title": "Scope Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role_id",
+        "scope_type"
+      ],
+      "title": "AccessBindingInput",
+      "type": "object"
+    },
+    "UserRole": {
+      "enum": [
+        "employee",
+        "hr",
+        "executive",
+        "admin"
+      ],
+      "title": "UserRole",
+      "type": "string"
+    },
+    "MaskMethod": {
+      "enum": [
+        "reveal",
+        "partial",
+        "hide"
+      ],
+      "title": "MaskMethod",
+      "type": "string"
+    },
+    "MaskScenario": {
+      "enum": [
+        "page",
+        "model",
+        "export",
+        "approval",
+        "log"
+      ],
+      "title": "MaskScenario",
+      "type": "string"
+    },
+    "MaskRuleInput": {
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "enum": [
+            "talent_archive",
+            "assessment",
+            "approval"
+          ],
+          "title": "Entity",
+          "type": "string"
+        },
+        "field_name": {
+          "title": "Field Name",
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/$defs/MaskScenario"
+        },
+        "method": {
+          "$ref": "#/$defs/MaskMethod"
+        }
+      },
+      "required": [
+        "entity",
+        "field_name",
+        "scenario",
+        "method"
+      ],
+      "title": "MaskRuleInput",
+      "type": "object"
+    },
+    "MaskRuleOut": {
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "enum": [
+            "talent_archive",
+            "assessment",
+            "approval"
+          ],
+          "title": "Entity",
+          "type": "string"
+        },
+        "field_name": {
+          "title": "Field Name",
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/$defs/MaskScenario"
+        },
+        "method": {
+          "$ref": "#/$defs/MaskMethod"
+        },
+        "id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Id",
+          "type": "integer"
+        },
+        "role_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Role Id",
+          "type": "integer"
+        },
+        "row_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Row Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "entity",
+        "field_name",
+        "scenario",
+        "method",
+        "id",
+        "role_id",
+        "row_version"
+      ],
+      "title": "MaskRuleOut",
+      "type": "object"
+    },
+    "AccessGrantScope": {
+      "additionalProperties": false,
+      "properties": {
+        "resource": {
+          "const": "talent_archive",
+          "title": "Resource",
+          "type": "string"
+        },
+        "object_ids": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Object Ids",
+          "type": "array"
+        },
+        "actions": {
+          "items": {
+            "const": "read",
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Actions",
+          "type": "array"
+        },
+        "scenarios": {
+          "items": {
+            "const": "page",
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Scenarios",
+          "type": "array"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "resource",
+        "object_ids",
+        "actions",
+        "scenarios",
+        "fields"
+      ],
+      "title": "AccessGrantScope",
+      "type": "object"
+    },
+    "GrantStatus": {
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "revoked",
+        "expired"
+      ],
+      "title": "GrantStatus",
+      "type": "string"
+    },
+    "JsonValue": {},
+    "AccessRoleOut": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Id",
+          "type": "integer"
+        },
+        "code": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "is_preset": {
+          "title": "Is Preset",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "disabled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "row_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Row Version",
+          "type": "integer"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/AccessRuleOut"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "is_preset",
+        "status",
+        "row_version",
+        "rules"
+      ],
+      "title": "AccessRoleOut",
+      "type": "object"
+    },
+    "AccessUserBindings": {
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/AccessBindingInput"
+          },
+          "maxItems": 100,
+          "title": "Bindings",
+          "type": "array"
+        },
+        "user_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "User Id",
+          "type": "integer"
+        },
+        "username": {
+          "title": "Username",
+          "type": "string"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "primary_role_code": {
+          "$ref": "#/$defs/UserRole"
+        },
+        "dept_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dept Id"
+        },
+        "row_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Row Version",
+          "type": "integer"
+        },
+        "auth_epoch": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Auth Epoch",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bindings",
+        "user_id",
+        "username",
+        "display_name",
+        "primary_role_code",
+        "dept_id",
+        "row_version",
+        "auth_epoch"
+      ],
+      "title": "AccessUserBindings",
+      "type": "object"
+    },
+    "AccessGrantOut": {
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "scope_snapshot": {
+          "$ref": "#/$defs/AccessGrantScope"
+        },
+        "starts_at": {
+          "format": "date-time",
+          "title": "Starts At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Id",
+          "type": "integer"
+        },
+        "applicant_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Applicant Id",
+          "type": "integer"
+        },
+        "approver_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approver Id"
+        },
+        "status": {
+          "$ref": "#/$defs/GrantStatus"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Revoked At"
+        },
+        "row_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Row Version",
+          "type": "integer"
+        },
+        "is_currently_active": {
+          "title": "Is Currently Active",
+          "type": "boolean"
+        },
+        "available_actions": {
+          "items": {
+            "enum": [
+              "approve",
+              "reject",
+              "revoke"
+            ],
+            "type": "string"
+          },
+          "title": "Available Actions",
+          "type": "array"
+        },
+        "server_time": {
+          "format": "date-time",
+          "title": "Server Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "purpose",
+        "scope_snapshot",
+        "starts_at",
+        "expires_at",
+        "id",
+        "applicant_id",
+        "approver_id",
+        "status",
+        "revoked_at",
+        "row_version",
+        "is_currently_active",
+        "available_actions",
+        "server_time"
+      ],
+      "title": "AccessGrantOut",
+      "type": "object"
+    },
+    "AccessChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Object Id",
+          "type": "integer"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_id",
+        "label"
+      ],
+      "title": "AccessChoice",
+      "type": "object"
+    },
+    "AccessRoleCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/AccessRuleInput"
+          },
+          "maxItems": 200,
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "rules"
+      ],
+      "title": "AccessRoleCreate",
+      "type": "object"
+    },
+    "AccessRoleUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "active",
+            "disabled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/AccessRuleInput"
+          },
+          "maxItems": 200,
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "rules"
+      ],
+      "title": "AccessRoleUpdate",
+      "type": "object"
+    },
+    "AccessBindingsUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/AccessBindingInput"
+          },
+          "maxItems": 100,
+          "title": "Bindings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "bindings"
+      ],
+      "title": "AccessBindingsUpdate",
+      "type": "object"
+    },
+    "MaskRulesUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/MaskRuleInput"
+          },
+          "maxItems": 500,
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "title": "MaskRulesUpdate",
+      "type": "object"
+    },
+    "MaskRulesView": {
+      "additionalProperties": false,
+      "properties": {
+        "role_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Role Id",
+          "type": "integer"
+        },
+        "role_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Role Version",
+          "type": "integer"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/MaskRuleOut"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role_id",
+        "role_version",
+        "rules"
+      ],
+      "title": "MaskRulesView",
+      "type": "object"
+    },
+    "AccessGrantCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "scope_snapshot": {
+          "$ref": "#/$defs/AccessGrantScope"
+        },
+        "starts_at": {
+          "format": "date-time",
+          "title": "Starts At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "purpose",
+        "scope_snapshot",
+        "starts_at",
+        "expires_at"
+      ],
+      "title": "AccessGrantCreate",
+      "type": "object"
+    },
+    "AccessGrantDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "approve",
+            "reject",
+            "revoke"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "review_comment": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Comment"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "AccessGrantDecision",
+      "type": "object"
+    },
+    "SensitiveAccessRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Object Id",
+          "type": "integer"
+        },
+        "purpose": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_id",
+        "purpose"
+      ],
+      "title": "SensitiveAccessRequest",
+      "type": "object"
+    },
+    "SensitiveAccessView": {
+      "additionalProperties": false,
+      "properties": {
+        "grant_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Grant Id",
+          "type": "integer"
+        },
+        "object_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Object Id",
+          "type": "integer"
+        },
+        "purpose": {
+          "title": "Purpose",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "server_time": {
+          "format": "date-time",
+          "title": "Server Time",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Values",
+          "type": "object"
+        }
+      },
+      "required": [
+        "grant_id",
+        "object_id",
+        "purpose",
+        "expires_at",
+        "server_time",
+        "values"
+      ],
+      "title": "SensitiveAccessView",
+      "type": "object"
+    },
+    "AccessChoiceQuery": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "department",
+            "project",
+            "talent"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "q": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Q",
+          "type": "string"
+        },
+        "page": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "AccessChoiceQuery",
+      "type": "object"
+    },
+    "AccessRolePage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AccessRoleOut"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "title": "AccessRolePage",
+      "type": "object"
+    },
+    "AccessUserPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AccessUserBindings"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "title": "AccessUserPage",
+      "type": "object"
+    },
+    "AccessGrantPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AccessGrantOut"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        },
+        "server_time": {
+          "format": "date-time",
+          "title": "Server Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "server_time"
+      ],
+      "title": "AccessGrantPage",
+      "type": "object"
+    },
+    "AccessChoicePage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AccessChoice"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "title": "AccessChoicePage",
+      "type": "object"
+    }
+  },
+  "contract": {
+    "version": "access-v1",
+    "registered": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/admin/roles",
+        "request": null,
+        "response": "AccessRolePage",
+        "query": [
+          "page",
+          "page_size"
+        ],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "POST",
+        "path": "/admin/roles",
+        "request": "AccessRoleCreate",
+        "response": "AccessRoleOut",
+        "query": [],
+        "if_match": false,
+        "idempotency_key": true
+      },
+      {
+        "method": "PUT",
+        "path": "/admin/roles/{id}",
+        "request": "AccessRoleUpdate",
+        "response": "AccessRoleOut",
+        "query": [],
+        "if_match": true,
+        "idempotency_key": true
+      },
+      {
+        "method": "GET",
+        "path": "/admin/users/role-bindings",
+        "request": null,
+        "response": "AccessUserPage",
+        "query": [
+          "page",
+          "page_size"
+        ],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "PUT",
+        "path": "/admin/users/{id}/roles",
+        "request": "AccessBindingsUpdate",
+        "response": "AccessUserBindings",
+        "query": [],
+        "if_match": true,
+        "idempotency_key": true
+      },
+      {
+        "method": "GET",
+        "path": "/admin/mask-rules",
+        "request": null,
+        "response": "MaskRulesView",
+        "query": [
+          "role_id"
+        ],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "PUT",
+        "path": "/admin/mask-rules",
+        "request": "MaskRulesUpdate",
+        "response": "MaskRulesView",
+        "query": [
+          "role_id"
+        ],
+        "if_match": true,
+        "idempotency_key": true
+      },
+      {
+        "method": "GET",
+        "path": "/admin/access-choices",
+        "request": null,
+        "response": "AccessChoicePage",
+        "query": [
+          "kind",
+          "q",
+          "page",
+          "page_size"
+        ],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "GET",
+        "path": "/access-grants",
+        "request": null,
+        "response": "AccessGrantPage",
+        "query": [
+          "page",
+          "page_size"
+        ],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "POST",
+        "path": "/access-grants",
+        "request": "AccessGrantCreate",
+        "response": "AccessGrantOut",
+        "query": [],
+        "if_match": false,
+        "idempotency_key": true
+      },
+      {
+        "method": "GET",
+        "path": "/access-grants/{id}",
+        "request": null,
+        "response": "AccessGrantOut",
+        "query": [],
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "POST",
+        "path": "/access-grants/{id}/actions",
+        "request": "AccessGrantDecision",
+        "response": "AccessGrantOut",
+        "query": [],
+        "if_match": true,
+        "idempotency_key": true
+      },
+      {
+        "method": "POST",
+        "path": "/access-grants/{id}/read",
+        "request": "SensitiveAccessRequest",
+        "response": "SensitiveAccessView",
+        "query": [],
+        "if_match": false,
+        "idempotency_key": false
+      }
+    ],
+    "resource_actions": {
+      "talent_archive": [
+        "read",
+        "read_sensitive_detail",
+        "edit",
+        "export"
+      ],
+      "position_matching": [
+        "read",
+        "edit",
+        "export"
+      ],
+      "assessment": [
+        "read",
+        "edit",
+        "approve"
+      ],
+      "training": [
+        "read",
+        "edit",
+        "approve"
+      ],
+      "analytics": [
+        "read",
+        "export"
+      ],
+      "policy_kb": [
+        "read",
+        "edit"
+      ],
+      "approval": [
+        "read",
+        "approve"
+      ],
+      "access_governance": [
+        "read",
+        "manage"
+      ],
+      "access_grant": [
+        "read",
+        "apply",
+        "approve",
+        "revoke"
+      ],
+      "operations": [
+        "read",
+        "manage"
+      ],
+      "skills": [
+        "read",
+        "manage"
+      ]
+    },
+    "mask_fields": {
+      "talent_archive": [
+        "phone",
+        "email",
+        "birth_year",
+        "work_experiences",
+        "project_experiences",
+        "ai_summary",
+        "resume_file_path"
+      ],
+      "assessment": [
+        "answers_json",
+        "dimension_scores",
+        "ai_evaluation_report"
+      ],
+      "approval": [
+        "before_snapshot",
+        "after_snapshot",
+        "ai_reason",
+        "review_comment"
+      ]
+    },
+    "mask_strength": {
+      "reveal": 0,
+      "partial": 1,
+      "hide": 2
+    },
+    "grant_fields": [
+      "phone",
+      "email",
+      "birth_year",
+      "work_experiences",
+      "project_experiences",
+      "ai_summary"
+    ],
+    "capability_marker": "access:v1",
+    "choice_kinds": [
+      "department",
+      "project",
+      "talent"
+    ]
+  }
+}
