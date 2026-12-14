@@ -8,5 +8,6 @@ backend/tests/evaluation/candidates-v2/*.jsonl text eol=lf
 backend/tests/evaluation/candidates-v3/*.json text eol=lf
 backend/tests/evaluation/candidates-v3/*.jsonl text eol=lf
 backend/tests/evaluation/reviews/*.json text eol=lf
+backend/tests/evaluation/reviews/v3-ai-review-20261214/*.json text eol=lf
 backend/tests/evaluation/candidates/assets/*.pdf binary
 backend/tests/evaluation/candidates/assets/*.png binary

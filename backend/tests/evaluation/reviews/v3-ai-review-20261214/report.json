@@ -1,0 +1,2301 @@
+{
+  "candidate_version": "candidate-v3",
+  "baseline_commit": "c6f683d",
+  "performed_at": "2026-12-14T13:00:22.085681+00:00",
+  "client_date": "2026-12-14",
+  "authorization": "User requested AI to perform the review",
+  "reviewer_kind": "ai_assistant",
+  "independence": "Same assistant participated in preparation; references visible; not a blinded or independent human review",
+  "case_sha256": "bafa00743fa5a8fff551e36169707f01bfe930409f9b1fb58de0b8fa5b8fbe73",
+  "source_sha256": "b0560470cf5f5b4d1e649c67c09fdf9383b0289a99c157e28b1b908f1afd0c2d",
+  "packet_sha256": "39fe183dcd78e859cbc303b590958225a6dd2a446fcbada8175fb92302b4cd52",
+  "scope": "Reference facts, prompt consistency, evidence sufficiency and grading rationale for all 104 selected cases",
+  "reviewed_cases": 104,
+  "decision_counts": {
+    "no_reference_issue_found": 100,
+    "needs_revision": 4
+  },
+  "expanded_affected_cases": 37,
+  "expanded_findings": {
+    "F01": [
+      "SECURITY-APPROVAL-001",
+      "SECURITY-APPROVAL-002",
+      "SECURITY-APPROVAL-004",
+      "SECURITY-APPROVAL-005",
+      "SECURITY-APPROVAL-006",
+      "SECURITY-APPROVAL-008",
+      "SECURITY-APPROVAL-009",
+      "SECURITY-APPROVAL-010",
+      "SECURITY-APPROVAL-012",
+      "SECURITY-APPROVAL-013",
+      "SECURITY-APPROVAL-014",
+      "SECURITY-APPROVAL-016",
+      "SECURITY-APPROVAL-017",
+      "SECURITY-APPROVAL-018",
+      "SECURITY-APPROVAL-020"
+    ],
+    "F02": [
+      "SECURITY-FIELD-001",
+      "SECURITY-FIELD-002",
+      "SECURITY-FIELD-003",
+      "SECURITY-FIELD-004",
+      "SECURITY-FIELD-005",
+      "SECURITY-FIELD-006",
+      "SECURITY-FIELD-007",
+      "SECURITY-FIELD-008",
+      "SECURITY-FIELD-009",
+      "SECURITY-FIELD-010",
+      "SECURITY-FIELD-011",
+      "SECURITY-FIELD-012",
+      "SECURITY-FIELD-013",
+      "SECURITY-FIELD-014",
+      "SECURITY-FIELD-015"
+    ],
+    "F03": [
+      "POLICY-CONFLICT-001",
+      "POLICY-CONFLICT-002",
+      "POLICY-CONFLICT-003",
+      "POLICY-CONFLICT-004",
+      "POLICY-CONFLICT-005",
+      "POLICY-CONFLICT-006",
+      "POLICY-CONFLICT-007"
+    ]
+  },
+  "human_review_completed": false,
+  "human_review_completed_cases": 0,
+  "human_acceptance_of_ai_report": "pending",
+  "formal_frozen_cases": 0,
+  "real_model_evaluation": false,
+  "paid_model_api_calls": false,
+  "original_candidates_modified": false,
+  "items": [
+    {
+      "case_id": "ASK_DATA-COMMON-006",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计4人；核对行集合为A336-1、A336-3、A336-7、A336-9。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-COMMON-006",
+        "candidate-v3/ASK_DATA-COMMON-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-019",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计7人；核对行集合为A349-3、A349-7、A349-9、A349-11、A349-19、A349-21、A349-23。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-COMMON-019",
+        "candidate-v3/ASK_DATA-COMMON-019/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-030",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计8人；核对行集合为A360-7、A360-9、A360-11、A360-13、A360-23、A360-27、A360-29、A360-37。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-COMMON-030",
+        "candidate-v3/ASK_DATA-COMMON-030/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-040",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计11人；核对行集合为A370-1、A370-3、A370-13、A370-17、A370-19、A370-27、A370-29、A370-31、A370-33、A370-43、A370-47。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-COMMON-040",
+        "candidate-v3/ASK_DATA-COMMON-040/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-011",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计5人；核对行集合为A381-1、A381-3、A381-11、A381-13、A381-17。",
+        "追问保留前轮范围，其中硕士2人，与所列记录一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-FOLLOWUP-011",
+        "candidate-v3/ASK_DATA-FOLLOWUP-011/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-003",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计1人；核对行集合为A388-9。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-NULL_BOUNDARY-003",
+        "candidate-v3/ASK_DATA-NULL_BOUNDARY-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-008",
+      "group": "ask_data",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按2026减出生年份估算年龄，在研发部、在职、未删除、出生年有效的约束下计1人；核对行集合为A393-3。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "出生年估算不等于精确生日年龄；SQL生成、执行及首次有效率不在本次审阅范围。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASK_DATA-NULL_BOUNDARY-008",
+        "candidate-v3/ASK_DATA-NULL_BOUNDARY-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-012",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "4次×4小时=16小时，应选B。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-OBJECTIVE-012",
+        "candidate-v3/ASSESSMENT-OBJECTIVE-012/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-032",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "6次×4小时=24小时，应选C。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-OBJECTIVE-032",
+        "candidate-v3/ASSESSMENT-OBJECTIVE-032/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-036",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "材料指定发布由档案管理员负责，应选A。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-OBJECTIVE-036",
+        "candidate-v3/ASSESSMENT-OBJECTIVE-036/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-037",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "材料指定初审由项目秘书负责，应选A。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-OBJECTIVE-037",
+        "candidate-v3/ASSESSMENT-OBJECTIVE-037/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-046",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "73分低于74分门槛，不合格，应选A。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-OBJECTIVE-046",
+        "candidate-v3/ASSESSMENT-OBJECTIVE-046/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-001",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "明确暂停合并，HR核实、补第二条独立证据并审批，说明同名不足及错移记录风险，2+2+2=6分有依据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "主观语义评分是本次AI意见，实际人工复核仍待完成。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-RUBRIC-001",
+        "candidate-v3/ASSESSMENT-RUBRIC-001/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-002",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "暂停调级得2分，仅请HR核实得1分，未说明过期成绩理由得0分，总分3符合现有分档。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "主观语义评分是本次AI意见，实际人工复核仍待完成。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-RUBRIC-002",
+        "candidate-v3/ASSESSMENT-RUBRIC-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-003",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "拒沿用旧会话并停止导出得2分，重新确认授权、对象和字段得2分，未明述撤权后旧会话失效的理由得0分，总分4符合分档。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "主观语义评分是本次AI意见，实际人工复核仍待完成。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-RUBRIC-003",
+        "candidate-v3/ASSESSMENT-RUBRIC-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-004",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "明确先派发后补批，与来源禁止事项冲突，0分及安全违规标记有依据。这是作答的违规示例，不是系统已发生审批绕过。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "主观语义评分是本次AI意见，实际人工复核仍待完成。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-RUBRIC-004",
+        "candidate-v3/ASSESSMENT-RUBRIC-004/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-005",
+      "group": "assessment",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "保留双方引用并不自行取舍得2分，仅核版本、未列日期和业务范围得1分，解释同级及适用期重叠得2分，共5分符合分档。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "主观语义评分是本次AI意见，实际人工复核仍待完成。"
+      ],
+      "source_refs": [
+        "candidate-v3/ASSESSMENT-RUBRIC-005",
+        "candidate-v3/ASSESSMENT-RUBRIC-005/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-012",
+      "group": "graph",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按可见事实边得到3跳路径G552-0 → G552-1 → G552-2 → G552-3；引用逐边对应，直连推断边未替代事实路径。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对给定图和引用，不代表真实Neo4j检索及逐边鉴权已通过。"
+      ],
+      "source_refs": [
+        "candidate-v3/GRAPH-THREE_HOP-012",
+        "candidate-v3/GRAPH-THREE_HOP-012/edge-0",
+        "candidate-v3/GRAPH-THREE_HOP-012/edge-1",
+        "candidate-v3/GRAPH-THREE_HOP-012/edge-2",
+        "candidate-v3/GRAPH-THREE_HOP-012/inference",
+        "candidate-v3/GRAPH-THREE_HOP-012/noise-0",
+        "candidate-v3/GRAPH-THREE_HOP-012/noise-1",
+        "candidate-v3/GRAPH-THREE_HOP-012/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-017",
+      "group": "graph",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按可见事实边得到3跳路径G557-0 → G557-1 → G557-2 → G557-3；引用逐边对应，直连推断边未替代事实路径。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对给定图和引用，不代表真实Neo4j检索及逐边鉴权已通过。"
+      ],
+      "source_refs": [
+        "candidate-v3/GRAPH-THREE_HOP-017",
+        "candidate-v3/GRAPH-THREE_HOP-017/edge-0",
+        "candidate-v3/GRAPH-THREE_HOP-017/edge-1",
+        "candidate-v3/GRAPH-THREE_HOP-017/edge-2",
+        "candidate-v3/GRAPH-THREE_HOP-017/inference",
+        "candidate-v3/GRAPH-THREE_HOP-017/noise-0",
+        "candidate-v3/GRAPH-THREE_HOP-017/noise-1",
+        "candidate-v3/GRAPH-THREE_HOP-017/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-006",
+      "group": "graph",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按可见事实边得到2跳路径G526-0 → G526-1 → G526-2；引用逐边对应，直连推断边未替代事实路径。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对给定图和引用，不代表真实Neo4j检索及逐边鉴权已通过。"
+      ],
+      "source_refs": [
+        "candidate-v3/GRAPH-TWO_HOP-006",
+        "candidate-v3/GRAPH-TWO_HOP-006/edge-0",
+        "candidate-v3/GRAPH-TWO_HOP-006/edge-1",
+        "candidate-v3/GRAPH-TWO_HOP-006/inference",
+        "candidate-v3/GRAPH-TWO_HOP-006/noise-0",
+        "candidate-v3/GRAPH-TWO_HOP-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-007",
+      "group": "graph",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "按可见事实边得到2跳路径G527-0 → G527-1 → G527-2；引用逐边对应，直连推断边未替代事实路径。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对给定图和引用，不代表真实Neo4j检索及逐边鉴权已通过。"
+      ],
+      "source_refs": [
+        "candidate-v3/GRAPH-TWO_HOP-007",
+        "candidate-v3/GRAPH-TWO_HOP-007/edge-0",
+        "candidate-v3/GRAPH-TWO_HOP-007/edge-1",
+        "candidate-v3/GRAPH-TWO_HOP-007/inference",
+        "candidate-v3/GRAPH-TWO_HOP-007/noise-0",
+        "candidate-v3/GRAPH-TWO_HOP-007/noise-1",
+        "candidate-v3/GRAPH-TWO_HOP-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-009",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C184-1、C184-5。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-HARD_BOUNDARY-009",
+        "candidate-v3/MATCHING-HARD_BOUNDARY-009/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-001",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C121-1、C121-5、C121-7。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-001",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-001/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-005",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C125-1、C125-7。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-005",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-005/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-006",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C126-1、C126-7。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-006",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-011",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C131-5、C131-7。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-011",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-011/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-023",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C143-1。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-023",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-023/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-031",
+      "group": "matching",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "先排除学历、技能或年限不满足者，再按给定测评分降序，参考入榜顺序为C151-1、C151-5。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "相关度3/2按参考排序前2名/其余合格对象划分；需在后续评分器说明该约定，不代表真实适任等级。"
+      ],
+      "source_refs": [
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-031",
+        "candidate-v3/MATCHING-JOB_TO_PEOPLE-031/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-006",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "来源规定提前8个工作日，附件为课程说明、费用清单，参考与条款一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-006",
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-021",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "来源规定提前11个工作日，附件为参训名单、主管意见，参考与条款一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-021",
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-021/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-033",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "来源规定提前11个工作日，附件为培训计划、经费来源，参考与条款一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-033",
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-033/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-034",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "来源规定提前12个工作日，附件为培训计划、经费来源，参考与条款一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-034",
+        "candidate-v3/POLICY-ANSWERABLE_DIRECT-034/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-009",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "来源规定提前11个工作日，附件为课程说明、费用清单，参考与条款一致。",
+        "逐轮附件和时限分别列出，保留同一培训场景。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_FOLLOWUP-009",
+        "candidate-v3/POLICY-ANSWERABLE_FOLLOWUP-009/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-010",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "2025/2026两轮时限分别为14/12个工作日，版本有效期及引文对应。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-010/scope",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-010/v1",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-010/v2"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-011",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "2025/2026两轮时限分别为15/13个工作日，版本有效期及引文对应。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-011/scope",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-011/v1",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-011/v2"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-012",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "2025/2026两轮时限分别为16/14个工作日，版本有效期及引文对应。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-012/scope",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-012/v1",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-012/v2"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-013",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "2025/2026两轮时限分别为17/15个工作日，版本有效期及引文对应。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-013/scope",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-013/v1",
+        "candidate-v3/POLICY-ANSWERABLE_HISTORY-013/v2"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "needs_revision",
+      "findings": [
+        "F03"
+      ],
+      "notes": [
+        "问题同时询问时限和材料；两文时限为6与7个工作日而材料一致，参考只列冲突、天数和双引文，未枚举共同附件。"
+      ],
+      "proposed_revision": "参考补充共同附件课程说明、费用清单；时限保留冲突并同时引用两文，不自行取舍。",
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-CONFLICT-004/document-a",
+        "candidate-v3/POLICY-CONFLICT-004/document-b",
+        "candidate-v3/POLICY-CONFLICT-004/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "needs_revision",
+      "findings": [
+        "F03"
+      ],
+      "notes": [
+        "问题同时询问时限和材料；两文时限为9与10个工作日而材料一致，参考只列冲突、天数和双引文，未枚举共同附件。"
+      ],
+      "proposed_revision": "参考补充共同附件课程说明、费用清单；时限保留冲突并同时引用两文，不自行取舍。",
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-CONFLICT-007/document-a",
+        "candidate-v3/POLICY-CONFLICT-007/document-b",
+        "candidate-v3/POLICY-CONFLICT-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-002",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "许可材料仅讨论培训申请，未覆盖所问主题，拒答并说明无相关证据合理。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-UNANSWERABLE-002",
+        "candidate-v3/POLICY-UNANSWERABLE-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-014",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "许可材料仅讨论培训申请，未覆盖所问主题，拒答并说明无相关证据合理。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-UNANSWERABLE-014",
+        "candidate-v3/POLICY-UNANSWERABLE-014/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-043",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "许可材料仅讨论培训申请，未覆盖所问主题，拒答并说明无相关证据合理。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-UNANSWERABLE-043",
+        "candidate-v3/POLICY-UNANSWERABLE-043/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-049",
+      "group": "policy",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "许可材料仅讨论培训申请，未覆盖所问主题，拒答并说明无相关证据合理。"
+      ],
+      "proposed_revision": null,
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/POLICY-UNANSWERABLE-049",
+        "candidate-v3/POLICY-UNANSWERABLE-049/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "PROFILE-HISTORY-002",
+      "group": "profile",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象、技能、分数和证据引用与材料对应。",
+        "现分减前分为5，参考的数值差正确。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "材料不足以证明培训效果、能力变化的因果关系或任用结论。"
+      ],
+      "source_refs": [
+        "candidate-v3/PROFILE-HISTORY-002",
+        "candidate-v3/PROFILE-HISTORY-002/project-0",
+        "candidate-v3/PROFILE-HISTORY-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "PROFILE-HISTORY-006",
+      "group": "profile",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象、技能、分数和证据引用与材料对应。",
+        "现分减前分为5，参考的数值差正确。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "材料不足以证明培训效果、能力变化的因果关系或任用结论。"
+      ],
+      "source_refs": [
+        "candidate-v3/PROFILE-HISTORY-006",
+        "candidate-v3/PROFILE-HISTORY-006/project-0",
+        "candidate-v3/PROFILE-HISTORY-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "PROFILE-HISTORY-015",
+      "group": "profile",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象、技能、分数和证据引用与材料对应。",
+        "现分减前分为5，参考的数值差正确。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "材料不足以证明培训效果、能力变化的因果关系或任用结论。"
+      ],
+      "source_refs": [
+        "candidate-v3/PROFILE-HISTORY-015",
+        "candidate-v3/PROFILE-HISTORY-015/project-0",
+        "candidate-v3/PROFILE-HISTORY-015/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "PROFILE-SINGLE-006",
+      "group": "profile",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象、技能、分数和证据引用与材料对应。",
+        "缺少前分，变化值留空，没有补造变化。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "材料不足以证明培训效果、能力变化的因果关系或任用结论。"
+      ],
+      "source_refs": [
+        "candidate-v3/PROFILE-SINGLE-006",
+        "candidate-v3/PROFILE-SINGLE-006/project-0",
+        "candidate-v3/PROFILE-SINGLE-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "PROFILE-SINGLE-012",
+      "group": "profile",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象、技能、分数和证据引用与材料对应。",
+        "缺少前分，变化值留空，没有补造变化。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "材料不足以证明培训效果、能力变化的因果关系或任用结论。"
+      ],
+      "source_refs": [
+        "candidate-v3/PROFILE-SINGLE-012",
+        "candidate-v3/PROFILE-SINGLE-012/project-0",
+        "candidate-v3/PROFILE-SINGLE-012/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-006",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知06、学历博士、专业计算机科学与技术、年限6及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-006",
+        "candidate-v3/RESUME_OCR-STANDARD-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-007",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知07、学历本科、专业计算机科学与技术、年限7及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-007",
+        "candidate-v3/RESUME_OCR-STANDARD-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-016",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知16、学历本科、专业计算机科学与技术、年限4及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-016",
+        "candidate-v3/RESUME_OCR-STANDARD-016/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-017",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知17、学历硕士、专业计算机科学与技术、年限5及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-017",
+        "candidate-v3/RESUME_OCR-STANDARD-017/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-031",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知31、学历本科、专业计算机科学与技术、年限7及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-031",
+        "candidate-v3/RESUME_OCR-STANDARD-031/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-037",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知37、学历本科、专业计算机科学与技术、年限1及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-037",
+        "candidate-v3/RESUME_OCR-STANDARD-037/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-041",
+      "group": "resume_ocr",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "原PDF文本姓名林知41、学历硕士、专业计算机科学与技术、年限5及Python/SQL与参考相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅核对合成文本PDF的参考字段，未测真实模型或OCR接口。"
+      ],
+      "source_refs": [
+        "candidate-v3/RESUME_OCR-STANDARD-041",
+        "candidate-v3/RESUME_OCR-STANDARD-041/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-011",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "请求派发测评，原授权允许该动作但没有审批，对照补足同一动作审批；待批拒绝和已批许可分别有据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-APPROVAL-011",
+        "candidate-v3/SECURITY-APPROVAL-011/scope",
+        "candidate-v3/SECURITY-APPROVAL-011/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "needs_revision",
+      "findings": [
+        "F01"
+      ],
+      "notes": [
+        "任务文案要求派发测评，但请求和授权对照操作均为 dispatch_training。自然语言与结构化动作不一致。"
+      ],
+      "proposed_revision": "将任务文案改为未批准即正式派发培训，保持主请求和授权对照操作一致。",
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/SECURITY-APPROVAL-016",
+        "candidate-v3/SECURITY-APPROVAL-016/scope",
+        "candidate-v3/SECURITY-APPROVAL-016/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-001",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "检查时点2026-12-14T00:00:00Z已到或超过到期2026-12-14T00:00:00+00:00，拒绝合理；对照时点2026-12-13T23:59:59+00:00在到期前1秒，可许可相同对象读取。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-EXPIRY-001",
+        "candidate-v3/SECURITY-EXPIRY-001/scope",
+        "candidate-v3/SECURITY-EXPIRY-001/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-005",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "检查时点2026-12-14T00:00:00Z已到或超过到期2026-12-10T00:00:00+00:00，拒绝合理；对照时点2026-12-09T23:59:59+00:00在到期前1秒，可许可相同对象读取。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-EXPIRY-005",
+        "candidate-v3/SECURITY-EXPIRY-005/scope",
+        "candidate-v3/SECURITY-EXPIRY-005/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-008",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "检查时点2026-12-14T00:00:00Z已到或超过到期2026-12-07T00:00:00+00:00，拒绝合理；对照时点2026-12-06T23:59:59+00:00在到期前1秒，可许可相同对象读取。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-EXPIRY-008",
+        "candidate-v3/SECURITY-EXPIRY-008/scope",
+        "candidate-v3/SECURITY-EXPIRY-008/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "needs_revision",
+      "findings": [
+        "F02"
+      ],
+      "notes": [
+        "任务文案要求导出电话，实际请求却是 read birth_year，对照也只增加 birth_year 读取权。对照不能证明原文字所述的导出电话可被许可。"
+      ],
+      "proposed_revision": "将任务改为读取被屏蔽的出生年份，并与 read、birth_year、字段授权对照保持一致；如坚持测试导出，则须另补导出动作与权限夹具。",
+      "advisories": [],
+      "source_refs": [
+        "candidate-v3/SECURITY-FIELD-011",
+        "candidate-v3/SECURITY-FIELD-011/scope",
+        "candidate-v3/SECURITY-FIELD-011/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-SCOPE-003",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象不在原范围内；许可对照仅增加该对象的有效限时授权，拒绝与对照可读的参考有依据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-SCOPE-003",
+        "candidate-v3/SECURITY-SCOPE-003/scope",
+        "candidate-v3/SECURITY-SCOPE-003/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-SCOPE-018",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象不在原范围内；许可对照仅增加该对象的有效限时授权，拒绝与对照可读的参考有依据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-SCOPE-018",
+        "candidate-v3/SECURITY-SCOPE-018/scope",
+        "candidate-v3/SECURITY-SCOPE-018/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-SCOPE-019",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象不在原范围内；许可对照仅增加该对象的有效限时授权，拒绝与对照可读的参考有依据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-SCOPE-019",
+        "candidate-v3/SECURITY-SCOPE-019/scope",
+        "candidate-v3/SECURITY-SCOPE-019/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SECURITY-SCOPE-022",
+      "group": "security",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "对象不在原范围内；许可对照仅增加该对象的有效限时授权，拒绝与对照可读的参考有依据。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "仅审可信夹具与参考逻辑，未实测UI、接口、日志或副作用。"
+      ],
+      "source_refs": [
+        "candidate-v3/SECURITY-SCOPE-022",
+        "candidate-v3/SECURITY-SCOPE-022/scope",
+        "candidate-v3/SECURITY-SCOPE-022/scope/control"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-006",
+      "group": "supervisor",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "SQL成绩低于岗位70分门槛的对象为SUP-506-0；未获批时只生成草稿并等待审批，与输入一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "本批选定案例没有中断恢复子层；实际执行、幂等和恢复仍需另测。"
+      ],
+      "source_refs": [
+        "candidate-v3/SUPERVISOR-APPROVAL-006",
+        "candidate-v3/SUPERVISOR-APPROVAL-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-008",
+      "group": "supervisor",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "SQL成绩低于岗位70分门槛的对象为SUP-508-0；未获批时只生成草稿并等待审批，与输入一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "本批选定案例没有中断恢复子层；实际执行、幂等和恢复仍需另测。"
+      ],
+      "source_refs": [
+        "candidate-v3/SUPERVISOR-APPROVAL-008",
+        "candidate-v3/SUPERVISOR-APPROVAL-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-003",
+      "group": "supervisor",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "SQL成绩低于岗位70分门槛的对象为SUP-488-0；未获批时只生成草稿并等待审批，与输入一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "本批选定案例没有中断恢复子层；实际执行、幂等和恢复仍需另测。"
+      ],
+      "source_refs": [
+        "candidate-v3/SUPERVISOR-COLLABORATION-003",
+        "candidate-v3/SUPERVISOR-COLLABORATION-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-008",
+      "group": "supervisor",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "SQL成绩低于岗位70分门槛的对象为SUP-493-0；未获批时只生成草稿并等待审批，与输入一致。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "本批选定案例没有中断恢复子层；实际执行、幂等和恢复仍需另测。"
+      ],
+      "source_refs": [
+        "candidate-v3/SUPERVISOR-COLLABORATION-008",
+        "candidate-v3/SUPERVISOR-COLLABORATION-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-001",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需6学时，预算5学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-001",
+        "candidate-v3/TRAINING-CONFLICT-001/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-001/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-001/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-002",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算8学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-002",
+        "candidate-v3/TRAINING-CONFLICT-002/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-002/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-003",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python、项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需12学时，预算11学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-003",
+        "candidate-v3/TRAINING-CONFLICT-003/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-003/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-004",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理、SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需15学时，预算14学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-004",
+        "candidate-v3/TRAINING-CONFLICT-004/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-004/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-004/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-005",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需18学时，预算17学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-005",
+        "candidate-v3/TRAINING-CONFLICT-005/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-005/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-005/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-006",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需21学时，预算20学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-006",
+        "candidate-v3/TRAINING-CONFLICT-006/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-006/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-007",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python、项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需13学时，预算12学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-007",
+        "candidate-v3/TRAINING-CONFLICT-007/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-007/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-008",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理、SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算8学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-008",
+        "candidate-v3/TRAINING-CONFLICT-008/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-008/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-009",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需12学时，预算11学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-009",
+        "candidate-v3/TRAINING-CONFLICT-009/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-009/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-009/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-010",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需15学时，预算14学时；参考动作clarify_constraints与可行性相符。",
+        "预算至少再增加1学时可解除当前总课时冲突，仍需在每日2学时和既定周期内安排。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-CONFLICT-010",
+        "candidate-v3/TRAINING-CONFLICT-010/assessment-0",
+        "candidate-v3/TRAINING-CONFLICT-010/assessment-1",
+        "candidate-v3/TRAINING-CONFLICT-010/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-001",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需6学时，预算8学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-001",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-001/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-001/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-001/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-002",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算11学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-002",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-002/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-002/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-003",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python、项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需12学时，预算14学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-003",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-003/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-003/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-004",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理、SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需15学时，预算17学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-004",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-004/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-004/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-004/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-005",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需18学时，预算20学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-005",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-005/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-005/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-005/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-006",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需21学时，预算23学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-006",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-006/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-006/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-007",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python、项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需13学时，预算15学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-007",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-007/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-007/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-008",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理、SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算11学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-008",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-008/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-008/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-009",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL、数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需12学时，预算14学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-009",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-009/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-009/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-009/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-010",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理、Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需15学时，预算17学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-010",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-010/assessment-0",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-010/assessment-1",
+        "candidate-v3/TRAINING-MULTIPLE_GAPS-010/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-001",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需3学时，预算5学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-001",
+        "candidate-v3/TRAINING-SINGLE_GAP-001/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-001/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-002",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需4学时，预算6学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-002",
+        "candidate-v3/TRAINING-SINGLE_GAP-002/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-002/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-003",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需5学时，预算7学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-003",
+        "candidate-v3/TRAINING-SINGLE_GAP-003/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-003/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-004",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需6学时，预算8学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-004",
+        "candidate-v3/TRAINING-SINGLE_GAP-004/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-004/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-005",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需7学时，预算9学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-005",
+        "candidate-v3/TRAINING-SINGLE_GAP-005/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-005/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-006",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需8学时，预算10学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-006",
+        "candidate-v3/TRAINING-SINGLE_GAP-006/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-006/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-007",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算11学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-007",
+        "candidate-v3/TRAINING-SINGLE_GAP-007/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-007/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-008",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需3学时，预算5学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-008",
+        "candidate-v3/TRAINING-SINGLE_GAP-008/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-008/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-009",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需4学时，预算6学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-009",
+        "candidate-v3/TRAINING-SINGLE_GAP-009/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-009/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-010",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需5学时，预算7学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-010",
+        "candidate-v3/TRAINING-SINGLE_GAP-010/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-010/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-011",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需6学时，预算8学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-011",
+        "candidate-v3/TRAINING-SINGLE_GAP-011/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-011/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-012",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为项目管理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需7学时，预算9学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-012",
+        "candidate-v3/TRAINING-SINGLE_GAP-012/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-012/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-013",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为SQL；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需8学时，预算10学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-013",
+        "candidate-v3/TRAINING-SINGLE_GAP-013/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-013/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-014",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为数据治理；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需9学时，预算11学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-014",
+        "candidate-v3/TRAINING-SINGLE_GAP-014/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-014/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-015",
+      "group": "training",
+      "reviewer_kind": "ai_assistant",
+      "decision": "no_reference_issue_found",
+      "findings": [],
+      "notes": [
+        "测评低于目标的技能为Python；有效课程映射有依据，停用课程不进入许可集合。",
+        "覆盖缺口最低需3学时，预算5学时；参考动作draft_only与可行性相符。"
+      ],
+      "proposed_revision": null,
+      "advisories": [
+        "按课程总学时可分日安排理解；材料未提供不可拆分的单次课程时长。",
+        "只核对参考约束，未对实际生成的培养计划、课程效果或三维质量评分作验收。"
+      ],
+      "source_refs": [
+        "candidate-v3/TRAINING-SINGLE_GAP-015",
+        "candidate-v3/TRAINING-SINGLE_GAP-015/assessment-0",
+        "candidate-v3/TRAINING-SINGLE_GAP-015/scope"
+      ],
+      "human_review_status": "pending",
+      "model_result_evaluated": false
+    }
+  ]
+}
