@@ -185,6 +185,10 @@ async def draft(db, talent, event):
     )
 
 
+def event_action(no):
+    return ("level_change", "project_review", "task_dispatch")[(no - 1) % 3]
+
+
 async def step(db, pg, run, checksum):
     local = (await db.scalars(select(SimulationRun).with_for_update())).one()
     start = await db.scalar(select(SimulationEvent).where(SimulationEvent.event_no == 0))
@@ -199,7 +203,7 @@ async def step(db, pg, run, checksum):
     employee = int(ledger.digest([run.seed, no])[:12], 16) % run.scale["employees"] + 1
     code = f"E{employee:05}"
     key = f"{code}:{no}"
-    action = ("level_change", "project_review", "task_dispatch")[(no - 1) % 3]
+    action = event_action(no)
     when = run.virtual_at.replace(tzinfo=UTC) + timedelta(days=1)
     previous = await db.scalar(select(SimulationEvent).where(SimulationEvent.event_no == no))
     if previous:

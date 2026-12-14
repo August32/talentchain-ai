@@ -60,6 +60,8 @@ const RUN_STATUS_META: Record<
   SimulationRunStatus,
   { label: string; tone: 'neutral' | 'accent' | 'success' | 'warning' | 'danger' }
 > = {
+  archived: { label: '已归档', tone: 'neutral' },
+  advancing: { label: '推进中', tone: 'accent' },
   initializing: { label: '初始化中', tone: 'accent' },
   ready: { label: '已就绪', tone: 'success' },
   running: { label: '运行中', tone: 'accent' },
@@ -569,11 +571,12 @@ function EventCursorTimeline({
 export function SimulationManagementPanel() {
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
-  const userKey = user ? `${user.id}:${user.username}` : 'anonymous';
+  const accountKey = user ? `${user.id}:${user.username}` : 'anonymous';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialMode: SimulationDataMode = searchParams.get('sim_mock') === '1' ? 'mock' : 'live';
-  const [dataMode, setDataMode] = useState<SimulationDataMode>(initialMode);
+  const dataMode = initialMode;
+  const userKey = dataMode === 'mock' ? accountKey + ':mock' : accountKey;
   const [workspace, setWorkspace] = useState<PersistedSimulationWorkspace>(() =>
     loadSimulationWorkspace(userKey),
   );
@@ -597,7 +600,6 @@ export function SimulationManagementPanel() {
   const [errorObj, setErrorObj] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isolationBanner, setIsolationBanner] = useState<string | null>(null);
-  const [advanceSteps, setAdvanceSteps] = useState(1);
   const [eventFilter, setEventFilter] = useState<EventFilter>('all');
   const [inspectEvent, setInspectEvent] = useState<SimulationEventItem | null>(null);
 
@@ -694,7 +696,7 @@ export function SimulationManagementPanel() {
   }, [token, userKey]);
 
   const scheduleTaskPoll = useCallback(
-    (taskId: number, boundSpace: string, boundEpoch: number, mode: SimulationDataMode) => {
+    (boundRun: SimulationRunDetail, boundSpace: string, boundEpoch: number, mode: SimulationDataMode) => {
       stopSpacePolling();
       const pollOnce = async () => {
         if (spaceEpochRef.current !== boundEpoch || activeSpaceRef.current !== boundSpace) {
@@ -703,10 +705,9 @@ export function SimulationManagementPanel() {
         const controller = new AbortController();
         taskAbortRef.current = controller;
         try {
-          const detail = await simulationsApi.getTask(taskId, {
-            signal: controller.signal,
-            mode,
-          });
+          const fresh = await simulationsApi.get(boundRun.id, { signal: controller.signal, mode });
+          const detail = fresh.active_task;
+          if (!detail || fresh.id !== boundRun.id || fresh.space !== boundSpace) return;
           if (
             controller.signal.aborted ||
             spaceEpochRef.current !== boundEpoch ||
@@ -721,7 +722,16 @@ export function SimulationManagementPanel() {
           if (!isPayloadScopedToSpace(refSpaceMatch, activeSpaceRef.current)) {
             return;
           }
+          if (fresh.status === 'running' && detail.status === 'succeeded') {
+            setNotice('模拟运行已就绪，游标与任务回执已更新。');
+          }
+          setRun(fresh);
           setScopedTask(detail);
+          setWorkspace((prev) => {
+            const updated = recordSimulationRun(prev, fresh);
+            saveSimulationWorkspace(userKey, updated);
+            return updated;
+          });
           const prev = taskPollUnchangedRef.current;
           const nextUnchanged = prev.version === detail.row_version ? prev.unchanged + 1 : 0;
           taskPollUnchangedRef.current = { version: detail.row_version, unchanged: nextUnchanged };
@@ -731,13 +741,13 @@ export function SimulationManagementPanel() {
               void pollOnce();
             }, delay);
           }
-        } catch {
-          // Non-fatal: task endpoint may be temporarily unavailable; stop polling until user refreshes.
+        } catch (err) {
+          if (!controller.signal.aborted && spaceEpochRef.current === boundEpoch) setErrorObj(err);
         }
       };
       void pollOnce();
     },
-    [stopSpacePolling],
+    [stopSpacePolling, userKey],
   );
 
   const loadRun = useCallback(
@@ -768,10 +778,10 @@ export function SimulationManagementPanel() {
           return;
         }
         if (
-          options.expectedSpace &&
-          !isPayloadScopedToSpace(fetched.space, options.expectedSpace)
+          fetched.id !== runId ||
+          (options.expectedSpace && !isPayloadScopedToSpace(fetched.space, options.expectedSpace))
         ) {
-          return;
+          throw new ApiBusinessError(40902, '返回的模拟运行与当前空间不匹配', 409);
         }
 
         activeSpaceRef.current = fetched.space;
@@ -792,7 +802,7 @@ export function SimulationManagementPanel() {
           taskToPoll !== null &&
           (!fetched.active_task || pollDelay(fetched.active_task.status, 0) !== null);
         if (taskToPoll && shouldPoll) {
-          scheduleTaskPoll(taskToPoll, fetched.space, requestEpoch, targetMode);
+          scheduleTaskPoll(fetched, fetched.space, requestEpoch, targetMode);
         }
       } catch (err) {
         if (controller.signal.aborted || spaceEpochRef.current !== requestEpoch) {
@@ -811,11 +821,12 @@ export function SimulationManagementPanel() {
   useEffect(() => {
     if (initialRunId) {
       void loadRun(initialRunId, {
-        expectedSpace: urlSpaceParam || workspace.activeSpace || undefined,
+        expectedSpace: urlSpaceParam || (initialRunId === workspace.activeRunId ? workspace.activeSpace : undefined) || undefined,
         mode: initialMode,
       });
     }
     return () => {
+      spaceEpochRef.current += 1;
       stopSpacePolling();
       runAbortRef.current?.abort();
     };
@@ -870,7 +881,7 @@ export function SimulationManagementPanel() {
       syncUrl(nextRun.id, nextRun.space, dataMode);
 
       if (nextTask && pollDelay(nextTask.status, 0) !== null) {
-        scheduleTaskPoll(nextTask.task_id, nextRun.space, nextEpoch, dataMode);
+        scheduleTaskPoll(nextRun, nextRun.space, nextEpoch, dataMode);
       }
     },
     [dataMode, scheduleTaskPoll, stopSpacePolling, syncUrl, userKey],
@@ -885,6 +896,7 @@ export function SimulationManagementPanel() {
     }
     setNotice(null);
     setIsolationBanner(null);
+    setRun(null);
     void loadRun(parsed, { mode: dataMode });
   };
 
@@ -895,11 +907,12 @@ export function SimulationManagementPanel() {
     stopSpacePolling();
     runAbortRef.current?.abort();
     spaceEpochRef.current += 1;
+    setRun(null);
     activeSpaceRef.current = targetSpace;
     setScopedTask(null);
     setNotice(null);
     setIsolationBanner(
-      `已切换至空间「${targetSpace}」（运行 #${record.runId}），旧空间「${prevSpace}」的轮询与未完成任务已立即隔离中止。`,
+      `已切换至空间「${targetSpace}」（运行 #${record.runId}），已停止接收旧空间「${prevSpace}」的任务更新。`,
     );
     void loadRun(record.runId, { expectedSpace: targetSpace, mode: dataMode });
   };
@@ -907,20 +920,22 @@ export function SimulationManagementPanel() {
   const handleCreateRun = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busyAction) return;
+    const origin = spaceEpochRef.current;
     setBusyAction('create');
     setErrorObj(null);
     const key = actionIdempotencyKey || crypto.randomUUID();
     setActionIdempotencyKey(key);
     try {
       const res = await simulationsApi.create(createForm, key, dataMode);
+      if (origin !== spaceEpochRef.current) return;
       setCreateOpen(false);
       setActionIdempotencyKey('');
       applyMutationResult(res.run, res.task, {
         archivePrevSpace: run?.space ?? null,
-        successMessage: `已创建模拟运行 #${res.run.id}（空间 ${res.run.space}，随机种子 ${res.run.seed}）。`,
+        successMessage: `已受理模拟运行 #${res.run.id}（空间 ${res.run.space}，随机种子 ${res.run.seed}）。`,
       });
     } catch (err) {
-      setErrorObj(err);
+      if (origin === spaceEpochRef.current) setErrorObj(err);
     } finally {
       setBusyAction(null);
     }
@@ -928,6 +943,7 @@ export function SimulationManagementPanel() {
 
   const handleAdvance = async () => {
     if (!run || busyAction) return;
+    const origin = spaceEpochRef.current;
     setBusyAction('advance');
     setErrorObj(null);
     const key = crypto.randomUUID();
@@ -935,15 +951,16 @@ export function SimulationManagementPanel() {
       const res = await simulationsApi.act(
         run.id,
         run.row_version,
-        { action: 'advance', steps: advanceSteps },
+        { action: 'advance' },
         key,
         dataMode,
       );
+      if (origin !== spaceEpochRef.current) return;
       applyMutationResult(res.run, res.task, {
-        successMessage: `模拟游标已推进至 #${res.run.cursor_no}（虚拟时间 ${formatStamp(res.run.virtual_at)}）。`,
+        successMessage: res.run.status === 'advancing' ? '推进任务已受理。' : `模拟游标已推进至 #${res.run.cursor_no}（虚拟时间 ${formatStamp(res.run.virtual_at)}）。`,
       });
     } catch (err) {
-      setErrorObj(err);
+      if (origin === spaceEpochRef.current) setErrorObj(err);
     } finally {
       setBusyAction(null);
     }
@@ -951,6 +968,7 @@ export function SimulationManagementPanel() {
 
   const handlePause = async () => {
     if (!run || busyAction) return;
+    const origin = spaceEpochRef.current;
     setBusyAction('pause');
     setErrorObj(null);
     const key = crypto.randomUUID();
@@ -962,11 +980,12 @@ export function SimulationManagementPanel() {
         key,
         dataMode,
       );
+      if (origin !== spaceEpochRef.current) return;
       applyMutationResult(res.run, res.task, {
         successMessage: `模拟运行 #${res.run.id} 已暂停，新事件投递已停止，已提交动作按回执核对。`,
       });
     } catch (err) {
-      setErrorObj(err);
+      if (origin === spaceEpochRef.current) setErrorObj(err);
     } finally {
       setBusyAction(null);
     }
@@ -975,6 +994,7 @@ export function SimulationManagementPanel() {
   const handleResetSpace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!run || busyAction) return;
+    const origin = spaceEpochRef.current;
     setBusyAction('reset');
     setErrorObj(null);
     const prevSpace = run.space;
@@ -990,39 +1010,26 @@ export function SimulationManagementPanel() {
         key,
         dataMode,
       );
+      if (origin !== spaceEpochRef.current) return;
       setResetOpen(false);
       setActionIdempotencyKey('');
       applyMutationResult(res.run, res.task, {
         archivePrevSpace: prevSpace,
-        successMessage: `已重置并切换至新隔离空间「${res.run.space}」（新运行 #${res.run.id}）。`,
+        successMessage: `已受理重置，新隔离空间「${res.run.space}」（新运行 #${res.run.id}）。`,
         isolationMessage: `空间隔离已生效：旧空间「${prevSpace}」（运行 #${prevRunId}）的审批与审计记录保留归档，旧空间队列与后台任务不再投递至新空间「${res.run.space}」。`,
       });
     } catch (err) {
-      setErrorObj(err);
+      if (origin === spaceEpochRef.current) setErrorObj(err);
     } finally {
       setBusyAction(null);
     }
   };
 
-  const enableIsolatedMock = () => {
-    activeSpaceRef.current = '';
-    setDataMode('mock');
-    setErrorObj(null);
-    setSelectedRunId(DEFAULT_MOCK_RUN_ID);
-    setLookupInput(String(DEFAULT_MOCK_RUN_ID));
-    setNotice('已切换至隔离测试 Mock 沙箱（仅本地浏览器会话生效，不写入真实数据库）。');
-    void loadRun(DEFAULT_MOCK_RUN_ID, { mode: 'mock' });
-  };
+  const enableIsolatedMock = () => syncUrl(DEFAULT_MOCK_RUN_ID, '', 'mock');
 
   const exitIsolatedMock = () => {
-    setDataMode('live');
-    setNotice(null);
-    setErrorObj(null);
-    if (selectedRunId) {
-      void loadRun(selectedRunId, { mode: 'live' });
-    } else {
-      syncUrl(null, '', 'live');
-    }
+    const live = loadSimulationWorkspace(accountKey);
+    syncUrl(live.activeRunId, live.activeSpace || '', 'live');
   };
 
   const nextScheduledEvent = useMemo(() => {
@@ -1082,6 +1089,7 @@ export function SimulationManagementPanel() {
               <Button
                 variant="primary"
                 size="sm"
+                disabled={Boolean(run && dataMode === "live" && run.status !== "failed")}
                 onClick={() => {
                   setActionIdempotencyKey(crypto.randomUUID());
                   setCreateForm((prev) => ({
@@ -1299,7 +1307,7 @@ export function SimulationManagementPanel() {
                   <div className="mt-1 font-medium text-primary">
                     {nextScheduledEvent
                       ? nextScheduledEvent.action_label
-                      : '当前模拟运行全部计划事件已推进完成'}
+                      : '暂无可推进的事件'}
                   </div>
                   {nextScheduledEvent && (
                     <div className="mt-1 font-mono text-muted tabular-nums">
@@ -1309,25 +1317,13 @@ export function SimulationManagementPanel() {
                 </div>
 
                 <div className="mt-3.5 space-y-2.5">
-                  <label className="block text-xs font-medium text-secondary">
-                    单次推进步长
-                    <Select
-                      aria-label="单次推进步长"
-                      value={String(advanceSteps)}
-                      onChange={(e) => setAdvanceSteps(Number(e.target.value))}
-                      className="mt-1 w-full text-xs"
-                    >
-                      <option value="1">推进 1 个业务事件</option>
-                      <option value="2">推进 2 个业务事件</option>
-                      <option value="3">推进 3 个业务事件</option>
-                    </Select>
-                  </label>
+                  每次推进一个业务事件
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <Button
                       variant="primary"
                       loading={busyAction === 'advance'}
-                      disabled={Boolean(busyAction) || !nextScheduledEvent}
+                      disabled={Boolean(busyAction) || !nextScheduledEvent || !['running', 'paused', 'ready'].includes(run.status)}
                       onClick={() => void handleAdvance()}
                     >
                       <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1339,7 +1335,7 @@ export function SimulationManagementPanel() {
                       disabled={
                         Boolean(busyAction) ||
                         run.status === 'paused' ||
-                        run.status === 'completed'
+                        !['running', 'ready', 'advancing'].includes(run.status)
                       }
                       onClick={() => void handlePause()}
                     >
@@ -1397,7 +1393,7 @@ export function SimulationManagementPanel() {
                   <Button
                     variant="destructive"
                     className="w-full"
-                    disabled={Boolean(busyAction)}
+                    disabled={Boolean(busyAction) || ['archived','initializing','failed'].includes(run.status)}
                     onClick={() => {
                       setActionIdempotencyKey(crypto.randomUUID());
                       setResetTargetInput(run.reset_target_space || nextResetSpaceName(run.space));
@@ -1497,11 +1493,11 @@ export function SimulationManagementPanel() {
                 随机种子（Seed）
                 <Input
                   type="number"
-                  min={1}
+                  min={0} max={Number.MAX_SAFE_INTEGER}
                   required
                   value={createForm.seed}
                   onChange={(e) =>
-                    setCreateForm((prev) => ({ ...prev, seed: Number(e.target.value) || 1 }))
+                    setCreateForm((prev) => ({ ...prev, seed: Number(e.target.value) }))
                   }
                   className="mt-1 font-mono tabular-nums"
                 />
@@ -1509,7 +1505,7 @@ export function SimulationManagementPanel() {
               <label className="block font-medium text-secondary">
                 模拟基准日期
                 <Input
-                  type="date"
+                  type="date" min="2000-01-01" max="2099-12-31"
                   required
                   value={createForm.base_date}
                   onChange={(e) =>
@@ -1520,7 +1516,7 @@ export function SimulationManagementPanel() {
               </label>
             </div>
 
-            <label className="block font-medium text-secondary">
+            {dataMode === 'mock' && (<label className="block font-medium text-secondary">
               目标隔离空间标识
               <Input
                 value={createForm.space ?? ''}
@@ -1528,7 +1524,7 @@ export function SimulationManagementPanel() {
                 placeholder="如：sim-demo-01"
                 className="mt-1 font-mono"
               />
-            </label>
+            </label>)}
 
             <div className="space-y-2 rounded-lg border border-border bg-elevated p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1580,7 +1576,8 @@ export function SimulationManagementPanel() {
                     {label}
                     <Input
                       type="number"
-                      min={1}
+                      min={fieldKey === 'candidate_pool' ? 0 : fieldKey === 'positions' ? createForm.scale.departments : 1}
+                      max={{ departments: 30, positions: 150, in_service: 2000, candidate_pool: 4000, policies: 140 }[fieldKey]}
                       required
                       value={createForm.scale[fieldKey]}
                       onChange={(e) =>
@@ -1588,7 +1585,7 @@ export function SimulationManagementPanel() {
                           ...prev,
                           scale: {
                             ...prev.scale,
-                            [fieldKey]: Math.max(1, Number(e.target.value) || 1),
+                            [fieldKey]: Number(e.target.value),
                           },
                         }))
                       }
@@ -1649,7 +1646,7 @@ export function SimulationManagementPanel() {
                 </div>
               </div>
 
-              <label className="block font-medium text-secondary">
+              {dataMode === 'mock' && (<label className="block font-medium text-secondary">
                 重置目标空间标识
                 <Input
                   required
@@ -1657,7 +1654,7 @@ export function SimulationManagementPanel() {
                   onChange={(e) => setResetTargetInput(e.target.value)}
                   className="mt-1 font-mono"
                 />
-              </label>
+              </label>)}
 
               <p className="rounded-lg bg-status-warning-bg p-3 leading-relaxed text-status-warning">
                 确认后将切换到新空间，旧空间「{run.space}」的历史审批和审计记录仍会保留归档，旧队列中的未完成任务不会投递到新空间。
@@ -1717,6 +1714,7 @@ export function SimulationManagementPanel() {
                 <div className="mt-0.5 font-mono text-primary tabular-nums">
                   {inspectEvent.approval_id !== null
                     ? `审批单 #${inspectEvent.approval_id}（待 HR 确认）`
+                    : inspectEvent.status === 'waiting_approval' ? '已提交至当前空间，待 HR 确认'
                     : inspectEvent.requires_approval
                       ? '推进后生成待审批单'
                       : '无需审批'}

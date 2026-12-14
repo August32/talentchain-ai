@@ -12,6 +12,8 @@ export interface SimulationScale {
 }
 
 export type SimulationRunStatus =
+  | 'archived'
+  | 'advancing'
   | 'initializing'
   | 'ready'
   | 'running'
@@ -122,6 +124,9 @@ export const SIMULATION_STORAGE_PREFIX = 'tc_admin_simulation_workspace_v1:';
 const MOCK_STORE_KEY = 'tc_admin_simulation_isolated_mock_v1';
 
 const ACTION_LABELS: Record<string, string> = {
+  level_change: '职级调整建议',
+  task_dispatch: '任务派发申请',
+  project_review: '项目经验复盘',
   org_bootstrap: '组织架构与岗位编制初始化',
   talent_seed_import: '合成人才档案入库与画像生成',
   policy_publish: '制度文档多版本发布与索引',
@@ -137,6 +142,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const SENSITIVE_ACTIONS = new Set([
+  'level_change', 'task_dispatch',
   'assessment_dispatch',
   'level_change_proposal',
   'archive_merge_review',
@@ -256,7 +262,7 @@ function normalizeEvent(raw: unknown, runId: number, cursorNo: number): Simulati
     run_id: asNumber(obj.run_id, runId),
     event_no: eventNo,
     scheduled_at: asString(obj.scheduled_at, '2026-01-01T09:00:00Z'),
-    business_key: asString(obj.business_key, `biz:sim:${runId}:evt-${String(eventNo).padStart(3, '0')}`),
+    business_key: asString(obj.business_key, '待执行后分配'),
     action,
     action_label: formatActionLabel(action, typeof obj.action_label === 'string' ? obj.action_label : undefined),
     status,
@@ -301,7 +307,10 @@ export function normalizeSimulationRun(raw: unknown): SimulationRunDetail {
     throw new ApiBusinessError(50302, '模拟运行响应缺少有效运行编号', 503);
   }
   const scaleRaw = asRecord(source.scale);
-  const space = asString(source.space ?? source.space_key, 'sim-demo-01');
+  const space = asString(source.space ?? source.space_key, '');
+  if (!space || !Number.isSafeInteger(source.row_version) || Number(source.row_version) < 1) {
+    throw new ApiBusinessError(50302, '模拟运行缺少空间或版本信息', 503);
+  }
   const cursorNo = asNumber(source.cursor_no, 0);
   const rawEvents = Array.isArray(source.events)
     ? source.events
@@ -316,9 +325,9 @@ export function normalizeSimulationRun(raw: unknown): SimulationRunDetail {
   const taskIdRaw = source.task_id ?? root.task_id ?? activeTask?.task_id ?? null;
   const taskId = taskIdRaw === null || taskIdRaw === undefined ? null : asNumber(taskIdRaw, 0) || null;
 
-  const statusRaw = asString(source.status, 'ready');
+  const statusRaw = source.status === 'queued' ? 'initializing' : asString(source.status, 'failed');
   const status: SimulationRunStatus = [
-    'initializing',
+    'archived', 'advancing', 'initializing',
     'ready',
     'running',
     'paused',
@@ -327,7 +336,7 @@ export function normalizeSimulationRun(raw: unknown): SimulationRunDetail {
     'failed',
   ].includes(statusRaw)
     ? (statusRaw as SimulationRunStatus)
-    : 'ready';
+    : 'failed';
 
   return {
     id,
@@ -337,7 +346,7 @@ export function normalizeSimulationRun(raw: unknown): SimulationRunDetail {
       source.source_label,
       '100% 合成数据 · 虚构国有数字科技企业（仅管理后台注明来源，业务页保持正常文案）',
     ),
-    enterprise_name: asString(source.enterprise_name, '启脉数科集团（虚构合成企业）'),
+    enterprise_name: asString(source.company ?? source.enterprise_name, '启脉数科集团（虚构合成企业）'),
     dataset_isolation: asString(
       source.dataset_isolation,
       '演示空间独立建库 · 与异常样本集、冻结评测集及 Lite 环境物理隔离',
@@ -349,15 +358,15 @@ export function normalizeSimulationRun(raw: unknown): SimulationRunDetail {
     scale: {
       departments: asNumber(scaleRaw.departments, DEFAULT_SIMULATION_SCALE.departments),
       positions: asNumber(scaleRaw.positions, DEFAULT_SIMULATION_SCALE.positions),
-      in_service: asNumber(scaleRaw.in_service, DEFAULT_SIMULATION_SCALE.in_service),
-      candidate_pool: asNumber(scaleRaw.candidate_pool, DEFAULT_SIMULATION_SCALE.candidate_pool),
+      in_service: asNumber(scaleRaw.employees ?? scaleRaw.in_service, DEFAULT_SIMULATION_SCALE.in_service),
+      candidate_pool: asNumber(scaleRaw.candidates ?? scaleRaw.candidate_pool, DEFAULT_SIMULATION_SCALE.candidate_pool),
       policies: asNumber(scaleRaw.policies, DEFAULT_SIMULATION_SCALE.policies),
     },
     status,
     virtual_at: asString(source.virtual_at, '2026-01-01T09:00:00Z'),
     cursor_no: cursorNo,
     total_events: Math.max(asNumber(source.total_events, events.length), events.length, cursorNo),
-    reset_target_space: asString(source.reset_target_space, nextResetSpaceName(space)),
+    reset_target_space: asString(source.reset_target_space, '新隔离空间（由服务端分配）'),
     previous_space: typeof source.previous_space === 'string' ? source.previous_space : null,
     active_task: activeTask,
     task_id: taskId,
@@ -425,7 +434,7 @@ export function recordSimulationRun(
     cursorNo: run.cursor_no,
     totalEvents: run.total_events,
     updatedAt: run.updated_at,
-    archived: false,
+    archived: run.status === 'archived',
   };
   return {
     activeSpace: run.space,
@@ -902,7 +911,11 @@ export const simulationsApi = {
     const raw = await apiRequest<unknown>('/simulations', {
       method: 'POST',
       idempotencyKey,
-      body: input,
+      body: {
+        seed: input.seed, base_date: input.base_date,
+        scale: { departments: input.scale.departments, positions: input.scale.positions,
+          employees: input.scale.in_service, candidates: input.scale.candidate_pool, policies: input.scale.policies },
+      },
     });
     const run = normalizeSimulationRun(raw);
     const root = asRecord(raw);
@@ -926,7 +939,6 @@ export const simulationsApi = {
       return isolatedMockBackend.getRun(id);
     }
     const raw = await apiRequest<unknown>(`/simulations/${id}`, {
-      query: options.space ? { space: options.space } : undefined,
       signal: options.signal,
     });
     return normalizeSimulationRun(raw);
@@ -947,7 +959,7 @@ export const simulationsApi = {
       method: 'POST',
       version,
       idempotencyKey,
-      body: input,
+      body: { action: input.action },
     });
     const run = normalizeSimulationRun(raw);
     const root = asRecord(raw);

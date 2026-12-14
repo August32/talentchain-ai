@@ -101,7 +101,7 @@ async def tasks(
     if status:
         stmt = stmt.where(Task.status == status)
     if not operator(ctx):
-        stmt = stmt.where(Task.task_type.not_in(l.OPERATIONS))
+        stmt = stmt.where(Task.task_type.not_in([*l.OPERATIONS, "simulation"]))
     return ok(request, await page(ctx.mysql, stmt.order_by(Task.id.desc()), page_no, page_size, l.view))
 
 
@@ -109,7 +109,9 @@ async def fetch(ctx, id, write=False):
     t = await l.locked(ctx.mysql, id) if write else await ctx.mysql.get(Task, id)
     if not t:
         raise AppException(ErrorCode.NOT_FOUND)
-    if not operator(ctx) and (t.actor_id != ctx.user.user_id or t.task_type in l.OPERATIONS):
+    if not operator(ctx) and (
+        t.actor_id != ctx.user.user_id or t.task_type in (*l.OPERATIONS, "simulation")
+    ):
         raise AppException(ErrorCode.FORBIDDEN)
     return t
 

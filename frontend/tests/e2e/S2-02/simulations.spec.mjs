@@ -123,6 +123,7 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
     const fail = (status, code, message) =>
       route.fulfill({ status, json: { code, message, request_id: 'sim-e2e', data: null } });
 
+    if (path === '/capabilities') return ok({features: ['simulations'], actions: ['simulations:manage']});
     if (path === '/health') return ok({ infrastructure: { mode: 'standard' } });
     if (path === '/notifications' || path === '/approvals') {
       return ok({ items: [], total: 0, page: 1, page_size: 20, unread_count: 0 });
@@ -155,6 +156,7 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
         task,
         resetTarget: 'sim-demo-02',
       });
+      created.events = created.events.filter(e => ![4, 5].includes(e.event_no)).map(e => e.event_no > 5 ? {...e,event_no:e.event_no-2} : e);
       runs.set(id, created);
       tasks.set(taskId, task);
       return ok({ run: created, task });
@@ -318,6 +320,7 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
   await expect(page.getByText('1,000', { exact: true })).toBeVisible();
   await expect(page.getByText('当前游标 #3', { exact: true })).toBeVisible();
   await expect(page.getByText('sim-demo-02').first()).toBeVisible();
+  expect(writes[0].body.scale).toEqual({ departments: 15, positions: 50, employees: 500, candidates: 1000, policies: 70 });
   expect(writes[0].headers['idempotency-key']).toBeTruthy();
   await capture(page, info, 'overview');
 
@@ -332,18 +335,17 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
   releaseReload();
   await expect(page.getByText('启脉数科集团（虚构合成企业） · 运行 #101')).toBeVisible();
 
-  // 4. Advance 3 steps -> cursor hits #6 sensitive event (waiting_approval)
-  await page.getByLabel('单次推进步长').selectOption('3');
+  // A single advance reaches the next approval event.
   await page.getByRole('button', { name: '推进模拟时间' }).click();
-  await expect(page.getByText('当前游标 #6', { exact: true })).toBeVisible();
+  await expect(page.getByText('当前游标 #4', { exact: true })).toBeVisible();
   await expect(page.getByText('待批审批单 #5001')).toBeVisible();
   expect(writes[1].headers['if-match']).toBe('"1"');
-  expect(writes[1].body).toEqual({ action: 'advance', steps: 3 });
+  expect(writes[1].body).toEqual({ action: 'advance' });
   await capture(page, info, 'advanced');
 
   // 5. Inspect event receipt drawer
-  await page.getByRole('button', { name: '查看事件 #6 详情' }).click();
-  const drawer = page.getByRole('dialog', { name: '事件回执详情 · #6' });
+  await page.getByRole('button', { name: '查看事件 #4 详情' }).click();
+  const drawer = page.getByRole('dialog', { name: '事件回执详情 · #4' });
   await expect(drawer.getByText('审批单 #5001（待 HR 确认）')).toBeVisible();
   await capture(page, info, 'drawer');
   await page.keyboard.press('Escape');
@@ -358,7 +360,7 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
   // 7. Re-query original run after closing / reopening without ?run= param
   await page.goto('/admin?tab=simulations');
   await expect(page.getByText('启脉数科集团（虚构合成企业） · 运行 #101')).toBeVisible();
-  await expect(page.getByText('当前游标 #6', { exact: true })).toBeVisible();
+  await expect(page.getByText('当前游标 #4', { exact: true })).toBeVisible();
   await expect(page.getByText('已暂停').first()).toBeVisible();
 
   // 8. Reset to new isolated space
@@ -373,7 +375,7 @@ test('模拟数据来源、规模、游标推进、暂停、关闭重查与重�
   await expect(page.getByText(/空间隔离已生效/)).toBeVisible();
   await expect(page.getByText('sim-demo-03').first()).toBeVisible();
   expect(writes[3].headers['if-match']).toBe('"3"');
-  expect(writes[3].body).toEqual({ action: 'reset', target_space: 'sim-demo-02' });
+  expect(writes[3].body).toEqual({ action: 'reset' });
   await capture(page, info, 'reset-done');
 
   expect(errors).toEqual([]);
@@ -384,6 +386,7 @@ test('切换空间后隔离旧任务，延迟返回的旧空间任务不会污�
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
+  let polled = 0;
   let releaseStaleTask;
   const staleTaskGate = new Promise((resolve) => {
     releaseStaleTask = resolve;
@@ -436,28 +439,19 @@ test('切换空间后隔离旧任务，延迟返回的旧空间任务不会污�
     const ok = (data) =>
       route.fulfill({ status: 200, json: { code: 0, message: 'ok', request_id: 'iso-e2e', data } });
 
+    if (path === '/capabilities') return ok({features: ['simulations'], actions: ['simulations:manage']});
     if (path === '/health') return ok({ infrastructure: { mode: 'standard' } });
     if (path === '/notifications' || path === '/approvals') {
       return ok({ items: [], total: 0, page: 1, page_size: 20, unread_count: 0 });
     }
-    if (path === '/simulations/201') return ok(run1);
-    if (path === '/simulations/202') return ok(run2);
-    if (path === '/tasks/701') {
-      await staleTaskGate;
-      return ok({
-        task_id: 701,
-        status: 'running',
-        progress: 85,
-        row_version: 2,
-        stage: 'simulation_advance',
-        actions: [],
-        succeeded: 4,
-        failed: 0,
-        unexecuted: 1,
-        result_refs: ['simulation:201:space:sim-alpha-01'],
-        error_code: null,
-      });
+    if (path === '/simulations/201') {
+      if (polled++) {
+        await staleTaskGate;
+        return ok({ ...run1, active_task: { ...run1.active_task, progress: 85 } });
+      }
+      return ok(run1);
     }
+    if (path === '/simulations/202') return ok(run2);
     if (path === '/simulations/201/actions' && req.method() === 'POST') {
       return ok({ run: run2, task: run2.active_task });
     }
@@ -508,6 +502,7 @@ test('接口异常不静默伪造，支持显式启用隔离 Mock，且普通业
     const ok = (data) =>
       route.fulfill({ status: 200, json: { code: 0, message: 'ok', request_id: 'err-e2e', data } });
 
+    if (path === '/capabilities') return ok({features: ['simulations'], actions: ['simulations:manage']});
     if (path === '/health') return ok({ infrastructure: { mode: 'standard' } });
     if (path === '/notifications' || path === '/approvals') {
       return ok({ items: [], total: 0, page: 1, page_size: 20, unread_count: 0 });
@@ -560,6 +555,11 @@ test('接口异常不静默伪造，支持显式启用隔离 Mock，且普通业
   await expect(page.getByText('隔离测试 Mock 沙箱（仅本地验证）')).toBeVisible();
   await expect(page.getByText('当前空间 · sim-demo-01')).toBeVisible();
   await capture(page, info, 'isolated-mock');
+
+  offline = false;
+  await page.getByRole('button', { name: '退出 Mock 返回真实接口' }).click();
+  await expect(page.getByText('启脉数科集团（虚构合成企业） · 运行 #301')).toBeVisible();
+  await expect(page.getByText('当前空间 · sim-demo-01')).toHaveCount(0);
 
   // 4. Normal business page retains normal business copy without simulation banners
   await page.goto('/dashboard');

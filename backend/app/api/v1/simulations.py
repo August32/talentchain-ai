@@ -1,20 +1,23 @@
 """FR-721. The client can name a run, never a database or an environment."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.v1.tasks import ops, request_key
 from app.core.exceptions import AppException, ErrorCode
-from app.models.governance import SimulationRun, Task
+from app.models.governance import SimulationEvent, SimulationRun, Task
 from app.schemas.common import ApiResponse, StrictSnakeModel
-from app.schemas.standard import MAX_ID, TaskReceipt
+from app.schemas.standard import MAX_ID, TaskDetails
 from app.services.context import ok
 from app.services.seed_service import COMPANY, Scale
+from app.services.tasks.ledger import view
 from app.workers.simulation import label, submit, summary
+from app.workers.simulation.space import event_action
 
 router = APIRouter()
 RunID = Annotated[int, Path(gt=0, le=MAX_ID)]
@@ -51,6 +54,14 @@ class SimulationAction(BaseModel):
         )
 
 
+class EventView(StrictSnakeModel):
+    event_no: int
+    scheduled_at: datetime
+    action: str
+    status: Literal["completed", "waiting_approval", "pending"]
+    business_key: str | None = None
+
+
 class SimulationDetails(StrictSnakeModel):
     id: int
     space: str
@@ -67,24 +78,52 @@ class SimulationDetails(StrictSnakeModel):
     row_version: int
     relationship_digest: str | None
     approval_count: int
-    task: TaskReceipt
+    events: list[EventView]
+    updated_at: datetime
+    task: TaskDetails
 
 
 async def details(request, response, db, run, task=None):
     meta = (await summary(db, run, lock=task is not None)).result
     if task is None:
         task = await db.get(Task, meta["task_id"])
+    rows = await db.scalars(
+        select(SimulationEvent)
+        .where(SimulationEvent.run_id == run.id, SimulationEvent.event_no.between(1, run.cursor_no))
+        .order_by(SimulationEvent.event_no)
+    )
+    events = [
+        EventView(
+            event_no=row.event_no,
+            scheduled_at=row.scheduled_at.replace(tzinfo=UTC),
+            action=row.action,
+            status=row.result["status"],
+            business_key=row.business_key,
+        )
+        for row in rows
+    ]
+    if run.status in ("running", "paused", "advancing"):
+        events.append(
+            EventView(
+                event_no=run.cursor_no + 1,
+                scheduled_at=run.virtual_at.replace(tzinfo=UTC) + timedelta(days=1),
+                action=event_action(run.cursor_no + 1),
+                status="pending",
+            )
+        )
     response.headers["ETag"] = f'"{run.row_version}"'
     return ok(
         request,
         SimulationDetails.model_validate(
             {
                 **vars(run),
+                "events": events,
+                "updated_at": run.updated_at.replace(tzinfo=UTC),
                 "space": label(run),
                 "virtual_at": run.virtual_at.replace(tzinfo=UTC),
                 "relationship_digest": meta.get("digest"),
                 "approval_count": meta["approvals"],
-                "task": TaskReceipt(task_id=task.id, status=task.status, progress=task.progress),
+                "task": view(task),
             }
         ),
     )

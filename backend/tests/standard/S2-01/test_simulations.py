@@ -13,7 +13,6 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.api.v1.simulations import router
 from app.core import standard as st
 from app.core.security import create_access_token
 from app.models import (
@@ -117,7 +116,6 @@ async def target(root, name, *, real=False):
 @pytest.fixture
 async def api(world, monkeypatch):
     monkeypatch.setenv("TC_STANDARD", "m0")
-    world.app.include_router(router, prefix="/api/v1")
     token = create_access_token(
         user_id=1, username="admin1", display_name="admin", role_code="admin", dept_id=1, data_scope="all"
     )[0]
@@ -224,6 +222,14 @@ async def exercise(world, api, first, second, config):
         active = await finish(await api({"action": "advance"}, active, f"a{i}"))
         events.append(active["virtual_at"])
     assert active["cursor_no"] == 3 and active["approval_count"] == 2
+    assert [event["status"] for event in active["events"]] == [
+        "waiting_approval",
+        "completed",
+        "waiting_approval",
+        "pending",
+    ]
+    assert active["task"]["succeeded"] == 1 and not active["task"]["actions"]
+    assert all("approval_id" not in event for event in active["events"])
     assert events == [f"2026-12-{day}T00:00:00Z" for day in range(15, 18)]
     queued = await api({"action": "advance"}, active, "pause-me")
     paused = await api({"action": "pause"}, queued, "pause")
@@ -239,6 +245,7 @@ async def exercise(world, api, first, second, config):
     assert fresh["cursor_no"] == 0 and fresh["relationship_digest"] == active["relationship_digest"]
     assert await readback(second, scale) == original
     archived = await api(run=old)
+    assert len(archived["events"]) == archived["cursor_no"]
     assert archived["status"] == "archived" and archived["approval_count"] == 2
     assert await api({"action": "advance"}, archived, "later", status=409) == 40902
 

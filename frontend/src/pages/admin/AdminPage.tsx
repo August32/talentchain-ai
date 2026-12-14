@@ -1,3 +1,4 @@
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Building2,
@@ -62,6 +63,13 @@ const ROLE_BADGE_TONES: Record<
 };
 
 export function AdminPage() {
+  const [client] = useState(() => new QueryClient());
+  const caps = useQuery({
+    queryKey: ['capabilities'],
+    queryFn: authOrgApi.capabilities,
+    retry: false,
+  }, client);
+  const simulationsEnabled = caps.data?.features.includes('simulations') && caps.data.actions.includes('simulations:manage');
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as AdminTab | null;
   const tab: AdminTab = requestedTab && VALID_ADMIN_TABS.has(requestedTab) ? requestedTab : 'ai_monitor';
@@ -288,6 +296,7 @@ export function AdminPage() {
                 icon: FlaskConical,
               },
             ].map((t) => {
+              if (t.id === 'simulations' && !simulationsEnabled) return null;
               const Icon = t.icon;
               const active = tab === t.id;
               return (
@@ -350,7 +359,9 @@ export function AdminPage() {
       {errorMsg && tab !== 'simulations' && <ErrorState message={errorMsg} />}
 
       {/* Tab 4: 合成数据与模拟运行管理 */}
-      {tab === 'simulations' && <SimulationManagementPanel />}
+      {tab === 'simulations' && (caps.isPending ? <SkeletonBlock className="h-32" /> :
+        simulationsEnabled ? <SimulationManagementPanel key={searchParams.get('sim_mock') ?? 'live'} /> :
+        <ErrorState title="模拟数据管理不可用" message="请检查当前环境及管理权限。" onRetry={() => void caps.refetch()} />)}
 
       {/* Tab 1: AI 调用与 Token 审计监控看板 */}
       {tab === 'ai_monitor' && (
