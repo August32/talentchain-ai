@@ -241,10 +241,14 @@ STANDARD_FILTERS = {
 }
 
 
-def physical_collection(logical: str, generation: int) -> str:
+def physical_collection(logical: str, generation: int, space: str = STANDARD_SPACE) -> str:
     if logical not in STANDARD_FILTERS or type(generation) is not int or generation < 1:
         raise ValueError("Invalid Standard collection or generation")
-    return f"{STANDARD_SPACE}_{logical}_g{generation}"
+    import re
+
+    if not re.fullmatch(r"standard_m0(?:_demo_[a-f0-9]{40})?", space):
+        raise ValueError("Invalid Standard projection namespace")
+    return f"{space}_{logical}_g{generation}"
 
 
 def normalized_embedding(values: list[float]) -> list[float]:
@@ -254,11 +258,11 @@ def normalized_embedding(values: list[float]) -> list[float]:
     return [v / length for v in values]
 
 
-def ensure_projections(client: MilvusClient, generation: int = 1) -> list[str]:
+def ensure_projections(client: MilvusClient, generation: int = 1, space: str = STANDARD_SPACE) -> list[str]:
     """Only call after standard.vector has validated the database marker."""
     names = []
     for logical, filters in STANDARD_FILTERS.items():
-        name = physical_collection(logical, generation)
+        name = physical_collection(logical, generation, space)
         fields = {
             "source_id": DataType.INT64,
             "source_version": DataType.INT64,

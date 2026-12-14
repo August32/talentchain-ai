@@ -48,6 +48,7 @@ async def binding(request: Request, ctx=Depends(get_context)):
     from app.core.config import get_settings
     from app.models.governance import SimulationRun
     from app.services.context import Context
+    from app.services.quality.indexes import ProjectionInventory
     from app.workers.simulation import label, pointer
     from app.workers.simulation.provision import open_space
 
@@ -84,7 +85,15 @@ async def binding(request: Request, ctx=Depends(get_context)):
     async with target.mysql() as my, target.pgsql() as pg:
         await target.check(name, my, pg)
         local = Context(my, pg, ctx.user)
-        yield local, {"space": name, "marker": target.marker, "control": ctx.mysql}
+        yield (
+            local,
+            {
+                "space": name,
+                "marker": target.marker,
+                "control": ctx.mysql,
+                "index_provider": ProjectionInventory(target.marker),
+            },
+        )
 
 
 def view(row):
