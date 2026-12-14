@@ -5,6 +5,7 @@ import {
   Clock,
   Cpu,
   Edit2,
+  FlaskConical,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ModalDialog } from '@/components/ai/SSEComponents';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import {
@@ -36,8 +38,11 @@ import type {
   UserOut,
   UserRole,
 } from '@/types';
+import { SimulationManagementPanel } from './SimulationManagementPanel';
 
-type AdminTab = 'org' | 'audit' | 'ai_monitor';
+type AdminTab = 'org' | 'audit' | 'ai_monitor' | 'simulations';
+
+const VALID_ADMIN_TABS = new Set<AdminTab>(['ai_monitor', 'audit', 'org', 'simulations']);
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: '系统管理员',
@@ -57,7 +62,32 @@ const ROLE_BADGE_TONES: Record<
 };
 
 export function AdminPage() {
-  const [tab, setTab] = useState<AdminTab>('ai_monitor');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') as AdminTab | null;
+  const tab: AdminTab = requestedTab && VALID_ADMIN_TABS.has(requestedTab) ? requestedTab : 'ai_monitor';
+
+  const setTab = useCallback(
+    (nextTab: AdminTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextTab === 'ai_monitor') {
+            next.delete('tab');
+          } else {
+            next.set('tab', nextTab);
+          }
+          if (nextTab !== 'simulations') {
+            next.delete('run');
+            next.delete('space');
+            next.delete('sim_mock');
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   // Org & Users
   const [departments, setDepartments] = useState<DepartmentOut[]>([]);
@@ -149,10 +179,14 @@ export function AdminPage() {
   }, [aiAgentFilter, aiStatusFilter]);
 
   useEffect(() => {
-    void loadOrg();
-    void loadAiMonitor();
-    void loadAudit();
-  }, [loadAiMonitor, loadAudit, loadOrg]);
+    if (tab === 'org') {
+      void loadOrg();
+    } else if (tab === 'ai_monitor') {
+      void loadAiMonitor();
+    } else if (tab === 'audit') {
+      void loadAudit();
+    }
+  }, [loadAiMonitor, loadAudit, loadOrg, tab]);
 
   const handleSaveDept = async () => {
     if (!deptName.trim()) return;
@@ -248,6 +282,11 @@ export function AdminPage() {
                 label: '部门组织与角色账号',
                 icon: Building2,
               },
+              {
+                id: 'simulations' as const,
+                label: '模拟数据管理',
+                icon: FlaskConical,
+              },
             ].map((t) => {
               const Icon = t.icon;
               const active = tab === t.id;
@@ -308,7 +347,10 @@ export function AdminPage() {
         )}
       </AnimatePresence>
 
-      {errorMsg && <ErrorState message={errorMsg} />}
+      {errorMsg && tab !== 'simulations' && <ErrorState message={errorMsg} />}
+
+      {/* Tab 4: 合成数据与模拟运行管理 */}
+      {tab === 'simulations' && <SimulationManagementPanel />}
 
       {/* Tab 1: AI 调用与 Token 审计监控看板 */}
       {tab === 'ai_monitor' && (
