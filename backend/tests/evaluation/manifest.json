@@ -26,8 +26,8 @@
     "graph": 40,
     "security": 100
   },
-  "real_model_cases_frozen": 0,
-  "real_model_status": "pending",
+  "real_model_cases_frozen": 660,
+  "real_model_status": "not_run",
   "lite_baseline_not_applicable": [
     "Standard supervisor",
     "GraphRAG",
@@ -38,6 +38,11 @@
   "active_candidate": {
     "version": "candidate-v4",
     "directory": "backend/tests/evaluation/candidates-v4",
-    "status": "pending_independent_review"
-  }
+    "status": "owner_approved_snapshot_frozen"
+  },
+  "real_model_cases_evaluated": 0,
+  "model_version": "model-v4-20261214",
+  "model_sha256": "392b0ecc8c362549c6052d7e9fb9c843a5cf13af533fce1401ad85c636125136",
+  "model_sources_sha256": "52dc53f150906a67f460143445667b20c44c04d119baa303656c484107198773",
+  "model_freeze_sha256": "c8ddf4677dc4656d34a30286f9fde3c667ebb2088ba1b0801f8fa8804194500e"
 }

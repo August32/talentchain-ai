@@ -51,7 +51,7 @@ def release_errors(path):
     frozen = json.loads((BASELINE / "manifest.json").read_text("utf8"))
     model_path = BASELINE / "model_frozen.jsonl"
     if frozen.get("real_model_cases_frozen") != 660 or not model_path.is_file():
-        errors.append("660 model cases have not been independently established and frozen")
+        errors.append("660 model cases have not been reviewed, approved and frozen")
     else:
         raw = model_path.read_bytes()
         if hashlib.sha256(raw).hexdigest() != frozen.get("model_sha256"):
@@ -159,7 +159,7 @@ def execute(mode, evidence=None):
             log = run / (name + ".log")
             with log.open("w", encoding="utf8") as output:
                 completed = subprocess.run(
-                    command, cwd=directory, env=env, stdout=output, stderr=subprocess.STDOUT
+                    command, check=False, cwd=directory, env=env, stdout=output, stderr=subprocess.STDOUT
                 )
             report["steps"].append({"name": name, "exit_code": completed.returncode, "log": str(log)})
             if completed.returncode:

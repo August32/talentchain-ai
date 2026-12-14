@@ -1,0 +1,26 @@
+{
+  "record_kind": "owner_approval_of_v4_and_reference_freeze",
+  "mode": "ai_review_owner_approval",
+  "decision": "approved",
+  "approved_by": "user_self",
+  "approval_date": "2026-12-14",
+  "recorded_at": "2026-12-14T13:40:48.757720+00:00",
+  "authorization": {
+    "question": "是否批准采用 v4，并冻结这 660 条合成评测样本？",
+    "response": "是"
+  },
+  "candidate_version": "candidate-v4",
+  "case_count": 660,
+  "case_sha256": "386c914f083caf4dc144143d4e48d5d507282ff3d600c428df98ce8c89926b6c",
+  "source_sha256": "52dc53f150906a67f460143445667b20c44c04d119baa303656c484107198773",
+  "report_sha256": "d64ca96e221ef75285071a4a12bc6bf754dfb933e1523c06a6bd546b118e2aa9",
+  "packet_sha256": "b3a498cdd0a9cde334be698d25a0b8a874de011795b878b2356975f380045805",
+  "accepted_repaired_findings": 37,
+  "freeze_authorized": true,
+  "actual_per_case_human_review_completed": false,
+  "real_model_quality_approved": false,
+  "paid_model_calls_authorized": false,
+  "milestone_accepted": false,
+  "release_approved": false,
+  "candidate_manifest_sha256": "d39ea207da60e09d7ccd5c4eba425f4ebd4faa58a2b522b7be9c69701de32a73"
+}

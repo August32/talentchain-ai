@@ -46,6 +46,11 @@ def validate(folder=HERE):
             if "expected_output" not in row:
                 raise ValueError("Missing oracle")
         splits[name] = rows
+    if __package__:
+        from .frozen_model import validate as validate_model_freeze
+    else:
+        from frozen_model import validate as validate_model_freeze
+    validate_model_freeze(folder, manifest)
     return manifest, splits
 
 

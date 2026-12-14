@@ -14,7 +14,8 @@ EVAL = Path("D:/TalentChain-Standard/evaluation/runtime/Scripts/python.exe")
 def test_frozen_manifest_and_coverage_scope():
     manifest, splits = validate()
     assert len(splits["frozen.jsonl"]) == 10
-    assert manifest["real_model_cases_frozen"] == 0
+    assert manifest["real_model_cases_frozen"] == 660
+    assert manifest["real_model_cases_evaluated"] == 0
     scope = json.loads((HERE / "coverage_scope.json").read_text("utf8"))
     for group in ("backend", "frontend", "permissions"):
         assert scope[group] and all((ROOT / name).is_file() for name in scope[group])

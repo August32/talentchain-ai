@@ -1,0 +1,55 @@
+{
+  "policy_id": "review-gate-ai-owner-v1",
+  "candidate_version": "candidate-v4",
+  "freeze_version": "model-v4-20261214",
+  "owner_approval": {
+    "status": "approved",
+    "approved_by": "user_self",
+    "approval_date": "2026-12-14",
+    "record": "backend/tests/evaluation/reviews/v4-ai-review-20261214/owner-approval.json",
+    "sha256": "e3f6ae482be01037d66cae257ff29099bbdfe804230c6f1cc7312c4dcf9e5a35"
+  },
+  "ai_report_sha256": "d64ca96e221ef75285071a4a12bc6bf754dfb933e1523c06a6bd546b118e2aa9",
+  "review_gate_status": "passed",
+  "freeze_status": "frozen",
+  "formal_frozen_cases": 660,
+  "real_model_cases_evaluated": 0,
+  "actual_per_case_human_review_completed": false,
+  "milestone_accepted": false,
+  "released": false,
+  "snapshot_validation": {
+    "frozen_cases": 660,
+    "reviewed_cases": 137,
+    "owner_approved": true,
+    "development": {
+      "development.jsonl": {
+        "present": true,
+        "count": 1
+      },
+      "model_development.jsonl": {
+        "present": false,
+        "count": 0
+      }
+    },
+    "semantic_near_duplicate_check": "unmeasured"
+  },
+  "validation": {
+    "status": "passed",
+    "command": "./scripts/checks/milestone.ps1",
+    "backend_passed": 191,
+    "backend_skipped": 0,
+    "frontend_unit_passed": 17,
+    "edge_passed": 12,
+    "production_build": "passed",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "browser_zoom_percent": 100,
+    "browser_interface_fixture": "synthetic responses",
+    "evaluation_unit_passed": 48,
+    "freeze_validation_passed": 13,
+    "report": ".standard-local/checks/20261214T135014Z-f65dbf01/report.json",
+    "report_sha256": "03cdb39394fcea2abc6e3ca23126c98aee454b4505cf52b8ad76e093d86c815a"
+  }
+}
