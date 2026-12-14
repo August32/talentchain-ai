@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Database,
   Edit2,
   FlaskConical,
   Plus,
@@ -39,11 +40,12 @@ import type {
   UserOut,
   UserRole,
 } from '@/types';
+import { DataQualityPanel } from './DataQualityPanel';
 import { SimulationManagementPanel } from './SimulationManagementPanel';
 
-type AdminTab = 'org' | 'audit' | 'ai_monitor' | 'simulations';
+type AdminTab = 'org' | 'audit' | 'ai_monitor' | 'simulations' | 'quality';
 
-const VALID_ADMIN_TABS = new Set<AdminTab>(['ai_monitor', 'audit', 'org', 'simulations']);
+const VALID_ADMIN_TABS = new Set<AdminTab>(['ai_monitor', 'audit', 'org', 'simulations', 'quality']);
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: '系统管理员',
@@ -84,10 +86,16 @@ export function AdminPage() {
           } else {
             next.set('tab', nextTab);
           }
-          if (nextTab !== 'simulations') {
+          if (nextTab !== 'simulations' && nextTab !== 'quality') {
             next.delete('run');
             next.delete('space');
             next.delete('sim_mock');
+            next.delete('quality_mock');
+          } else if (nextTab === 'quality') {
+            next.delete('run');
+            next.delete('sim_mock');
+          } else if (nextTab === 'simulations') {
+            next.delete('quality_mock');
           }
           return next;
         },
@@ -295,6 +303,11 @@ export function AdminPage() {
                 label: '模拟数据管理',
                 icon: FlaskConical,
               },
+              {
+                id: 'quality' as const,
+                label: '数据质量中心',
+                icon: Database,
+              },
             ].map((t) => {
               if (t.id === 'simulations' && !simulationsEnabled) return null;
               const Icon = t.icon;
@@ -356,7 +369,10 @@ export function AdminPage() {
         )}
       </AnimatePresence>
 
-      {errorMsg && tab !== 'simulations' && <ErrorState message={errorMsg} />}
+      {errorMsg && tab !== 'simulations' && tab !== 'quality' && <ErrorState message={errorMsg} />}
+
+      {/* Tab 5: 数据质量中心 */}
+      {tab === 'quality' && <DataQualityPanel />}
 
       {/* Tab 4: 合成数据与模拟运行管理 */}
       {tab === 'simulations' && (caps.isPending ? <SkeletonBlock className="h-32" /> :
