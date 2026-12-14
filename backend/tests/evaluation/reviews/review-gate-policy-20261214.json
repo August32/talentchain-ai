@@ -1,0 +1,51 @@
+{
+  "record_kind": "offline_evaluation_review_workflow_change",
+  "policy_id": "review-gate-ai-owner-v1",
+  "effective_client_date": "2026-12-14",
+  "recorded_at": "2026-12-14T13:08:56.653247+00:00",
+  "normative_source": "docs/07-测试与AI评测方案.md#431-ai-代审与负责人批准门禁",
+  "adr": "ADR-022",
+  "mode": "ai_review_owner_approval",
+  "process_change": {
+    "status": "approved",
+    "approved_by": "user_self",
+    "authorization": "将门禁调整为 AI 代审＋负责人批准",
+    "scope": "Review workflow only; no batch acceptance, sample freeze, milestone acceptance or release approval"
+  },
+  "responsible_owner": "user_self",
+  "batch_approval_method": "Approve a version-bound report after reviewing its summary, issue closure and unmeasured limits; no mandatory per-case human rereview",
+  "required_review_coverage": "Fixed stratified sample plus every training, subjective, high-risk personnel and judge-disagreement case, unchanged from 07",
+  "current_batch": {
+    "candidate_version": "candidate-v3",
+    "case_sha256": "bafa00743fa5a8fff551e36169707f01bfe930409f9b1fb58de0b8fa5b8fbe73",
+    "source_sha256": "b0560470cf5f5b4d1e649c67c09fdf9383b0289a99c157e28b1b908f1afd0c2d",
+    "packet_sha256": "39fe183dcd78e859cbc303b590958225a6dd2a446fcbada8175fb92302b4cd52",
+    "ai_report": "backend/tests/evaluation/reviews/v3-ai-review-20261214/report.json",
+    "ai_report_sha256": "850f4caf101475fd760699665bc97c476ac1aebaf0f2f3cf4bcd2d05bcc16d3e",
+    "ai_reviewer_kind": "ai_assistant",
+    "ai_review_completed_cases": 104,
+    "required_revisions_open": 37,
+    "owner_approval": {
+      "status": "pending",
+      "approved_by": null,
+      "approved_at": null
+    },
+    "gate_status": "blocked_pending_revision_and_owner_approval",
+    "actual_per_case_human_review_completed": false,
+    "formal_frozen_cases": 0,
+    "milestone_accepted": false,
+    "released": false
+  },
+  "approval_invalidated_by": [
+    "Material change in case data, references, authorization scope, grading rule or AI review conclusions"
+  ],
+  "separate_unchanged_gates": [
+    "Business HITL and independent approver controls",
+    "Actual high-risk business conclusion human review",
+    "Batch paid-model authorization",
+    "Milestone acceptance",
+    "Manual release decision"
+  ],
+  "legacy_release_evidence_key": "manual_review",
+  "historical_reports_preserved": true
+}
