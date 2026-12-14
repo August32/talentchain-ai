@@ -36,8 +36,8 @@
   ],
   "reason": "These Standard additions do not exist in the frozen Lite baseline.",
   "active_candidate": {
-    "version": "candidate-v2",
-    "directory": "backend/tests/evaluation/candidates-v2",
+    "version": "candidate-v3",
+    "directory": "backend/tests/evaluation/candidates-v3",
     "status": "pending_independent_review"
   }
 }

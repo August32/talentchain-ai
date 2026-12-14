@@ -10,7 +10,7 @@ import pytest
 from .audit_candidates import active_candidate, audit, content_checks, references
 
 HERE = Path(__file__).parent
-FOLDER = HERE / "candidates-v2"
+FOLDER = HERE / "candidates-v3"
 
 
 @pytest.fixture(scope="module")
@@ -110,7 +110,7 @@ def test_ancestry_is_preserved_and_review_selection_is_complete(material):
     from .review_candidates import plan
 
     cases, _ = material
-    old = HERE / "candidates"
+    old = HERE / "candidates-v2"
     old_manifest = json.loads((old / "manifest.json").read_text("utf8"))
     current = json.loads((FOLDER / "manifest.json").read_text("utf8"))
     for kind, name in (("cases", "cases.jsonl"), ("sources", "sources.jsonl")):
@@ -143,3 +143,57 @@ def test_review_packet_matches_selection_and_auditor_provenance(material):
         assert row["reference_checks"]["status"] == "reference_checked"
         source_ids = {s["source_id"] for s in row["sources"]}
         assert set(original["evidence"]) | {original["source_ref"], original["scope_ref"]} <= source_ids
+
+
+@pytest.mark.parametrize("kind", ["total", "anchors", "quote", "feedback"])
+def test_subjective_reference_corruption_is_rejected(material, kind):
+    cases, sources = material
+    row = copy.deepcopy(next(r for r in cases if r["group"] == "assessment" and r["stratum"] == "rubric"))
+    result = row["expected"][0]
+    if kind == "total":
+        result["score"] -= 1
+    elif kind == "anchors":
+        result["rubric"][0]["anchors"].pop("1")
+    elif kind == "quote":
+        result["rubric"][0]["answer_quote"] = "作答从未提供的理由"
+    else:
+        result["feedback"] = ""
+    issues, _ = content_checks(row, sources)
+    assert issues
+
+
+def test_visual_transcription_and_unsigned_reading_material(material):
+    cases, _ = material
+    by_id = {row["case_id"]: row for row in cases}
+    report = json.loads((HERE / "reviews/scan-visual-20261214.json").read_text("utf8"))
+    assert report["reviewer_kind"] == "ai_assistant"
+    assert report["human_review_completed"] is False and report["production_ocr_executed"] is False
+    scanned = {row["case_id"] for row in cases if row["group"] == "resume_ocr" and row["stratum"] == "scan"}
+    assert {row["case_id"] for row in report["observations"]} == scanned
+    assert len(report["observations"]) == len(scanned) == 25
+    for row in report["observations"]:
+        original = by_id[row["case_id"]]
+        assert row["observed"] == original["expected"][0]
+        asset = HERE.parents[2] / original["input"]["attachment"]
+        assert hashlib.sha256(asset.read_bytes()).hexdigest() == row["asset_sha256"]
+    plan = json.loads((FOLDER / "review_plan.json").read_text("utf8"))
+    for selected in plan["items"]:
+        original = by_id[selected["case_id"]]
+        text = (FOLDER / "review" / (original["group"] + ".md")).read_text("utf8")
+        assert "## " + original["case_id"] + "\n" in text
+        assert "复核人：未填写" in text
+
+
+def test_only_five_subjective_contents_changed_from_parent(material):
+    from .revise_rubrics import rename
+
+    cases, _ = material
+    parent = [
+        json.loads(line) for line in (HERE / "candidates-v2/cases.jsonl").read_text("utf8").splitlines()
+    ]
+    previous = {row["case_id"]: rename(row) for row in parent}
+    changed = {row["case_id"] for row in cases if row != previous[row["case_id"]]}
+    assert changed == {
+        row["case_id"] for row in cases if row["group"] == "assessment" and row["stratum"] == "rubric"
+    }
+    assert len(changed) == 5

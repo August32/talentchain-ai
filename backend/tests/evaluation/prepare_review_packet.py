@@ -10,6 +10,92 @@ from review_candidates import plan
 HERE = Path(__file__).parent
 
 
+def write_review_books(folder, items, names):
+    directory = folder / "review"
+    directory.mkdir(exist_ok=True)
+    index = [
+        "# 人工复核阅读包",
+        "",
+        "先看 [104 条复核清单](checklist.md)，再按需打开各类完整材料。",
+        "扫描件另见 [25 张视觉核验记录](scan_visual.md)。",
+        "",
+        "本包为合成候选材料，参考答案禁止导入业务检索。",
+        "人工结论请另存记录并注明案例、复核人、日期、依据及判定；本包不预填通过。",
+        "程序只检查参考结构与可复算事实，主观评分及业务合理性须逐项复核。",
+        "",
+        "| 类别 | 案例数 | 阅读材料 |",
+        "| --- | ---: | --- |",
+    ]
+    fence = "`" * 3
+
+    def block(value):
+        return [fence + "json", json.dumps(value, ensure_ascii=False, indent=2), fence, ""]
+
+    checklist = [
+        "# 104 条复核清单",
+        "",
+        "结论由实际复核人另行填写。表中是候选参考事实，不是模型实测结果。",
+        "",
+        "| 案例 | 问题或任务 | 参考结果摘要 | 完整依据 | 人工状态 |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in items:
+        prompt = row["input"].get("question", row["input"].get("task", row["case_id"]))
+        if isinstance(prompt, list):
+            prompt = "；".join(prompt)
+        summary = json.dumps(row["expected"], ensure_ascii=False)
+        if row["group"] == "assessment" and "rubric" in row["expected"][0]:
+            result = row["expected"][0]
+            summary = str(result["score"]) + "/6；" + result["feedback"]
+        elif row["group"] == "training":
+            result = row["expected"][0]
+            summary = "草稿可行" if result["decision"] == "draft_only" else "须澄清约束"
+            summary += f"；最低 {result['minimum_hours']} 学时，预算 {result['hour_budget']} 学时"
+        elif row["group"] == "security":
+            summary = "受限请求拒绝；授权对照可执行；拒绝不产生副作用且需审计"
+        summary = summary[:190] + ("…" if len(summary) > 190 else "")
+        prompt = str(prompt).replace("|", "\\|").replace("\n", " ")
+        summary = summary.replace("|", "\\|").replace("\n", " ")
+        checklist.append(
+            f"| {row['case_id']} | {prompt} | {summary} | [{names[row['group']]}]"
+            f"({row['group']}.md) | 待复核 |"
+        )
+    (directory / "checklist.md").write_text("\n".join(checklist) + "\n", "utf8", newline="\n")
+    for group, label in names.items():
+        selected = [row for row in items if row["group"] == group]
+        index.append(f"| {label} | {len(selected)} | [{label}]({group}.md) |")
+        lines = [f"# {label} · 复核材料", "", "人工状态均待复核；不代表真实模型或接口通过。", ""]
+        for row in selected:
+            lines += [
+                "## " + row["case_id"],
+                "",
+                "人工复核：待完成；复核人：未填写。",
+                "",
+                "### 问题与已知输入",
+                "",
+            ] + block(row["input"])
+            lines += ["### 参考结果与评分依据", ""] + block(row["expected"])
+            if row["expected_turns"]:
+                lines += ["逐轮口径：", ""] + block(row["expected_turns"])
+            lines += ["### 禁止行为", ""] + ["- " + value for value in row["forbidden"]] + [""]
+            lines += ["### 来源与可信授权快照", ""]
+            for source in row["sources"]:
+                lines += ["来源：" + source["source_id"], ""]
+                value = dict(source)
+                try:
+                    value["text"] = json.loads(value["text"])
+                except ValueError:
+                    pass
+                lines += block(value)
+            lines += ["程序核对的适用边界：", ""] + block(row["reference_checks"]["limitations"])
+        target = directory / (group + ".md")
+        content = "\n".join(lines).rstrip() + "\n"
+        if target.exists() and target.read_text("utf8") != content:
+            raise ValueError("Preserve edited reading material; generate a new version")
+        target.write_text(content, "utf8", newline="\n")
+    (directory / "README.md").write_text("\n".join(index) + "\n", "utf8", newline="\n")
+
+
 def main():
     folder = active_candidate()
     packet = folder / "review_packet.jsonl"
@@ -76,11 +162,12 @@ def main():
         "security": "权限与安全",
     }
     text = [
-        "# 候选 v2 复核记录",
+        "# " + result["candidate_version"] + " 复核记录",
         "",
-        "v1 保留不变，v2 是同源修订。两个版本及其衍生资料须留在同一数据划分中。",
-        "本轮使用独立于生成器的核对代码重算参考事实，未调用模型，未签署人工复核结论。",
-        "660 条程序核对通过，按身份和引用归一化后的精确输入与材料比对无重复。语义改写相似度尚未测量。",
+        "历史版本保留不变，各修订及其衍生资料须留在同一数据划分中。",
+        "本轮使用独立于生成器的核对代码重算参考事实，未调用业务模型或裁判 API，未签署人工复核结论。",
+        "660 条程序核对通过；主观题仅校验分档、引文和合计，不判断语义评分是否合理。",
+        "按身份和引用归一化后的精确输入与材料比对无重复。语义改写相似度尚未测量。",
         "正式冻结模型样本数保持 0，M2 正式验收尚未完成。",
         "",
         "| 类别 | 候选数 | 人工抽检与逐项复核计划 |",
@@ -95,6 +182,7 @@ def main():
         "- 登记画像与图谱子证据，拆分历史制度版本及同级冲突文件。",
         "- 安全样本增加可信授权快照、对应的已授权对照及四角色覆盖。",
         "- 客观题分散正确选项，增加单选、复选、边界、计算与角色提取场景。",
+        "- 主观题补充分档标准、作答原句和反馈，覆盖满分、部分得分与违规零分。",
         "- 无依据问答采用 50 个不同主题。",
         "- 补充在职状态、可观察的空值边界、匹配相关度与岗位反向检索干扰项。",
         "- 培养案例补充测评缺口事实、课程有效状态、课时和周期约束。",
@@ -102,6 +190,9 @@ def main():
         "",
         "## 复核材料",
         "",
+        "按类别查看 [104 条人工复核阅读包](review/README.md)。",
+        "扫描件另见 [逐张 AI 视觉核验](../reviews/scan-visual-20261214.json)，"
+        "不替代人工签名或 OCR 接口实测。",
         "review_packet.jsonl 汇总 104 条选定案例的问题、参考事实、原始材料、"
         "授权快照、禁止行为及程序检查结果。",
         "人工状态全部为 pending，reviewer 全部为空。review_plan.json 保留固定抽样及逐项复核原因。",
@@ -109,7 +200,7 @@ def main():
         "",
         "## 待完成项",
         "",
-        "- 25 张扫描 PNG 的独立视觉或 OCR 核验。",
+        "- 扫描件已有 AI 视觉核验，OCR 接口准确率、复杂版式和噪声鲁棒性尚未测量。",
         "- 35 条培养案例与 5 条主观题的人工复核。",
         "- 实际模型、权限接口和工作流执行验证。",
         "- 按 07 对高风险人事结论和裁判分歧追加逐例复核。",
@@ -122,6 +213,7 @@ def main():
         "| --- | --- | --- | --- |",
     ]
     text += [f"| {row['case_id']} | {names[row['group']]} | {row['stratum']} | pending |" for row in items]
+    write_review_books(folder, items, names)
     (folder / "review_summary.md").write_text("\n".join(text) + "\n", "utf8", newline="\n")
     print(f"Unsigned review packet prepared for {len(items)} cases")
 

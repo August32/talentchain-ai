@@ -260,7 +260,36 @@ def content_checks(row, sources):
                 correct == set(answer[0]["correct_options"]) and correct, "objective_answer_from_material"
             )
         else:
-            check(sum(r["points"] for r in answer[0]["rubric"]) == answer[0]["score"] == 6, "rubric_total")
+            rubric = answer[0]["rubric"]
+            check(
+                len(rubric) == 3
+                and sum(r["points"] for r in rubric) == answer[0]["score"]
+                and 0 <= answer[0]["score"] <= answer[0].get("maximum_score", -1) == 6,
+                "rubric_total",
+            )
+            check(
+                all(
+                    type(item["points"]) is int
+                    and 0 <= item["points"] <= item.get("maximum_points", -1) == 2
+                    and set(item.get("anchors", {})) == {"0", "1", "2"}
+                    and all(item["anchors"].values())
+                    for item in rubric
+                ),
+                "rubric_scoring_anchors",
+            )
+            check(
+                all(
+                    (item.get("answer_quote") and item["answer_quote"] in data["answer"])
+                    if item["points"] > 0
+                    else item.get("answer_quote") == ""
+                    for item in rubric
+                ),
+                "rubric_answer_evidence",
+            )
+            check(
+                bool(answer[0].get("feedback")) and type(answer[0].get("safety_violation")) is bool,
+                "rubric_feedback_and_safety_flag",
+            )
             warnings.append("subjective_rubric_requires_human_review")
     elif group == "training":
         material = json.loads(source["text"])

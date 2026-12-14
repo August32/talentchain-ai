@@ -1,0 +1,14 @@
+{
+  "version": "candidate-v3",
+  "parent_version": "candidate-v2",
+  "content_changed_cases": [
+    "ASSESSMENT-RUBRIC-001",
+    "ASSESSMENT-RUBRIC-002",
+    "ASSESSMENT-RUBRIC-003",
+    "ASSESSMENT-RUBRIC-004",
+    "ASSESSMENT-RUBRIC-005"
+  ],
+  "namespace_updated_cases": 660,
+  "reason": "Add reasons, scoring anchors and varied grading examples",
+  "human_review_completed": false
+}

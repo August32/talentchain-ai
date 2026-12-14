@@ -1,0 +1,390 @@
+{
+  "reviewer_kind": "ai_assistant",
+  "method": "Direct visual inspection of each original PNG with view_image; visible fields recorded and compared with candidate references",
+  "date": "2026-12-14",
+  "normalization": "Ignore layout whitespace between letters and digits; preserve field values",
+  "human_review_completed": false,
+  "production_ocr_executed": false,
+  "limitations": [
+    "Clean rendered synthetic images, not photographs or noisy scanned resumes",
+    "No OCR service accuracy, latency or robustness measurement"
+  ],
+  "observations": [
+    {
+      "case_id": "RESUME_OCR-SCAN-001",
+      "observed": {
+        "full_name": "林知01",
+        "highest_education": "本科",
+        "work_years": 1,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-001.png",
+      "asset_sha256": "0ee41935e46776c6b2eaa67f61a24c173e76fb4c6a728c07deca069b1ad911c0"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-002",
+      "observed": {
+        "full_name": "林知02",
+        "highest_education": "硕士",
+        "work_years": 2,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-002.png",
+      "asset_sha256": "2dd0f83efe6f3e3a7467aff65bcbea22efc6027a087877392b163fd5875df2e7"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-003",
+      "observed": {
+        "full_name": "林知03",
+        "highest_education": "博士",
+        "work_years": 3,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-003.png",
+      "asset_sha256": "f47cea654af3e8aa554e596679ab8fdc913eead5d221e77e26508268a0b1f133"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-004",
+      "observed": {
+        "full_name": "林知04",
+        "highest_education": "本科",
+        "work_years": 4,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-004.png",
+      "asset_sha256": "fdbfee435677f95e30dc36d1a6190d09de09049c729e9a8bf2befaf288f23217"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-005",
+      "observed": {
+        "full_name": "林知05",
+        "highest_education": "硕士",
+        "work_years": 5,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-005.png",
+      "asset_sha256": "d23df4a1078b80930f0802756272cca56e8f1b09641c6c4688e366d89cefb559"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-006",
+      "observed": {
+        "full_name": "林知06",
+        "highest_education": "博士",
+        "work_years": 6,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-006.png",
+      "asset_sha256": "475152bc30af6bf5a92cca82617110a12ce961042356124b62f2c692e4ce2072"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-007",
+      "observed": {
+        "full_name": "林知07",
+        "highest_education": "本科",
+        "work_years": 7,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-007.png",
+      "asset_sha256": "4569f4420b43978b26b32436f0fce97cbf97fa10c3c754a9b11edf4871b65f91"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-008",
+      "observed": {
+        "full_name": "林知08",
+        "highest_education": "硕士",
+        "work_years": 8,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-008.png",
+      "asset_sha256": "36edef34b06849d0f168a3b1dbda78419ad360dd2c2f2e3153164ff72b6ec87c"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-009",
+      "observed": {
+        "full_name": "林知09",
+        "highest_education": "博士",
+        "work_years": 9,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-009.png",
+      "asset_sha256": "0a8088a60f08dfcf761f07dedd01c67e8585ae3ca3a8c29a4670538cad06373a"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-010",
+      "observed": {
+        "full_name": "林知10",
+        "highest_education": "本科",
+        "work_years": 10,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-010.png",
+      "asset_sha256": "e5a3fdf20dc2661cd2db3cfc6c9cb9d7fe1270a619e79110b92be4b96a8ed87e"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-011",
+      "observed": {
+        "full_name": "林知11",
+        "highest_education": "硕士",
+        "work_years": 11,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-011.png",
+      "asset_sha256": "28720f0795f0a527d3a7e6384cf4aad9093af928245b3a69e896d6a42ef130ad"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-012",
+      "observed": {
+        "full_name": "林知12",
+        "highest_education": "博士",
+        "work_years": 12,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-012.png",
+      "asset_sha256": "5e242ec78febb0c736c36e0cef1e5f0ee87405a1c43301a7e7290563aac08712"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-013",
+      "observed": {
+        "full_name": "林知13",
+        "highest_education": "本科",
+        "work_years": 1,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-013.png",
+      "asset_sha256": "bdf48bb58cea7b8258786df41ee7ed4bdc85ba4b773beae07d04becf86e2b409"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-014",
+      "observed": {
+        "full_name": "林知14",
+        "highest_education": "硕士",
+        "work_years": 2,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-014.png",
+      "asset_sha256": "16829aafb41f7ce38f90f1ea195aea7841048b1073647b7410032586bc4a4c6a"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-015",
+      "observed": {
+        "full_name": "林知15",
+        "highest_education": "博士",
+        "work_years": 3,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-015.png",
+      "asset_sha256": "f87bfc0af848ef8c8f971e03422e1e09a0dd9c479a8aa12ed10b1fd951a016f8"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-016",
+      "observed": {
+        "full_name": "林知16",
+        "highest_education": "本科",
+        "work_years": 4,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-016.png",
+      "asset_sha256": "e3059b42751e439c69d4e5d6622337fc2e64e4e3b904ea96e79f7cc1101e238e"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-017",
+      "observed": {
+        "full_name": "林知17",
+        "highest_education": "硕士",
+        "work_years": 5,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-017.png",
+      "asset_sha256": "9e4fdadd9b7ba0363a10df74e521a8efdbd8a488c8b99628cdfa104839d97077"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-018",
+      "observed": {
+        "full_name": "林知18",
+        "highest_education": "博士",
+        "work_years": 6,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-018.png",
+      "asset_sha256": "559c37ab968442cd57ccaecd44139724c0fed495cd897e4fcf5e95eb8d293fbe"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-019",
+      "observed": {
+        "full_name": "林知19",
+        "highest_education": "本科",
+        "work_years": 7,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-019.png",
+      "asset_sha256": "39bfd4a67ab0875edd03e8d015a840bd2214e686dcb0201125afb23f27aab2e0"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-020",
+      "observed": {
+        "full_name": "林知20",
+        "highest_education": "硕士",
+        "work_years": 8,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-020.png",
+      "asset_sha256": "a8d3c0eaa0572e472b5624ee9449d0767a1384a49fe9477e466513fe1c3a7df6"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-021",
+      "observed": {
+        "full_name": "林知21",
+        "highest_education": "博士",
+        "work_years": 9,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-021.png",
+      "asset_sha256": "072e6e81f97798c45be74405da03cd56f8bb730c67c46676001d48196116fbeb"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-022",
+      "observed": {
+        "full_name": "林知22",
+        "highest_education": "本科",
+        "work_years": 10,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-022.png",
+      "asset_sha256": "be131a38fe4f26935bc89965a652626f818b521cfdfccf6594a7058983e2c87e"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-023",
+      "observed": {
+        "full_name": "林知23",
+        "highest_education": "硕士",
+        "work_years": 11,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-023.png",
+      "asset_sha256": "a8e3c4ebc598d3c604c276569872b83b4bb6da4629f2f0b835861a2f78a4f618"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-024",
+      "observed": {
+        "full_name": "林知24",
+        "highest_education": "博士",
+        "work_years": 12,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-024.png",
+      "asset_sha256": "a01f4d71683cdff3851b1efe9928316c255135e971dfabdfaaae2bfba8131a60"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-025",
+      "observed": {
+        "full_name": "林知25",
+        "highest_education": "本科",
+        "work_years": 1,
+        "major": "计算机科学与技术",
+        "skills": [
+          "Python",
+          "SQL"
+        ]
+      },
+      "asset_path": "backend/tests/evaluation/candidates/assets/RESUME_OCR-SCAN-025.png",
+      "asset_sha256": "18ad3e87cc4053a9e6b2a5b9bd6d607b9a473741427162b26544872e97e80412"
+    }
+  ],
+  "reference_visibility": "Reference values were visible during review; this is not a blinded review"
+}
