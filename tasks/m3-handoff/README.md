@@ -17,3 +17,5 @@ M2工程基线为 e745f44，用户于2026-12-14明确验收并批准本次分工
 前端派单可直接把此消息发给Antigravity：
 
 “请打开 C:/Users/Windows/.codex/worktrees/m3-frontend/TalentChain_AI_2026 ，读取 tasks/m3-handoff/frontend-S3-02-antigravity.md ，只执行 S3-02，按指令先核对契约及组件选款。独占目录外的契约和接入点由主会话处理，完成后提交分支并返回提交号。”
+
+实际共同分叉点：c1c9e33。后端新会话ID：01a274e9-d66d-7ac0-998c-d7bf2d435e91（标题“M3 后端 · S3-01 权限与授权”）。已回读确认命令工作目录正确。前端工作树已就绪，Antigravity尚未自动收到派单，请使用上方可复制指令。应用中的默认输出目录与Git目录分离，后端必须每次显式设置工作目录。

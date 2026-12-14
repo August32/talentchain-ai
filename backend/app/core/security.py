@@ -10,7 +10,7 @@ import bcrypt
 import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.database import get_redis
@@ -34,6 +34,9 @@ class CurrentUser(BaseModel):
     data_scope: DataScope = DataScope.SELF
     jti: str
     exp: int
+    # Legacy tokens remain decodable; new access endpoints require an initialized
+    # current epoch separately. A missing claim is never equivalent to epoch 1.
+    auth_epoch: int | None = Field(default=None, strict=True, ge=1, le=2**53 - 1)
 
 
 def hash_password(raw_password: str) -> str:
@@ -56,6 +59,7 @@ def create_access_token(
     dept_id: int | None = None,
     data_scope: DataScope | str = DataScope.SELF,
     expires_seconds: int | None = None,
+    auth_epoch: int | None = None,
 ) -> tuple[str, int]:
     settings = get_settings()
     ttl = expires_seconds or settings.jwt_expire_seconds
@@ -72,6 +76,10 @@ def create_access_token(
         "iat": int(now.timestamp()),
         "exp": int(exp_dt.timestamp()),
     }
+    if auth_epoch is not None:
+        if type(auth_epoch) is not int or not 1 <= auth_epoch <= 2**53 - 1:
+            raise ValueError("Invalid authorization epoch")
+        payload["auth_epoch"] = auth_epoch
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, ttl
 
@@ -89,6 +97,7 @@ def decode_access_token(token: str) -> CurrentUser:
             data_scope=DataScope(payload.get("data_scope", "self")),
             jti=str(payload["jti"]),
             exp=int(payload["exp"]),
+            auth_epoch=payload.get("auth_epoch"),
         )
     except (jwt.PyJWTError, KeyError, ValueError) as exc:
         raise AppException(ErrorCode.UNAUTHORIZED, "登录凭证无效或已过期，请重新登录") from exc
