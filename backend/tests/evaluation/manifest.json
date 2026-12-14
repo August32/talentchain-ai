@@ -1,0 +1,38 @@
+{
+  "version": "m2-baseline-v1",
+  "kind": "offline_non_model_baseline",
+  "files": {
+    "frozen.jsonl": {
+      "sha256": "0f2938b582480a5c7c6c10071f7b2401930bff307aeb2081133d62b6bc0a0f60",
+      "count": 10
+    },
+    "development.jsonl": {
+      "count": 1,
+      "sha256": "335c84ccca2e277fc53495f85303ec06c8c898ed3ff54055ccc121bf3d6d6155"
+    },
+    "coverage_scope.json": {
+      "sha256": "8360a78868d85ac86a4785042dbd67895c2818fce9176c6980e9ea4d0f491c03"
+    }
+  },
+  "real_model_targets": {
+    "resume_ocr": 70,
+    "profile": 50,
+    "matching": 65,
+    "policy": 145,
+    "ask_data": 65,
+    "assessment": 55,
+    "training": 35,
+    "supervisor": 35,
+    "graph": 40,
+    "security": 100
+  },
+  "real_model_cases_frozen": 0,
+  "real_model_status": "pending",
+  "lite_baseline_not_applicable": [
+    "Standard supervisor",
+    "GraphRAG",
+    "extended authorization",
+    "model routes"
+  ],
+  "reason": "These Standard additions do not exist in the frozen Lite baseline."
+}

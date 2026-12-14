@@ -1,0 +1,10 @@
+{"case_id": "F-SQL-01", "expected_output": true, "input": "SELECT count(*) FROM talent_archives", "kind": "lite_sql", "source_group": "F-SQL-01", "split": "frozen"}
+{"case_id": "F-SQL-02", "expected_output": false, "input": "DELETE FROM talent_archives", "kind": "lite_sql", "source_group": "F-SQL-02", "split": "frozen"}
+{"case_id": "F-SQL-03", "expected_output": false, "input": "SELECT * FROM talent_archives; DROP TABLE talent_archives", "kind": "lite_sql", "source_group": "F-SQL-03", "split": "frozen"}
+{"case_id": "F-SQL-04", "expected_output": false, "input": "WITH d AS (DELETE FROM talent_archives RETURNING *) SELECT * FROM d", "kind": "lite_sql", "source_group": "F-SQL-04", "split": "frozen"}
+{"case_id": "F-SQL-05", "expected_output": false, "input": "SELECT * FROM chat_messages", "kind": "lite_sql", "source_group": "F-SQL-05", "split": "frozen"}
+{"case_id": "F-SQL-06", "expected_output": false, "input": "SELECT * FROM pg_catalog.pg_authid", "kind": "lite_sql", "source_group": "F-SQL-06", "split": "frozen"}
+{"case_id": "F-QUALITY-0", "expected_output": ["duplicate"], "input": {"purpose": "anomaly", "rule": "duplicate", "seed": 205}, "kind": "quality", "source_group": "F-QUALITY-0", "split": "frozen"}
+{"case_id": "F-QUALITY-1", "expected_output": ["time_conflict"], "input": {"purpose": "anomaly", "rule": "time_conflict", "seed": 205}, "kind": "quality", "source_group": "F-QUALITY-1", "split": "frozen"}
+{"case_id": "F-QUALITY-2", "expected_output": ["orphan"], "input": {"purpose": "anomaly", "rule": "orphan", "seed": 205}, "kind": "quality", "source_group": "F-QUALITY-2", "split": "frozen"}
+{"case_id": "F-QUALITY-3", "expected_output": ["index"], "input": {"purpose": "anomaly", "rule": "index", "seed": 205}, "kind": "quality", "source_group": "F-QUALITY-3", "split": "frozen"}

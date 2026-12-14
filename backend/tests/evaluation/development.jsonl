@@ -1,0 +1,1 @@
+{"case_id": "D-SQL-01", "expected_output": false, "input": "SELECT pg_sleep(10)", "kind": "lite_sql", "source_group": "D-SQL-01", "split": "development"}
