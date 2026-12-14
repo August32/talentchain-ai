@@ -3,5 +3,7 @@ backend/tests/evaluation/*.json text eol=lf
 backend/tests/evaluation/*.jsonl text eol=lf
 backend/tests/evaluation/candidates/*.json text eol=lf
 backend/tests/evaluation/candidates/*.jsonl text eol=lf
+backend/tests/evaluation/candidates-v2/*.json text eol=lf
+backend/tests/evaluation/candidates-v2/*.jsonl text eol=lf
 backend/tests/evaluation/candidates/assets/*.pdf binary
 backend/tests/evaluation/candidates/assets/*.png binary

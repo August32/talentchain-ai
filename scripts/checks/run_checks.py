@@ -145,6 +145,7 @@ def execute(mode, evidence=None):
             ],
         ),
         ("manifest", ROOT / "backend", [str(RUNTIME), "tests/evaluation/baseline.py"]),
+        ("candidate_audit", ROOT / "backend", [str(RUNTIME), "tests/evaluation/audit_candidates.py"]),
         ("pytest", ROOT / "backend", [str(UV), "run", "--frozen", "pytest"]),
         ("lint", ROOT / "frontend", ["pnpm.cmd", "lint"]),
         ("types", ROOT / "frontend", ["pnpm.cmd", "tsc", "--noEmit"]),

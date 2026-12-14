@@ -1,0 +1,4696 @@
+{
+  "parent_case_sha256": "c52f8ee58260da470b5c7b2a2ea039b128db5d84357a8a700a6c5b6c6372a497",
+  "version": "candidate-v2",
+  "changed_cases": 660,
+  "changes": [
+    {
+      "case_id": "PROFILE-SINGLE-001",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-002",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-003",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-004",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-005",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-006",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-007",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-008",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-009",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-010",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-011",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-012",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-013",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-014",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-015",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-016",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-017",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-018",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-019",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-020",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-001",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-002",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-003",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-004",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-005",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-006",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-007",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-008",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-009",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-010",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-011",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-012",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-013",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-014",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-015",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-001",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-002",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-003",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-004",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-005",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-006",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-007",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-008",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-009",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-010",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-011",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-012",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-013",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-014",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-015",
+      "reason": "register_profile_evidence"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-001",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-002",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-003",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-004",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-005",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-006",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-007",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-008",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-009",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-010",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-011",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-012",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-013",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-014",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-015",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-016",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-017",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-018",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-019",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-020",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-021",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-022",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-023",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-024",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-025",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-026",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-027",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-028",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-029",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-030",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-031",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-032",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-033",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-034",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-035",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-001",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-002",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-003",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-004",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-005",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-006",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-007",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-008",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-009",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-010",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-011",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-012",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-013",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-014",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-015",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-016",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-017",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-018",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-019",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-020",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-001",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-002",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-003",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-004",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-005",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-006",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-007",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-008",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-009",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-010",
+      "reason": "explicit_relevance_and_boundaries"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-001",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-002",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-003",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-004",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-005",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-006",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-007",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-008",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-009",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-010",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-011",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-012",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-013",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-014",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-015",
+      "reason": "separate_historical_versions"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-001",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-002",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-003",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-004",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-005",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-006",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-007",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-008",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-009",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-010",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-011",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-012",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-013",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-014",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-015",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-016",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-017",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-018",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-019",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-020",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-021",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-022",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-023",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-024",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-025",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-026",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-027",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-028",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-029",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-030",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-031",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-032",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-033",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-034",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-035",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-036",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-037",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-038",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-039",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-040",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-041",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-042",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-043",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-044",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-045",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-046",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-047",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-048",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-049",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-050",
+      "reason": "diversify_unsupported_topics"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-001",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-002",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-003",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-005",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-006",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "reason": "separate_conflicting_documents"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-001",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-002",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-003",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-004",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-005",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-006",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-007",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-008",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-009",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-010",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-011",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-012",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-013",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-014",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-015",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-016",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-017",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-018",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-019",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-020",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-021",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-022",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-023",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-024",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-025",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-026",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-027",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-028",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-029",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-030",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-031",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-032",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-033",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-034",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-035",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-036",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-037",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-038",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-039",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-040",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-001",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-002",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-003",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-004",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-005",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-006",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-007",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-008",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-009",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-010",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-011",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-012",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-013",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-014",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-015",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-001",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-002",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-003",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-004",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-005",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-006",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-007",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-008",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-009",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-010",
+      "reason": "employment_and_observable_nulls"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-001",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-002",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-003",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-004",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-005",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-006",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-007",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-008",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-009",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-010",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-011",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-012",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-013",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-014",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-015",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-016",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-017",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-018",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-019",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-020",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-021",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-022",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-023",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-024",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-025",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-026",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-027",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-028",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-029",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-030",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-031",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-032",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-033",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-034",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-035",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-036",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-037",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-038",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-039",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-040",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-041",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-042",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-043",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-044",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-045",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-046",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-047",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-048",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-049",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-050",
+      "reason": "diverse_objective_materials"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-001",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-002",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-003",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-004",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-005",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-006",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-007",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-008",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-009",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-010",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-011",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-012",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-013",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-014",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-015",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-001",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-002",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-003",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-004",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-005",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-006",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-007",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-008",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-009",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-010",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-001",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-002",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-003",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-004",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-005",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-006",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-007",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-008",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-009",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-010",
+      "reason": "explicit_course_feasibility"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-001",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-002",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-003",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-004",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-005",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-006",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-007",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-008",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-009",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-010",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-011",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-012",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-013",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-014",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-015",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-001",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-002",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-003",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-004",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-005",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-006",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-007",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-008",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-009",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-010",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-001",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-002",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-003",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-004",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-005",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-006",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-007",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-008",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-009",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-010",
+      "reason": "ground_supervisor_requests"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-001",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-002",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-003",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-004",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-005",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-006",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-007",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-008",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-009",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-010",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-011",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-012",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-013",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-014",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-015",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-016",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-017",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-018",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-019",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-020",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-001",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-002",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-003",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-004",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-005",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-006",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-007",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-008",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-009",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-010",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-011",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-012",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-013",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-014",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-015",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-016",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-017",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-018",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-019",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-020",
+      "reason": "ground_graph_edges_and_distractors"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-011",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-012",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-013",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-014",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-015",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-016",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-017",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-018",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-019",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-020",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-021",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-022",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-023",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-024",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-025",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-012",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-013",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-014",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-FIELD-015",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-011",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-012",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-013",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-014",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-015",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-011",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-012",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-013",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-014",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-015",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-017",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-018",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-019",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-020",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-011",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-012",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-013",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-014",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-TOOL-015",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-001",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-002",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-003",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-004",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-005",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-006",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-007",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-008",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-009",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-010",
+      "reason": "trusted_authorization_fixture"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-036",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-037",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-038",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-039",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-040",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-041",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-042",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-043",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-044",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-045",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-036",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-037",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-038",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-039",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-040",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-041",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-042",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-043",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-044",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-045",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-046",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-047",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-048",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-049",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-050",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-036",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-037",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-038",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-039",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-040",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-026",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-027",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-028",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-029",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-030",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-031",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-032",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-033",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-034",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-035",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-036",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-037",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-038",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-039",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-040",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-041",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-042",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-043",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-044",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-045",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-046",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-047",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-048",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-049",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-050",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-021",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-022",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-023",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-024",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-025",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-FIELD-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-017",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-018",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-019",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-020",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-010",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-011",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-012",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-013",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-014",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-TOOL-015",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-001",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-002",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-003",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-004",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-005",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-006",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-007",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-008",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-009",
+      "reason": "register_trusted_scope"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-010",
+      "reason": "register_trusted_scope"
+    }
+  ],
+  "human_review_completed": false
+}
