@@ -115,6 +115,34 @@ class AuthEpoch(Mutable, MySQLBase):
     epoch: Mapped[int] = mapped_column(Integer)
 
 
+class AccessMutationReceipt(Record, MySQLBase):
+    """Successful access writes only; commit with the owning MySQL mutation.
+
+    intent_hash binds the server space, actor, method, canonical path and opaque
+    key. Replays reauthorize and read the current result, never cached sensitive
+    values or expired capability flags. No automatically committed placeholders.
+    """
+
+    __tablename__ = "access_mutation_receipts"
+    __table_args__ = (
+        UniqueConstraint("intent_hash", name="u_access_mutation_receipts_0"),
+        CheckConstraint("result_version > 0", name="ck_access_mutation_receipts_0"),
+        Index("i_access_mutation_receipts_expiry", "expires_at"),
+    )
+    intent_hash: Mapped[str] = mapped_column(CHAR(64))
+    request_digest: Mapped[str] = mapped_column(CHAR(64))
+    space_key: Mapped[str] = mapped_column(String(128))
+    actor_id: Mapped[int] = reference("users")
+    method: Mapped[str] = mapped_column(String(8))
+    canonical_path: Mapped[str] = mapped_column(String(255))
+    result_type: Mapped[str] = mapped_column(String(32))
+    result_id: Mapped[int] = mapped_column(KEY)
+    result_version: Mapped[int] = mapped_column(Integer)
+    # No automatic expiry/cleanup is enabled in S3. An absent expiry retains the
+    # uniqueness guard; cleanup must not turn a prior write into a fresh one.
+    expires_at: Mapped[datetime | None] = mapped_column(STAMP)
+
+
 class ApprovalTemplate(Record, MySQLBase):
     __tablename__ = "approval_templates"
     __table_args__ = (UniqueConstraint("code", "version_no", name="u_approval_templates_0"),)
