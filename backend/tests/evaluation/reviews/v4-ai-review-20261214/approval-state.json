@@ -1,0 +1,18 @@
+{
+  "policy_id": "review-gate-ai-owner-v1",
+  "candidate_version": "candidate-v4",
+  "report": "backend/tests/evaluation/reviews/v4-ai-review-20261214/report.json",
+  "case_sha256": "386c914f083caf4dc144143d4e48d5d507282ff3d600c428df98ce8c89926b6c",
+  "source_sha256": "52dc53f150906a67f460143445667b20c44c04d119baa303656c484107198773",
+  "owner_approval": {
+    "status": "pending",
+    "approved_by": null,
+    "approved_at": null
+  },
+  "ai_confirmed_open_findings": 0,
+  "findings_pending_owner_acceptance": 37,
+  "gate_status": "ready_for_owner_approval",
+  "formal_frozen_cases": 0,
+  "actual_per_case_human_review_completed": false,
+  "report_sha256": "d64ca96e221ef75285071a4a12bc6bf754dfb933e1523c06a6bd546b118e2aa9"
+}

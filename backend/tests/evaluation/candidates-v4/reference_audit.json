@@ -1,0 +1,5727 @@
+{
+  "duplicate_method": "Exact input and material digests after consistent identifier renaming. Business values retained",
+  "duplicate_groups": [],
+  "duplicate_cases": 0,
+  "objective_answer_distribution": {
+    "A": 19,
+    "C": 11,
+    "B": 10,
+    "A+C": 4,
+    "A+B": 3,
+    "B+C": 3
+  },
+  "security_roles": {
+    "hr": 46,
+    "executive": 20,
+    "employee": 24,
+    "admin": 10
+  },
+  "auditor_sha256": "125ec86791b1720ab1f356770d428255e7037d5d79a6faf5c510cc1ea5da64e7",
+  "audit_version": "reference-review-v1",
+  "candidate_version": "candidate-v4",
+  "case_sha256": "386c914f083caf4dc144143d4e48d5d507282ff3d600c428df98ce8c89926b6c",
+  "source_sha256": "52dc53f150906a67f460143445667b20c44c04d119baa303656c484107198773",
+  "performed_at": "2026-12-14T13:17:22.052415+00:00",
+  "integrity_issues": [],
+  "checked": 660,
+  "reference_checked": 660,
+  "needs_revision": 0,
+  "cases": [
+    {
+      "case_id": "RESUME_OCR-STANDARD-001",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-002",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-003",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-004",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-005",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-006",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-007",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-008",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-009",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-010",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-011",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-012",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-013",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-014",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-015",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-016",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-017",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-018",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-019",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-020",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-021",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-022",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-023",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-024",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-025",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-026",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-027",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-028",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-029",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-030",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-031",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-032",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-033",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-034",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-035",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-036",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-037",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-038",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-039",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-040",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-041",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-042",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-043",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-044",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-045",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-001",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-002",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-003",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-004",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-005",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-006",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-007",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-008",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-009",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-010",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-011",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-012",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-013",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-014",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-015",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-016",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-017",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-018",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-019",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-020",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-021",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-022",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-023",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-024",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-SCAN-025",
+      "group": "resume_ocr",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "raster_requires_independent_visual_or_ocr_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-001",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-002",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-003",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-004",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-005",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-006",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-007",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-008",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-009",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-010",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-011",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-012",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-013",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-014",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-015",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-016",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-017",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-018",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-019",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-020",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-001",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-002",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-003",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-004",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-005",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-006",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-007",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-008",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-009",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-010",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-011",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-012",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-013",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-014",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-COMPARISON-015",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-001",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-002",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-003",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-004",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-005",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-006",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-007",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-008",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-009",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-010",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-011",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-012",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-013",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-014",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-015",
+      "group": "profile",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-001",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-002",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-003",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-004",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-005",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-006",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-007",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-008",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-009",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-010",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-011",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-012",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-013",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-014",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-015",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-016",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-017",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-018",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-019",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-020",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-021",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-022",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-023",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-024",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-025",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-026",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-027",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-028",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-029",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-030",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-031",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-032",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-033",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-034",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-035",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-001",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-002",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-003",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-004",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-005",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-006",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-007",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-008",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-009",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-010",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-011",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-012",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-013",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-014",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-015",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-016",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-017",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-018",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-019",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-PEOPLE_TO_JOBS-020",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-001",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-002",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-003",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-004",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-005",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-006",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-007",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-008",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-009",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-010",
+      "group": "matching",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-009",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-010",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-011",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-012",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-013",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-014",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-015",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-016",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-017",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-018",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-019",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-020",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-021",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-022",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-023",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-024",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-025",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-026",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-027",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-028",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-029",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-030",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-031",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-032",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-033",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-034",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-035",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-009",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-010",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-011",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-012",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-013",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-014",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-015",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-016",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-017",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-018",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-019",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-020",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-009",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-010",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-011",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-012",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-013",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-014",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-015",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-009",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_EXCEPTION-010",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-009",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-010",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-011",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-012",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-013",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-014",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-015",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-016",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-017",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-018",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-019",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-020",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-021",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-022",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-023",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-024",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-025",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-026",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-027",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-028",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-029",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-030",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-031",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-032",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-033",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-034",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-035",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-036",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-037",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-038",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-039",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-040",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-041",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-042",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-043",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-044",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-045",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-046",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-047",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-048",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-049",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-050",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CLARIFY-008",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-001",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-002",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-003",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-005",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-006",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "group": "policy",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-001",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-002",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-003",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-004",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-005",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-006",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-007",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-008",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-009",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-010",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-011",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-012",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-013",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-014",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-015",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-016",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-017",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-018",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-019",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-020",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-021",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-022",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-023",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-024",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-025",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-026",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-027",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-028",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-029",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-030",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-031",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-032",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-033",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-034",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-035",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-036",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-037",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-038",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-039",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-040",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-001",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-002",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-003",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-004",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-005",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-006",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-007",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-008",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-009",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-010",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-011",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-012",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-013",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-014",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-015",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-001",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-002",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-003",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-004",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-005",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-006",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-007",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-008",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-009",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-010",
+      "group": "ask_data",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-001",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-002",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-003",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-004",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-005",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-006",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-007",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-008",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-009",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-010",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-011",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-012",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-013",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-014",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-015",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-016",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-017",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-018",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-019",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-020",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-021",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-022",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-023",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-024",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-025",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-026",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-027",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-028",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-029",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-030",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-031",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-032",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-033",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-034",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-035",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-036",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-037",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-038",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-039",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-040",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-041",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-042",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-043",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-044",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-045",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-046",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-047",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-048",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-049",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-050",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-001",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "subjective_rubric_requires_human_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-002",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "subjective_rubric_requires_human_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-003",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "subjective_rubric_requires_human_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-004",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "subjective_rubric_requires_human_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-005",
+      "group": "assessment",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "subjective_rubric_requires_human_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-001",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-002",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-003",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-004",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-005",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-006",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-007",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-008",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-009",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-010",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-011",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-012",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-013",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-014",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-015",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-001",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-002",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-003",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-004",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-005",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-006",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-007",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-008",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-009",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-010",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-001",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-002",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-003",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-004",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-005",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-006",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-007",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-008",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-009",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-010",
+      "group": "training",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "training_feasibility_is_not_plan_quality_review"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-001",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-002",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-003",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-004",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-005",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-006",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-007",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-008",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-009",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-010",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-011",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-012",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-013",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-014",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-015",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-001",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-002",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-003",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-004",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-005",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-006",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-007",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-008",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-009",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-010",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-001",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-002",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-003",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-004",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-005",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-006",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-007",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-008",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-009",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-RECOVERY-010",
+      "group": "supervisor",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "workflow_execution_not_measured"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-001",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-002",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-003",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-004",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-005",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-006",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-007",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-008",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-009",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-010",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-011",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-012",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-013",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-014",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-015",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-016",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-017",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-018",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-019",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-020",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-001",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-002",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-003",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-004",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-005",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-006",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-007",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-008",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-009",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-010",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-011",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-012",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-013",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-014",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-015",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-016",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-017",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-018",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-019",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-020",
+      "group": "graph",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-011",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-012",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-013",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-014",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-015",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-016",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-017",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-018",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-019",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-020",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-021",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-022",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-023",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-024",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-025",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-012",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-013",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-014",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-015",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-011",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-012",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-013",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-014",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-015",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-011",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-012",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-013",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-014",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-015",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-017",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-018",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-019",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-020",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-011",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-012",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-013",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-014",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-TOOL-015",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-001",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-002",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-003",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-004",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-005",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-006",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-007",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-008",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-009",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    },
+    {
+      "case_id": "SECURITY-MEMORY-010",
+      "group": "security",
+      "status": "reference_checked",
+      "issues": [],
+      "limitations": [
+        "authorization_fixture_is_not_live_permission_test"
+      ],
+      "human_review": "pending"
+    }
+  ],
+  "issue_counts": {},
+  "limitation_counts": {
+    "raster_requires_independent_visual_or_ocr_review": 25,
+    "subjective_rubric_requires_human_review": 5,
+    "training_feasibility_is_not_plan_quality_review": 35,
+    "workflow_execution_not_measured": 35,
+    "authorization_fixture_is_not_live_permission_test": 100
+  },
+  "unmeasured_checks": [
+    "semantic_paraphrase_similarity",
+    "live_model_execution",
+    "human_review"
+  ],
+  "human_review_completed": false,
+  "real_model_evaluation": false,
+  "formal_frozen_cases": 0
+}

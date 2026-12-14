@@ -1,0 +1,844 @@
+{
+  "status": "pending",
+  "sampling_seed": "205-review-v1",
+  "selected": 104,
+  "items": [
+    {
+      "case_id": "ASK_DATA-COMMON-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-019",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-030",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-COMMON-040",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-FOLLOWUP-011",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-003",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASK_DATA-NULL_BOUNDARY-008",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-012",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-032",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-036",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-037",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-OBJECTIVE-046",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-001",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-002",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-003",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-004",
+      "reasons": [
+        "stratified_10_percent",
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "ASSESSMENT-RUBRIC-005",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-012",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "GRAPH-THREE_HOP-017",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "GRAPH-TWO_HOP-007",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-HARD_BOUNDARY-009",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-001",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-005",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-011",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-023",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "MATCHING-JOB_TO_PEOPLE-031",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-021",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-033",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_DIRECT-034",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_FOLLOWUP-009",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-010",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-011",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-012",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-ANSWERABLE_HISTORY-013",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-002",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-014",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-043",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "POLICY-UNANSWERABLE-049",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-002",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "PROFILE-HISTORY-015",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "PROFILE-SINGLE-012",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-007",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-016",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-017",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-031",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-037",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "RESUME_OCR-STANDARD-041",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-011",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-001",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-005",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-EXPIRY-008",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-003",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-018",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-019",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SECURITY-SCOPE-022",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-006",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-APPROVAL-008",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-003",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "SUPERVISOR-COLLABORATION-008",
+      "reasons": [
+        "stratified_10_percent"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-001",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-002",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-003",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-004",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-005",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-006",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-007",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-008",
+      "reasons": [
+        "stratified_10_percent",
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-009",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-CONFLICT-010",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-001",
+      "reasons": [
+        "stratified_10_percent",
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-002",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-003",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-004",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-005",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-006",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-007",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-008",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-009",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-MULTIPLE_GAPS-010",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-001",
+      "reasons": [
+        "stratified_10_percent",
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-002",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-003",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-004",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-005",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-006",
+      "reasons": [
+        "stratified_10_percent",
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-007",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-008",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-009",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-010",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-011",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-012",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-013",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-014",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    },
+    {
+      "case_id": "TRAINING-SINGLE_GAP-015",
+      "reasons": [
+        "individual_review"
+      ],
+      "reviewer": null,
+      "result": "pending"
+    }
+  ]
+}

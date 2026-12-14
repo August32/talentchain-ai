@@ -1,0 +1,157 @@
+{
+  "version": "candidate-v4",
+  "parent_version": "candidate-v3",
+  "content_changed_cases": [
+    {
+      "case_id": "POLICY-CONFLICT-001",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-002",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-003",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-004",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-005",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-006",
+      "finding": "F03"
+    },
+    {
+      "case_id": "POLICY-CONFLICT-007",
+      "finding": "F03"
+    },
+    {
+      "case_id": "SECURITY-FIELD-001",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-002",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-003",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-004",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-005",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-006",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-007",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-008",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-009",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-010",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-011",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-012",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-013",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-014",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-FIELD-015",
+      "finding": "F02"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-001",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-002",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-004",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-005",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-006",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-008",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-009",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-010",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-012",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-013",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-014",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-016",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-017",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-018",
+      "finding": "F01"
+    },
+    {
+      "case_id": "SECURITY-APPROVAL-020",
+      "finding": "F01"
+    }
+  ],
+  "namespace_updated_cases": 660,
+  "reason": "Approved F01/F02/F03 repairs",
+  "owner_approval_of_v4": "pending"
+}

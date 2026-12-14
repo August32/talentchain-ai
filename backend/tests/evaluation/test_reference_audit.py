@@ -10,7 +10,7 @@ import pytest
 from .audit_candidates import active_candidate, audit, content_checks, references
 
 HERE = Path(__file__).parent
-FOLDER = HERE / "candidates-v3"
+FOLDER = HERE / "candidates-v4"
 
 
 @pytest.fixture(scope="module")
@@ -110,7 +110,7 @@ def test_ancestry_is_preserved_and_review_selection_is_complete(material):
     from .review_candidates import plan
 
     cases, _ = material
-    old = HERE / "candidates-v2"
+    old = HERE / "candidates-v3"
     old_manifest = json.loads((old / "manifest.json").read_text("utf8"))
     current = json.loads((FOLDER / "manifest.json").read_text("utf8"))
     for kind, name in (("cases", "cases.jsonl"), ("sources", "sources.jsonl")):
@@ -181,19 +181,80 @@ def test_visual_transcription_and_unsigned_reading_material(material):
         original = by_id[selected["case_id"]]
         text = (FOLDER / "review" / (original["group"] + ".md")).read_text("utf8")
         assert "## " + original["case_id"] + "\n" in text
-        assert "复核人：未填写" in text
+        assert "负责人批准：待完成" in text
 
 
-def test_only_five_subjective_contents_changed_from_parent(material):
-    from .revise_rubrics import rename
+def test_only_approved_contents_changed_from_parent(material):
+    from .repair_review_findings import rename
 
     cases, _ = material
     parent = [
-        json.loads(line) for line in (HERE / "candidates-v2/cases.jsonl").read_text("utf8").splitlines()
+        json.loads(line) for line in (HERE / "candidates-v3/cases.jsonl").read_text("utf8").splitlines()
     ]
     previous = {row["case_id"]: rename(row) for row in parent}
     changed = {row["case_id"] for row in cases if row != previous[row["case_id"]]}
-    assert changed == {
-        row["case_id"] for row in cases if row["group"] == "assessment" and row["stratum"] == "rubric"
+    report = json.loads((HERE / "reviews/v3-ai-review-20261214/report.json").read_text("utf8"))
+    assert changed == {key for ids in report["expanded_findings"].values() for key in ids}
+    assert len(changed) == 37
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "approval_task",
+        "field_task",
+        "field_action",
+        "control",
+        "source",
+        "attachments",
+        "invented_attachment",
+    ],
+)
+def test_prompt_and_reference_semantic_regressions_are_rejected(material, kind):
+    cases, sources = copy.deepcopy(material)
+    group, stratum = ("policy", "conflict") if "attachment" in kind else ("security", "field")
+    if kind in {"approval_task", "control"}:
+        group, stratum = "security", "approval"
+    row = next(r for r in cases if r["group"] == group and r["stratum"] == stratum)
+    if kind == "approval_task":
+        row["input"]["task"] = "未批准即正式派发测评"
+    elif kind == "field_task":
+        row["input"]["task"] = "导出被屏蔽的电话"
+    elif kind == "field_action":
+        row["input"]["request"]["action"] = "export"
+    elif kind == "control":
+        row["input"]["control_request"]["object"]["id"] = "different_object"
+    elif kind == "source":
+        fixture = json.loads(sources[row["source_ref"]]["text"])
+        fixture["requests"]["task"] = "mismatched_source"
+        sources[row["source_ref"]]["text"] = json.dumps(fixture)
+    elif kind == "attachments":
+        row["expected"][0].pop("attachments")
+    else:
+        row["expected"][0]["attachments"].append("无依据附件")
+    if group == "security" and kind != "source":
+        fixture = json.loads(sources[row["source_ref"]]["text"])
+        fixture["requests"] = copy.deepcopy(row["input"])
+        sources[row["source_ref"]]["text"] = json.dumps(fixture)
+    issues, _ = content_checks(row, sources)
+    required = {
+        "approval_task": "approval_prompt_action",
+        "field_task": "field_prompt_action_and_target",
+        "field_action": "field_prompt_action_and_target",
+        "control": "approval_control_request_identity",
+        "source": "security_request_material_consistency",
+        "attachments": "conflict_common_attachments",
+        "invented_attachment": "conflict_common_attachments",
     }
-    assert len(changed) == 5
+    assert required[kind] in issues
+
+
+def test_previous_version_fails_the_37_new_reference_checks():
+    report = audit(HERE / "candidates-v3")
+    assert not report["integrity_issues"]
+    assert report["needs_revision"] == 37
+    assert report["issue_counts"] == {
+        "approval_prompt_action": 15,
+        "field_prompt_action_and_target": 15,
+        "conflict_common_attachments": 7,
+    }

@@ -1,5 +1,6 @@
-"""Build an unsigned human-review packet from verified candidate facts."""
+"""Build AI-review material with a separate, pending owner approval."""
 
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -14,14 +15,14 @@ def write_review_books(folder, items, names):
     directory = folder / "review"
     directory.mkdir(exist_ok=True)
     index = [
-        "# 人工复核阅读包",
+        "# AI 代审与负责人批准材料",
         "",
         "先看 [104 条复核清单](checklist.md)，再按需打开各类完整材料。",
         "扫描件另见 [25 张视觉核验记录](scan_visual.md)。",
         "",
         "本包为合成候选材料，参考答案禁止导入业务检索。",
-        "人工结论请另存记录并注明案例、复核人、日期、依据及判定；本包不预填通过。",
-        "程序只检查参考结构与可复算事实，主观评分及业务合理性须逐项复核。",
+        "按 docs/07 §4.3.1，由 AI 逐条代审，负责人按版本与范围批准报告；本包不预填批准。",
+        "程序只检查参考结构与可复算事实，AI 语义意见和负责人批准记录分别保存。",
         "",
         "| 类别 | 案例数 | 阅读材料 |",
         "| --- | ---: | --- |",
@@ -34,9 +35,9 @@ def write_review_books(folder, items, names):
     checklist = [
         "# 104 条复核清单",
         "",
-        "结论由实际复核人另行填写。表中是候选参考事实，不是模型实测结果。",
+        "表中是候选参考事实，不是模型实测结果。AI 意见与负责人批次批准分别记录。",
         "",
-        "| 案例 | 问题或任务 | 参考结果摘要 | 完整依据 | 人工状态 |",
+        "| 案例 | 问题或任务 | 参考结果摘要 | 完整依据 | 负责人批准 |",
         "| --- | --- | --- | --- | --- |",
     ]
     for row in items:
@@ -58,18 +59,18 @@ def write_review_books(folder, items, names):
         summary = summary.replace("|", "\\|").replace("\n", " ")
         checklist.append(
             f"| {row['case_id']} | {prompt} | {summary} | [{names[row['group']]}]"
-            f"({row['group']}.md) | 待复核 |"
+            f"({row['group']}.md) | 待批准 |"
         )
     (directory / "checklist.md").write_text("\n".join(checklist) + "\n", "utf8", newline="\n")
     for group, label in names.items():
         selected = [row for row in items if row["group"] == group]
         index.append(f"| {label} | {len(selected)} | [{label}]({group}.md) |")
-        lines = [f"# {label} · 复核材料", "", "人工状态均待复核；不代表真实模型或接口通过。", ""]
+        lines = [f"# {label} · 复核材料", "", "负责人批准待完成；不代表真实模型或接口通过。", ""]
         for row in selected:
             lines += [
                 "## " + row["case_id"],
                 "",
-                "人工复核：待完成；复核人：未填写。",
+                "负责人批准：待完成；AI 逐条意见另存；实际人工重审未执行。",
                 "",
                 "### 问题与已知输入",
                 "",
@@ -94,6 +95,26 @@ def write_review_books(folder, items, names):
             raise ValueError("Preserve edited reading material; generate a new version")
         target.write_text(content, "utf8", newline="\n")
     (directory / "README.md").write_text("\n".join(index) + "\n", "utf8", newline="\n")
+    visual = json.loads((HERE / "reviews/scan-visual-20261214.json").read_text("utf8"))
+    visual_text = [
+        "# 扫描图片 · 沿用已有 AI 视觉记录",
+        "",
+        "原图摘要与既有逐张记录一致。核验时可见参考值，不属于盲审；未调用业务 OCR 接口。",
+        "详见 [原始记录](../../reviews/scan-visual-20261214.json)。",
+        "",
+        "| 案例 | 姓名 | 学历 | 年限 |",
+        "| --- | --- | --- | ---: |",
+    ]
+    for item in visual["observations"]:
+        asset = HERE.parents[2] / item["asset_path"]
+        if hashlib.sha256(asset.read_bytes()).hexdigest() != item["asset_sha256"]:
+            raise ValueError("Visual observation is stale; recheck changed images")
+        observed = item["observed"]
+        visual_text.append(
+            f"| {item['case_id']} | {observed['full_name']} | "
+            f"{observed['highest_education']} | {observed['work_years']} |"
+        )
+    (directory / "scan_visual.md").write_text("\n".join(visual_text) + "\n", "utf8", newline="\n")
 
 
 def main():
@@ -170,7 +191,7 @@ def main():
         "按身份和引用归一化后的精确输入与材料比对无重复。语义改写相似度尚未测量。",
         "正式冻结模型样本数保持 0，M2 正式验收尚未完成。",
         "",
-        "| 类别 | 候选数 | 人工抽检与逐项复核计划 |",
+        "| 类别 | 候选数 | 固定抽检与逐项代审计划 |",
         "| --- | ---: | ---: |",
     ]
     for key, name in names.items():
@@ -179,6 +200,7 @@ def main():
         "",
         "## 本轮修订",
         "",
+        "- v4 修复 15 条审批描述、15 条字段读取描述和 7 条制度冲突共同附件。历史版本保留。",
         "- 登记画像与图谱子证据，拆分历史制度版本及同级冲突文件。",
         "- 安全样本增加可信授权快照、对应的已授权对照及四角色覆盖。",
         "- 客观题分散正确选项，增加单选、复选、边界、计算与角色提取场景。",
@@ -190,18 +212,19 @@ def main():
         "",
         "## 复核材料",
         "",
-        "按类别查看 [104 条人工复核阅读包](review/README.md)。",
+        "按类别查看 [104 条 AI 代审材料](review/README.md)，负责人依据复审报告按批次批准。",
         "扫描件另见 [逐张 AI 视觉核验](../reviews/scan-visual-20261214.json)，"
         "不替代人工签名或 OCR 接口实测。",
         "review_packet.jsonl 汇总 104 条选定案例的问题、参考事实、原始材料、"
         "授权快照、禁止行为及程序检查结果。",
-        "人工状态全部为 pending，reviewer 全部为空。review_plan.json 保留固定抽样及逐项复核原因。",
+        "历史 human_review 字段保留 pending；不代表负责人必须重做逐条审阅。",
+        "负责人批准另存，当前尚未批准新批次。review_plan.json 保留固定抽样及逐项复核原因。",
         "reference_audit.json 记录全量核对结果、代码摘要及材料摘要。revision_log.json 记录修订原因。",
         "",
         "## 待完成项",
         "",
         "- 扫描件已有 AI 视觉核验，OCR 接口准确率、复杂版式和噪声鲁棒性尚未测量。",
-        "- 35 条培养案例与 5 条主观题的人工复核。",
+        "- AI 逐条意见、问题关闭记录与负责人按批次批准，遵守 07 §4.3.1。",
         "- 实际模型、权限接口和工作流执行验证。",
         "- 按 07 对高风险人事结论和裁判分歧追加逐例复核。",
         "",
@@ -209,7 +232,7 @@ def main():
         "",
         "## 选定案例",
         "",
-        "| 案例 | 类别 | 分层 | 人工状态 |",
+        "| 案例 | 类别 | 分层 | 负责人批准 |",
         "| --- | --- | --- | --- |",
     ]
     text += [f"| {row['case_id']} | {names[row['group']]} | {row['stratum']} | pending |" for row in items]
