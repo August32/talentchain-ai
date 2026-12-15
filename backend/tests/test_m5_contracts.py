@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.knowledge import GraphPathsRequest, PolicyQuestion, PolicySource
+from app.services.policy_files import policy_key
 
 
 def test_generated_knowledge_contract():
@@ -25,3 +26,13 @@ def test_m5_bounds():
     assert PolicySource.model_validate(source).score == 0.35
     with pytest.raises(ValidationError):
         PolicySource.model_validate({**source, "score": 0.349})
+
+
+@pytest.mark.parametrize("key", [
+    "resumes/x.pdf", "policies/../x", "policies/C:x", "policies/a/b", "policies/a\\b",
+])
+def test_policy_key_rejects_untrusted_paths(key):
+    from app.core.exceptions import AppException
+
+    with pytest.raises(AppException):
+        policy_key(key)

@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.knowledge import PolicySource
+
 
 class StrictSnakeModel(BaseModel):
     """全项目 Pydantic 基类：允许从 ORM 对象读取，严格保持 snake_case 字段."""
@@ -48,6 +50,7 @@ class CitationItem(StrictSnakeModel):
     doc_title: str
     section_title: str
     snippet: str
+    policy_source: PolicySource | None = None
 
 
 class SSECitationsPayload(StrictSnakeModel):

@@ -55,6 +55,7 @@ export interface CitationItem {
   doc_title: string;
   section_title: string;
   snippet: string;
+  policy_source?: import('./knowledge').PolicySource | null;
 }
 
 export interface SSECitationsPayload {

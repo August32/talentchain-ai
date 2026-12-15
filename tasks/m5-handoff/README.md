@@ -23,3 +23,8 @@
 2026-12-15预检：Graph preflight通过，free RAM 1.9GiB，Docker limit15.2GiB；Standard无运行容器。未启动或迁移。M4 MySQL0006/PG0004仅离线核验；实库升级前备份核验、按脚本迁移及ready检查仍待完成。预检通过不算服务验收。
 
 最终逐项报告S5-01～05、E07/E10证据与M4迁移闭环；模拟/隔离真实API/真实Standard/未测分列，不自动进入M6。
+
+共同起点：7f526ed；codex/m5-backend与codex/m5-frontend均已创建并关联本聊天，旧树保留。后端桌面会话01a279ac-b308-7041-8e73-f6f0d32860ad已派完整包，当前仅放行S5-01；前端完整提示词已交用户复制，未冒称自动通知。当前S5-03/04/05未放行。
+初始检查：Ruff、knowledge_contracts.py --check、前端tsc、11项契约及旧接口专项通过。生成器首轮runpy模块导入失败已修复复测；全量回归正在收集，尚不计通过。
+
+后续预检RAM降至1.3GiB，Graph启动被preflight拒绝，未绕过；M4实库迁移仍阻断。前端lint/tsc/20单测/build通过，大分包提示保留，无页面改动未跑Playwright。文件解析与引用兼容增量专项16通过，Ruff通过；新增CitationItem.policy_source可选，Worker发citations时保留旧四字段并附完整PolicySource。正文delta禁止塞JSON。policy_files.register_policy_file仅接服务端上传key，resolve_policy_file要求活跃可访问制度源和摘要匹配，不能拿游离FileObject越权。
