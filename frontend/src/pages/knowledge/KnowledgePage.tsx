@@ -1,28 +1,25 @@
 import {
   BookOpenCheck,
-  FileText,
-  FileUp,
+  Calendar,
   FolderLock,
   History,
   MessageSquarePlus,
+  RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
-  Trash2,
+  X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
 } from 'react';
 import {
-  CitationCardList,
   FormattedMarkdownText,
-  SlideOverDrawer,
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
@@ -31,17 +28,28 @@ import {
   Badge,
   Button,
   ErrorState,
-  Input,
-  Select,
   SkeletonBlock,
   cn,
 } from '@/components/ui';
-import { chatAndKbApi } from '@/services/api';
-import { useAuthStore } from '@/stores/authStore';
+import {
+  PolicyEvidencePanel,
+  type MessageSourceRecord,
+} from '@/pages/knowledge/PolicyEvidencePanel';
+import { PolicyVersionsDrawer } from '@/pages/knowledge/PolicyVersionsDrawer';
+import {
+  buildPolicyQuestion,
+  classifyKnowledgeError,
+  isAuthRevokedCode,
+  isServiceUnavailableCode,
+  knowledgeApi,
+  toDisplayCitation,
+  type KnowledgeDocumentItem,
+} from '@/services/knowledge';
+import { hasCapabilityAction, useAuthStore } from '@/stores/authStore';
 import type {
   ChatMessageOut,
   ChatSessionOut,
-  KBDocumentOut,
+  CitationItem,
   UserRole,
   VisibilityLevel,
 } from '@/types';
@@ -87,75 +95,179 @@ const QUICK_POLICY_QUESTIONS = [
 
 export function KnowledgePage() {
   const user = useAuthStore((s) => s.user);
-  const canManageDocs = user?.role_code === 'admin' || user?.role_code === 'hr';
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const sessionNonce = useAuthStore((s) => s.sessionNonce);
+
+  const canManageDocs =
+    hasCapabilityAction(capabilities, 'policy:manage') ||
+    user?.role_code === 'admin' ||
+    user?.role_code === 'hr';
 
   const [sessions, setSessions] = useState<ChatSessionOut[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageOut[]>([]);
+  const [loadingSidebar, setLoadingSidebar] = useState(true);
+  const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [sourceRecords, setSourceRecords] = useState<
+    Record<number, MessageSourceRecord>
+  >({});
+
   const conversation = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
+  const activeNonceRef = useRef(sessionNonce);
+  const lastQuestionRef = useRef<string>('');
 
-  const [docs, setDocs] = useState<KBDocumentOut[]>([]);
+  const [docs, setDocs] = useState<KnowledgeDocumentItem[]>([]);
   const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadVis, setUploadVis] = useState<VisibilityLevel>('public');
-  const [uploadingDoc, setUploadingDoc] = useState(false);
-  const [docError, setDocError] = useState<string | null>(null);
-  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState<number | null>(
-    null,
-  );
 
   const [question, setQuestion] = useState('');
+  const [asOfDate, setAsOfDate] = useState('');
   const [dockFocused, setDockFocused] = useState(false);
   const sse = useUnifiedSSE();
 
   useEffect(() => {
     const area = conversation.current;
     if (area && followLatest.current) area.scrollTop = area.scrollHeight;
-  }, [messages, sse.streamedText, sse.currentStep, sse.citations, sse.error, loadingMsgs]);
+  }, [
+    messages,
+    sse.streamedText,
+    sse.currentStep,
+    sse.citations,
+    sse.error,
+    loadingMsgs,
+    sourceRecords,
+  ]);
 
   const loadSidebarData = useCallback(async () => {
+    const nonce = activeNonceRef.current;
+    setLoadingSidebar(true);
+    setSidebarError(null);
     try {
       const [sessList, docList] = await Promise.all([
-        chatAndKbApi.listSessions('policy_rag'),
-        chatAndKbApi.listDocuments(),
+        knowledgeApi.listSessions(),
+        knowledgeApi.listDocuments(),
       ]);
+      if (activeNonceRef.current !== nonce) return;
       setSessions(sessList);
       setDocs(docList);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadSidebarData();
-  }, [loadSidebarData]);
-
-  const selectSession = useCallback(async (sessionId: number) => {
-    setHistoryError(null);
-    followLatest.current = true;
-    setActiveSessionId(sessionId);
-    setLoadingMsgs(true);
-    try {
-      const list = await chatAndKbApi.listMessages(sessionId);
-      setMessages(list);
     } catch (err) {
-      setMessages([]);
-      setHistoryError(err instanceof Error ? err.message : '加载历史对话失败');
+      if (activeNonceRef.current !== nonce) return;
+      setSidebarError(classifyKnowledgeError(err).message);
     } finally {
-      setLoadingMsgs(false);
+      if (activeNonceRef.current === nonce) {
+        setLoadingSidebar(false);
+      }
     }
   }, []);
+
+  // Reset all session-scoped state immediately when switching accounts
+  useEffect(() => {
+    activeNonceRef.current = sessionNonce;
+    sse.stopStreaming();
+    sse.resetStreamState();
+    setSessions([]);
+    setDocs([]);
+    setActiveSessionId(null);
+    setMessages([]);
+    setSourceRecords({});
+    setHistoryError(null);
+    setAsOfDate('');
+    setDocsDrawerOpen(false);
+    void loadSidebarData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionNonce]);
+
+  const verifyMessageSources = useCallback(async (messageId: number) => {
+    const nonce = activeNonceRef.current;
+    setSourceRecords((prev) => ({
+      ...prev,
+      [messageId]: { status: 'loading', result: prev[messageId]?.result ?? null },
+    }));
+    try {
+      const result = await knowledgeApi.getMessageSources(messageId);
+      if (activeNonceRef.current !== nonce) return;
+      if (result.outcome === 'service_unavailable') {
+        setSourceRecords((prev) => ({
+          ...prev,
+          [messageId]: { status: 'verified', result },
+        }));
+        return;
+      }
+      setSourceRecords((prev) => ({
+        ...prev,
+        [messageId]: { status: 'verified', result },
+      }));
+    } catch (err) {
+      if (activeNonceRef.current !== nonce) return;
+      const classified = classifyKnowledgeError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        // Immediately purge any cached citations on this message so restricted body is never shown
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, citations: null } : m)),
+        );
+        setSourceRecords((prev) => ({
+          ...prev,
+          [messageId]: {
+            status: 'revoked',
+            result: null,
+            errorMessage: classified.message,
+          },
+        }));
+      } else {
+        setSourceRecords((prev) => ({
+          ...prev,
+          [messageId]: {
+            status: 'service_error',
+            result: null,
+            errorMessage: classified.message,
+          },
+        }));
+      }
+    }
+  }, []);
+
+  const selectSession = useCallback(
+    async (sessionId: number) => {
+      const nonce = activeNonceRef.current;
+      setHistoryError(null);
+      followLatest.current = true;
+      setActiveSessionId(sessionId);
+      setLoadingMsgs(true);
+      setSourceRecords({});
+      try {
+        const list = await knowledgeApi.listMessages(sessionId);
+        if (activeNonceRef.current !== nonce) return;
+        setMessages(list);
+        // Re-authorize every assistant message's sources from server immediately
+        const assistantMsgs = list.filter((m) => m.sender_role === 'assistant');
+        await Promise.all(
+          assistantMsgs.map((m) => verifyMessageSources(m.id)),
+        );
+      } catch (err) {
+        if (activeNonceRef.current !== nonce) return;
+        setMessages([]);
+        setHistoryError(classifyKnowledgeError(err).message);
+      } finally {
+        if (activeNonceRef.current === nonce) {
+          setLoadingMsgs(false);
+        }
+      }
+    },
+    [verifyMessageSources],
+  );
 
   const handleSendQuestion = async (overrideQ?: string) => {
     const q = (overrideQ ?? question).trim();
     if (!q || sse.isStreaming || loadingMsgs) return;
     followLatest.current = true;
     setHistoryError(null);
-    let sources = sse.citations;
+    lastQuestionRef.current = q;
+    let sources: CitationItem[] = [];
     setQuestion('');
 
     const optimisticUser: ChatMessageOut = {
@@ -170,79 +282,60 @@ export function KnowledgePage() {
     };
     setMessages((prev) => [...prev, optimisticUser]);
 
-    await sse.startStreaming(
-      '/kb/chat/stream',
-      { question: q, session_id: activeSessionId },
-      {
-        onCitations: (citations) => { sources = citations; },
-        onMeta: (meta) => {
-          setActiveSessionId(meta.session_id);
-        },
-        onDone: (finalState) => {
-          const finalMsg: ChatMessageOut = {
-            id: finalState.meta?.message_id ?? Date.now() + 1,
-            session_id: finalState.meta?.session_id ?? activeSessionId ?? 0,
-            sender_role: 'assistant',
-            content: finalState.text,
-            citations: finalState.citations,
-            generated_sql: null,
-            chart_payload: null,
-            created_at: new Date().toISOString(),
-          };
-          setMessages((prev) => [...prev, finalMsg]);
-          sse.resetStreamState();
-          void loadSidebarData();
-        },
-        onAborted: (partial) => {
-          if (partial) {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: Date.now() + 2,
-                session_id: activeSessionId ?? 0,
-                sender_role: 'assistant',
-                content: partial,
-                citations: sources,
-                generated_sql: null,
-                chart_payload: null,
-                created_at: new Date().toISOString(),
-              },
-            ]);
-          }
-          sse.resetStreamState();
-        },
+    const payload = buildPolicyQuestion({
+      question: q,
+      sessionId: activeSessionId,
+      asOfDate: asOfDate || null,
+    });
+
+    await sse.startStreaming('/policy/stream', payload, {
+      onCitations: (citations) => {
+        sources = citations;
       },
-    );
-  };
-
-  const handleUploadDoc = async () => {
-    if (!uploadFile) return;
-    const f = uploadFile;
-    const title = uploadTitle.trim() || f.name;
-    setUploadingDoc(true);
-    setDocError(null);
-    try {
-      await chatAndKbApi.uploadDocument(f, title, uploadVis);
-      setUploadFile(null);
-      setUploadTitle('');
-      const refreshed = await chatAndKbApi.listDocuments();
-      setDocs(refreshed);
-    } catch (err) {
-      setDocError(err instanceof Error ? err.message : '制度文档入库失败');
-    } finally {
-      setUploadingDoc(false);
-    }
-  };
-
-  const handleDeleteDoc = async (id: number) => {
-    setDocError(null);
-    try {
-      await chatAndKbApi.deleteDocument(id);
-      setDocs((prev) => prev.filter((d) => d.id !== id));
-      setConfirmDeleteDocId(null);
-    } catch (err) {
-      setDocError(err instanceof Error ? err.message : '删除制度文档失败');
-    }
+      onMeta: (meta) => {
+        setActiveSessionId(meta.session_id);
+      },
+      onDone: (finalState) => {
+        const msgId = finalState.meta?.message_id ?? Date.now() + 1;
+        const hasServerMsgId = Boolean(finalState.meta?.message_id);
+        const finalMsg: ChatMessageOut = {
+          id: msgId,
+          session_id: finalState.meta?.session_id ?? activeSessionId ?? 0,
+          sender_role: 'assistant',
+          content: finalState.text,
+          citations: finalState.citations,
+          generated_sql: null,
+          chart_payload: null,
+          generation_status: 'completed',
+          created_at: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, finalMsg]);
+        sse.resetStreamState();
+        void loadSidebarData();
+        if (hasServerMsgId) {
+          void verifyMessageSources(msgId);
+        }
+      },
+      onAborted: (partial) => {
+        if (partial) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: Date.now() + 2,
+              session_id: activeSessionId ?? 0,
+              sender_role: 'assistant',
+              content: partial,
+              citations: sources,
+              generated_sql: null,
+              chart_payload: null,
+              generation_status: 'interrupted',
+              created_at: new Date().toISOString(),
+            },
+          ]);
+        }
+        sse.resetStreamState();
+      },
+    });
   };
 
   const totalChunks = useMemo(
@@ -259,9 +352,34 @@ export function KnowledgePage() {
     return 'idle';
   }, [messages.length, sse.error, sse.isStreaming, sse.streamedText]);
 
+  const sseErrorInfo = useMemo(() => {
+    if (!sse.error) return null;
+    if (isAuthRevokedCode(sse.error.code)) {
+      return {
+        title: '当前权限无法访问相关制度内容',
+        message: sse.error.message || '当前账号无权查看该制度条款，已自动拦截。',
+        retryable: false,
+      };
+    }
+    if (isServiceUnavailableCode(sse.error.code)) {
+      return {
+        title: '制度检索服务暂不可用',
+        message:
+          sse.error.message ||
+          '当前无法完成制度检索，请勿视为无有效依据，请稍后重试。',
+        retryable: true,
+      };
+    }
+    return {
+      title: '制度问答未能完成',
+      message: sse.error.message || '连接异常，本次回答未完成，请稍后重试。',
+      retryable: true,
+    };
+  }, [sse.error]);
+
   return (
     <div className="min-w-0 space-y-3.5">
-      {/* 1. 顶部制度权限声明与切片运维指挥条 */}
+      {/* 1. 顶部制度权限声明与版本维护指挥条 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold tracking-tight text-primary">
@@ -282,14 +400,10 @@ export function KnowledgePage() {
           {canManageDocs && (
             <Button
               variant="primary"
-              onClick={() => {
-                setDocError(null);
-                setConfirmDeleteDocId(null);
-                setDocsDrawerOpen(true);
-              }}
+              onClick={() => setDocsDrawerOpen(true)}
             >
               <FolderLock className="h-4 w-4" />
-              分级制度文档管理
+              分级制度与版本管理
             </Button>
           )}
         </div>
@@ -297,7 +411,7 @@ export function KnowledgePage() {
 
       {/* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */}
       <div className="grid grid-cols-12 items-start gap-4">
-        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话（固定在视口内） */}
+        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话 */}
         <aside className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-3">
           {/* 深曜石制度库概览卡 */}
           <div className="sidebar-obsidian rounded-xl border p-4">
@@ -312,7 +426,25 @@ export function KnowledgePage() {
             </div>
 
             <div className="mt-3 max-h-[240px] space-y-2 overflow-y-auto pr-0.5">
-              {docs.length === 0 ? (
+              {loadingSidebar ? (
+                <div className="space-y-2" aria-label="正在加载授权制度库">
+                  <SkeletonBlock className="h-12 w-full rounded-lg opacity-30" />
+                  <SkeletonBlock className="h-12 w-full rounded-lg opacity-30" />
+                </div>
+              ) : sidebarError ? (
+                <div className="sidebar-user-card space-y-2 rounded-lg p-3 text-xs text-on-inverse">
+                  <div className="leading-snug">{sidebarError}</div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => void loadSidebarData()}
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    重新加载
+                  </Button>
+                </div>
+              ) : docs.length === 0 ? (
                 <div className="sidebar-user-card rounded-lg p-3 text-center text-[11px] text-on-inverse/65">
                   当前角色暂无可检索制度文档
                 </div>
@@ -360,6 +492,7 @@ export function KnowledgePage() {
                   setHistoryError(null);
                   setActiveSessionId(null);
                   setMessages([]);
+                  setSourceRecords({});
                 }}
               >
                 <MessageSquarePlus className="h-3.5 w-3.5" />
@@ -396,24 +529,28 @@ export function KnowledgePage() {
           </div>
         </aside>
 
-        {/* 右 9 列：多轮溯源对话流与底部提问坞（卡片内部独立滚动，防止撑走左侧导航与中间栏） */}
+        {/* 右 9 列：多轮溯源对话流与底部提问坞 */}
         <section className="col-span-12 flex h-[calc(100vh-176px)] min-h-[500px] min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-9">
           <div
             ref={conversation}
             onScroll={({ currentTarget: area }) => {
-              followLatest.current = area.scrollHeight - area.scrollTop - area.clientHeight <= 32;
+              followLatest.current =
+                area.scrollHeight - area.scrollTop - area.clientHeight <= 32;
             }}
             className="flex-1 space-y-4 overflow-y-auto p-5"
           >
             {loadingMsgs ? (
-              <div className="space-y-3">
+              <div className="space-y-3" aria-label="正在加载历史制度对话">
                 <SkeletonBlock className="h-16 w-2/3 rounded-xl" />
                 <SkeletonBlock className="h-32 w-full rounded-xl" />
               </div>
             ) : historyError ? (
-              <ErrorState message={historyError} onRetry={() => {
-                if (activeSessionId) void selectSession(activeSessionId);
-              }} />
+              <ErrorState
+                message={historyError}
+                onRetry={() => {
+                  if (activeSessionId) void selectSession(activeSessionId);
+                }}
+              />
             ) : messages.length === 0 && !sse.isStreaming ? (
               <div className="mx-auto flex max-w-2xl flex-col items-center py-8 text-center">
                 <div className="lumi-stage flex h-20 w-20 items-center justify-center rounded-2xl border border-border shadow-island">
@@ -423,7 +560,7 @@ export function KnowledgePage() {
                   青脉小呱 · 企业制度问答
                 </h2>
                 <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-secondary">
-                  只检索你有权查看的制度。回答会附上原文出处，找不到依据时会提示你向 HR 核实。
+                  按当前授权与生效日期精准检索制度原文。每条结论附版本与条款定位，无有效依据时如实说明原因，不编造口径。
                 </p>
 
                 <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -449,49 +586,84 @@ export function KnowledgePage() {
               </div>
             ) : (
               <>
-                {messages.map((msg) => (
-                  <motion.div
-                    key={msg.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22 }}
-                    className={cn(
-                      'flex flex-col gap-2',
-                      msg.sender_role === 'user' ? 'items-end' : 'items-start',
-                    )}
-                  >
-                    {msg.sender_role === 'user' ? (
-                      <div className="btn-optical-primary max-w-2xl rounded-2xl rounded-tr-sm px-4 py-3 text-sm font-medium text-on-accent">
-                        {msg.content}
-                      </div>
-                    ) : (
-                      <div className="w-full rounded-xl border border-border bg-elevated/60 p-4">
-                        <div className="mb-2.5 flex items-center gap-2">
-                          <div className="lumi-stage flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border">
-                            <LumiMascot state="idle" size={24} />
-                          </div>
-                          <span className="text-xs font-semibold text-primary">
-                            青脉小呱 · 制度溯源研判
-                          </span>
-                          {msg.citations && msg.citations.length > 0 && (
-                            <Badge tone="accent" className="text-[10.5px]">
-                              引用 {msg.citations.length} 处原文条款
-                            </Badge>
-                          )}
-                        </div>
+                {messages.map((msg) => {
+                  const rec = sourceRecords[msg.id];
+                  const isRevoked = rec?.status === 'revoked';
+                  const verifiedDisplayCitations =
+                    rec?.status === 'verified' && rec.result
+                      ? rec.result.sources.map(toDisplayCitation)
+                      : null;
+                  // Never pass stale citations into FormattedMarkdownText once revoked
+                  const inlineCitations = isRevoked
+                    ? null
+                    : verifiedDisplayCitations ?? msg.citations;
+                  const visibleCitationCount = inlineCitations?.length ?? 0;
 
-                        <div className="space-y-3.5">
-                          <FormattedMarkdownText text={msg.content} citations={msg.citations} />
-                          {msg.citations && msg.citations.length > 0 ? (
-                            <div className="border-t border-border pt-3">
-                              <CitationCardList citations={msg.citations} />
-                            </div>
-                          ) : null}
+                  return (
+                    <motion.div
+                      key={msg.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22 }}
+                      className={cn(
+                        'flex flex-col gap-2',
+                        msg.sender_role === 'user' ? 'items-end' : 'items-start',
+                      )}
+                    >
+                      {msg.sender_role === 'user' ? (
+                        <div className="btn-optical-primary max-w-2xl rounded-2xl rounded-tr-sm px-4 py-3 text-sm font-medium text-on-accent">
+                          {msg.content}
                         </div>
-                      </div>
-                    )}
-                  </motion.div>
-                ))}
+                      ) : (
+                        <div className="w-full rounded-xl border border-border bg-elevated/60 p-4">
+                          <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                            <div className="lumi-stage flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border">
+                              <LumiMascot state="idle" size={24} />
+                            </div>
+                            <span className="text-xs font-semibold text-primary">
+                              青脉小呱 · 制度溯源研判
+                            </span>
+                            {msg.generation_status === 'interrupted' && (
+                              <Badge tone="warning" className="text-[10.5px]">
+                                已停止生成
+                              </Badge>
+                            )}
+                            {!isRevoked && visibleCitationCount > 0 && (
+                              <Badge tone="accent" className="text-[10.5px]">
+                                引用 {visibleCitationCount} 处原文条款
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="space-y-3.5">
+                            <FormattedMarkdownText
+                              text={msg.content}
+                              citations={inlineCitations}
+                            />
+                            <div className="border-t border-border pt-3">
+                              <PolicyEvidencePanel
+                                record={rec}
+                                fallbackCitations={
+                                  isRevoked ? null : msg.citations
+                                }
+                                canVerify={msg.generation_status !== 'interrupted'}
+                                onVerify={() => void verifyMessageSources(msg.id)}
+                                onRetryQuestion={
+                                  lastQuestionRef.current
+                                    ? () =>
+                                        void handleSendQuestion(
+                                          lastQuestionRef.current,
+                                        )
+                                    : undefined
+                                }
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  );
+                })}
 
                 {/* 正在流式输出中的 AI 回答气泡 */}
                 {sse.isStreaming && (
@@ -511,35 +683,83 @@ export function KnowledgePage() {
                       onStop={sse.stopStreaming}
                     />
                     {sse.citations.length > 0 && (
-                      <CitationCardList citations={sse.citations} />
+                      <PolicyEvidencePanel
+                        fallbackCitations={sse.citations}
+                        canVerify={false}
+                      />
                     )}
                     {sse.streamedText && (
-                      <FormattedMarkdownText text={sse.streamedText} citations={sse.citations} />
+                      <FormattedMarkdownText
+                        text={sse.streamedText}
+                        citations={sse.citations}
+                      />
                     )}
                   </div>
                 )}
 
-                {sse.error && <ErrorState message={sse.error.message} />}
+                {sseErrorInfo && (
+                  <ErrorState
+                    title={sseErrorInfo.title}
+                    message={sseErrorInfo.message}
+                    onRetry={
+                      sseErrorInfo.retryable && lastQuestionRef.current
+                        ? () => {
+                            sse.resetStreamState();
+                            void handleSendQuestion(lastQuestionRef.current);
+                          }
+                        : undefined
+                    }
+                  />
+                )}
               </>
             )}
           </div>
 
-          {/* 底部追问输入坞 */}
+          {/* 底部追问输入坞（含适用日期筛选） */}
           <div className="border-t border-border bg-elevated/70 p-4">
-            {messages.length > 0 && (
-              <div className="mb-2.5 flex flex-wrap gap-1.5 text-[11px]">
-                {QUICK_POLICY_QUESTIONS.map((item) => (
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-secondary">
+                  <Calendar className="h-3.5 w-3.5 text-accent" />
+                  <span className="font-medium">适用日期</span>
+                  <input
+                    type="date"
+                    aria-label="指定制度适用日期"
+                    value={asOfDate}
+                    disabled={sse.isStreaming}
+                    onChange={(e) => setAsOfDate(e.target.value)}
+                    className="bg-transparent font-mono text-xs text-primary focus:outline-none"
+                  />
+                </label>
+                {asOfDate ? (
                   <button
-                    key={item.question}
                     type="button"
-                    onClick={() => void handleSendQuestion(item.question)}
-                    className="cursor-pointer rounded-full border border-border bg-surface px-2.5 py-0.5 text-secondary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent"
+                    onClick={() => setAsOfDate('')}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-accent bg-accent-subtle px-2.5 py-0.5 font-medium text-accent hover:opacity-85"
                   >
-                    {item.tag}：{item.question.slice(0, 16)}…
+                    <span>按 {asOfDate} 历史生效口径检索</span>
+                    <X className="h-3 w-3" />
                   </button>
-                ))}
+                ) : (
+                  <span className="text-muted">默认检索当前生效制度版本</span>
+                )}
               </div>
-            )}
+
+              {messages.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_POLICY_QUESTIONS.slice(0, 2).map((item) => (
+                    <button
+                      key={item.question}
+                      type="button"
+                      onClick={() => void handleSendQuestion(item.question)}
+                      className="cursor-pointer rounded-full border border-border bg-surface px-2.5 py-0.5 text-secondary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent"
+                    >
+                      {item.tag}：{item.question.slice(0, 14)}…
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div
               className={cn(
@@ -556,9 +776,10 @@ export function KnowledgePage() {
                 onBlur={() => setDockFocused(false)}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleSendQuestion();
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing)
+                    void handleSendQuestion();
                 }}
-                placeholder="输入制度政策咨询问题，支持上下文多轮追问（Enter 发送）..."
+                placeholder="输入制度政策咨询问题，支持按生效日期追溯与多轮追问（Enter 发送）..."
                 disabled={sse.isStreaming || loadingMsgs}
                 className="min-w-0 flex-1 bg-transparent px-2 text-sm text-primary placeholder:text-muted focus:outline-none disabled:opacity-50"
               />
@@ -576,156 +797,14 @@ export function KnowledgePage() {
         </section>
       </div>
 
-      {/* HR / Admin 分级制度文档上传与切片管理抽屉 */}
-      <SlideOverDrawer
+      {/* HR / Admin 分级制度与版本维护抽屉 */}
+      <PolicyVersionsDrawer
         open={docsDrawerOpen}
-        onClose={() => {
-          setConfirmDeleteDocId(null);
-          setDocsDrawerOpen(false);
-        }}
-        title="企业制度知识库与分级权限管理"
-        subtitle="上传 PDF / Word / TXT / Excel 并设置可见权限级别，删除时同步移出智能检索"
-        widthClass="max-w-xl"
-      >
-        <div className="space-y-5">
-          <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
-            <div className="text-xs font-semibold text-primary">
-              上传新制度文档并解析入库
-            </div>
-            <Input
-              value={uploadTitle}
-              onChange={(e) => setUploadTitle(e.target.value)}
-              placeholder="制度文档标题，如：2026年数字化技术序列晋升管理办法"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <Select
-                value={uploadVis}
-                onChange={(e) =>
-                  setUploadVis(e.target.value as VisibilityLevel)
-                }
-              >
-                <option value="public">全员公开</option>
-                <option value="hr">仅 HR 及以上可见</option>
-                {user?.role_code === 'admin' && <option value="executive">管理层及管理员可见</option>}
-              </Select>
-              <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-xs font-medium text-primary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent">
-                <FileUp className="h-3.5 w-3.5 text-accent" />
-                <span className="truncate">
-                  {uploadFile ? uploadFile.name : '选择制度文件'}
-                </span>
-                <input
-                  type="file"
-                  accept=".pdf,.docx,.txt,.xlsx"
-                  className="sr-only"
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                    const picked = e.target.files?.[0] ?? null;
-                    e.target.value = '';
-                    setUploadFile(picked);
-                    if (picked && !uploadTitle) {
-                      setUploadTitle(picked.name);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-            {docError && <ErrorState message={docError} />}
-            <Button
-              variant="primary"
-              size="sm"
-              loading={uploadingDoc}
-              disabled={!uploadFile}
-              onClick={() => void handleUploadDoc()}
-            >
-              解析并写入知识库
-            </Button>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-secondary">
-              全量已入库制度文档（
-              <span className="font-mono tabular-nums">{docs.length}</span>）
-            </div>
-            {docs.map((doc) => {
-              const vm = VISIBILITY_META[doc.visibility_level];
-              const isConfirming = confirmDeleteDocId === doc.id;
-              return (
-                <div
-                  key={doc.id}
-                  className="rounded-xl border border-border bg-surface p-3.5 text-xs transition-colors hover:border-border-strong"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-elevated text-accent">
-                        <FileText className="h-3.5 w-3.5" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-primary">
-                          {doc.doc_title}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <Badge tone={vm.tone}>{vm.label}</Badge>
-                          <Badge
-                            tone="neutral"
-                            className="font-mono tabular-nums"
-                          >
-                            {doc.chunk_count} 条条款
-                          </Badge>
-                          <Badge tone="success">索引已就绪</Badge>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`删除 ${doc.doc_title}`}
-                      className="text-status-danger hover:bg-status-danger-bg"
-                      onClick={() =>
-                        setConfirmDeleteDocId(isConfirming ? null : doc.id)
-                      }
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-
-                  <AnimatePresence>
-                    {isConfirming && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        className="overflow-hidden"
-                      >
-                        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
-                          <span className="font-medium">
-                            确认删除该制度文档并同步移出知识库？
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setConfirmDeleteDocId(null)}
-                            >
-                              取消
-                            </Button>
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => void handleDeleteDoc(doc.id)}
-                            >
-                              确认删除
-                            </Button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </SlideOverDrawer>
+        onClose={() => setDocsDrawerOpen(false)}
+        userRole={user?.role_code}
+        docs={docs}
+        onDocsUpdated={setDocs}
+      />
     </div>
   );
 }
