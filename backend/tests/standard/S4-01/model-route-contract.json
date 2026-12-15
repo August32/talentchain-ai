@@ -1,0 +1,558 @@
+{
+  "$defs": {
+    "ModelPrice": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "enum": [
+            "CNY",
+            "USD"
+          ],
+          "title": "Currency",
+          "type": "string"
+        },
+        "input_per_million": {
+          "maxLength": 32,
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+          "title": "Input Per Million",
+          "type": "string"
+        },
+        "output_per_million": {
+          "maxLength": 32,
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,6})?$",
+          "title": "Output Per Million",
+          "type": "string"
+        }
+      },
+      "required": [
+        "currency",
+        "input_per_million",
+        "output_per_million"
+      ],
+      "title": "ModelPrice",
+      "type": "object"
+    },
+    "ModelEndpointChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Endpoint Ref",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "domain": {
+          "enum": [
+            "local",
+            "cloud"
+          ],
+          "title": "Domain",
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "enum": [
+              "chat",
+              "vision",
+              "embedding",
+              "rerank"
+            ],
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "endpoint_ref",
+        "label",
+        "domain",
+        "capabilities",
+        "models",
+        "available"
+      ],
+      "title": "ModelEndpointChoice",
+      "type": "object"
+    },
+    "ModelRouteInput": {
+      "additionalProperties": false,
+      "properties": {
+        "scenario": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Scenario",
+          "type": "string"
+        },
+        "data_class": {
+          "enum": [
+            "public",
+            "internal",
+            "sensitive"
+          ],
+          "title": "Data Class",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "chat",
+            "vision",
+            "embedding",
+            "rerank"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "endpoint_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Endpoint Ref",
+          "type": "string"
+        },
+        "model_name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "priority": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "disabled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenario",
+        "data_class",
+        "capability",
+        "endpoint_ref",
+        "model_name",
+        "priority",
+        "status"
+      ],
+      "title": "ModelRouteInput",
+      "type": "object"
+    },
+    "ModelRouteWrite": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "route": {
+          "$ref": "#/$defs/ModelRouteInput"
+        }
+      },
+      "required": [
+        "route"
+      ],
+      "title": "ModelRouteWrite",
+      "type": "object"
+    },
+    "ModelRouteOut": {
+      "additionalProperties": false,
+      "properties": {
+        "scenario": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Scenario",
+          "type": "string"
+        },
+        "data_class": {
+          "enum": [
+            "public",
+            "internal",
+            "sensitive"
+          ],
+          "title": "Data Class",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "chat",
+            "vision",
+            "embedding",
+            "rerank"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "endpoint_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Endpoint Ref",
+          "type": "string"
+        },
+        "model_name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "priority": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "disabled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Id",
+          "type": "integer"
+        },
+        "row_version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Row Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scenario",
+        "data_class",
+        "capability",
+        "endpoint_ref",
+        "model_name",
+        "priority",
+        "status",
+        "id",
+        "row_version"
+      ],
+      "title": "ModelRouteOut",
+      "type": "object"
+    },
+    "ModelRoutesView": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ModelRouteOut"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/ModelEndpointChoice"
+          },
+          "title": "Endpoints",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "page_size": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Page Size",
+          "type": "integer"
+        },
+        "can_manage": {
+          "title": "Can Manage",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "endpoints",
+        "total",
+        "page",
+        "page_size",
+        "can_manage"
+      ],
+      "title": "ModelRoutesView",
+      "type": "object"
+    },
+    "ModelProbeInput": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "simulated",
+          "enum": [
+            "simulated",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "budget_batch_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Batch Id"
+        }
+      },
+      "title": "ModelProbeInput",
+      "type": "object"
+    },
+    "ModelProbeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "route_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Route Id",
+          "type": "integer"
+        },
+        "mode": {
+          "enum": [
+            "simulated",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "blocked"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Ms"
+        },
+        "message": {
+          "maxLength": 512,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "route_id",
+        "mode",
+        "status",
+        "message"
+      ],
+      "title": "ModelProbeResult",
+      "type": "object"
+    },
+    "ModelCheckItem": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "arithmetic",
+            "evidence",
+            "independent_review"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "passed",
+            "needs_human_review",
+            "failed",
+            "not_available"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 512,
+          "title": "Summary",
+          "type": "string"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual"
+        }
+      },
+      "required": [
+        "kind",
+        "status",
+        "summary"
+      ],
+      "title": "ModelCheckItem",
+      "type": "object"
+    },
+    "RunChecksView": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "title": "Run Id",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "passed",
+            "needs_human_review",
+            "failed",
+            "not_available"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ModelCheckItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id",
+        "status",
+        "items"
+      ],
+      "title": "RunChecksView",
+      "type": "object"
+    }
+  },
+  "contract": {
+    "version": 1,
+    "capability_marker": "models:v1",
+    "registered": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/admin/model-routes",
+        "request": null,
+        "response": "ModelRoutesView",
+        "if_match": false,
+        "idempotency_key": false
+      },
+      {
+        "method": "PUT",
+        "path": "/admin/model-routes",
+        "request": "ModelRouteWrite",
+        "response": "ModelRouteOut",
+        "if_match": "update_only",
+        "idempotency_key": true
+      },
+      {
+        "method": "POST",
+        "path": "/admin/model-routes/{id}/probe",
+        "request": "ModelProbeInput",
+        "response": "ModelProbeResult",
+        "if_match": false,
+        "idempotency_key": true
+      },
+      {
+        "method": "GET",
+        "path": "/assistant/runs/{id}/checks",
+        "request": null,
+        "response": "RunChecksView",
+        "if_match": false,
+        "idempotency_key": false
+      }
+    ]
+  }
+}
