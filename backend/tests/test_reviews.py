@@ -206,3 +206,49 @@ async def test_time_expiry_only_reminds_and_never_approves(rw):
     result = await rw.request(2, "GET", f"/reviews/approvals/{rw.id}")
     assert result.json()["data"]["status"] == "pending"
     assert result.json()["data"]["task_id"] is None
+
+
+async def test_any_node_and_failed_execution_can_be_reauthorized(rw):
+    async with rw.world.mysql() as db:
+        template = await db.scalar(select(ApprovalTemplate))
+        template.nodes = {
+            "nodes": [{"approver_ids": [2], "mode": "all"}, {"approver_ids": [4, 5], "mode": "any"}]
+        }
+        await db.commit()
+    await rw.decide(2)
+    result = await rw.decide(4)
+    data = result.json()["data"]
+    assert data["status"] == "approved"
+    assert any(step["status"] == "skipped" for step in data["steps"])
+    async with rw.world.mysql() as db:
+        task = await db.get(Task, data["task_id"])
+        task.status = "failed"
+        await db.commit()
+    retried = await rw.decide(4, key="retry-execution")
+    assert retried.status_code == 200, retried.text
+    assert retried.json()["data"]["execution_status"] == "retrying"
+    await execute(rw.world.mysql, rw.world.pg, data["task_id"])
+
+
+async def test_reminder_is_deduplicated_and_never_changes_decision(rw):
+    from datetime import timedelta
+    from app.models.mysql_models import Notification
+    from app.models.records import utc_now
+    from app.workers.reviews import tick
+
+    async with rw.world.mysql() as db:
+        step = await db.scalar(select(ApprovalStep).where(ApprovalStep.status == "pending"))
+        step.expires_at = utc_now() - timedelta(days=1)
+        await db.commit()
+    await tick(rw.world.mysql, rw.world.pg)
+    await tick(rw.world.mysql, rw.world.pg)
+    async with rw.world.mysql() as db:
+        assert (
+            await db.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.notify_type == "review_reminder")
+            )
+            == 1
+        )
+        assert (await db.get(HITLApproval, rw.id)).status == "pending"

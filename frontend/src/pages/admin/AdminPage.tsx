@@ -21,6 +21,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ModalDialog } from '@/components/ai/SSEComponents';
+import { ApprovalTemplatesPanel } from '@/pages/approvals/ReviewWorkspace';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import {
   Badge,
@@ -333,6 +334,7 @@ export function AdminPage() {
 
   return (
     <div className="min-w-0 space-y-3.5">
+      {effectiveCaps?.features.includes('reviews:templates') && <ApprovalTemplatesPanel />}
       {/* 1. 顶部控制岛 + 高对比光学钴蓝弹簧视图切换 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">

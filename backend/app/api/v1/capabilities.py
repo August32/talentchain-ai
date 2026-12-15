@@ -57,6 +57,8 @@ async def access_permissions(service):
             continue
         if await allows(resource):
             features.add("nav:" + path)
+            if resource == "approval":
+                features.add("reviews:v1")
     if await allows("operations", "manage", ObjectRef()):
         features.update(("tasks", "backups", "simulations", "quality", "nav:admin", "admin:operations"))
         actions.update(("health:probe", "backups:manage", "simulations:manage", "quality:scan"))
@@ -64,6 +66,7 @@ async def access_permissions(service):
         "access_governance", "manage", ObjectRef()
     ):
         features.update(("nav:admin", "access:roles", "access:mask_rules"))
+        features.add("reviews:templates")
         actions.update(("roles:manage", "mask_rules:manage"))
     if await allows("access_grant"):
         features.update(("nav:admin", "access:grants"))
