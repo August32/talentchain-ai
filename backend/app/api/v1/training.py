@@ -60,6 +60,10 @@ async def create_course(
 ):
     row = TrainingCourse(**body.model_dump())
     ctx.mysql.add(row)
+    if ctx.access is not None:
+        from app.services.versions import capture
+
+        await capture(ctx.mysql, "course", row, ctx.user.user_id)
     await ctx.save()
     return ok(request, out(row, TrainingCourseOut))
 

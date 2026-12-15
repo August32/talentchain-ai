@@ -42,4 +42,6 @@ export interface ReviewDetails {
   actions: ReviewAction[];
   task_id: number | null;
     execution_status?: string | null;
+    edit_fields?: Record<string, unknown>;
+    course_choices?: Array<{ id: number; title: string }>;
 }

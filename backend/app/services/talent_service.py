@@ -89,6 +89,10 @@ def digest(row):
 
 
 async def index_talent(ctx, row, embedding=None):
+    if ctx.access is not None:
+        from app.services.versions import capture
+
+        await capture(ctx.pg, "archive", row, ctx.user.user_id)
     vector = (
         embedding or (await ctx.gateway("skill_resume_parse", "archive_parser").embed([digest(row)]))[0]
     )
@@ -135,6 +139,10 @@ async def snapshots(ctx, data):
 
 async def update_talent(ctx, id, body):
     row = await ctx.talent(id, lock=True)
+    if ctx.access is not None:
+        from app.services.versions import capture
+
+        await capture(ctx.pg, "archive", row, ctx.user.user_id, "更新前基线")
     data = await snapshots(ctx, body.model_dump(exclude_unset=True))
     if data.get("user_id"):
         account = await ctx.mysql.get(User, data["user_id"])

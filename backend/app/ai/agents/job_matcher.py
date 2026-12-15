@@ -65,9 +65,16 @@ async def explain_match(ctx, job, talent, preference, vector_score=None, *, cand
             / max(1, len(job.standard_radar_json)),
             2,
         )
-        total = round(
-            skill_fit * 0.4 + experience_fit * 0.2 + assessment_fit * 0.2 + state["vector_score"] * 0.2, 2
-        )
+        from app.services.versions import DEFAULT_WEIGHTS
+
+        weights = getattr(job, "_match_weights", DEFAULT_WEIGHTS)
+        factors = {
+            "skill_fit": skill_fit,
+            "experience_fit": experience_fit,
+            "assessment_fit": assessment_fit,
+            "vector_score": state["vector_score"],
+        }
+        total = round(sum(factors[k] * weights[k] for k in factors), 2)
         fallback_data = {
             "total_score": total,
             "dimension_scores": {
@@ -100,6 +107,7 @@ async def explain_match(ctx, job, talent, preference, vector_score=None, *, cand
                         "job_name": job.job_name,
                         "required_skills_json": job.required_skills_json,
                         "standard_radar_json": job.standard_radar_json,
+                        "weights": weights,
                     },
                     "candidate_archive_json": {
                         "digest": candidate_archive,

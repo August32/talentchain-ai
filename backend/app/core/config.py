@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     jwt_expire_seconds: int = 86400
     enable_demo_quick_login: bool = True
     seed_demo_data: bool = False
+    access_policy_enabled: bool = False
 
     # 2. AI 网关配置（支持 AI_MOCK_MODE=auto|true|false 与阿里云 MaaS 专有域名自动适配）
     ai_mock_mode: Literal["auto", "true", "false"] = "auto"

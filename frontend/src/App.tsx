@@ -19,6 +19,7 @@ import { KnowledgePage } from '@/pages/knowledge/KnowledgePage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MatchingPage } from '@/pages/matching/MatchingPage';
 import { OperationsPage } from '@/pages/operations/OperationsPage';
+import { VersionAuditWorkspace } from '@/pages/operations/VersionAuditWorkspace';
 import { SkillsPage } from '@/pages/skills/SkillsPage';
 import { TalentsPage } from '@/pages/talents/TalentsPage';
 import { TrainingPage } from '@/pages/training/TrainingPage';
@@ -114,7 +115,7 @@ export function App() {
           <Route path="/approvals" element={<ApprovalEntry />} />
           <Route path="/skills" element={<SkillsPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="/operations" element={<OperationsPage />} />
+          <Route path="/operations" element={<OperationsEntry />} />
         </Route>
 
         <Route path="*" element={<RootRedirect />} />
@@ -126,4 +127,9 @@ export function App() {
 function ApprovalEntry() {
   const enabled = useAuthStore(s => s.capabilities?.features.includes('reviews:v1'));
   return enabled ? <ReviewWorkspace legacy={<ApprovalsPage />} /> : <ApprovalsPage />;
+}
+
+function OperationsEntry() {
+  const enabled = useAuthStore(s => s.capabilities?.features.some(f => ['versions:v1', 'audit:v1'].includes(f)));
+  return enabled ? <VersionAuditWorkspace legacy={<OperationsPage />} /> : <OperationsPage />;
 }

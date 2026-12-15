@@ -54,9 +54,17 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         )
         # Both relational markers and migrations were checked before engine creation.
         _app.state.access_space_key = "m0"
+        _app.state.access_policy_ready = False
+        if settings.access_policy_enabled:
+            from app.services.access.presets import verify_initialized_space
+
+            async for db in get_mysql_db():
+                await verify_initialized_space(db)
+            _app.state.access_policy_ready = True
         yield
     finally:
         _app.state.access_space_key = None
+        _app.state.access_policy_ready = False
         await close_db_and_redis()
         logger.info("%s shutdown cleanly.", settings.app_name)
 

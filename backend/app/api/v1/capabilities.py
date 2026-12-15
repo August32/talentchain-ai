@@ -62,6 +62,22 @@ async def access_permissions(service):
     if await allows("operations", "manage", ObjectRef()):
         features.update(("tasks", "backups", "simulations", "quality", "nav:admin", "admin:operations"))
         actions.update(("health:probe", "backups:manage", "simulations:manage", "quality:scan"))
+    for kind, resource in (
+        ("archive", "talent_archive"),
+        ("position", "position_matching"),
+        ("weights", "position_matching"),
+        ("course", "training"),
+        ("policy", "policy_kb"),
+    ):
+        if kind == "archive" and service.admin:
+            continue
+        obj = ObjectRef() if kind in ("course", "policy") else None
+        if await allows(resource, obj=obj) and not (
+            service.has_identity("employee") and resource == "training"
+        ):
+            features.update(("versions:v1", "versions:" + kind, "nav:operations"))
+    if await allows("operations", "read", ObjectRef()):
+        features.update(("audit:v1", "nav:operations"))
     if await allows("access_governance", "read", ObjectRef()) and await allows(
         "access_governance", "manage", ObjectRef()
     ):

@@ -222,6 +222,47 @@ async def view(ctx, row):
         },
     )
     draft = safe["draft_payload"]
+    editable = {}
+    choices = []
+    if "approve" in actions and row.status in ("pending", "returned"):
+        if row.approval_type == "level_change":
+            editable = {"new_level": draft.get("new_level")}
+        elif row.approval_type == "archive_merge":
+            allowed = {
+                "full_name",
+                "phone",
+                "email",
+                "birth_year",
+                "highest_education",
+                "work_years",
+                "person_status",
+            }
+            editable = {k: v for k, v in draft.get("after", {}).items() if k in allowed and v is not None}
+            source_methods = await ctx.access.field_methods(
+                "talent_archive",
+                "approval",
+                ctx.access.ref(await ctx.access.talent(row.target_talent_id)),
+                authority_resource="approval",
+            )
+            editable = {
+                k: v
+                for k, v in editable.items()
+                if k not in {"phone", "email", "birth_year"} or source_methods.get(k) == "reveal"
+            }
+        elif row.draft_payload.get("dispatch_kind") == "training_plan":
+            from app.models.mysql_models import TrainingCourse
+
+            courses = (
+                await ctx.mysql.scalars(select(TrainingCourse).where(TrainingCourse.deleted_at.is_(None)))
+            ).all()
+            choices = [{"id": c.id, "title": c.course_title} for c in courses]
+            editable = {
+                "recommended_course_ids": [
+                    cid
+                    for cid in row.draft_payload.get("recommended_course_ids", [])
+                    if cid in {c.id for c in courses}
+                ]
+            }
     task = await ctx.mysql.scalar(select(Task).where(Task.approval_id == row.id).order_by(Task.id.desc()))
     if (
         row.status == "approved"
@@ -246,6 +287,8 @@ async def view(ctx, row):
         actions=actions,
         task_id=task.id if task else None,
         execution_status=task.status if task else None,
+        edit_fields=editable,
+        course_choices=choices,
     ).model_dump(mode="json")
 
 
@@ -386,6 +429,7 @@ async def final_approval(ctx, row):
         lease_no=0,
         plan={
             "space": ctx.access.space,
+            "request_id": ctx.request_id,
             "draft_version": row.draft_version,
             "input_hash": digest(row.draft_payload),
             "payload": row.draft_payload,

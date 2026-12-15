@@ -116,6 +116,10 @@ async def upload_document(ctx, file, title, visibility):
         await ctx.vectors.upsert("col_policy_chunks", rows, auto_id=True)
         row.chunk_count, row.index_status = len(rows), "ready"
         await authorize_policy(ctx, "edit")
+        if ctx.access is not None:
+            from app.services.versions import capture
+
+            await capture(ctx.mysql, "policy", row, ctx.user.user_id, "制度上传")
         await ctx.save()
         return row
     except Exception:
@@ -186,3 +190,49 @@ async def delete_document(ctx, id):
     row.deleted_at = datetime.now(UTC).replace(tzinfo=None)
     await ctx.vectors.delete("col_policy_chunks", f"kb_doc_id == {id}")
     await ctx.save()
+
+
+async def restore_policy_index(ctx, row, snapshot):
+    """Prepare embeddings outside locks, then pin the current source before publication."""
+    levels = await authorize_policy(ctx, "edit")
+    if snapshot["visibility_level"] not in levels:
+        raise AppException(ErrorCode.FORBIDDEN)
+    object_id = row.id
+    await ctx.mysql.commit()
+    expected = row.row_version
+    gateway = ctx.gateway("skill_policy_rag", "policy_kb")
+    await authorize_policy(ctx, "edit")
+    text = await extract_text(snapshot["file_path"], gateway)
+    documents = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=100).split_documents(
+        [Document(page_content=text)]
+    )
+    chunks = []
+    for start in range(0, len(documents), 20):
+        await authorize_policy(ctx, "edit")
+        batch = documents[start : start + 20]
+        embeddings = await gateway.embed([d.page_content for d in batch])
+        chunks.extend(
+            {
+                "kb_doc_id": object_id,
+                "visibility_level": snapshot["visibility_level"],
+                "doc_title": snapshot["doc_title"],
+                "section_title": f"第{start + i + 1}段",
+                "chunk_text": doc.page_content,
+                "embedding": embedding,
+            }
+            for i, (doc, embedding) in enumerate(zip(batch, embeddings, strict=True))
+        )
+    await authorize_policy(ctx, "edit")
+    live = await ctx.mysql.get(KBDocument, object_id, with_for_update=True, populate_existing=True)
+    if not live or live.deleted_at or live.row_version != expected:
+        raise AppException(ErrorCode.VERSION_CONFLICT)
+    try:
+        await ctx.vectors.delete("col_policy_chunks", f"kb_doc_id == {object_id}")
+        await ctx.vectors.upsert("col_policy_chunks", chunks, auto_id=True)
+    except Exception:
+        live.index_status = "failed"
+        await ctx.mysql.commit()
+        raise
+    for field, value in snapshot.items():
+        setattr(live, field, value)
+    live.chunk_count, live.index_status = len(chunks), "ready"

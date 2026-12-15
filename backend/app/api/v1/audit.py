@@ -1,23 +1,63 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import case, func, select
 
 from app.models.mysql_models import AICallLog, AuditLog
 from app.schemas import responses as r
 from app.schemas.modules import AICallLogOut, AuditLogOut
-from app.services.context import ok, out, page, roles
+from app.services.context import get_context, ok, out, page, roles
 
 router = APIRouter()
 legacy_admin = roles("admin")
 
 
-async def admin(ctx=Depends(legacy_admin)):
+async def admin(ctx=Depends(get_context)):
     if ctx.access is not None:
         from app.services.access.engine import ObjectRef
 
         await ctx.access.authorize("operations", "read", ObjectRef())
+    else:
+        return await legacy_admin(ctx)
     return ctx
+
+
+@router.get("/admin/traces/{request_id}")
+async def trace(request_id: str, request: Request, ctx=Depends(admin)):
+    from app.services.audit_reports import trace
+
+    return ok(request, await trace(ctx, request_id))
+
+
+@router.get("/admin/alerts")
+async def alerts(request: Request, ctx=Depends(admin)):
+    from app.services.audit_reports import alerts
+
+    return ok(request, await alerts(ctx))
+
+
+@router.post("/admin/audit-reports")
+async def report(
+    request: Request,
+    start_time: datetime,
+    end_time: datetime,
+    idempotency_key: str | None = Header(None),
+    ctx=Depends(admin),
+):
+    from app.services.audit_reports import create
+
+    return ok(request, await create(ctx, start_time, end_time, idempotency_key, request.url.path))
+
+
+@router.get("/admin/audit-reports/{id}/download")
+async def download(id: int, ctx=Depends(admin)):
+    from app.services.audit_reports import download
+
+    return Response(
+        await download(ctx, id),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": 'attachment; filename="audit-report.docx"'},
+    )
 
 
 def audit_view(ctx, row):

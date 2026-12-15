@@ -39,6 +39,27 @@ PRESETS = {
 }
 
 
+async def verify_initialized_space(db):
+    """Explicit activation refuses a partial policy or unbound active account."""
+    if not await db.scalar(select(RoleRule.id).limit(1)):
+        raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "请先初始化权限规则")
+    for uid in await db.scalars(select(User.id).where(User.deleted_at.is_(None), User.is_active.is_(True))):
+        epoch = await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == uid))
+        bound = await db.scalar(
+            select(UserRoleBinding.id)
+            .join(Role)
+            .where(
+                UserRoleBinding.user_id == uid,
+                UserRoleBinding.deleted_at.is_(None),
+                Role.deleted_at.is_(None),
+                Role.status == "active",
+            )
+            .limit(1)
+        )
+        if not epoch or epoch.blocked_by is not None or not bound:
+            raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "存在未初始化或待恢复的账号授权")
+
+
 async def initialize_empty_space(db):
     """Caller owns transaction. Never merge grants with a previous installation."""
     rows = (
@@ -72,9 +93,7 @@ async def initialize_empty_space(db):
                     resource=resource,
                     action=action,
                     effect="allow",
-                    scope_type=(
-                        "self" if role.code == "employee" and resource != "policy_kb" else "all"
-                    ),
+                    scope_type=("self" if role.code == "employee" and resource != "policy_kb" else "all"),
                 )
                 db.add(RoleRule(role_id=role.id, **rule.model_dump(exclude={"targets"})))
         for entity, fields in MASK_FIELDS.items():
@@ -87,6 +106,15 @@ async def initialize_empty_space(db):
                     if role.code == "admin" and scenario == "page" and field != "resume_file_path":
                         continue
                     method = "hide"
+                    if (
+                        role.code == "hr"
+                        and entity == "approval"
+                        and scenario == "approval"
+                        and field in ("before_snapshot", "after_snapshot")
+                    ):
+                        # The handler reconstructs an allowlisted diff and then
+                        # applies source-field masks; never an opaque snapshot.
+                        method = "reveal"
                     if scenario == "page" and role.code == "hr" and entity == "talent_archive":
                         if field in ("phone", "email"):
                             method = "partial"

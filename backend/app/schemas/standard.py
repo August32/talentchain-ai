@@ -132,3 +132,5 @@ class ReviewDetails(StrictSnakeModel):
     actions: list[Literal["approve", "reject", "return", "withdraw"]]
     task_id: int | None
     execution_status: str | None = None
+    edit_fields: dict = Field(default_factory=dict)
+    course_choices: list[dict] = Field(default_factory=list)

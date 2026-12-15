@@ -174,6 +174,10 @@ async def approval(ctx, id, *, allow_missing_talent=False):
 
 async def merge_archives(ctx, row, data):
     primary = await ctx.talent(row.target_talent_id, lock=True, resource="approval")
+    if ctx.access is not None:
+        from app.services.versions import capture
+
+        await capture(ctx.pg, "archive", primary, ctx.user.user_id, "审批应用前基线")
     duplicate_id = data.get("duplicate_talent_id")
     if duplicate_id == primary.id:
         raise AppException(ErrorCode.INVALID_PARAMS, "不能合并同一档案")

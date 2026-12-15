@@ -20,6 +20,12 @@ from app.services.context import Context
 
 @pytest_asyncio.fixture
 async def kw(world, monkeypatch):
+    from app.services import versions
+
+    async def policy_bytes(path):
+        return b"synthetic policy bytes"
+
+    monkeypatch.setattr(versions, "read_policy_file", policy_bytes)
     async with world.mysql() as db:
         roles, rules = {}, {}
         for uid in range(1, 6):

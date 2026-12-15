@@ -50,6 +50,7 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
             exp=int(datetime.now(UTC).timestamp()) + 300,
         )
         ctx = Context(db, pg, identity)
+        ctx.request_id = task.plan.get("request_id")
         ctx.access = AccessService(db, pg, identity, task.plan["space"])
         await ctx.access.refresh()
         talent = await ctx.access.talent(row.target_talent_id)
@@ -79,7 +80,13 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
         ):
             raise AppException(ErrorCode.VERSION_CONFLICT)
         if not receipt:
+            expected = (row.evidence_refs or {}).get("expected_version")
+            if expected is not None and talent.row_version != expected:
+                raise AppException(ErrorCode.VERSION_CONFLICT, "恢复对象已变化，请重新核对草稿")
             await validate_effect(ctx, row, row.draft_payload, False)
+            from app.services.versions import capture
+
+            await capture(pg, "archive", talent, task.actor_id, "审批生效前基线")
             await resume(row.thread_id, row.draft_payload, row.draft_payload)
             if row.approval_type == "archive_merge":
                 await merge_archives(ctx, row, row.draft_payload)
@@ -99,6 +106,7 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
                 for item in list(db.new):
                     if isinstance(item, Notification):
                         db.expunge(item)
+            await capture(pg, "archive", talent, task.actor_id, "审批生效", source="approval")
             pg.add(
                 ExecutionReceipt(
                     execution_key=task.task_key,
@@ -119,6 +127,19 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
         )
         if event:
             event.status = "applied"
+        if row.evidence_refs and row.evidence_refs.get("restore_task_id"):
+            restore = await db.get(Task, row.evidence_refs["restore_task_id"], with_for_update=True)
+            if restore:
+                completed = True
+                for approval_id in restore.plan["approval_ids"]:
+                    other = await db.scalar(select(Task).where(Task.approval_id == approval_id))
+                    completed &= bool(other and other.status == "succeeded")
+                if completed:
+                    restore.status, restore.stage, restore.progress = (
+                        "succeeded",
+                        "restored_as_new_version",
+                        100,
+                    )
         if talent.user_id:
             key = "effective:" + task.task_key
             if not await db.scalar(

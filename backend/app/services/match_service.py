@@ -13,6 +13,14 @@ from app.services.access.engine import ObjectRef
 from app.services.context import out
 
 
+async def matching_weights(ctx, job):
+    from app.models.governance import WeightVersion
+    from app.services.versions import DEFAULT_WEIGHTS
+
+    version = await ctx.mysql.get(WeightVersion, job.current_weight_id) if job.current_weight_id else None
+    job._match_weights = version.weights if version else DEFAULT_WEIGHTS
+
+
 async def authorize_position(ctx, dept_id, action="read"):
     if ctx.access is None:
         ctx.check_dept(dept_id)
@@ -49,6 +57,11 @@ async def position(ctx, id):
 
 
 async def index_job(ctx, row):
+    if ctx.access is not None:
+        from app.services.versions import capture
+
+        await capture(ctx.mysql, "position", row, ctx.user.user_id)
+        await capture(ctx.mysql, "weights", row, ctx.user.user_id)
     embedding = (await ctx.gateway("skill_job_match", "job_matcher").embed([row.jd_raw_text]))[0]
     await ctx.vectors.upsert(
         "col_job_models",
@@ -100,6 +113,9 @@ async def update_job(ctx, row, body):
         from app.services.access.engine import ObjectRef
 
         await ctx.access.authorize("position_matching", "edit", ObjectRef(dept_id=row.dept_id))
+        from app.services.versions import capture
+
+        await capture(ctx.mysql, "position", row, ctx.user.user_id, "岗位更新前基线")
     if any(value is None for value in data.values()):
         raise AppException(ErrorCode.INVALID_PARAMS)
     if ctx.access is not None and data.get("dept_id", row.dept_id) != row.dept_id:
@@ -156,6 +172,7 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
     from app.services.talent_service import model_digest
 
     archives = {t.id: await model_digest(ctx, t) for t in talents}
+    await matching_weights(ctx, job)
     if ctx.access is not None:
         await ctx.mysql.commit()
     sem = asyncio.Semaphore(5)
@@ -214,6 +231,8 @@ async def reverse_matches(ctx, talent, top_k, preference):
     if not jobs:
         return []
     candidate_archive = await model_digest(ctx, talent)
+    for job in jobs:
+        await matching_weights(ctx, job)
     if ctx.access is not None:
         await ctx.mysql.commit()
     vector = (await ctx.gateway("skill_job_match", "job_matcher").embed([candidate_archive]))[0]

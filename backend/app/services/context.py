@@ -41,6 +41,7 @@ class Context:
         self.ai_audit_queue = []
         self.skills_seen = set()
         self.ai_rate_checked = False
+        self.request_id = None
 
     async def change_scope(self, resource, object_id, changes, version):
         from uuid import uuid4
@@ -126,7 +127,7 @@ class Context:
     def gateway(self, code, agent, request_id=None):
         return LLMGateway(
             user_id=self.user.user_id,
-            request_id=request_id,
+            request_id=request_id or self.request_id,
             agent_type=agent,
             skill_code=code,
             audit_queue=self.ai_audit_queue,
@@ -144,7 +145,7 @@ class Context:
                 resource_type=resource,
                 resource_id=str(id) if id is not None else None,
                 detail_json=detail,
-                request_id=request_id,
+                request_id=request_id or self.request_id,
             )
         )
 
@@ -196,6 +197,7 @@ async def get_context(
         }
     )
     ctx = Context(mysql, pg, user)
+    ctx.request_id = getattr(request.state, "request_id", None) if request is not None else None
     try:
         if request is not None and getattr(request.app.state, "access_policy_ready", False):
             from app.services.access.engine import AccessService
@@ -205,6 +207,24 @@ async def get_context(
             )
             await ctx.access.refresh()
         yield ctx
+    except AppException as exc:
+        if exc.code == ErrorCode.FORBIDDEN and ctx.access is not None:
+            await pg.rollback()
+            await mysql.rollback()
+            mysql.add(
+                AuditLog(
+                    user_id=user.user_id,
+                    username=user.username,
+                    role_code=user.role_code,
+                    action="access_denied",
+                    resource_type="http_access",
+                    access_decision="deny",
+                    purpose="business_access",
+                    request_id=ctx.request_id,
+                )
+            )
+            await mysql.commit()
+        raise
     finally:
         with anyio.CancelScope(shield=True):
             await pg.rollback()

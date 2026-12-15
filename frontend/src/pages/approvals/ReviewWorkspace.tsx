@@ -40,6 +40,7 @@ function ReviewSession({ legacy }: { legacy: ReactNode }) {
   const [comment, setComment] = useState('');
   const [newLevel, setNewLevel] = useState('');
   const [edit, setEdit] = useState(false);
+  const [editFields, setEditFields] = useState<Record<string, unknown>>({});
   const intents = useRef(new Map<string, string>());
   const alive = useRef(true);
   const navigate = useNavigate();
@@ -60,7 +61,7 @@ function ReviewSession({ legacy }: { legacy: ReactNode }) {
     return () => { abort.abort(); window.clearInterval(timer); };
   }, [refresh]);
   useEffect(() => {
-    setRow(null); setComment(''); setEdit(false); setNewLevel('');
+    setRow(null); setComment(''); setEdit(false); setNewLevel(''); setEditFields({});
     if (!selected) return;
     const abort = new AbortController();
     void reviews.detail(selected, abort.signal).then(data => {
@@ -75,11 +76,12 @@ function ReviewSession({ legacy }: { legacy: ReactNode }) {
   async function decide(action: ReviewAction) {
     if (!row || busy) return;
     if (['reject', 'return'].includes(action) && !comment.trim()) { setNotice('请填写退回或驳回理由。'); return; }
-    if (row.status === 'returned' && action === 'approve' && (!edit || !newLevel)) {
+    if (row.status === 'returned' && action === 'approve' && !edit) {
       setNotice('请先修改草稿，再重新提交审批。'); return;
     }
-    const body = { action, review_comment: comment || null,
-      modified_payload: edit && newLevel ? { new_level: newLevel } : null };
+    const modified = row.approval_type === 'level_change' ? (newLevel ? { new_level: newLevel } : null)
+      : row.approval_type === 'archive_merge' ? { after: editFields } : editFields;
+    const body = { action, review_comment: comment || null, modified_payload: edit ? modified : null };
     const fingerprint = JSON.stringify([row.id, row.row_version, body]);
     const key = intents.current.get(fingerprint) ?? crypto.randomUUID();
     intents.current.set(fingerprint, key);
@@ -127,7 +129,7 @@ function ReviewSession({ legacy }: { legacy: ReactNode }) {
               <tbody>{Object.keys(fields).filter(k => k in (row.before_snapshot ?? {}) || k in (row.after_snapshot ?? {})).map(k => <tr key={k} className="border-b border-border"><th className="p-3 font-medium text-primary">{fields[k]}</th><td className="p-3 text-secondary">{text(row.before_snapshot?.[k])}</td><td className="p-3 text-primary">{text(row.after_snapshot?.[k])}</td></tr>)}</tbody></table></div>
             {row.task_id && <p role="status" className="rounded-lg bg-subtle p-4 text-sm text-primary">执行任务 #{row.task_id}：{labels[row.execution_status ?? 'queued'] ?? '正在核验'}。只有“已核验生效”表示业务已更新。</p>}
             {row.actions.length > 0 && <div className="space-y-3 border-t border-border pt-4">
-              {row.approval_type === 'level_change' && row.status !== 'approved' && <><Button variant="secondary" onClick={() => setEdit(!edit)}>{edit ? '取消微调' : '微调后重新送审'}</Button>{edit && <label className="block text-sm text-primary">拟调整等级<Select aria-label="拟调整等级" value={newLevel} onChange={e => setNewLevel(e.target.value)}><option value="">选择等级</option>{['L1', 'L2', 'L3', 'L4', 'L5'].map(v => <option key={v}>{v}</option>)}</Select></label>}</>}
+              {row.status !== 'approved' && (row.approval_type === 'level_change' || Object.keys(row.edit_fields ?? {}).length > 0) && <><Button variant="secondary" onClick={() => { setEdit(!edit); setEditFields(row.edit_fields ?? {}); }}>{edit ? '取消微调' : '微调后重新送审'}</Button>{edit && (row.approval_type === 'level_change' ? <label className="block text-sm text-primary">拟调整等级<Select aria-label="拟调整等级" value={newLevel} onChange={e => setNewLevel(e.target.value)}><option value="">选择等级</option>{['L1', 'L2', 'L3', 'L4', 'L5'].map(v => <option key={v}>{v}</option>)}</Select></label> : row.approval_type === 'archive_merge' ? <div className="grid grid-cols-2 gap-3">{Object.entries(editFields).map(([field, value]) => <label key={field} className="text-sm text-primary">{fields[field] ?? '业务字段'}<Input aria-label={`微调${fields[field] ?? field}`} value={String(value ?? '')} onChange={e => setEditFields({ ...editFields, [field]: typeof value === 'number' ? Number(e.target.value) : e.target.value })} /></label>)}</div> : <label className="block text-sm text-primary">推荐课程（可多选）<Select multiple aria-label="推荐课程" value={(editFields.recommended_course_ids as number[] ?? []).map(String)} onChange={e => setEditFields({ recommended_course_ids: Array.from(e.target.selectedOptions, o => Number(o.value)) })}>{row.course_choices?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></label>)}</>}
               <Textarea aria-label="审批意见" value={comment} onChange={e => setComment(e.target.value)} placeholder="请填写核对依据；退回或驳回必须填写理由" />
               <div className="flex flex-wrap gap-2">{row.actions.map(a => <Button key={a} disabled={busy} variant={a === 'approve' ? 'primary' : 'secondary'} onClick={() => void decide(a)}>{busy ? '正在受理…' : a === 'approve' && row.status === 'approved' ? '重新核验并执行' : a === 'approve' && (edit || row.status === 'returned') ? '保存新版本并重审' : actionNames[a]}</Button>)}</div>
             </div>}
