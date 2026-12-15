@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 import anyio
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +37,7 @@ class Context:
     def __init__(self, mysql, pg, user):
         self.mysql, self.pg, self.user = mysql, pg, user
         self.redis, self.vectors = get_redis(), get_vectors()
+        self.access = None
         self.ai_audit_queue = []
         self.skills_seen = set()
         self.ai_rate_checked = False
@@ -133,7 +134,12 @@ class Context:
             self.ai_audit_queue.clear()
 
 
-async def get_context(mysql=Depends(get_mysql_db), pg=Depends(get_pg_db), user=Depends(get_current_user)):
+async def get_context(
+    mysql=Depends(get_mysql_db),
+    pg=Depends(get_pg_db),
+    user=Depends(get_current_user),
+    request: Request = None,
+):
     live = await mysql.get(User, user.user_id)
     if not live or not live.is_active or live.deleted_at:
         raise AppException(ErrorCode.UNAUTHORIZED)
@@ -151,6 +157,13 @@ async def get_context(mysql=Depends(get_mysql_db), pg=Depends(get_pg_db), user=D
     )
     ctx = Context(mysql, pg, user)
     try:
+        if request is not None and getattr(request.app.state, "access_policy_ready", False):
+            from app.services.access.engine import AccessService
+
+            ctx.access = AccessService(
+                mysql, pg, user, getattr(request.app.state, "access_space_key", None)
+            )
+            await ctx.access.refresh()
         yield ctx
     finally:
         with anyio.CancelScope(shield=True):

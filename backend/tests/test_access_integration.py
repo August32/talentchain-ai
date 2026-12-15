@@ -9,10 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.database import get_mysql_db, get_pg_db
+from app.core.exceptions import AppException
 from app.core.security import decode_access_token, hash_password
-from app.models.governance import AuthEpoch, Role, RoleRule, UserRoleBinding
+from app.models.governance import AuthEpoch, Role, UserRoleBinding
 from app.models.mysql_models import User
 from app.models.pgsql_models import TalentArchive
+from app.services.access.presets import appoint_hr_lead, initialize_empty_space
 from app.services.access.provision import insert_accounts
 
 
@@ -44,7 +46,7 @@ async def test_missing_epoch_rejected_at_legacy_entry(uninitialized_world):
 
 
 @pytest.mark.skipif(os.getenv("TC_MIGRATION_DRILL") != "1", reason="requires disposable Docker instances")
-async def test_access_on_migrated_pair(world):
+async def test_access_on_migrated_pair(world, tmp_path):
     from test_standard_migrations import disposable, migrate
 
     async with disposable("mysql") as my, disposable("pgsql") as pg:
@@ -65,6 +67,7 @@ async def test_access_on_migrated_pair(world):
 
         world.app.dependency_overrides.update({get_mysql_db: mysql_session, get_pg_db: pg_session})
         world.app.state.access_space_key = "drill"
+        world.app.state.access_policy_ready = True
         password = secrets.token_hex(16)
         async with factory() as db:
             admin = User(
@@ -74,18 +77,31 @@ async def test_access_on_migrated_pair(world):
                 data_scope="all",
                 password_hash=hash_password(password),
             )
-            await insert_accounts(db, [admin])
-            role_id = await db.scalar(select(Role.id).where(Role.code == "admin"))
-            db.add(
-                RoleRule(
-                    role_id=role_id,
-                    resource="access_governance",
-                    action="read",
-                    effect="allow",
-                    scope_type="all",
+            await initialize_empty_space(db)
+            hr, lead, reviewer = [
+                User(
+                    username=name,
+                    display_name=name,
+                    role_code=role,
+                    data_scope="all",
+                    password_hash=hash_password(password),
                 )
-            )
+                for name, role in (
+                    ("drill_hr", "hr"),
+                    ("drill_lead", "hr"),
+                    ("drill_executive", "executive"),
+                )
+            ]
+            await insert_accounts(db, [admin, hr, lead, reviewer])
+            await appoint_hr_lead(db, lead.id)
             await db.commit()
+        async with factory() as db:
+            with pytest.raises(AppException):
+                await initialize_empty_space(db)
+            with pytest.raises(AppException):
+                await appoint_hr_lead(db, admin.id)
+            with pytest.raises(AppException):
+                await appoint_hr_lead(db, lead.id)
 
         async def login(name, expected_epoch=1):
             response = await world.client.post(
@@ -103,14 +119,24 @@ async def test_access_on_migrated_pair(world):
         headers = await login("drill_admin")
         response = await world.client.get("/api/v1/admin/roles", headers=headers)
         assert response.status_code == 200, response.text
-        assert response.json()["data"]["total"] == 4
+        assert response.json()["data"]["total"] == 5
+        for name, expected_epoch, approve in [
+            ("drill_hr", 1, False),
+            ("drill_lead", 2, True),
+            ("drill_executive", 1, True),
+            ("drill_admin", 1, False),
+        ]:
+            auth = await login(name, expected_epoch)
+            caps = (await world.client.get("/api/v1/capabilities", headers=auth)).json()["data"]
+            assert "access:v1" in caps["features"]
+            assert ("access_grants:approve" in caps["actions"]) == approve
+            assert ("access:roles" in caps["features"]) == (name == "drill_admin")
+            assert ("nav:admin" in caps["features"]) == (name != "drill_hr")
         body = {"username": "drill_employee", "display_name": "演练员工", "password": password}
         created = await world.client.post("/api/v1/users", headers=headers, json=body)
         assert created.status_code == 200, created.text
         user_id = created.json()["data"]["id"]
         employee = await login("drill_employee")
-        if os.getenv("TC_ACCESS_BROWSER_DRILL") == "1":
-            await browser_login(world.app, password)
         async with factory() as db:
             binding = await db.scalar(select(UserRoleBinding).where(UserRoleBinding.user_id == user_id))
             assert binding.scope_type == "self"
@@ -118,6 +144,8 @@ async def test_access_on_migrated_pair(world):
             assert await db.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == user_id)) == 1
         response = await world.client.get("/api/v1/admin/roles", headers=employee)
         assert response.status_code == 403
+        await grant_round_trip(world, analytics, login, headers, password, tmp_path)
+        headers = await login("drill_admin", 3)
         changed = await world.client.put(
             f"/api/v1/users/{user_id}", headers=headers, json={"role_code": "hr", "data_scope": "dept"}
         )
@@ -129,11 +157,10 @@ async def test_access_on_migrated_pair(world):
             assert (await db.get(Role, link.role_id)).code == "hr"
             assert await db.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == user_id)) == 2
 
-        await grant_round_trip(world.client, factory, analytics, password, login, headers)
 
-
-async def grant_round_trip(client, factory, analytics, password, login, headers):
+async def grant_round_trip(world, analytics, login, headers, password, tmp_path):
     """E11 synthetic drill: no production role mutations and no external services."""
+    client = world.client
     async with analytics() as db:
         person = TalentArchive(
             full_name="演练人才",
@@ -146,33 +173,19 @@ async def grant_round_trip(client, factory, analytics, password, login, headers)
         )
         db.add(person)
         await db.commit()
-    async with factory() as db:
-        reviewer = User(
-            username="drill_executive",
-            display_name="演练复核人",
-            role_code="executive",
-            data_scope="all",
-            password_hash=hash_password(password),
-        )
-        await insert_accounts(db, [reviewer])
-        roles = dict((await db.execute(select(Role.code, Role.id))).all())
-        for code, resource, actions in [
-            ("admin", "talent_archive", ("read",)),
-            ("admin", "access_grant", ("apply", "read")),
-            ("executive", "access_grant", ("read", "approve", "revoke")),
-        ]:
-            for action in actions:
-                db.add(
-                    RoleRule(
-                        role_id=roles[code],
-                        resource=resource,
-                        action=action,
-                        effect="allow",
-                        scope_type="all",
-                    )
-                )
-        await db.commit()
     reviewer_headers = await login("drill_executive")
+    hr = await login("drill_hr")
+    archive = f"/api/v1/talents/{person.id}"
+    for identity in (headers, reviewer_headers):
+        assert (await client.get(archive, headers=identity)).status_code == 403
+    listing = await client.get("/api/v1/talents", headers=hr)
+    assert listing.status_code == 200, listing.text
+    assert listing.json()["data"]["items"][0]["phone"] == "138****5671"
+    detail = await client.get(archive, headers=hr)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["data"]["phone"] == "138****5671"
+    summary = await client.get("/api/v1/talents/summary", headers=hr)
+    assert summary.json()["data"]["total"] == 1
     options = await client.get("/api/v1/admin/access-choices?kind=talent", headers=headers)
     assert options.status_code == 200
     assert options.json()["data"]["items"] == [{"object_id": person.id, "label": person.full_name}]
@@ -194,6 +207,8 @@ async def grant_round_trip(client, factory, analytics, password, login, headers)
     created = await client.post(url, headers=apply_headers, json=params)
     assert created.status_code == 200, created.text
     first = created.json()["data"]
+    if os.getenv("TC_ACCESS_BROWSER_DRILL") == "1":
+        await browser_login(world.app, password, tmp_path)
     replayed = await client.post(url, headers=apply_headers, json=params)
     assert replayed.json()["data"]["id"] == first["id"]
     url += "/" + str(first["id"])
@@ -209,10 +224,15 @@ async def grant_round_trip(client, factory, analytics, password, login, headers)
         assert result.status_code == 200, result.text
         return result.json()["data"]
 
+    lead_headers = await login("drill_lead", 2)
+    pending = await client.get(url, headers=lead_headers)
+    assert "approve" in pending.json()["data"]["available_actions"]
+    assert (await client.get(url, headers=hr)).status_code == 403
     approved = await decide("approve", first["row_version"])
     assert approved["is_currently_active"]
     assert (await client.get(url, headers=headers)).status_code == 403
     fresh = await login("drill_admin", 2)
+    assert (await client.get(archive, headers=fresh)).status_code == 403
     detail = await client.post(url + "/read", headers=fresh, json=read)
     assert detail.status_code == 200, detail.text
     assert detail.headers["cache-control"] == "no-store"
@@ -224,9 +244,10 @@ async def grant_round_trip(client, factory, analytics, password, login, headers)
     assert (await client.post(url + "/read", headers=current, json=read)).status_code == 403
 
 
-async def browser_login(app, password):
+async def browser_login(app, password, tmp_path):
     """Opt-in after pnpm build. Serve the real SPA and API together on loopback."""
     import asyncio
+    import shutil
     import socket
     from pathlib import Path
 
@@ -235,10 +256,13 @@ async def browser_login(app, password):
     from fastapi.staticfiles import StaticFiles
 
     root = Path(__file__).resolve().parents[2]
-    dist = root / "frontend/dist"
+    # A separate Playwright preview may rebuild dist while the drill is running.
+    dist = shutil.copytree(root / "frontend/dist", tmp_path / "drill-spa")
     assert (dist / "index.html").is_file()
     app.mount("/assets", StaticFiles(directory=dist / "assets"))
 
+    @app.get("/talents")
+    @app.get("/admin")
     @app.get("/login")
     async def login_page():
         return FileResponse(dist / "index.html")
@@ -250,15 +274,18 @@ async def browser_login(app, password):
         server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_level="error"))
         task = asyncio.create_task(server.serve(sockets=[listener]))
         try:
-            async with asyncio.timeout(90):
+            async with asyncio.timeout(150):
                 while not server.started:
                     if task.done():
                         await task
                         raise RuntimeError("server not started")
                     await asyncio.sleep(0.05)
                 runner = await asyncio.create_subprocess_exec(
-                    "node", "tests/access-live.mjs", str(port),
-                    cwd=root / "frontend", stdin=asyncio.subprocess.PIPE,
+                    "node",
+                    "tests/access-live.mjs",
+                    str(port),
+                    cwd=root / "frontend",
+                    stdin=asyncio.subprocess.PIPE,
                 )
                 try:
                     await runner.communicate(input=password.encode())

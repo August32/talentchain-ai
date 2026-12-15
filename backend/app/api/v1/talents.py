@@ -10,6 +10,7 @@ from app.models.enums import EducationLevel, PersonStatus, TalentLevel
 from app.models.pgsql_models import TalentArchive
 from app.schemas import responses as r
 from app.schemas.talent import SemanticSearchRequest, TalentRAGStreamRequest, TalentUpdateRequest
+from app.services.access.engine import ObjectRef, denied
 from app.services.context import get_context, ok, page, roles
 from app.services.document_service import save_upload
 from app.services.privacy_service import redact_private
@@ -76,14 +77,45 @@ async def progress(task_id: str, request: Request, ctx=Depends(writer)):
     )
 
 
+async def archive_reader(ctx=Depends(get_context)):
+    if ctx.access is None:
+        return await reader(ctx)
+    if ctx.access.admin:
+        denied()
+    return ctx
+
+
+async def scope_archives(ctx, stmt):
+    if ctx.access is None:
+        return ctx.scope(stmt)
+    resolve = await ctx.access.effect_resolver("talent_archive", "read")
+    t = TalentArchive
+    refs = await ctx.pg.execute(select(t.id, t.user_id, t.dept_id).where(t.deleted_at.is_(None)))
+    ids = [tid for tid, uid, dept in refs if resolve(ObjectRef(uid, dept, tid))[0] == {"allow"}]
+    return stmt.where(t.id.in_(ids))
+
+
+async def archive_view(ctx, row, detail=False):
+    if ctx.access is None:
+        return talent_out(row, detail=detail, private=detail and ctx.user.role_code == "hr")
+    if ctx.access.admin:
+        denied()
+    data = talent_out(row, detail=detail, private=True)
+    projected = await ctx.access.mask_values("talent_archive", "page", ctx.access.ref(row), data)
+    data.update(projected)
+    data.pop("resume_file_path", None)
+    return data
+
+
 CORE_LEVELS = (TalentLevel.L3, TalentLevel.L4, TalentLevel.L5)
 
 
 @router.get("/talents/summary", responses=r.documented(r.TalentSummary))
-async def talent_summary(request: Request, ctx=Depends(reader)):
+async def talent_summary(request: Request, ctx=Depends(archive_reader)):
     t = TalentArchive
     core = t.talent_level.in_(CORE_LEVELS)
-    stmt = ctx.scope(
+    stmt = await scope_archives(
+        ctx,
         select(
             t.dept_id,
             t.dept_name,
@@ -94,7 +126,7 @@ async def talent_summary(request: Request, ctx=Depends(reader)):
         )
         .where(t.deleted_at.is_(None))
         .group_by(t.dept_id, t.dept_name)
-        .order_by(t.dept_id)
+        .order_by(t.dept_id),
     )
     departments = [dict(row) for row in (await ctx.pg.execute(stmt)).mappings()]
     counts = {
@@ -122,9 +154,9 @@ async def talents(
     talent_level: TalentLevel | None = None,
     core_only: bool = False,
     keyword: str | None = None,
-    ctx=Depends(reader),
+    ctx=Depends(archive_reader),
 ):
-    stmt = ctx.scope(select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))
+    stmt = await scope_archives(ctx, select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))
     for key, value in {
         "dept_id": dept_id,
         "person_status": person_status,
@@ -137,7 +169,9 @@ async def talents(
         stmt = stmt.where(TalentArchive.talent_level.in_(CORE_LEVELS))
     if keyword:
         stmt = stmt.where(TalentArchive.full_name.contains(keyword, autoescape=True))
-    return ok(request, await page(ctx.pg, stmt.order_by(TalentArchive.id), page_no, page_size, talent_out))
+    result = await page(ctx.pg, stmt.order_by(TalentArchive.id), page_no, page_size)
+    result["items"] = [await archive_view(ctx, row) for row in result["items"]]
+    return ok(request, result)
 
 
 @router.post("/talents/semantic-search", responses=r.documented(r.talent.SemanticSearchData))
@@ -184,17 +218,35 @@ async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(reader
 
 @router.get("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))
 async def detail(id: int, request: Request, ctx=Depends(get_context)):
-    row = await ctx.talent(id)
-    return ok(request, talent_out(row, detail=True, private=ctx.user.role_code in ("hr", "admin")))
+    row = await ctx.access.talent(id) if ctx.access is not None else await ctx.talent(id)
+    return ok(request, await archive_view(ctx, row, detail=True))
 
 
 @router.put("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))
 async def edit(id: int, request: Request, body: TalentUpdateRequest, ctx=Depends(writer)):
+    if ctx.access is not None:
+        target = await ctx.talent(id, lock=True)
+        if ctx.access.admin:
+            denied()
+        fields = body.model_dump(exclude_unset=True)
+        proposed = ObjectRef(
+            fields.get("user_id", target.user_id), fields.get("dept_id", target.dept_id), id
+        )
+        for action in ("read", "edit"):
+            await ctx.access.authorize("talent_archive", action, ctx.access.ref(target))
+            if proposed != ctx.access.ref(target):
+                await ctx.access.authorize("talent_archive", action, proposed)
     row = await update_talent(ctx, id, body)
-    return ok(request, talent_out(row, detail=True, private=True))
+    return ok(request, await archive_view(ctx, row, detail=True))
 
 
 @router.delete("/talents/{id}", responses=r.documented(None))
 async def delete(id: int, request: Request, ctx=Depends(writer)):
-    await delete_talent(ctx, await ctx.talent(id))
+    row = await ctx.talent(id, lock=True)
+    if ctx.access is not None:
+        if ctx.access.admin:
+            denied()
+        for action in ("read", "edit"):
+            await ctx.access.authorize("talent_archive", action, ctx.access.ref(row))
+    await delete_talent(ctx, row)
     return ok(request)

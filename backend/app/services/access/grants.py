@@ -313,8 +313,9 @@ async def list_choices(service, query: s.AccessChoiceQuery):
                 select(Department).where(Department.deleted_at.is_(None)).order_by(Department.id)
             )
         ).all()
+        resolve = await service.effect_resolver("access_governance", "read")
         for row in rows:
-            effects, _ = await service.effects("access_governance", "read", ObjectRef(dept_id=row.id))
+            effects, _ = resolve(ObjectRef(dept_id=row.id))
             if effects == {"allow"}:
                 items.append(s.AccessChoice(object_id=row.id, label=row.dept_name))
     elif query.kind == "project":
@@ -332,8 +333,9 @@ async def list_choices(service, query: s.AccessChoiceQuery):
                 select(TalentArchive).where(TalentArchive.deleted_at.is_(None)).order_by(TalentArchive.id)
             )
         ).all()
+        resolve = await service.effect_resolver("talent_archive", "read")
         for row in rows:
-            effects, _ = await service.effects("talent_archive", "read", service.ref(row))
+            effects, _ = resolve(service.ref(row))
             if effects == {"allow"}:
                 items.append(s.AccessChoice(object_id=row.id, label=row.full_name))
     filtered = [item for item in items if query.q.casefold() in item.label.casefold()]

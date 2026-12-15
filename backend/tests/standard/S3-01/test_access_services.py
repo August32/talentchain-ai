@@ -783,3 +783,27 @@ async def test_export_fields_come_from_export_roles_not_read_roles(aw):
             await svc.mask_values(
                 "talent_archive", "export", ObjectRef(dept_id=2, talent_id=2), {"phone": "13912345678"}
             )
+
+
+async def test_archive_routes_share_scope_before_count_and_pagination(aw):
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        db.add(UserRoleBinding(user_id=3, role_id=aw.roles["reader"], scope_type="dept"))
+        await db.commit()
+    caps = await aw.request("GET", "/capabilities", uid=3)
+    assert "nav:talents" in caps.json()["data"]["features"]
+    listing = await aw.request("GET", "/talents?page=2&page_size=1", uid=3)
+    assert listing.status_code == 200
+    assert listing.json()["data"]["total"] == 2
+    assert listing.json()["data"]["items"][0]["id"] == 3
+    assert (await aw.request("GET", "/talents/2", uid=3)).status_code == 403
+    summary = await aw.request("GET", "/talents/summary", uid=3)
+    assert summary.json()["data"]["total"] == 2
+    async with aw.world.mysql() as db:
+        db.add(RoleRule(role_id=aw.roles["reader"], resource="talent_archive", action="read",
+                        scope_type="dept", effect="deny"))
+        await db.commit()
+    assert (await aw.request("GET", "/talents/1", uid=3)).status_code == 403
+    for url in ("/talents", "/talents/summary"):
+        assert (await aw.request("GET", url, uid=3)).json()["data"]["total"] == 0
+    assert "nav:talents" not in (await aw.request("GET", "/capabilities", uid=3)).json()["data"]["features"]

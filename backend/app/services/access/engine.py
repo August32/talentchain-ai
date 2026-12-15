@@ -114,6 +114,10 @@ class AccessService:
         return ObjectRef(row.user_id, row.dept_id, row.id)
 
     async def _scope(self, scope, obj, targets=()):
+        match = await self._scope_matcher(scope == Scope.PROJECT)
+        return match(scope, obj, targets)
+
+    async def _scope_matcher(self, with_projects):
         parents = dict(
             (
                 await self.mysql.execute(
@@ -121,8 +125,8 @@ class AccessService:
                 )
             ).all()
         )
-        user_projects, object_projects = set(), set()
-        if scope == Scope.PROJECT:
+        user_projects, projects = set(), {}
+        if with_projects:
             today = self.now().date()
             rows = (
                 await self.pg.execute(
@@ -139,21 +143,31 @@ class AccessService:
                 )
             ).all()
             user_projects = {p for p, _, uid in rows if uid == self.user.id}
-            object_projects = {p for p, tid, _ in rows if tid == obj.talent_id}
-        return scope_matches(
-            scope,
-            user_id=self.user.id,
-            user_dept_id=self.user.dept_id,
-            owner_user_id=obj.owner_id,
-            object_dept_id=obj.dept_id,
-            department_parents=parents,
-            selected_department_ids={t.object_id for t in targets if t.object_type == "department"},
-            allowed_project_ids={t.object_id for t in targets if t.object_type == "project"},
-            user_project_ids=user_projects,
-            object_project_ids=object_projects,
-        )
+            for project, talent_id, _ in rows:
+                projects.setdefault(talent_id, set()).add(project)
+
+        def match(scope, obj, targets=()):
+            return scope_matches(
+                scope,
+                user_id=self.user.id,
+                user_dept_id=self.user.dept_id,
+                owner_user_id=obj.owner_id,
+                object_dept_id=obj.dept_id,
+                department_parents=parents,
+                selected_department_ids={t.object_id for t in targets if t.object_type == "department"},
+                allowed_project_ids={t.object_id for t in targets if t.object_type == "project"},
+                user_project_ids=user_projects,
+                object_project_ids=projects.get(obj.talent_id, set()),
+            )
+
+        return match
 
     async def effects(self, resource, action, obj=ObjectRef()):
+        resolve = await self.effect_resolver(resource, action)
+        return resolve(obj)
+
+    async def effect_resolver(self, resource, action):
+        """Build once per collection read. Never persist the resolver across requests."""
         if action not in RESOURCE_ACTIONS.get(resource, ()):
             denied()
         rules = (
@@ -168,7 +182,7 @@ class AccessService:
                 .execution_options(populate_existing=True)
             )
         ).all()
-        effects, allowed_roles = set(), set()
+        validated = []
         for rule in rules:
             binding = self.bindings[rule.role_id]
             if binding.scope_type not in {"self", "dept", "dept_tree", "all"}:
@@ -190,13 +204,19 @@ class AccessService:
                     "targets": targets,
                 }
             )
-            if await self._scope(binding.scope_type, obj) and await self._scope(
-                rule.scope_type, obj, targets
-            ):
-                effects.add(rule.effect)
-                if rule.effect == "allow":
-                    allowed_roles.add(rule.role_id)
-        return effects, allowed_roles
+            validated.append((rule, binding.scope_type, targets))
+        match = await self._scope_matcher(any(rule.scope_type == Scope.PROJECT for rule in rules))
+
+        def resolve(obj):
+            effects, allowed_roles = set(), set()
+            for rule, scope, targets in validated:
+                if match(scope, obj) and match(rule.scope_type, obj, targets):
+                    effects.add(rule.effect)
+                    if rule.effect == "allow":
+                        allowed_roles.add(rule.role_id)
+            return effects, allowed_roles
+
+        return resolve
 
     async def authorize(self, resource, action, obj=ObjectRef()):
         effects, roles = await self.effects(resource, action, obj)

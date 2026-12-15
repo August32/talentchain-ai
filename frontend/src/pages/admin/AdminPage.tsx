@@ -127,7 +127,15 @@ export function AdminPage() {
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as AdminTab | null;
-  const tab: AdminTab = requestedTab && VALID_ADMIN_TABS.has(requestedTab) ? requestedTab : 'ai_monitor';
+  const operationsEnabled = Boolean(
+    effectiveCaps && (!effectiveCaps.features.includes('access:v1') ||
+      effectiveCaps.features.includes('admin:operations')),
+  );
+  const restrictedTabs = ['ai_monitor', 'audit', 'org'];
+  const preferredTab = requestedTab && VALID_ADMIN_TABS.has(requestedTab) ? requestedTab : 'ai_monitor';
+  const tab: AdminTab | null = !operationsEnabled && restrictedTabs.includes(preferredTab)
+    ? rolesMaskEnabled ? 'roles_mask' : grantsEnabled ? 'grants' : null
+    : preferredTab;
 
   const setTab = useCallback(
     (nextTab: AdminTab) => {
@@ -329,10 +337,12 @@ export function AdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold tracking-tight text-primary">
-            组织架构、角色权限与安全审计看板
+            {operationsEnabled ? '组织架构、角色权限与安全审计看板' : '授权管理'}
           </h1>
           <p className="mt-0.5 text-xs text-secondary">
-            统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。
+            {operationsEnabled
+              ? '统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。'
+              : '查看当前账号可处理的授权事项。'}
           </p>
         </div>
 
@@ -375,6 +385,7 @@ export function AdminPage() {
                 icon: Database,
               },
             ].map((t) => {
+              if (!operationsEnabled && restrictedTabs.includes(t.id)) return null;
               if (t.id === 'roles_mask' && !rolesMaskEnabled) return null;
               if (t.id === 'grants' && !grantsEnabled) return null;
               if (t.id === 'quality' && !qualityEnabled) return null;

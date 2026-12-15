@@ -2,12 +2,15 @@ from fastapi import APIRouter, Depends, Request
 
 from app.schemas.common import ApiResponse
 from app.schemas.standard import Capabilities, PermissionContext
+from app.services.access.engine import ObjectRef
 from app.services.context import get_context, ok
 
 router = APIRouter()
 
 
 async def permissions(ctx=Depends(get_context)) -> PermissionContext:
+    if ctx.access is not None:
+        return await access_permissions(ctx.access)
     admin = ctx.user.role_code == "admin"
     ops = admin and ctx.user.data_scope == "all"
     return PermissionContext(
@@ -25,3 +28,61 @@ async def permissions(ctx=Depends(get_context)) -> PermissionContext:
 @router.get("/capabilities", response_model=ApiResponse[Capabilities])
 async def capabilities(request: Request, principal=Depends(permissions)):
     return ok(request, Capabilities(features=sorted(principal.features), actions=sorted(principal.actions)))
+
+
+async def access_permissions(service):
+    """Navigation hints only. Every operation authorizes its actual objects independently."""
+    user = service.user
+    subject = ObjectRef(owner_id=user.id, dept_id=user.dept_id)
+
+    async def allows(resource, action="read", obj=subject):
+        effects, _ = await service.effects(resource, action, obj)
+        return effects == {"allow"}
+
+    features = {"access:v1"}
+    actions = set()
+    for resource, path in (
+        ("talent_archive", "talents"),
+        ("position_matching", "matching"),
+        ("assessment", "assessments"),
+        ("training", "training"),
+        ("analytics", "analytics"),
+        ("policy_kb", "knowledge"),
+        ("approval", "approvals"),
+        ("skills", "skills"),
+        ("operations", "operations"),
+    ):
+        if resource == "talent_archive" and service.admin:
+            continue
+        if await allows(resource):
+            features.add("nav:" + path)
+    if await allows("operations", "manage", ObjectRef()):
+        features.update(("tasks", "backups", "simulations", "quality", "nav:admin", "admin:operations"))
+        actions.update(("health:probe", "backups:manage", "simulations:manage", "quality:scan"))
+    if await allows("access_governance", "read", ObjectRef()) and await allows(
+        "access_governance", "manage", ObjectRef()
+    ):
+        features.update(("nav:admin", "access:roles", "access:mask_rules"))
+        actions.update(("roles:manage", "mask_rules:manage"))
+    if await allows("access_grant"):
+        features.update(("nav:admin", "access:grants"))
+        if service.admin and await allows("access_grant", "apply"):
+            actions.add("access_grants:apply")
+        if (
+            service.has_identity("executive")
+            or (service.has_identity("hr") and service.has_identity("hr_lead"))
+        ) and await allows("access_grant", "approve"):
+            actions.add("access_grants:approve")
+        if await allows("access_grant", "revoke"):
+            actions.add("access_grants:revoke")
+    if len(features) > 1:
+        features.add("nav:dashboard")
+    return PermissionContext(
+        user_id=user.id,
+        role_code=user.role_code,
+        dept_id=user.dept_id,
+        scope=user.data_scope,
+        auth_epoch=service.identity.auth_epoch,
+        features=features,
+        actions=actions,
+    )
