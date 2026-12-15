@@ -1,7 +1,13 @@
 import { create } from 'zustand';
-import type { UserProfileOut, UserRole } from '@/types';
+import type {
+  Capabilities,
+  StandardScope,
+  UserProfileOut,
+  UserRole,
+} from '@/types';
 
 export type BackendConnectionMode = 'checking' | 'live' | 'mock';
+export type CapabilitiesLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface NavItemConfig {
   path: string;
@@ -130,6 +136,173 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
   },
 ];
 
+export const NAV_FEATURE_BY_PATH: Record<string, string> = {
+  '/dashboard': 'nav:dashboard',
+  '/talents': 'nav:talents',
+  '/matching': 'nav:matching',
+  '/assessments': 'nav:assessments',
+  '/training': 'nav:training',
+  '/analytics': 'nav:analytics',
+  '/knowledge': 'nav:knowledge',
+  '/approvals': 'nav:approvals',
+  '/skills': 'nav:skills',
+  '/operations': 'nav:operations',
+  '/admin': 'nav:admin',
+};
+
+export const SCOPE_LABELS: Record<StandardScope, string> = {
+  self: '个人视角',
+  dept: '本部门视角',
+  dept_tree: '本部门及下级视角',
+  selected_depts: '指定部门视角',
+  project: '指定项目视角',
+  all: '全单位视角',
+};
+
+const CUSTOM_ROLE_PREFIX = 'role_label:';
+export const ACCESS_CAPABILITY_MARKER = 'access:v1';
+
+export function resolveScopeLabel(scope: string | null | undefined): string {
+  if (!scope) return '个人视角';
+  if (Object.hasOwn(SCOPE_LABELS, scope)) {
+    return SCOPE_LABELS[scope as StandardScope];
+  }
+  return scope;
+}
+
+export function resolveRoleDisplayLabel(
+  roleCode: string,
+  capabilities?: Capabilities | null,
+): string {
+  const customFeature = capabilities?.features.find((f) =>
+    f.startsWith(CUSTOM_ROLE_PREFIX),
+  );
+  if (customFeature) {
+    const label = customFeature.slice(CUSTOM_ROLE_PREFIX.length).trim();
+    if (label) return label;
+  }
+  if (Object.hasOwn(ROLE_DISPLAY_META, roleCode)) {
+    return ROLE_DISPLAY_META[roleCode as UserRole].label;
+  }
+  return roleCode;
+}
+
+export function hasExplicitNavCapabilities(
+  capabilities: Capabilities | null | undefined,
+): boolean {
+  return Boolean(
+    capabilities && capabilities.features.some((f) => f.startsWith('nav:')),
+  );
+}
+
+export function isModernAccessCapabilities(
+  capabilities: Capabilities | null | undefined,
+): boolean {
+  return Boolean(
+    capabilities &&
+      (capabilities.features.includes(ACCESS_CAPABILITY_MARKER) ||
+        hasExplicitNavCapabilities(capabilities)),
+  );
+}
+
+export function hasCapabilityFeature(
+  capabilities: Capabilities | null | undefined,
+  feature: string,
+): boolean {
+  return Boolean(capabilities?.features.includes(feature));
+}
+
+export function hasCapabilityAction(
+  capabilities: Capabilities | null | undefined,
+  action: string,
+): boolean {
+  return Boolean(capabilities?.actions.includes(action));
+}
+
+export function resolveVisibleNavItems(
+  user: UserProfileOut | null,
+  capabilities: Capabilities | null | undefined,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
+): NavItemConfig[] {
+  if (!user) return [];
+  if (
+    backendMode === 'checking' ||
+    capabilitiesStatus === 'loading' ||
+    capabilitiesStatus === 'error'
+  ) {
+    return [];
+  }
+  if (isModernAccessCapabilities(capabilities)) {
+    return APP_NAV_ITEMS.filter((item) => {
+      const feature = NAV_FEATURE_BY_PATH[item.path];
+      return Boolean(feature && capabilities?.features.includes(feature));
+    });
+  }
+  if (!Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
+    return [];
+  }
+  return APP_NAV_ITEMS.filter((item) => item.roles.includes(user.role_code));
+}
+
+export function resolveHomePath(
+  user: UserProfileOut | null,
+  capabilities?: Capabilities | null,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
+): string {
+  if (!user) return '/login';
+  const visible = resolveVisibleNavItems(
+    user,
+    capabilities,
+    capabilitiesStatus,
+    backendMode,
+  );
+  if (visible.some((item) => item.path === '/dashboard')) {
+    return '/dashboard';
+  }
+  if (visible.length > 0) {
+    return visible[0].path;
+  }
+  if (isModernAccessCapabilities(capabilities)) {
+    return '/dashboard';
+  }
+  if (Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
+    return ROLE_DISPLAY_META[user.role_code].homePath;
+  }
+  return '/dashboard';
+}
+
+export function canAccessRouteWithCapabilities(
+  user: UserProfileOut | null,
+  capabilities: Capabilities | null | undefined,
+  pathname: string,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
+): boolean {
+  if (!user) return false;
+  const clean = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  const matched = APP_NAV_ITEMS.find((item) => item.path === clean);
+  if (!matched) {
+    return false;
+  }
+  return resolveVisibleNavItems(
+    user,
+    capabilities,
+    capabilitiesStatus,
+    backendMode,
+  ).some((item) => item.path === matched.path);
+}
+
+export function isAdminSensitiveDetailBlocked(
+  user: UserProfileOut | null,
+  capabilities: Capabilities | null | undefined,
+): boolean {
+  if (!user || user.role_code !== 'admin') return false;
+  if (!isModernAccessCapabilities(capabilities)) return false;
+  return !hasCapabilityAction(capabilities, 'talents:sensitive_detail');
+}
+
 export function canRoleAccessPath(role: UserRole, pathname: string): boolean {
   const clean = pathname.split('?')[0];
   const matched = APP_NAV_ITEMS.find(
@@ -139,6 +312,40 @@ export function canRoleAccessPath(role: UserRole, pathname: string): boolean {
     return true;
   }
   return matched.roles.includes(role);
+}
+
+const SESSION_BUSINESS_KEYS = [
+  'tc_active_resume_upload_v1',
+  'tc_admin_simulation_isolated_mock_v1',
+  'tc_admin_quality_isolated_mock_v1',
+  'tc_admin_access_isolated_mock_v1',
+];
+
+const LOCAL_BUSINESS_PREFIXES = ['tc_exam_draft_'];
+
+export function clearStaleBusinessStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    for (const key of SESSION_BUSINESS_KEYS) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && LOCAL_BUSINESS_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const STORAGE_KEY = 'tc_auth_session_v1';
@@ -183,12 +390,21 @@ function savePersistedAuth(next: PersistedAuth): void {
 interface AuthStoreState {
   token: string | null;
   user: UserProfileOut | null;
+  capabilities: Capabilities | null;
+  capabilitiesStatus: CapabilitiesLoadStatus;
+  capabilitiesError: string | null;
+  sessionNonce: number;
   sidebarCollapsed: boolean;
   unreadCount: number;
   pendingApprovalCount: number;
   backendMode: BackendConnectionMode;
   setSession: (token: string, user: UserProfileOut) => void;
   updateUser: (user: UserProfileOut) => void;
+  setCapabilities: (capabilities: Capabilities | null) => void;
+  setCapabilitiesStatus: (
+    status: CapabilitiesLoadStatus,
+    error?: string | null,
+  ) => void;
   clearSession: () => void;
   toggleSidebar: () => void;
   setUnreadCount: (count: number) => void;
@@ -201,22 +417,38 @@ const initial = loadPersistedAuth();
 export const useAuthStore = create<AuthStoreState>((set, get) => ({
   token: initial.token,
   user: initial.user,
+  capabilities: null,
+  capabilitiesStatus: 'idle',
+  capabilitiesError: null,
+  sessionNonce: 1,
   sidebarCollapsed: initial.sidebarCollapsed,
   unreadCount: initial.user?.unread_notification_count ?? 0,
   pendingApprovalCount: 2,
   backendMode: 'checking',
 
   setSession: (token, user) => {
+    const prevUser = get().user;
+    if (
+      prevUser &&
+      (prevUser.id !== user.id || prevUser.username !== user.username)
+    ) {
+      clearStaleBusinessStorage();
+    }
     savePersistedAuth({
       token,
       user,
       sidebarCollapsed: get().sidebarCollapsed,
     });
-    set({
+    set((state) => ({
       token,
       user,
+      capabilities: null,
+      capabilitiesStatus: 'idle',
+      capabilitiesError: null,
+      sessionNonce: state.sessionNonce + 1,
       unreadCount: user.unread_notification_count ?? 0,
-    });
+      pendingApprovalCount: 0,
+    }));
   },
 
   updateUser: (user) => {
@@ -231,13 +463,37 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     });
   },
 
+  setCapabilities: (capabilities) =>
+    set({
+      capabilities,
+      capabilitiesStatus: capabilities ? 'ready' : 'idle',
+      capabilitiesError: null,
+    }),
+
+  setCapabilitiesStatus: (status, error = null) =>
+    set({
+      capabilitiesStatus: status,
+      capabilitiesError: error,
+    }),
+
   clearSession: () => {
+    clearStaleBusinessStorage();
     savePersistedAuth({
       token: null,
       user: null,
       sidebarCollapsed: get().sidebarCollapsed,
     });
-    set({ token: null, user: null, unreadCount: 0 });
+    set((state) => ({
+      token: null,
+      user: null,
+      capabilities: null,
+      capabilitiesStatus: 'idle',
+      capabilitiesError: null,
+      backendMode: 'checking',
+      sessionNonce: state.sessionNonce + 1,
+      unreadCount: 0,
+      pendingApprovalCount: 0,
+    }));
   },
 
   toggleSidebar: () => {

@@ -26,7 +26,12 @@ import {
 } from '@/components/ui/FloatingPanel';
 import { authOrgApi } from '@/services/api';
 import { probeBackendHealth } from '@/services/apiClient';
-import { ROLE_DISPLAY_META, useAuthStore } from '@/stores/authStore';
+import {
+  clearStaleBusinessStorage,
+  resolveHomePath,
+  useAuthStore,
+} from '@/stores/authStore';
+import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type { DemoAccountsData, UserRole } from '@/types';
 
 const ROLE_BRIEF: Record<UserRole, string> = {
@@ -38,7 +43,13 @@ const ROLE_BRIEF: Record<UserRole, string> = {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { setSession, backendMode } = useAuthStore();
+  const {
+    setSession,
+    setCapabilities,
+    setCapabilitiesStatus,
+    setBackendMode,
+    backendMode,
+  } = useAuthStore();
 
   const [username, setUsername] = useState('hr_demo');
   const [password, setPassword] = useState('Talent@2026');
@@ -87,8 +98,51 @@ export function LoginPage() {
     }
     try {
       const res = await authOrgApi.login({ username: u.trim(), password: p });
+      useResumeUploadStore.getState().reset();
+      clearStaleBusinessStorage();
       setSession(res.access_token, res.user);
-      const target = ROLE_DISPLAY_META[res.user.role_code].homePath;
+
+      // Sync Standard capabilities before redirecting so custom roles land on their permitted route
+      let supportsStandardCapabilities = false;
+      try {
+        const healthRes = await fetch('/api/v1/health', { method: 'GET' });
+        if (healthRes.ok) {
+          const ct = healthRes.headers.get('content-type') ?? '';
+          if (ct.includes('application/json')) {
+            const parsed = (await healthRes.json()) as {
+              data?: { infrastructure?: unknown };
+            };
+            if (parsed?.data && 'infrastructure' in parsed.data) {
+              supportsStandardCapabilities = true;
+            }
+          }
+        }
+      } catch {
+        // let AppShell retry health discovery
+      }
+
+      if (supportsStandardCapabilities) {
+        setCapabilitiesStatus('loading', null);
+        setBackendMode('live');
+        try {
+          const nextCaps = await authOrgApi.capabilities();
+          setCapabilities(nextCaps);
+          const target = resolveHomePath(res.user, nextCaps, 'ready', 'live');
+          navigate(target, { replace: true });
+          return;
+        } catch (capErr) {
+          setCapabilities(null);
+          setCapabilitiesStatus(
+            'error',
+            capErr instanceof Error ? capErr.message : '能力授权信息拉取失败',
+          );
+          navigate('/dashboard', { replace: true });
+          return;
+        }
+      }
+
+      setBackendMode('live');
+      const target = resolveHomePath(res.user, null, 'idle', 'live');
       navigate(target, { replace: true });
     } catch (err) {
       setErrorMsg(
