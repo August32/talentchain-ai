@@ -47,6 +47,9 @@ class TalentSummary(Counts):
 
 class DocumentUpload(StrictSnakeModel):
     id: int
+    row_version: int = 1
+    file_id: int | None = None
+    current_version_id: int | None = None
     index_status: str
     chunk_count: int
 

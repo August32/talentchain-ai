@@ -210,6 +210,15 @@ async def get_context(
         }
     )
     ctx = Context(mysql, pg, user)
+    # Server-owned mapping only. An arbitrary access-space string is not a
+    # projection namespace and must never select another collection.
+    from app.core import standard
+
+    if request is not None and getattr(request.app.state, "access_space_key", None) == "m0":
+        standard.validate(get_settings())
+        from app.ai.milvus_init import STANDARD_SPACE
+
+        ctx.policy_projection_namespace = STANDARD_SPACE
     ctx.model_execution_factory = (
         getattr(request.app.state, "model_execution_factory", None) if request else None
     )

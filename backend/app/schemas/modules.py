@@ -284,6 +284,9 @@ class AskDataExportRequest(StrictSnakeModel):
 
 class KBDocumentOut(StrictSnakeModel):
     id: int
+    row_version: int = 1
+    file_id: int | None = None
+    current_version_id: int | None = None
     doc_title: str
     file_ext: str
     visibility_level: VisibilityLevel

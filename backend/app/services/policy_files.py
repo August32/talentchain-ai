@@ -76,3 +76,15 @@ async def record_policy_retirement(ctx, document_id, reason):
         action="policy_retired", resource_type="policy_kb", resource_id=str(document_id),
         detail_json={"reason": reason.strip()}, request_id=ctx.request_id,
     ))
+
+
+async def policy_document_view(ctx, document):
+    from app.models.governance import PolicyVersion
+    from app.schemas.modules import KBDocumentOut
+
+    version = await ctx.mysql.get(PolicyVersion, document.current_version_id) if (
+        document.current_version_id is not None
+    ) else None
+    return KBDocumentOut.model_validate(document).model_copy(update={
+        "file_id": version.file_id if version and version.document_id == document.id else None,
+    }).model_dump(mode="json")

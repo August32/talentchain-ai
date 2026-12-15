@@ -21,7 +21,8 @@ async def permissions(ctx=Depends(get_context)) -> PermissionContext:
         auth_epoch=ctx.user.auth_epoch,
         features=frozenset({"tasks", "backups", "simulations", "quality"} if ops else {"tasks"}),
         actions=frozenset({"health:probe"} if admin else set())
-        | ({"backups:manage", "simulations:manage", "quality:scan"} if ops else set()),
+        | ({"backups:manage", "simulations:manage", "quality:scan"} if ops else set())
+        | ({"policy:manage"} if ctx.user.role_code in ("hr", "admin") else set()),
     )
 
 
@@ -42,6 +43,8 @@ async def access_permissions(service):
 
     features = {"access:v1"}
     actions = set()
+    if await allows("policy_kb", "edit", ObjectRef()):
+        actions.add("policy:manage")
     for resource, path in (
         ("talent_archive", "talents"),
         ("position_matching", "matching"),

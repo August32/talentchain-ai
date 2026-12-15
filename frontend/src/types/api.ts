@@ -587,6 +587,9 @@ export interface AskDataExportRequest {
 
 export interface KBDocumentOut {
   id: number;
+  row_version?: number;
+  file_id?: number | null;
+  current_version_id?: number | null;
   doc_title: string;
   file_ext: string;
   visibility_level: VisibilityLevel;
