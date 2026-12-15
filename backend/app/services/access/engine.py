@@ -412,9 +412,13 @@ def mask_value(field, value, method):
 
 
 async def current_login_epoch(db: AsyncSession, user_id: int) -> int:
-    epoch = await db.scalar(
-        select(AuthEpoch.epoch).where(AuthEpoch.user_id == user_id).with_for_update(read=True)
+    row = await db.scalar(
+        select(AuthEpoch)
+        .where(AuthEpoch.user_id == user_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
     )
+    epoch = row.epoch if row is not None and row.blocked_by is None else None
     if epoch is None or epoch < 1:
         denied()
     return epoch

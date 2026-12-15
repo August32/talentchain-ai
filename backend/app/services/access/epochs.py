@@ -13,9 +13,13 @@ async def require_epoch(db: AsyncSession, user_id: int, supplied_epoch: int | No
     Caller owns a short transaction; do not hold this lock across model/network
     calls or a stream. Recheck in a new transaction before protected output.
     """
-    epoch = await db.scalar(
-        select(AuthEpoch.epoch).where(AuthEpoch.user_id == user_id).with_for_update(read=True)
+    row = await db.scalar(
+        select(AuthEpoch)
+        .where(AuthEpoch.user_id == user_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
     )
+    epoch = row.epoch if row is not None and row.blocked_by is None else None
     if epoch is None or type(supplied_epoch) is not int or supplied_epoch != epoch or epoch < 1:
         raise AppException(ErrorCode.FORBIDDEN, "授权已变化或尚未初始化，请重新核验权限")
     return epoch

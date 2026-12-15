@@ -167,7 +167,10 @@ async def get_context(
     if live.role_code not in set(UserRole) or live.data_scope not in set(DataScope):
         raise AppException(ErrorCode.FORBIDDEN)
     # Entry snapshot only. Do not keep a locking read across streams or model calls.
-    epoch = await mysql.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == live.id))
+    epoch_row = await mysql.scalar(
+        select(AuthEpoch).where(AuthEpoch.user_id == live.id).execution_options(populate_existing=True)
+    )
+    epoch = epoch_row.epoch if epoch_row is not None and epoch_row.blocked_by is None else None
     if epoch is None or epoch != user.auth_epoch:
         raise AppException(ErrorCode.FORBIDDEN, "授权已变化，请重新登录")
     user = user.model_copy(

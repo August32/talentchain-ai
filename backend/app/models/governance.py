@@ -105,6 +105,18 @@ class AccessGrant(Mutable, MySQLBase):
     revoked_at: Mapped[datetime | None] = mapped_column(STAMP)
 
 
+class AccessScopeChange(Mutable, MySQLBase):
+    __tablename__ = "access_scope_changes"
+    change_key: Mapped[str] = mapped_column(String(64), unique=True)
+    actor_id: Mapped[int] = reference("users")
+    resource_type: Mapped[str] = mapped_column(String(64))
+    object_id: Mapped[int] = mapped_column(KEY)
+    status: Mapped[str] = mapped_column(String(32), default="pending", server_default="pending")
+    payload: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+    affected_users: Mapped[list[int]] = mapped_column(PAYLOAD)
+    error_type: Mapped[str | None] = mapped_column(String(64))
+
+
 class AuthEpoch(Mutable, MySQLBase):
     __tablename__ = "auth_epochs"
     __table_args__ = (
@@ -113,6 +125,7 @@ class AuthEpoch(Mutable, MySQLBase):
     )
     user_id: Mapped[int] = reference("users")
     epoch: Mapped[int] = mapped_column(Integer)
+    blocked_by: Mapped[int | None] = reference("access_scope_changes", optional=True)
 
 
 class AccessMutationReceipt(Record, MySQLBase):
