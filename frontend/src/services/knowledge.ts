@@ -10,6 +10,7 @@ import {
 } from '@/types';
 import type {
   PolicyQuestion,
+  PolicyIndexStatus,
   PolicyResult,
   PolicyRetire,
   PolicySource,
@@ -355,6 +356,11 @@ export const knowledgeApi = {
     apiRequest<KnowledgeDocumentItem[] | { items: KnowledgeDocumentItem[] }>(
       '/kb/documents',
     ).then(unwrapItems),
+
+  rebuildIndex: (versionId: number, expectedVersion: number) =>
+    apiRequest<PolicyIndexStatus>(`/policy-versions/${versionId}/index-rebuild`, {
+      method: 'POST', body: { expected_version: expectedVersion },
+    }),
 
   uploadDocument: (
     file: File,

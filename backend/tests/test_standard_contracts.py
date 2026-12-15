@@ -57,6 +57,8 @@ def test_lite_operations():
         "POST /api/v1/policy-versions/{id}/retire",
         "POST /api/v1/policy/stream",
         "GET /api/v1/chat/messages/{id}/sources",
+        "GET /api/v1/policy-versions/{id}/index",
+        "POST /api/v1/policy-versions/{id}/index-rebuild",
         "GET /api/v1/admin/model-routes",
         "PUT /api/v1/admin/model-routes",
         "POST /api/v1/admin/model-routes/{id}/probe",
@@ -174,7 +176,9 @@ async def test_capabilities_and_health(world, monkeypatch):
         data = (await world.request("GET", "/capabilities", role)).json()["data"]
         assert data == {
             "features": ["backups", "quality", "simulations", "tasks"] if role == "admin" else ["tasks"],
-            "actions": ["backups:manage", "health:probe", "policy:manage", "quality:scan", "simulations:manage"]
+            "actions": [
+                "backups:manage", "health:probe", "policy:manage", "quality:scan", "simulations:manage"
+            ]
             if role == "admin"
             else ["policy:manage"] if role == "hr" else [],
         }

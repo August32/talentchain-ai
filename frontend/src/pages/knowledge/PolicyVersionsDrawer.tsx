@@ -199,6 +199,11 @@ export function PolicyVersionsDrawer({
       setUploadFile(null);
       setUploadTitle('');
       const refreshed = await refreshDocuments();
+      const uploaded = refreshed.find((d) => d.id === res.id);
+      if (uploaded?.current_version_id && uploaded.row_version && uploaded.index_status !== 'ready') {
+        await knowledgeApi.rebuildIndex(uploaded.current_version_id, uploaded.row_version);
+        await refreshDocuments();
+      }
       if (res.file_id && selectedDocId === res.id) {
         setVersionFileId(String(res.file_id));
       } else if (refreshed.length > 0 && selectedDocId !== null) {
@@ -277,7 +282,12 @@ export function PolicyVersionsDrawer({
       setVersionSuccessNotice(
         `已发布新版本 v${created.version_no}（生效区间：${formatPolicyDate(created.valid_from)} 至 ${formatPolicyDate(created.valid_to)}）。`,
       );
-      await Promise.all([refreshDocuments(), loadVersions(selectedDoc.id)]);
+      const [updated] = await Promise.all([refreshDocuments(), loadVersions(selectedDoc.id)]);
+      const latest = updated.find((d) => d.id === selectedDoc.id);
+      if (latest?.row_version && latest.index_status !== 'ready') {
+        await knowledgeApi.rebuildIndex(created.id, latest.row_version);
+        await refreshDocuments();
+      }
     } catch (err) {
       const classified = classifyKnowledgeError(err);
       if (classified.kind === 'conflict') {
@@ -450,7 +460,10 @@ export function PolicyVersionsDrawer({
                           >
                             {doc.chunk_count} 条条款
                           </Badge>
-                          <Badge tone="success">索引已就绪</Badge>
+                          <Badge tone={doc.index_status === 'ready' ? 'success' : 'warning'}>
+                            {doc.index_status === 'ready' ? '可检索' : doc.index_status === 'failed'
+                              ? '检索准备失败' : '等待检索准备'}
+                          </Badge>
                           {doc.row_version !== undefined && (
                             <Badge
                               tone="neutral"
@@ -464,6 +477,15 @@ export function PolicyVersionsDrawer({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
+                      {doc.index_status !== 'ready' && doc.current_version_id && doc.row_version && (
+                        <Button variant="secondary" size="sm" onClick={async () => {
+                          setDocError(null);
+                          try {
+                            await knowledgeApi.rebuildIndex(doc.current_version_id!, doc.row_version!);
+                            await refreshDocuments();
+                          } catch (err) { setDocError(classifyKnowledgeError(err).message); }
+                        }}>重新准备检索</Button>
+                      )}
                       <Button
                         variant={isSelectedForVersions ? 'primary' : 'secondary'}
                         size="sm"

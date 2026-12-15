@@ -199,6 +199,9 @@ export function KnowledgePage() {
         ...prev,
         [messageId]: { status: 'verified', result },
       }));
+      setMessages((prev) => prev.map((m) => m.id === messageId
+        ? { ...m, content: result.answer, citations: result.sources.map(toDisplayCitation) }
+        : m));
     } catch (err) {
       if (activeNonceRef.current !== nonce) return;
       const classified = classifyKnowledgeError(err);
@@ -206,9 +209,10 @@ export function KnowledgePage() {
         classified.kind === 'forbidden' ||
         classified.kind === 'unauthorized'
       ) {
-        // Immediately purge any cached citations on this message so restricted body is never shown
+        setDocs([]);
+        // The answer can quote the same source; erase both body and citations.
         setMessages((prev) =>
-          prev.map((m) => (m.id === messageId ? { ...m, citations: null } : m)),
+          prev.map((m) => (m.id === messageId ? { ...m, content: '', citations: null } : m)),
         );
         setSourceRecords((prev) => ({
           ...prev,
