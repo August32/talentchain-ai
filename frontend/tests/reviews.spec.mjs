@@ -37,7 +37,7 @@ test('多级审批区分批准和生效，提交版本与幂等键，收件箱�
   await expect(page.getByRole('heading', { name: '等级调整 #11' })).toBeVisible();
   await page.getByLabel('审批意见').fill('已核对合成资料');
   await page.getByRole('button', { name: '批准当前版本' }).click();
-  await expect(page.getByText('已批准 · 待执行 · 草稿 v1', { exact: true })).toBeVisible();
+  await expect(page.locator('section').getByText('已批准 · 待执行 · 草稿 v1', { exact: true })).toBeVisible();
   await expect(page.getByText('已核验生效', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/执行任务 #15/)).toBeVisible();
   expect(await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, visualViewport.scale]))
