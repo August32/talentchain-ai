@@ -29,6 +29,19 @@ class PolicyRetire(Wire):
     reason: str = Field(min_length=1, max_length=1000)
 
 
+class PolicyIndexRebuild(Wire):
+    expected_version: Version
+
+
+class PolicyIndexStatus(Wire):
+    policy_version_id: Id
+    generation: Literal[1]
+    status: Literal["building", "ready", "failed", "missing"]
+    # Fingerprint only; no hidden chunk IDs, titles or provider credentials.
+    watermark: str | None
+    failures: int = Field(ge=0)
+
+
 class PolicyVersionView(Wire):
     id: Id
     document_id: Id
@@ -108,5 +121,6 @@ class GraphCorrection(Wire):
     evidence_ids: list[str] = Field(min_length=1, max_length=20)
 
 
-M5_MODELS = (PolicyVersionCreate, PolicyRetire, PolicyVersionView, PolicyQuestion,
+M5_MODELS = (PolicyVersionCreate, PolicyRetire, PolicyIndexRebuild, PolicyIndexStatus,
+             PolicyVersionView, PolicyQuestion,
              PolicySource, PolicyResult, GraphPathsRequest, GraphPathsView, GraphCorrection)

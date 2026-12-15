@@ -81,3 +81,22 @@ async def test_policy_history_entry_blocks_unverifiable_body(world, entry):
             else:
                 await begin(ctx, "policy_rag", "新问题", session_id=701)
         assert error.value.code == 40301
+
+
+def test_policy_manifest_fingerprint_tracks_source_and_model():
+    from app.schemas.policy_index import PolicyIndexManifest
+
+    data = dict(space="standard_m0", policy_version_id=1, rule_version=1,
+                model_identity="synthetic:hash-v1", source_hash="a" * 64,
+                chunks=[{"id": 2, "content_hash": "b" * 64},
+                        {"id": 1, "content_hash": "c" * 64}])
+    manifest = PolicyIndexManifest(**data)
+    assert manifest.watermark() == PolicyIndexManifest(
+        **{**data, "chunks": list(reversed(data["chunks"]))}
+    ).watermark()
+    assert manifest.watermark() != PolicyIndexManifest(
+        **{**data, "model_identity": "synthetic:hash-v2"}
+    ).watermark()
+    for change in ({"space": "lite"}, {"chunks": [data["chunks"][0]] * 2}):
+        with pytest.raises(ValidationError):
+            PolicyIndexManifest(**{**data, **change})

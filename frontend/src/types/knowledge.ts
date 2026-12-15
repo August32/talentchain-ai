@@ -15,6 +15,18 @@ export type PolicyRetire = {
   reason: string;
 };
 
+export type PolicyIndexRebuild = {
+  expected_version: number;
+};
+
+export type PolicyIndexStatus = {
+  policy_version_id: number;
+  generation: 1;
+  status: "building" | "ready" | "failed" | "missing";
+  watermark: string | null;
+  failures: number;
+};
+
 export type PolicyVersionView = {
   id: number;
   document_id: number;
