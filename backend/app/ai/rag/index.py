@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC
 
 import anyio
 from sqlalchemy import select
@@ -16,6 +17,10 @@ from app.models.mysql_models import KBDocument
 
 TARGET = "policy_vectors"
 SYNTHETIC_MODEL = "synthetic:deterministic_text_vector:1024:v1"
+
+
+def epoch(value):
+    return int((value.replace(tzinfo=UTC) if value.tzinfo is None else value).timestamp())
 
 
 def unavailable():
@@ -193,6 +198,8 @@ async def rebuild_policy_index(ctx, version_id, adapter=None, expected_version=N
         token = row.row_version
     try:
         embeddings = await gateway.embed([c.body for c in chunks])
+        if model_identity(gateway) != model:
+            raise unavailable()
         rows = [
             dict(
                 id=c.id,
@@ -204,15 +211,15 @@ async def rebuild_policy_index(ctx, version_id, adapter=None, expected_version=N
                 document_id=version.document_id,
                 policy_version_id=version.id,
                 visibility=version.visibility,
-                valid_from=int(version.valid_from.timestamp()),
-                valid_to=int(version.valid_to.timestamp()) if version.valid_to else 0,
+                valid_from=epoch(version.valid_from),
+                valid_to=epoch(version.valid_to) if version.valid_to else 0,
                 embedding=normalized_embedding(v),
             )
             for c, v in zip(chunks, embeddings, strict=True)
         ]
         await authorize_policy(ctx, "edit")
         await adapter.publish(collection, version_id, rows)
-        await authorize_policy(ctx, "edit")
+        levels = await authorize_policy(ctx, "edit")
         async with AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as db:
             current, current_chunks = await source(db, version_id, True)
             row = await state(db, version_id, True)
@@ -223,8 +230,10 @@ async def rebuild_policy_index(ctx, version_id, adapter=None, expected_version=N
                 or manifest(current, current_chunks, space, model)[1] != watermark
             ):
                 raise unavailable()
-            row.status = "ready"
             doc = await db.get(KBDocument, current.document_id)
+            if current.visibility not in levels or doc.visibility_level not in levels:
+                raise AppException(ErrorCode.FORBIDDEN)
+            row.status = "ready"
             if doc.current_version_id == version_id:
                 doc.index_status = "ready"
             await db.commit()
@@ -269,6 +278,8 @@ async def indexed_candidates(ctx, chunks, gateway, queries, adapter=None):
         await adapter.verify(collection, version_id, source_ids, model)
     ids = [c["source"].chunk_id for c in chunks]
     embeddings = await gateway.embed(queries)
+    if model_identity(gateway) != model:
+        raise unavailable()
     return [await adapter.search(collection, normalized_embedding(v), ids) for v in embeddings]
 
 

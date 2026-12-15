@@ -240,3 +240,51 @@ async def test_authority_revocation_and_expiry_override_stale_projection_metadat
         assert len(await versioned_chunks(ctx, datetime(2020, 6, 1, tzinfo=UTC))) == 1
     finally:
         await ctx.mysql.close()
+
+
+def test_projection_epoch_treats_mysql_naive_timestamps_as_utc():
+    from app.ai.rag.index import epoch
+
+    assert epoch(datetime(2020, 1, 1)) == epoch(datetime(2020, 1, 1, tzinfo=UTC))
+
+
+@pytest.mark.asyncio
+async def test_embedding_model_identity_change_cannot_publish_ready(world, monkeypatch):
+    ctx, version, chunk, gateway = await setup(world, monkeypatch)
+    adapter = Vectors()
+
+    async def changed(texts):
+        gateway.mock = False
+        gateway.policy_embedding_pin = "another-model"
+        return [deterministic_text_vector(t) for t in texts]
+
+    gateway.embed.side_effect = changed
+    try:
+        with pytest.raises(AppException):
+            await rebuild_policy_index(ctx, version.id, adapter)
+        assert not adapter.rows
+        async with AsyncSession(bind=ctx.mysql.bind) as db:
+            assert (await state(db, version.id)).status == "failed"
+    finally:
+        await ctx.mysql.close()
+
+
+@pytest.mark.asyncio
+async def test_visibility_change_during_publish_prevents_ready(world, monkeypatch):
+    ctx, version, chunk, gateway = await setup(world, monkeypatch)
+    adapter = Vectors()
+
+    async def restrict_document():
+        async with AsyncSession(bind=ctx.mysql.bind) as db:
+            doc = await db.get(KBDocument, version.document_id)
+            doc.visibility_level = "executive"
+            await db.commit()
+
+    adapter.after_publish = restrict_document
+    try:
+        with pytest.raises(AppException):
+            await rebuild_policy_index(ctx, version.id, adapter)
+        async with AsyncSession(bind=ctx.mysql.bind) as db:
+            assert (await state(db, version.id)).status == "failed"
+    finally:
+        await ctx.mysql.close()
