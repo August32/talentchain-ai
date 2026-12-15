@@ -73,14 +73,15 @@ class Context:
         row = await self.pg.scalar(statement)
         if row is None:
             raise AppException(ErrorCode.NOT_FOUND)
+        if self.access is not None:
+            await self.access.authorize(resource, "read", self.access.ref(row))
+            return row
         if (
             (self.user.role_code == "employee" and row.user_id != self.user.user_id)
             or (self.user.data_scope == "dept" and row.dept_id != self.user.dept_id)
             or (self.user.data_scope == "self" and row.user_id != self.user.user_id)
         ):
             raise AppException(ErrorCode.FORBIDDEN)
-        if self.access is not None:
-            await self.access.authorize(resource, "read", self.access.ref(row))
         return row
 
     def check_dept(self, dept_id):

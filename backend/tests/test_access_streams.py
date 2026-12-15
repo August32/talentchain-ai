@@ -126,3 +126,30 @@ async def test_export_revoked_during_render_is_not_stored_or_returned(world, mon
             if not work.done():
                 work.cancel()
                 await asyncio.gather(work, return_exceptions=True)
+
+
+async def test_custom_read_permission_supersedes_legacy_primary_scope(world):
+    async with world.mysql() as db:
+        role = Role(code="custom_archive_reader", is_preset=False, status="active")
+        db.add(role)
+        await db.flush()
+        db.add(UserRoleBinding(user_id=3, role_id=role.id, scope_type="all"))
+        db.add(
+            RoleRule(
+                role_id=role.id, resource="talent_archive", action="read", scope_type="all", effect="allow"
+            )
+        )
+        await db.commit()
+    token, _ = create_access_token(
+        user_id=3,
+        username="employee3",
+        display_name="employee",
+        role_code="employee",
+        data_scope="self",
+        auth_epoch=1,
+    )
+    async with world.mysql() as db, world.pg() as pg:
+        ctx = Context(db, pg, decode_access_token(token))
+        ctx.access = AccessService(db, pg, ctx.user, "custom")
+        await ctx.access.refresh()
+        assert (await ctx.talent(2)).id == 2
