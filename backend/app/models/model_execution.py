@@ -1,12 +1,32 @@
 """Durable model configuration intents and per-call budget reservations."""
 
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import CHAR, CheckConstraint, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import MySQLBase
-from app.models.records import Record, reference
+from app.models.records import PAYLOAD, STAMP, Record, reference
+
+
+class ModelExecutionApproval(Record, MySQLBase):
+    """Server-created immutable scope; no public endpoint can approve paid calls."""
+
+    __tablename__ = "model_execution_approvals"
+    batch_id: Mapped[int] = reference("budget_batches")
+    actor_id: Mapped[int] = reference("users")
+    payload_digest: Mapped[str] = mapped_column(CHAR(64))
+    scope: Mapped[dict] = mapped_column(PAYLOAD)
+    expires_at: Mapped[datetime] = mapped_column(STAMP)
+
+
+class ModelDispatch(Record, MySQLBase):
+    __tablename__ = "model_dispatches"
+    call_key: Mapped[str] = mapped_column(String(128), unique=True)
+    approval_id: Mapped[int] = reference("model_execution_approvals")
+    status: Mapped[str] = mapped_column(String(32))
+    result: Mapped[dict | None] = mapped_column(PAYLOAD)
 
 
 class ModelMutationReceipt(Record, MySQLBase):

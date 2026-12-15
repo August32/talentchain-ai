@@ -42,6 +42,7 @@ class Context:
         self.skills_seen = set()
         self.ai_rate_checked = False
         self.request_id = None
+        self.model_execution_factory = None
 
     async def change_scope(self, resource, object_id, changes, version):
         from uuid import uuid4
@@ -131,6 +132,9 @@ class Context:
             agent_type=agent,
             skill_code=code,
             audit_queue=self.ai_audit_queue,
+            execution=self.model_execution_factory(self, code, agent)
+            if self.model_execution_factory
+            else None,
         )
 
     def audit(self, action, resource, id=None, detail=None, request_id=None):
@@ -197,6 +201,9 @@ async def get_context(
         }
     )
     ctx = Context(mysql, pg, user)
+    ctx.model_execution_factory = (
+        getattr(request.app.state, "model_execution_factory", None) if request else None
+    )
     ctx.request_id = getattr(request.state, "request_id", None) if request is not None else None
     try:
         if request is not None and getattr(request.app.state, "access_policy_ready", False):

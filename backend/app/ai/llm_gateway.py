@@ -36,6 +36,7 @@ class LLMGateway:
         audit=True,
         audit_db=None,
         audit_queue=None,
+        execution=None,
     ):
         self.settings = settings or get_settings()
         self.env = dotenv_values(Path(__file__).resolve().parents[3] / ".env")
@@ -54,6 +55,7 @@ class LLMGateway:
         self.audit_db = audit_db
         self.audit_queue = audit_queue
         self.error_msg = None
+        self.execution = execution
 
     def config(self, name):
         return (os.environ.get(name, self.env.get(name, "")) or "").strip()
@@ -201,6 +203,22 @@ class LLMGateway:
         try:
             if self.mock:
                 return schema.model_validate(mock_data)
+            if self.execution is not None:
+                return await self.execution.execute(
+                    scene,
+                    "vision" if images else "chat",
+                    {
+                        "data": data,
+                        "images": images,
+                        "preference": preference,
+                        "prompt": render_prompt(
+                            scene, {**data, "output_schema": schema.model_json_schema()}, preference
+                        ),
+                        "max_tokens": max_tokens,
+                        "temperature": temperature,
+                    },
+                    schema.model_validate,
+                )
             prompt = render_prompt(scene, {**data, "output_schema": schema.model_json_schema()}, preference)
             async with self.client() as client:
                 for attempt in range(2):
@@ -271,6 +289,20 @@ class LLMGateway:
                     await asyncio.sleep(0)
                     yield mock_text[i : i + 12]
             else:
+                if self.execution is not None:
+                    result = await self.execution.execute(
+                        scene,
+                        "chat",
+                        {
+                            "data": data,
+                            "preference": preference,
+                            "prompt": render_prompt(scene, data, preference),
+                        },
+                        lambda value: str(value),
+                    )
+                    # A single validated generation: never append a fallback after emitted text.
+                    yield result
+                    return
                 async with self.client() as client:
 
                     async def open_stream(selected):
@@ -336,6 +368,16 @@ class LLMGateway:
         try:
             if self.mock:
                 return [deterministic_text_vector(t) for t in texts]
+            if self.execution is not None:
+
+                def validate_vectors(value):
+                    if len(value) != len(texts) or any(len(v) != 1024 for v in value):
+                        raise ValueError("invalid vector dimensions")
+                    return value
+
+                return await self.execution.execute(
+                    "embedding", "embedding", {"texts": texts}, validate_vectors
+                )
             async with self.client() as client:
                 response = await self._retry(
                     lambda: client.embeddings.create(
@@ -378,6 +420,13 @@ class LLMGateway:
                 ],
                 key=lambda x: -x[1],
             )[:5]
+        if self.execution is not None:
+            return await self.execution.execute(
+                "rerank",
+                "rerank",
+                {"question": question, "chunks": chunks},
+                lambda value: [(int(index), float(score)) for index, score in value],
+            )
         if not self.rerank_allowed or not self.rerank_key:
             raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "私有模型需显式配置RERANK_BASE_URL与重排密钥")
         started, status, usage = time.monotonic(), "success", None
