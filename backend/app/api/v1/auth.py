@@ -17,6 +17,7 @@ from app.schemas.auth_org import (
     UserOut,
     UserUpdate,
 )
+from app.services.access.engine import current_login_epoch
 from app.services.context import Context, get_context, get_settings, ok, out, page, roles
 from app.services.org_service import delete_department, department_update, profile
 
@@ -64,7 +65,12 @@ async def demos(request: Request, db=Depends(get_mysql_db)):
 
 @router.post("/auth/login", responses=r.documented(r.auth.LoginResponseData))
 async def login(request: Request, body: LoginRequest, mysql=Depends(get_mysql_db), pg=Depends(get_pg_db)):
-    row = await mysql.scalar(select(User).where(User.username == body.username, User.deleted_at.is_(None)))
+    row = await mysql.scalar(
+        select(User)
+        .where(User.username == body.username, User.deleted_at.is_(None))
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
     if not row or not row.is_active or not verify_password(body.password, row.password_hash):
         raise AppException(ErrorCode.UNAUTHORIZED, "账号或密码错误")
     token, ttl = create_access_token(
@@ -74,6 +80,7 @@ async def login(request: Request, body: LoginRequest, mysql=Depends(get_mysql_db
         role_code=row.role_code,
         dept_id=row.dept_id,
         data_scope=row.data_scope,
+        auth_epoch=await current_login_epoch(mysql, row.id),
     )
     from app.core.security import decode_access_token
 
