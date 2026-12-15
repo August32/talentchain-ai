@@ -17,5 +17,5 @@ export const versions = {
   restore: (kind: string, id: number, reason: string, version: number, key: string) => apiRequest<RestoreReceipt>(
     `/versions/${id}/restore-drafts`, { method: 'POST', body: { object_type: kind, reason }, version, idempotencyKey: key }),
   apply: (task: number, version: number) => apiRequest<{ task_id: number; status: string }>(
-    `/versions/restore-drafts/${task}/apply`, { method: 'POST', version }),
+    `/versions/restore-drafts/${task}/apply`, { method: 'POST', version, idempotencyKey: `restore-apply-${task}` }),
 };

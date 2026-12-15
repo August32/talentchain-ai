@@ -395,7 +395,7 @@ async def restore_draft(ctx, kind, version_id, reason, if_match, key, path):
     return {"task_id": task.id, "status": task.status, "approval_ids": task.plan.get("approval_ids", [])}
 
 
-async def apply_restore(ctx, task_id, if_match):
+async def apply_restore(ctx, task_id, if_match, key, path):
     task = await ctx.mysql.get(Task, task_id, with_for_update=True, populate_existing=True)
     if not task or task.task_type != "version_restore" or task.actor_id != ctx.user.user_id:
         fail("恢复草稿不存在", ErrorCode.NOT_FOUND)
@@ -405,6 +405,15 @@ async def apply_restore(ctx, task_id, if_match):
     if task.auth_epoch != ctx.user.auth_epoch:
         fail("授权已变化，请重新创建恢复草稿", ErrorCode.FORBIDDEN)
     db, row = await current(ctx, kind, task.plan["object_id"], "edit", True)
+    intent = Intent(ctx.access.space, ctx.user.user_id, "POST", path, key or "")
+    token, stamp = intent.fingerprint([task_id, if_match])
+    old = await ctx.mysql.scalar(
+        select(AccessMutationReceipt).where(AccessMutationReceipt.intent_hash == token).with_for_update()
+    )
+    if old:
+        if old.request_digest != stamp:
+            fail()
+        return {"task_id": task.id, "status": task.status}
     if task.status == "succeeded":
         return {"task_id": task.id, "status": task.status}
     check_version(if_match, row.row_version)
@@ -432,6 +441,20 @@ async def apply_restore(ctx, task_id, if_match):
             await index_job(ctx, row)
         await capture(db, kind, row, ctx.user.user_id, task.plan["reason"], source="restore")
     task.status, task.stage, task.progress = "succeeded", "restored_as_new_version", 100
+    await ctx.mysql.flush()
+    ctx.mysql.add(
+        AccessMutationReceipt(
+            intent_hash=token,
+            request_digest=stamp,
+            space_key=ctx.access.space,
+            actor_id=ctx.user.user_id,
+            method="POST",
+            canonical_path=path,
+            result_type="version_restore_apply",
+            result_id=task.id,
+            result_version=task.row_version,
+        )
+    )
     ctx.audit("restore_applied", kind, row.id, {})
     await ctx.save()
     return {"task_id": task.id, "status": task.status}

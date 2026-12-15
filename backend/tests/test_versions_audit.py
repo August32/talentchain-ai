@@ -208,9 +208,16 @@ async def test_weights_restore_creates_new_version_and_preserves_history(vw):
         2,
         "POST",
         f"/versions/restore-drafts/{task_id}/apply",
-        headers={"If-Match": f'"{data["row_version"]}"'},
+        headers={"If-Match": f'"{data["row_version"]}"', "Idempotency-Key": "apply-weight"},
     )
     assert response.status_code == 200, response.text
+    replay = await vw.request(
+        2,
+        "POST",
+        f"/versions/restore-drafts/{task_id}/apply",
+        headers={"If-Match": f'"{data["row_version"]}"', "Idempotency-Key": "apply-weight"},
+    )
+    assert replay.status_code == 200
     data = (await vw.request(2, "GET", "/versions?object_type=weights&object_id=1")).json()["data"]
     assert len(data["items"]) == 3
     assert data["items"][0]["snapshot"] == data["items"][2]["snapshot"]
@@ -281,7 +288,7 @@ async def test_policy_restore_rebuilds_index_and_retains_file_versions(vw):
         2,
         "POST",
         f"/versions/restore-drafts/{draft.json()['data']['task_id']}/apply",
-        headers={"If-Match": f'"{data["row_version"]}"'},
+        headers={"If-Match": f'"{data["row_version"]}"', "Idempotency-Key": "apply-policy"},
     )
     assert result.status_code == 200, result.text
     latest = (await vw.request(2, "GET", f"/versions?object_type=policy&object_id={oid}")).json()["data"]

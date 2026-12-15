@@ -65,8 +65,14 @@ async def restore(
 
 
 @router.post("/versions/restore-drafts/{id}/apply")
-async def apply(id: int, request: Request, if_match: str | None = Header(None), ctx=Depends(get_context)):
-    return ok(request, await service.apply_restore(ctx, id, if_match))
+async def apply(
+    id: int,
+    request: Request,
+    if_match: str | None = Header(None),
+    idempotency_key: str | None = Header(None),
+    ctx=Depends(get_context),
+):
+    return ok(request, await service.apply_restore(ctx, id, if_match, idempotency_key, request.url.path))
 
 
 @router.put("/positions/{id}/weights")
