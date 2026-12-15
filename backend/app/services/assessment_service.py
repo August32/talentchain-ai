@@ -93,7 +93,11 @@ async def task(ctx, id, *, start=False):
     if (
         start
         and row.status == "assigned"
-        and ctx.user.role_code == "employee"
+        and (
+            ctx.access.has_identity("employee")
+            if ctx.access is not None
+            else ctx.user.role_code == "employee"
+        )
         and owner
         and not row.started_at
     ):
@@ -108,6 +112,8 @@ async def generate(ctx, body):
     papers, ids = [], []
     for talent_id in dict.fromkeys(body.talent_ids):
         talent = await ctx.talent(talent_id, lock=True, resource="assessment")
+        if ctx.access is not None:
+            await ctx.access.authorize("assessment", "edit", ctx.access.ref(talent))
         questions = await generate_paper(ctx, job, talent, body, skill.custom_preference_rule)
         row = AssessmentTask(
             talent_id=talent_id,

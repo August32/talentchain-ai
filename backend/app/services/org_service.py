@@ -60,7 +60,35 @@ async def delete_department(ctx, id):
     children = await ctx.mysql.scalar(
         select(Department.id).where(Department.parent_id == id, Department.deleted_at.is_(None))
     )
+    if ctx.access is not None:
+        from app.models.governance import AuthEpoch, RuleTarget
+        from app.services.access.engine import ObjectRef
+
+        await ctx.access.authorize("access_governance", "manage", ObjectRef())
+        talent = await ctx.pg.scalar(
+            select(TalentArchive.id).where(TalentArchive.dept_id == id, TalentArchive.deleted_at.is_(None))
+        )
+        target = await ctx.mysql.scalar(
+            select(RuleTarget.id).where(
+                RuleTarget.object_type == "department",
+                RuleTarget.object_id == id,
+                RuleTarget.deleted_at.is_(None),
+            )
+        )
+        if talent or target:
+            raise AppException(ErrorCode.INVALID_PARAMS, "部门仍有人才或授权规则引用")
+        epochs = (
+            await ctx.mysql.scalars(select(AuthEpoch).order_by(AuthEpoch.user_id).with_for_update())
+        ).all()
+        if any(r.blocked_by is not None for r in epochs):
+            raise AppException(ErrorCode.VERSION_CONFLICT)
+        for epoch in epochs:
+            epoch.epoch += 1
     if occupied or jobs or children:
         raise AppException(ErrorCode.INVALID_PARAMS, "部门仍有关联账号、岗位或子部门")
     row.deleted_at = datetime.now(UTC).replace(tzinfo=None)
-    await ctx.save()
+    if ctx.access is not None:
+        await ctx.pg.rollback()
+        await ctx.mysql.commit()
+    else:
+        await ctx.save()

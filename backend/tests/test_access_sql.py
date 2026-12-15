@@ -85,3 +85,17 @@ async def test_summary_only_authority_retains_correct_aggregates(world):
         )
         result = await db.execute(text(sql))
         assert sum(row[1] for row in result) == 3
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT MAX(total_score) FROM assessment_tasks GROUP BY talent_id",
+        "SELECT COUNT(*) FROM talent_archives GROUP BY user_id",
+        "SELECT COUNT(*) FROM talent_archives ORDER BY id",
+        "SELECT COUNT(*) FROM talent_archives GROUP BY dept_name HAVING MAX(id)>0",
+    ],
+)
+def test_summary_scope_rejects_identity_groups_having_and_order(sql):
+    with pytest.raises(AppException):
+        guard_sql(sql, talent_ids=[1], detail_ids={})

@@ -154,6 +154,12 @@ def guard_sql(
                             "talent_id",
                         } and not column.find_ancestor(exp.Count):
                             blocked()
+            for clause in tree.find_all(exp.Group, exp.Having, exp.Order, exp.Window):
+                if any(
+                    c.name.lower() in {"id", "talent_id", "user_id", "full_name", "phone", "email"}
+                    for c in clause.find_all(exp.Column)
+                ):
+                    blocked()
             for where in tree.find_all(exp.Where):
                 if any(
                     c.name.lower() in {"id", "talent_id", "user_id"} for c in where.find_all(exp.Column)

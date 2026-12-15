@@ -78,6 +78,10 @@ async def parse_jd(ctx, body):
 
 async def update_job(ctx, row, body):
     data = body.model_dump(exclude_unset=True)
+    if ctx.access is not None:
+        from app.services.access.engine import ObjectRef
+
+        await ctx.access.authorize("position_matching", "edit", ObjectRef(dept_id=row.dept_id))
     if any(value is None for value in data.values()):
         raise AppException(ErrorCode.INVALID_PARAMS)
     if ctx.access is not None and data.get("dept_id", row.dept_id) != row.dept_id:

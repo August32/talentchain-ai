@@ -10,6 +10,17 @@ from app.services.context import get_context, ok, page, roles
 router = APIRouter()
 
 
+async def employee_actor(ctx=Depends(get_context)):
+    enabled = (
+        ctx.access.has_identity("employee") if ctx.access is not None else ctx.user.role_code == "employee"
+    )
+    if not enabled:
+        from app.core.exceptions import AppException, ErrorCode
+
+        raise AppException(ErrorCode.FORBIDDEN)
+    return ctx
+
+
 @router.post("/assessments/generate", responses=r.documented(r.mod.AssessmentGenerateData))
 async def generate_route(
     request: Request, body: AssessmentGenerateRequest, ctx=Depends(roles("hr", "admin"))
@@ -49,7 +60,7 @@ async def listing(
 
 
 @router.get("/assessments/{id}", responses=r.documented(r.mod.AssessmentOut))
-async def detail(id: int, request: Request, ctx=Depends(roles("hr", "admin", "employee"))):
+async def detail(id: int, request: Request, ctx=Depends(get_context)):
     row = await task(ctx, id, start=True)
     result = await protected_assessment_out(ctx, row)
     await ctx.save()
@@ -57,12 +68,12 @@ async def detail(id: int, request: Request, ctx=Depends(roles("hr", "admin", "em
 
 
 @router.post("/assessments/{id}/tab-switch", responses=r.documented(r.mod.TabSwitchData))
-async def switch(id: int, request: Request, ctx=Depends(roles("employee"))):
+async def switch(id: int, request: Request, ctx=Depends(employee_actor)):
     return ok(request, await tab_switch(ctx, await task(ctx, id)))
 
 
 @router.post("/assessments/{id}/submit", responses=r.documented(r.mod.AssessmentOut))
 async def submit_route(
-    id: int, request: Request, body: AssessmentSubmitRequest, ctx=Depends(roles("employee"))
+    id: int, request: Request, body: AssessmentSubmitRequest, ctx=Depends(employee_actor)
 ):
     return ok(request, await submit(ctx, await task(ctx, id), body))

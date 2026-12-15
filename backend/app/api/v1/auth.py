@@ -122,7 +122,17 @@ async def department_create(request: Request, body: DepartmentCreate, ctx=Depend
     ctx.mysql.add(row)
     try:
         await ctx.mysql.flush()
-        await department_update(ctx, row.id, body.model_dump(exclude={"dept_code"}))
+        if ctx.access is not None:
+            from app.services.access.engine import ObjectRef
+
+            await ctx.access.authorize("access_governance", "manage", ObjectRef())
+            if row.parent_id:
+                parent = await ctx.mysql.get(Department, row.parent_id)
+                if not parent or parent.deleted_at:
+                    raise AppException(ErrorCode.INVALID_PARAMS, "上级部门不存在")
+            await ctx.save()
+        else:
+            await department_update(ctx, row.id, body.model_dump(exclude={"dept_code"}))
     except IntegrityError:
         await ctx.mysql.rollback()
         raise AppException(ErrorCode.INVALID_PARAMS, "部门编码已存在") from None

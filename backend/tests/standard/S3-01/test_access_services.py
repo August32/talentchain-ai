@@ -1240,3 +1240,48 @@ async def test_assessment_fields_and_owner_actions_are_separate(aw, monkeypatch)
         with pytest.raises(AppException) as denied:
             await grade(ctx, questions, [{"question_idx": 0, "answer": "private"}], model_fields={})
         assert denied.value.code == 40301
+
+
+async def test_current_edit_deny_stops_legacy_staff_writes(aw, monkeypatch):
+    from app.models.mysql_models import Position
+    from app.schemas.modules import AssessmentGenerateRequest, PositionUpdateRequest
+    from app.services.assessment_service import generate
+    from app.services.match_service import update_job
+
+    async with aw.world.mysql() as db:
+        for resource in ("assessment", "position_matching"):
+            for action, effect in (("read", "allow"), ("edit", "deny")):
+                db.add(
+                    RoleRule(
+                        role_id=aw.roles["hr"],
+                        resource=resource,
+                        action=action,
+                        effect=effect,
+                        scope_type="all",
+                    )
+                )
+        await db.commit()
+    async with aw.service(2) as access:
+        from app.services.context import Context
+
+        ctx = Context(access.mysql, access.pg, access.identity)
+        ctx.access = access
+        job = await access.mysql.get(Position, 1)
+        with pytest.raises(AppException) as denied:
+            await update_job(ctx, job, PositionUpdateRequest(job_name="should-not-change"))
+        assert denied.value.code == 40301
+        body = AssessmentGenerateRequest(job_id=1, talent_ids=[1], question_count=5, difficulty_level="L3")
+        with pytest.raises(AppException) as denied:
+            await generate(ctx, body)
+        assert denied.value.code == 40301
+
+
+async def test_modern_department_creation_is_committed_without_scope_rollback(aw):
+    aw.world.app.state.access_policy_ready = True
+    response = await aw.request(
+        "POST", "/departments", uid=1, json={"dept_code": "NEW_DEPT", "dept_name": "新部门", "parent_id": 1}
+    )
+    assert response.status_code == 200, response.text
+    async with aw.world.mysql() as db:
+        row = await db.get(Department, response.json()["data"]["id"])
+        assert row.parent_id == 1 and row.dept_name == "新部门"
