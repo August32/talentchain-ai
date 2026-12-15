@@ -832,3 +832,30 @@ async def test_semantic_search_does_not_emit_raw_vector_digest(aw, monkeypatch):
     assert response.status_code == 200, response.text
     assert "RAW_VECTOR_SECRET" not in response.text
     assert response.json()["data"]["items"][0]["matched_highlights"] == ["人才1"]
+
+
+async def test_live_ask_data_uses_rule_objects_instead_of_legacy_all_claim(aw):
+    import json
+
+    from app.models.governance import RuleTarget
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        rule = RoleRule(
+            role_id=aw.roles["hr"],
+            resource="analytics",
+            action="read",
+            effect="allow",
+            scope_type="selected_depts",
+        )
+        db.add(rule)
+        await db.flush()
+        db.add(RuleTarget(rule_id=rule.id, object_type="department", object_id=1))
+        await db.commit()
+    response = await aw.request("POST", "/ask-data/stream", uid=2, json={"question": "统计各部门人数"})
+    assert response.status_code == 200
+    frames = response.text.split("\n\n")
+    charts = [json.loads(f.split("data: ", 1)[1]) for f in frames if f.startswith("event: chart_data")]
+    assert len(charts) == 1, response.text
+    assert sum(row["cnt"] for row in charts[0]["rows"]) == 2
+    assert "event: done" in response.text

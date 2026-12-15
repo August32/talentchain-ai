@@ -218,6 +218,13 @@ class AccessService:
 
         return resolve
 
+    async def authorized_talent_ids(self, resource, action="read"):
+        """Authoritative current set. Callers must recheck before releasing output."""
+        resolve = await self.effect_resolver(resource, action)
+        t = TalentArchive
+        rows = await self.pg.execute(select(t.id, t.user_id, t.dept_id).where(t.deleted_at.is_(None)))
+        return [tid for tid, uid, dept in rows if resolve(ObjectRef(uid, dept, tid))[0] == {"allow"}]
+
     async def authorize(self, resource, action, obj=ObjectRef()):
         effects, roles = await self.effects(resource, action, obj)
         if effects != {"allow"}:

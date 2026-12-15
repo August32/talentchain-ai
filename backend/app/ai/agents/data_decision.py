@@ -57,13 +57,23 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
             if ctx.user.data_scope == "dept" and ctx.user.dept_id
             else ([] if ctx.user.data_scope == "dept" else None)
         )
+        talent_ids = None
+        if ctx.access is not None:
+            await ctx.access.refresh()
+            talent_ids = await ctx.access.authorized_talent_ids("analytics")
+            # The current object set replaces the legacy claim's filter.
+            departments = None
+            await ctx.mysql.commit()
+            await ctx.recheck_access()
         sql, rows = await execute_with_repair(
             readonly,
             state["sql"],
             repair,
             departments,
-            user_id=ctx.user.user_id if ctx.user.data_scope == "self" else None,
+            user_id=ctx.user.user_id if ctx.access is None and ctx.user.data_scope == "self" else None,
+            talent_ids=talent_ids,
         )
+        await ctx.recheck_access()
         chart = jsonable_encoder(
             {
                 "generated_sql": sql,

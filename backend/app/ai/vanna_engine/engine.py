@@ -180,9 +180,9 @@ async def generate_sql(
     return result.sql
 
 
-async def execute_with_repair(db, sql, repair, dept_ids=None, *, user_id=None):
+async def execute_with_repair(db, sql, repair, dept_ids=None, *, user_id=None, talent_ids=None):
     for attempt in range(2):
-        guarded = guard_sql(sql, dept_ids, user_id=user_id)
+        guarded = guard_sql(sql, dept_ids, user_id=user_id, talent_ids=talent_ids)
         try:
             result = await db.execute(text(guarded))  # Sole permitted business SQL sandbox.
             return guarded, [dict(row) for row in result.mappings().all()]

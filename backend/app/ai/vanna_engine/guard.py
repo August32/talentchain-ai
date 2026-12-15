@@ -76,11 +76,19 @@ SAFE_FUNCTIONS = {
 }
 
 
-def guard_sql(sql: str, dept_ids: list[int] | None = None, *, user_id: int | None = None) -> str:
+def guard_sql(
+    sql: str,
+    dept_ids: list[int] | None = None,
+    *,
+    user_id: int | None = None,
+    talent_ids: list[int] | None = None,
+) -> str:
     def blocked():
         raise AppException(ErrorCode.SQL_GUARD_BLOCKED)
 
     try:
+        if talent_ids is not None and any(type(i) is not int or i < 1 or i > 2**53 - 1 for i in talent_ids):
+            blocked()
         statements = parse(sql, dialect="postgres")
         if len(statements) != 1 or not isinstance(statements[0], (exp.Select, exp.Union)):
             blocked()
@@ -113,6 +121,10 @@ def guard_sql(sql: str, dept_ids: list[int] | None = None, *, user_id: int | Non
             # Every occurrence is wrapped: OR/UNION/CTEs cannot bypass row-level permissions.
             if name == "talent_archives":
                 condition = exp.column("deleted_at").is_(exp.Null())
+                if talent_ids is not None:
+                    condition = exp.and_(
+                        condition, exp.column("id").isin(*talent_ids) if talent_ids else exp.false()
+                    )
                 if user_id is not None:
                     condition = exp.and_(condition, exp.column("user_id").eq(int(user_id)))
                 if dept_ids is not None:
@@ -122,6 +134,8 @@ def guard_sql(sql: str, dept_ids: list[int] | None = None, *, user_id: int | Non
                     condition = exp.and_(condition, scope_filter)
             else:
                 owners = exp.select("id").from_("talent_archives").where("deleted_at IS NULL")
+                if talent_ids is not None:
+                    owners = owners.where(exp.column("id").isin(*talent_ids) if talent_ids else exp.false())
                 if user_id is not None:
                     owners = owners.where(exp.column("user_id").eq(int(user_id)))
                 if dept_ids is not None:
