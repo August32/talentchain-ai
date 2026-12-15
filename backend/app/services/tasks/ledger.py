@@ -8,11 +8,13 @@ from datetime import UTC, timedelta
 from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
-from app.models.governance import AuthEpoch, ControlEvent, Task
+from app.core.security import CurrentUser
+from app.models.governance import AuthEpoch, ControlEvent, RoleRule, Task
 from app.models.mysql_models import User
 from app.models.records import utc_now
 from app.models.talent_history import AnalyticsEvent, ExecutionReceipt
 from app.schemas.standard import TaskDetails
+from app.services.access.engine import AccessService, ObjectRef
 
 OPERATIONS = ("backup", "verify", "restore_drill", "expire")
 ACTIVE = ("queued", "running", "retrying")
@@ -33,7 +35,7 @@ async def epoch(db, actor):
 
 async def authorized(db, actor, expected):
     user = await db.get(User, actor, with_for_update=True, populate_existing=True)
-    return bool(
+    legacy = bool(
         user
         and user.is_active
         and not user.deleted_at
@@ -43,6 +45,46 @@ async def authorized(db, actor, expected):
         and expected > 0
         and await epoch(db, actor) == expected
     )
+    if not legacy:
+        return False
+    # Internal identity only: actor and epoch have just been checked in storage.
+    # This is not a login token and grants no authority by itself.
+    identity = CurrentUser(
+        user_id=user.id,
+        username=user.username,
+        display_name=user.display_name,
+        role_code=user.role_code,
+        dept_id=user.dept_id,
+        data_scope=user.data_scope,
+        auth_epoch=expected,
+        jti="internal-operations",
+        exp=0,
+    )
+    service = AccessService(db, None, identity, "operations")
+    try:
+        await service.refresh()
+        # This worker owns only a MySQL session. A project rule (including a
+        # deny) cannot be resolved without the authoritative PG membership set.
+        # Refuse the operation rather than ignoring the rule or borrowing scope.
+        project_rule = await db.scalar(
+            select(RoleRule.id).where(
+                RoleRule.role_id.in_(service.roles),
+                RoleRule.resource == "operations",
+                RoleRule.action == "manage",
+                RoleRule.scope_type == "project",
+                RoleRule.deleted_at.is_(None),
+            )
+        )
+        if project_rule is not None:
+            return False
+        # Whole-unit backup/restore has no owner, department or talent object.
+        # Only a global binding intersecting a global rule can cover it.
+        await service.authorize("operations", "manage", ObjectRef())
+    except AppException as exc:
+        if exc.code == ErrorCode.FORBIDDEN:
+            return False
+        raise
+    return True
 
 
 def event(key, action, obj, ref, version=1):
@@ -124,6 +166,11 @@ async def claim(db, tid, holder):
     if not task or task.status not in ACTIVE or not due(task.expires_at):
         return None
     if task.approval_id or task.task_type not in OPERATIONS:
+        return None
+    if not await authorized(db, task.actor_id, task.auth_epoch):
+        release(task, "failed")
+        task.error_code = str(ErrorCode.FORBIDDEN)
+        await db.commit()
         return None
     task.status = "running"
     task.lease_holder = holder
