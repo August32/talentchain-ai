@@ -218,6 +218,69 @@ class AccessService:
 
         return resolve
 
+    async def analytics_detail_ids(self, action="read"):
+        mapping = {
+            "talent_archives": "talent_archive",
+            "assessment_tasks": "assessment",
+            "training_plans": "training",
+            "job_match_results": "position_matching",
+            "growth_events": "talent_archive",
+        }
+        result = {}
+        by_resource = {}
+        for table, resource in mapping.items():
+            source_action = action if action in RESOURCE_ACTIONS[resource] else "read"
+            if resource not in by_resource:
+                by_resource[resource] = await self.authorized_talent_ids(resource, source_action)
+            result[table] = by_resource[resource]
+        return result
+
+    async def analytics_projection(self, scenario, action="read"):
+        """Return exact object scope and protected SQL fields unavailable in this scene."""
+        resolve = await self.effect_resolver("analytics", action)
+        masks = (
+            await self.mysql.scalars(
+                select(MaskRule).where(
+                    MaskRule.role_id.in_(self.roles),
+                    MaskRule.scenario == scenario,
+                    MaskRule.deleted_at.is_(None),
+                )
+            )
+        ).all()
+        policies = {(m.role_id, m.entity, m.field_name): m.method for m in masks}
+        ids, blocked = [], set()
+        t = TalentArchive
+        for tid, uid, dept in await self.pg.execute(
+            select(t.id, t.user_id, t.dept_id).where(t.deleted_at.is_(None))
+        ):
+            effects, roles = resolve(ObjectRef(uid, dept, tid))
+            if effects != {"allow"}:
+                continue
+            ids.append(tid)
+            for entity, field in (("talent_archive", "birth_year"), ("assessment", "dimension_scores")):
+                methods = [
+                    policies[(rid, entity, field)] for rid in roles if (rid, entity, field) in policies
+                ]
+                if not methods or max(methods, key=lambda m: MASK_STRENGTH[m]) != "reveal":
+                    blocked.add(field)
+        return ids, blocked
+
+    async def any_authorized(self, resource, action="read"):
+        """Navigation hint only; mutation handlers still authorize exact objects."""
+        resolve = await self.effect_resolver(resource, action)
+        if resolve(ObjectRef(owner_id=self.user.id, dept_id=self.user.dept_id))[0] == {"allow"}:
+            return True
+        for dept in await self.mysql.scalars(select(Department.id).where(Department.deleted_at.is_(None))):
+            if resolve(ObjectRef(dept_id=dept))[0] == {"allow"}:
+                return True
+        t = TalentArchive
+        for tid, uid, dept in await self.pg.execute(
+            select(t.id, t.user_id, t.dept_id).where(t.deleted_at.is_(None))
+        ):
+            if resolve(ObjectRef(uid, dept, tid))[0] == {"allow"}:
+                return True
+        return False
+
     async def authorized_talent_ids(self, resource, action="read"):
         """Authoritative current set. Callers must recheck before releasing output."""
         resolve = await self.effect_resolver(resource, action)
@@ -233,13 +296,14 @@ class AccessService:
             denied()
         return roles
 
-    async def field_methods(self, entity, scenario, obj, *, action="read"):
+    async def field_methods(self, entity, scenario, obj, *, action="read", authority_resource=None):
         # Source visibility and output authority may come from different roles,
         # but output fields belong exclusively to roles matching that action.
-        await self.authorize(entity, "read", obj)
+        resource = authority_resource or entity
+        await self.authorize(resource, "read", obj)
         if scenario == "export" and action != "export":
             denied()
-        allowed = await self.authorize(entity, action, obj)
+        allowed = await self.authorize(resource, action, obj)
         rows = (
             await self.mysql.scalars(
                 select(MaskRule).where(

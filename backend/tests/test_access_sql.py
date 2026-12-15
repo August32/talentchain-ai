@@ -37,3 +37,51 @@ def test_related_tables_are_bound_to_current_owner_set(table):
     assert "id IN (41)" in scoped
     assert "talent_id IN (SELECT id FROM talent_archives" in scoped
     assert "FALSE" in guard_sql("SELECT count(*) FROM " + table, talent_ids=[])
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT birth_year AS permitted_name FROM talent_archives",
+        "SELECT AVG(birth_year) FROM talent_archives",
+        "WITH x AS (SELECT birth_year FROM talent_archives) SELECT COUNT(*) FROM x",
+        "SELECT COUNT(*) FROM talent_archives WHERE birth_year>1990",
+        "SELECT dimension_scores AS safe FROM assessment_tasks",
+    ],
+)
+def test_field_restrictions_precede_aliases_aggregates_and_ctes(sql):
+    with pytest.raises(AppException):
+        guard_sql(sql, talent_ids=[1], forbidden_columns={"birth_year", "dimension_scores"})
+
+
+def test_wildcard_cannot_restore_hidden_source_columns():
+    scoped = guard_sql("SELECT * FROM talent_archives", talent_ids=[1], forbidden_columns={"birth_year"})
+    assert "birth_year" not in scoped
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT full_name FROM talent_archives",
+        "SELECT * FROM talent_archives",
+        "SELECT id,COUNT(*) FROM talent_archives GROUP BY id",
+        "SELECT MAX(id) FROM talent_archives",
+        "WITH x AS (SELECT id AS dept_name FROM talent_archives) "
+        "SELECT dept_name,COUNT(*) FROM x GROUP BY dept_name",
+        "SELECT COUNT(*) FROM talent_archives WHERE id=1",
+    ],
+)
+def test_summary_authority_does_not_grant_named_or_identifier_drilldown(sql):
+    with pytest.raises(AppException):
+        guard_sql(sql, talent_ids=[1, 2], detail_ids={"talent_archives": []})
+
+
+async def test_summary_only_authority_retains_correct_aggregates(world):
+    async with world.pg() as db:
+        sql = guard_sql(
+            "SELECT dept_name,COUNT(id) AS n FROM talent_archives GROUP BY dept_name",
+            talent_ids=[1, 2, 3],
+            detail_ids={"talent_archives": []},
+        )
+        result = await db.execute(text(sql))
+        assert sum(row[1] for row in result) == 3

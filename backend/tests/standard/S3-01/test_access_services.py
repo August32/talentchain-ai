@@ -859,3 +859,304 @@ async def test_live_ask_data_uses_rule_objects_instead_of_legacy_all_claim(aw):
     assert len(charts) == 1, response.text
     assert sum(row["cnt"] for row in charts[0]["rows"]) == 2
     assert "event: done" in response.text
+
+
+async def test_matching_limits_candidates_and_uses_model_not_page_masks(aw, monkeypatch):
+    import json
+
+    from app.ai.llm_gateway import LLMGateway
+    from app.models.governance import RuleTarget
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        rule = RoleRule(
+            role_id=aw.roles["hr"],
+            resource="position_matching",
+            action="read",
+            effect="allow",
+            scope_type="selected_depts",
+        )
+        db.add(rule)
+        db.add(
+            RoleRule(
+                role_id=aw.roles["hr"],
+                resource="talent_archive",
+                action="read_sensitive_detail",
+                effect="allow",
+                scope_type="all",
+            )
+        )
+        db.add(
+            MaskRule(
+                role_id=aw.roles["hr"],
+                entity="talent_archive",
+                field_name="phone",
+                scenario="page",
+                method="reveal",
+            )
+        )
+        db.add(
+            MaskRule(
+                role_id=aw.roles["hr"],
+                entity="talent_archive",
+                field_name="phone",
+                scenario="model",
+                method="hide",
+            )
+        )
+        await db.flush()
+        db.add(RuleTarget(rule_id=rule.id, object_type="department", object_id=1))
+        await db.commit()
+    async with aw.world.pg() as db:
+        talent = await db.get(TalentArchive, 1)
+        talent.ai_summary = "RAW_MODEL_SECRET"
+        await db.commit()
+    page = await aw.request("GET", "/talents/1", uid=2)
+    assert page.json()["data"]["phone"] == "13812345671"
+    recorded = []
+    original = LLMGateway.structured
+
+    async def structured(self, *args, **kwargs):
+        recorded.append(args[1])
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(LLMGateway, "structured", structured)
+    response = await aw.request("POST", "/matching/job-to-talents", uid=2, json={"job_id": 1})
+    assert response.status_code == 200, response.text
+    assert {item["talent_id"] for item in response.json()["data"]["items"]} <= {1, 3}
+    assert recorded
+    assert "RAW_MODEL_SECRET" not in json.dumps(recorded)
+    assert "13812345671" not in json.dumps(recorded)
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+async def test_upload_rebuilds_current_authority_and_never_writes_after_revocation(aw, monkeypatch, when):
+    from app.services import talent_service
+    from app.services.context import Context
+
+    calls = []
+
+    async def revoke():
+        async with aw.world.mysql() as db:
+            row = await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 2))
+            row.epoch += 1
+            await db.commit()
+
+    async def extract(*args):
+        calls.append("extract")
+        return "private resume"
+
+    async def parse(*args):
+        calls.append("parse")
+        await revoke()
+        return {}
+
+    monkeypatch.setattr(talent_service, "extract_text", extract)
+    monkeypatch.setattr(talent_service, "parse_archive", parse)
+    async with aw.world.mysql() as db:
+        db.add(
+            RoleRule(
+                role_id=aw.roles["hr"],
+                resource="talent_archive",
+                action="edit",
+                scope_type="all",
+                effect="allow",
+            )
+        )
+        await db.commit()
+    async with aw.service(2) as access:
+        parent = Context(access.mysql, access.pg, access.identity)
+        parent.access = access
+        if when == "before":
+            await revoke()
+        await talent_service.process_upload(
+            parent, "revoked_upload", [("synthetic.txt", "unused")], {"dept_id": 1}, None
+        )
+        state = await parent.redis.hgetall("tc:task_prog:revoked_upload")
+        assert state["failed"] == 1 and state["done"] == 0
+        assert calls == ([] if when == "before" else ["extract", "parse"])
+    async with aw.world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(TalentArchive)) == 3
+
+
+async def test_legacy_approvals_scope_count_mask_snapshots_and_prevent_self_approval(aw):
+    from app.models.governance import RuleTarget
+    from app.models.mysql_models import HITLApproval
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        for role, dept, actions in [
+            (aw.roles["hr"], 1, ["read", "approve"]),
+            (aw.roles["reader"], 2, ["read"]),
+        ]:
+            for action in actions:
+                rule = RoleRule(
+                    role_id=role,
+                    resource="approval",
+                    action=action,
+                    effect="allow",
+                    scope_type="selected_depts",
+                )
+                db.add(rule)
+                await db.flush()
+                db.add(RuleTarget(rule_id=rule.id, object_type="department", object_id=dept))
+        db.add(UserRoleBinding(user_id=3, role_id=aw.roles["reader"], scope_type="all"))
+        records = []
+        for tid in (1, 2):
+            row = HITLApproval(
+                approval_type="level_change",
+                thread_id="masked_approval_" + str(tid),
+                initiator_id=2,
+                target_talent_id=tid,
+                title="RAW_SECRET",
+                ai_reason="RAW_SECRET",
+                draft_payload={"talent_id": tid, "new_level": "L3"},
+                status="pending",
+            )
+            db.add(row)
+            records.append(row)
+        await db.commit()
+    for uid, expected in [(2, 1), (3, 2)]:
+        response = await aw.request("GET", "/approvals?page_size=1", uid=uid)
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert data["total"] == 1
+        assert data["items"][0]["target_talent_id"] == expected
+        assert data["items"][0]["draft_payload"] == {}
+        assert "RAW_SECRET" not in response.text
+    caps = await aw.request("GET", "/capabilities", uid=3)
+    assert "nav:approvals" in caps.json()["data"]["features"]
+    own = await aw.request("POST", f"/approvals/{records[0].id}/approve", uid=2, json={})
+    assert own.status_code == 403, own.text
+
+
+async def test_query_distinguishes_page_fields_from_model_fields(aw, monkeypatch):
+    import json
+
+    from app.ai.agents import data_decision
+    from app.ai.llm_gateway import LLMGateway
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        db.add(
+            RoleRule(
+                role_id=aw.roles["hr"],
+                resource="analytics",
+                action="read",
+                effect="allow",
+                scope_type="all",
+            )
+        )
+        await db.commit()
+
+    async def sql(*args, **kwargs):
+        return "SELECT birth_year FROM talent_archives"
+
+    async def forbidden_model(*args, **kwargs):
+        pytest.fail("hidden field reached model")
+        yield ""
+
+    monkeypatch.setattr(data_decision, "generate_sql", sql)
+    monkeypatch.setattr(LLMGateway, "stream", forbidden_model)
+    denied = await aw.request("POST", "/ask-data/stream", uid=2, json={"question": "年度统计"})
+    assert "event: error" in denied.text and "event: chart_data" not in denied.text
+    async with aw.world.mysql() as db:
+        db.add(
+            MaskRule(
+                role_id=aw.roles["hr"],
+                entity="talent_archive",
+                field_name="birth_year",
+                scenario="page",
+                method="reveal",
+            )
+        )
+        await db.commit()
+    async with aw.world.pg() as db:
+        (await db.get(TalentArchive, 1)).birth_year = 1994
+        await db.commit()
+    allowed = await aw.request("POST", "/ask-data/stream", uid=2, json={"question": "年度统计"})
+    assert "event: done" in allowed.text, allowed.text
+    assert "1994" in allowed.text
+    assert "未生成 AI 研判" in allowed.text
+    charts = [
+        json.loads(f.split("data: ", 1)[1])
+        for f in allowed.text.split("\n\n")
+        if f.startswith("event: chart_data")
+    ]
+    assert charts[0]["rows"][0]["birth_year"] == 1994
+
+
+async def test_export_recalculates_from_server_source_under_export_scope(aw, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from app.ai.agents import data_decision
+    from app.models.governance import RuleTarget
+    from app.services import report_service
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        db.add(
+            RoleRule(
+                role_id=aw.roles["hr"],
+                resource="analytics",
+                action="read",
+                effect="allow",
+                scope_type="all",
+            )
+        )
+        export = RoleRule(
+            role_id=aw.roles["hr"],
+            resource="analytics",
+            action="export",
+            effect="allow",
+            scope_type="selected_depts",
+        )
+        db.add(export)
+        await db.flush()
+        db.add(RuleTarget(rule_id=export.id, object_type="department", object_id=1))
+        await db.commit()
+
+    async def sql(*args, **kwargs):
+        return "SELECT dept_name, COUNT(*) AS cnt FROM talent_archives GROUP BY dept_name"
+
+    monkeypatch.setattr(data_decision, "generate_sql", sql)
+    response = await aw.request("POST", "/ask-data/stream", uid=2, json={"question": "统计各部门人数"})
+    frames = response.text.split("\n\n")
+
+    def payload(kind):
+        return next(
+            json.loads(f.split("data: ", 1)[1]) for f in frames if f.startswith("event: " + kind + "\n")
+        )
+
+    meta, chart = payload("meta"), payload("chart_data")
+    assert sum(row["cnt"] for row in chart["rows"]) == 3
+    captured = []
+
+    def build(title, kind, content, chart, image):
+        captured.append((content, chart, image))
+        return b"rebuilt"
+
+    monkeypatch.setattr(report_service, "build_report", build)
+    monkeypatch.setattr(
+        report_service,
+        "get_storage_provider",
+        lambda: SimpleNamespace(save_bytes=lambda *args: "reports/rebuilt.docx"),
+    )
+    exported = await aw.request(
+        "POST",
+        "/ask-data/export",
+        uid=2,
+        json={
+            "session_id": meta["session_id"],
+            "message_id": meta["message_id"],
+            "report_title": "范围统计",
+            "export_format": "docx",
+            "chart_image_base64": "untrusted-old-image",
+        },
+    )
+    assert exported.status_code == 200, exported.text
+    assert exported.content == b"rebuilt"
+    assert sum(row["cnt"] for row in captured[0][1]["rows"]) == 2
+    assert captured[0][2] is None
+    assert captured[0][0] == "按当前导出权限重新核验的统计结果。"

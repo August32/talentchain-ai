@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+import pytest_asyncio
 from redis.asyncio import Redis
 from sqlalchemy import func, select
 
@@ -16,10 +17,23 @@ from app.services.tasks import ledger as l
 from app.workers.tasks import GROUP, consume, publish, schedule
 
 
+@pytest_asyncio.fixture
+async def world(world, operations_policy):
+    async with world.mysql() as db:
+        await operations_policy(db, 1)
+        await db.commit()
+    return world
+
+
 async def write(world, path, body, key="one", version=1, method="POST", *, epoch=1):
     token = create_access_token(
         auth_epoch=epoch,
-        user_id=1, username="admin1", display_name="admin", role_code="admin", dept_id=1, data_scope="all"
+        user_id=1,
+        username="admin1",
+        display_name="admin",
+        role_code="admin",
+        dept_id=1,
+        data_scope="all",
     )[0]
     return await world.client.request(
         method,
@@ -67,9 +81,7 @@ async def test_schedule_and_revoke(world):
     renewed = create_access_token(
         user_id=1, username="admin1", display_name="admin", role_code="admin", auth_epoch=2
     )[0]
-    fresh = await world.client.get(
-        f"/api/v1/tasks/{t.id}", headers={"Authorization": "Bearer " + renewed}
-    )
+    fresh = await world.client.get(f"/api/v1/tasks/{t.id}", headers={"Authorization": "Bearer " + renewed})
     assert fresh.json()["data"]["error_code"] == 40301
     async with world.mysql() as db:
         task = await db.get(Task, t.id)
@@ -170,7 +182,7 @@ async def test_cancel_after_target_commit(world):
 
 
 @pytest.mark.skipif(os.getenv("TC_BACKUP_DRILL") != "1", reason="two disposable databases")
-async def test_real_concurrent_replay():
+async def test_real_concurrent_replay(operations_policy):
     import asyncio
 
     from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -198,6 +210,7 @@ async def test_real_concurrent_replay():
             db.add(actor)
             await db.flush()
             db.add(AuthEpoch(user_id=actor.id, epoch=1))
+            await operations_policy(db, actor.id)
             await db.commit()
 
         async def submit():

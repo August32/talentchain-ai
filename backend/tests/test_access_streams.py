@@ -77,6 +77,9 @@ async def test_export_revoked_during_render_is_not_stored_or_returned(world, mon
                 role_id=role.id, resource="analytics", action="export", effect="allow", scope_type="all"
             )
         )
+        db.add(
+            RoleRule(role_id=role.id, resource="analytics", action="read", effect="allow", scope_type="all")
+        )
         await db.commit()
     started, release = threading.Event(), threading.Event()
 
@@ -104,7 +107,19 @@ async def test_export_revoked_during_render_is_not_stored_or_returned(world, mon
             report_service.export_report(
                 ctx,
                 SimpleNamespace(chart_image_base64=None, report_title="test", export_format="docx"),
-                SimpleNamespace(content="private", chart_payload={}, id=1),
+                SimpleNamespace(
+                    content="private",
+                    chart_payload={},
+                    id=1,
+                    generated_sql="SELECT COUNT(*) FROM talent_archives",
+                    source_query={
+                        "version": 1,
+                        "resource": "analytics",
+                        "auth_epoch": 1,
+                        "sql": "SELECT COUNT(*) FROM talent_archives",
+                    },
+                ),
+                pg,
             )
         )
         try:

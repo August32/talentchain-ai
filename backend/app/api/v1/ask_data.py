@@ -33,7 +33,9 @@ async def ask(
 
 
 @router.post("/ask-data/export", response_class=r.Response, responses=r.EXPORT)
-async def export(request: Request, body: AskDataExportRequest, ctx=Depends(reader)):
+async def export(
+    request: Request, body: AskDataExportRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
+):
     await owned_session(ctx, body.session_id, "ask_data")
     message = await ctx.pg.get(ChatMessage, body.message_id)
     if (
@@ -43,7 +45,7 @@ async def export(request: Request, body: AskDataExportRequest, ctx=Depends(reade
         or not message.chart_payload
     ):
         raise AppException(ErrorCode.NOT_FOUND)
-    raw = await export_report(ctx, body, message)
+    raw = await export_report(ctx, body, message, readonly)
     media = {
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "pdf": "application/pdf",
@@ -88,7 +90,12 @@ async def messages(id: int, request: Request, ctx=Depends(get_context)):
             select(ChatMessage).where(ChatMessage.session_id == id).order_by(ChatMessage.id)
         )
     ).all()
-    return ok(request, {"items": [out(row, ChatMessageOut) for row in rows]})
+    items = [out(row, ChatMessageOut) for row in rows]
+    if ctx.access is not None:
+        for item, row in zip(items, rows, strict=True):
+            if row.source_query is not None:
+                item["generated_sql"] = (row.chart_payload or {}).get("generated_sql")
+    return ok(request, {"items": items})
 
 
 @router.delete("/chat/sessions/{id}", responses=r.documented(None))

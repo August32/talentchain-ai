@@ -161,6 +161,7 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
     thread_id = "tc_" + uuid.uuid4().hex
     await suspend(thread_id, payload)
     row = HITLApproval(
+        initiator_id=ctx.user.user_id,
         approval_type=kind,
         thread_id=thread_id,
         target_talent_id=talent_id,

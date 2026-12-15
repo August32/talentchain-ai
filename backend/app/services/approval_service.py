@@ -144,7 +144,7 @@ async def approval(ctx, id, *, allow_missing_talent=False):
     if not existing:
         raise AppException(ErrorCode.NOT_FOUND)
     try:
-        await ctx.talent(existing.target_talent_id, lock=True)
+        await ctx.talent(existing.target_talent_id, lock=True, resource="approval")
     except AppException as exc:
         if exc.code != ErrorCode.NOT_FOUND:
             raise
@@ -173,13 +173,13 @@ async def approval(ctx, id, *, allow_missing_talent=False):
 
 
 async def merge_archives(ctx, row, data):
-    primary = await ctx.talent(row.target_talent_id, lock=True)
+    primary = await ctx.talent(row.target_talent_id, lock=True, resource="approval")
     duplicate_id = data.get("duplicate_talent_id")
     if duplicate_id == primary.id:
         raise AppException(ErrorCode.INVALID_PARAMS, "不能合并同一档案")
     if duplicate_id:
         try:
-            duplicate = await ctx.talent(duplicate_id, lock=True)
+            duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
         except AppException as exc:
             if exc.code != ErrorCode.NOT_FOUND:
                 raise
@@ -232,7 +232,7 @@ async def merge_archives(ctx, row, data):
 
 
 async def dispatch(ctx, row, data, replay=False):
-    talent = await ctx.talent(row.target_talent_id)
+    talent = await ctx.talent(row.target_talent_id, resource="approval")
     if data["talent_id"] != talent.id:
         raise AppException(ErrorCode.INVALID_PARAMS)
     if data["dispatch_kind"] == "assessment":
@@ -294,7 +294,7 @@ async def dispatch(ctx, row, data, replay=False):
 
 
 async def validate_effect(ctx, row, data, replay):
-    talent = await ctx.talent(row.target_talent_id)
+    talent = await ctx.talent(row.target_talent_id, resource="approval")
     if row.approval_type == "task_dispatch":
         if data["talent_id"] != talent.id:
             raise AppException(ErrorCode.INVALID_PARAMS)
@@ -335,7 +335,7 @@ async def validate_effect(ctx, row, data, replay):
         duplicate = None
         if duplicate_id:
             try:
-                duplicate = await ctx.talent(duplicate_id, lock=True)
+                duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
             except AppException as exc:
                 if exc.code != ErrorCode.NOT_FOUND:
                     raise
@@ -384,6 +384,11 @@ def _enforce_manual_level_separation(ctx, row):
 
 
 async def process(ctx, row, body, approved=True):
+    if ctx.access is not None:
+        talent = await ctx.talent(row.target_talent_id, resource="approval")
+        await ctx.access.authorize("approval", "approve", ctx.access.ref(talent))
+        if row.initiator_id is None or row.initiator_id == ctx.user.user_id:
+            raise AppException(ErrorCode.FORBIDDEN, "经办人与审批人必须分离，请核对发起记录")
     _enforce_manual_level_separation(ctx, row)
     saved = await decision(row.thread_id)
     payload = (
@@ -405,7 +410,7 @@ async def process(ctx, row, body, approved=True):
         if row.approval_type == "archive_merge" and not applied:
             await merge_archives(ctx, row, payload)
         elif row.approval_type == "level_change" and not applied:
-            talent = await ctx.talent(row.target_talent_id)
+            talent = await ctx.talent(row.target_talent_id, resource="approval")
             if payload["talent_id"] != talent.id:
                 raise AppException(ErrorCode.INVALID_PARAMS)
             talent.talent_level = payload["new_level"]

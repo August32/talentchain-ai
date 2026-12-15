@@ -299,6 +299,7 @@ class ChatMessage(Versioned, PgSQLBase):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     citations: Mapped[list[dict[str, Any]] | None] = mapped_column(_pg_jsonb(), nullable=True, default=None)
     generated_sql: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    source_query: Mapped[dict[str, Any] | None] = mapped_column(_pg_jsonb(), nullable=True, default=None)
     chart_payload: Mapped[dict[str, Any] | None] = mapped_column(_pg_jsonb(), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(
         _pg_timestamptz(), nullable=False, server_default=func.now()

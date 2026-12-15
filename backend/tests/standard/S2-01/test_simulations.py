@@ -114,11 +114,19 @@ async def target(root, name, *, real=False):
 
 
 @pytest.fixture
-async def api(world, monkeypatch):
+async def api(world, monkeypatch, operations_policy):
+    async with world.mysql() as db:
+        await operations_policy(db, 1)
+        await db.commit()
     monkeypatch.setenv("TC_STANDARD", "m0")
     token = create_access_token(
         auth_epoch=1,
-        user_id=1, username="admin1", display_name="admin", role_code="admin", dept_id=1, data_scope="all"
+        user_id=1,
+        username="admin1",
+        display_name="admin",
+        role_code="admin",
+        dept_id=1,
+        data_scope="all",
     )[0]
 
     async def send(body=None, run=None, key="create", *, status=200, version=None, renewed=None):
@@ -449,7 +457,7 @@ async def test_stream_delivery(world, api, tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(os.getenv("TC_SIMULATION_DRILL") != "1", reason="requires disposable control database")
-async def test_concurrent_submission(world, api, tmp_path):
+async def test_concurrent_submission(world, api, tmp_path, operations_policy):
     import asyncio
 
     from test_standard_migrations import disposable, migrate
@@ -472,6 +480,7 @@ async def test_concurrent_submission(world, api, tmp_path):
             )
             await db.flush()
             db.add(AuthEpoch(user_id=1, epoch=1))
+            await operations_policy(db, 1)
             await db.commit()
 
         async def session():

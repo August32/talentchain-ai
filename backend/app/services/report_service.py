@@ -94,15 +94,51 @@ def build_report(title, format, content, chart, image):
     return buffer.getvalue()
 
 
-async def export_report(ctx, body, message):
+async def export_report(ctx, body, message, readonly=None):
     await ctx.recheck_access()
+    report_text, chart = message.content, message.chart_payload or {}
+    image = None
     if ctx.access is not None:
-        from app.services.access.engine import ObjectRef
+        source = getattr(message, "source_query", None)
+        if (
+            readonly is None
+            or not isinstance(source, dict)
+            or source.get("version") != 1
+            or source.get("resource") != "analytics"
+            or source.get("auth_epoch") != ctx.user.auth_epoch
+            or not isinstance(source.get("sql"), str)
+        ):
+            raise AppException(ErrorCode.FORBIDDEN, "该历史结果缺少可核验来源，请重新统计")
+        from app.ai.agents.data_decision import chart_type
+        from app.ai.vanna_engine.engine import execute_with_repair
 
-        await ctx.access.authorize(
-            "analytics", "export", ObjectRef(owner_id=ctx.user.user_id, dept_id=ctx.user.dept_id)
+        ids, hidden = await ctx.access.analytics_projection("export", action="export")
+        detail_ids = await ctx.access.analytics_detail_ids("export")
+        read_ids = set(await ctx.access.authorized_talent_ids("analytics", "read"))
+        ids = [i for i in ids if i in read_ids]
+        if not ids:
+            raise AppException(ErrorCode.FORBIDDEN)
+        await ctx.mysql.commit()
+
+        async def no_repair(*args):
+            raise AppException(ErrorCode.FORBIDDEN, "该历史统计无法按当前导出权限重建，请重新统计")
+
+        _, rows = await execute_with_repair(
+            readonly,
+            source["sql"],
+            no_repair,
+            talent_ids=ids,
+            forbidden_columns=hidden,
+            detail_ids=detail_ids,
         )
-    image = decode_chart(body.chart_image_base64)
+        chart = {
+            "recommended_chart": chart_type(rows),
+            "columns": list(rows[0]) if rows else [],
+            "rows": rows,
+        }
+        report_text = "按当前导出权限重新核验的统计结果。"
+    else:
+        image = decode_chart(body.chart_image_base64)
     if len(body.report_title) > 255 or not body.report_title.strip():
         raise AppException(ErrorCode.INVALID_PARAMS)
     if ctx.access is not None:
@@ -112,8 +148,8 @@ async def export_report(ctx, body, message):
         build_report,
         body.report_title,
         body.export_format,
-        message.content,
-        message.chart_payload or {},
+        report_text,
+        chart,
         image,
     )
     await ctx.recheck_access()

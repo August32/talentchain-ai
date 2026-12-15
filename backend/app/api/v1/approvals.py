@@ -3,17 +3,37 @@ from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import ApprovalStatus, ApprovalType
-from app.models.governance import ApprovalStep, Task
+from app.models.governance import ApprovalStep, RoleRule, Task
 from app.models.mysql_models import HITLApproval
 from app.models.pgsql_models import TalentArchive
 from app.schemas import responses as r
 from app.schemas.modules import HITLApprovalOut, HITLApproveRequest, HITLRejectRequest
 from app.services.approval_service import approval, process
-from app.services.context import ok, out, page, roles
+from app.services.context import get_context, ok, out, page, roles
 from app.services.talent_service import archive_before_snapshot
 
 router = APIRouter()
-staff = roles("hr", "executive", "admin")
+legacy_staff = roles("hr", "executive", "admin")
+
+
+async def staff(ctx=Depends(get_context)):
+    if ctx.access is None:
+        return await legacy_staff(ctx)
+    # This admits an empty collection. Per-object rules are applied before paging.
+    rule = await ctx.mysql.scalar(
+        select(RoleRule.id)
+        .where(
+            RoleRule.role_id.in_(ctx.access.roles),
+            RoleRule.resource == "approval",
+            RoleRule.action == "read",
+            RoleRule.effect == "allow",
+            RoleRule.deleted_at.is_(None),
+        )
+        .limit(1)
+    )
+    if rule is None:
+        raise AppException(ErrorCode.FORBIDDEN)
+    return ctx
 
 
 def legacy_filter():
@@ -49,7 +69,10 @@ async def listing(
         stmt = stmt.where(HITLApproval.status == status)
     if approval_type:
         stmt = stmt.where(HITLApproval.approval_type == approval_type)
-    if ctx.user.data_scope != "all":
+    if ctx.access is not None:
+        ids = await ctx.access.authorized_talent_ids("approval")
+        stmt = stmt.where(HITLApproval.target_talent_id.in_(ids))
+    elif ctx.user.data_scope != "all":
         ids = (
             await ctx.pg.scalars(
                 ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
@@ -86,16 +109,74 @@ async def listing(
                     dp = dict(item.get("draft_payload") or {})
                     dp["before"] = archive_before_snapshot(talent, dp.get("after"))
                     item["draft_payload"] = dp
+    if ctx.access is not None:
+        result["items"] = [await protected_view(ctx, item) for item in result["items"]]
     return ok(request, result)
+
+
+async def protected_view(ctx, item):
+    if ctx.access is None:
+        return item
+    from app.services.access.engine import project_values
+
+    talent = await ctx.talent(item["target_talent_id"], resource="approval")
+    obj = ctx.access.ref(talent)
+    methods = await ctx.access.field_methods("approval", "approval", obj)
+    source_methods = await ctx.access.field_methods(
+        "talent_archive", "approval", obj, authority_resource="approval"
+    )
+    data = item.get("draft_payload") or {}
+
+    def snapshot(value):
+        if not isinstance(value, dict):
+            return {}
+        fields = {
+            "full_name",
+            "highest_education",
+            "work_years",
+            "talent_level",
+            "person_status",
+            "dept_id",
+            "job_id",
+            "talent_id",
+            "new_level",
+        }
+        result = {
+            k: v for k, v in value.items() if k in fields and isinstance(v, (str, int, float, type(None)))
+        }
+        result.update(project_values("talent_archive", value, source_methods))
+        return result
+
+    if item["approval_type"] == "archive_merge":
+        safe = {}
+        for field, policy in (("before", "before_snapshot"), ("after", "after_snapshot")):
+            if methods.get(policy) == "reveal":
+                safe[field] = snapshot(data.get(field))
+    else:
+        safe = snapshot(data) if methods.get("after_snapshot") == "reveal" else {}
+    return {
+        **item,
+        "title": {
+            "archive_merge": "档案合并确认",
+            "level_change": "能力等级调整确认",
+            "task_dispatch": "测评与培训派发确认",
+        }.get(item["approval_type"], "业务审批"),
+        "ai_reason": "请核对受控变更与证据",
+        "review_comment": None,
+        "draft_payload": safe,
+    }
 
 
 @router.post("/approvals/{id}/approve", responses=r.documented(r.mod.HITLApprovalOut))
 async def approve(id: int, request: Request, body: HITLApproveRequest, ctx=Depends(staff)):
-    return ok(request, await process(ctx, await single_step(ctx, id), body))
+    return ok(request, await protected_view(ctx, await process(ctx, await single_step(ctx, id), body)))
 
 
 @router.post("/approvals/{id}/reject", responses=r.documented(r.mod.HITLApprovalOut))
 async def reject(id: int, request: Request, body: HITLRejectRequest, ctx=Depends(staff)):
     return ok(
-        request, await process(ctx, await single_step(ctx, id, allow_missing_talent=True), body, False)
+        request,
+        await protected_view(
+            ctx, await process(ctx, await single_step(ctx, id, allow_missing_talent=True), body, False)
+        ),
     )

@@ -109,6 +109,9 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                         stored.content = content + ("[用户已中止生成]" if interrupted else "")
                         stored.citations, stored.chart_payload = citations, chart
                         stored.generated_sql = chart.get("generated_sql") if chart else None
+                        if type == "ask_data" and ctx.access is not None and chart:
+                            stored.source_query = getattr(ctx, "analytics_source", None)
+                            stored.generated_sql = getattr(ctx, "analytics_executed_sql", None)
                         await db.commit()
                     rows = (
                         await db.scalars(

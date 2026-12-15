@@ -33,9 +33,10 @@ async def capabilities(request: Request, principal=Depends(permissions)):
 async def access_permissions(service):
     """Navigation hints only. Every operation authorizes its actual objects independently."""
     user = service.user
-    subject = ObjectRef(owner_id=user.id, dept_id=user.dept_id)
 
-    async def allows(resource, action="read", obj=subject):
+    async def allows(resource, action="read", obj=None):
+        if obj is None:
+            return await service.any_authorized(resource, action)
         effects, _ = await service.effects(resource, action, obj)
         return effects == {"allow"}
 

@@ -5,6 +5,8 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from app.ai.vanna_engine.engine import execute_with_repair, generate_sql
+from app.ai.vanna_engine.guard import guard_sql
+from app.core.exceptions import AppException, ErrorCode
 
 
 def chart_type(rows):
@@ -23,6 +25,7 @@ def chart_type(rows):
 class DecisionState(TypedDict, total=False):
     sql: str
     chart: dict
+    model_allowed: bool
 
 
 async def decide(ctx, gateway, readonly, question, history, preference=None):
@@ -35,6 +38,7 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
         }
 
     async def query(state):
+        source_sql = [state["sql"]]
         writer = get_stream_writer()
         writer(("step_status", {"step": "querying_db", "label": "正在执行部门权限内的只读统计..."}))
 
@@ -42,7 +46,7 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
             writer(
                 ("step_status", {"step": "generating_sql", "label": "正在修正统计口径（仅重试一次）..."})
             )
-            return await generate_sql(
+            source_sql[0] = await generate_sql(
                 gateway,
                 ctx.vectors,
                 question,
@@ -51,6 +55,7 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
                 history=history,
                 preference=preference,
             )
+            return source_sql[0]
 
         departments = (
             [ctx.user.dept_id]
@@ -58,9 +63,13 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
             else ([] if ctx.user.data_scope == "dept" else None)
         )
         talent_ids = None
+        page_hidden, model_hidden = set(), set()
+        detail_ids = None
         if ctx.access is not None:
             await ctx.access.refresh()
-            talent_ids = await ctx.access.authorized_talent_ids("analytics")
+            talent_ids, page_hidden = await ctx.access.analytics_projection("page")
+            _, model_hidden = await ctx.access.analytics_projection("model")
+            detail_ids = await ctx.access.analytics_detail_ids()
             # The current object set replaces the legacy claim's filter.
             departments = None
             await ctx.mysql.commit()
@@ -72,21 +81,53 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
             departments,
             user_id=ctx.user.user_id if ctx.access is None and ctx.user.data_scope == "self" else None,
             talent_ids=talent_ids,
+            forbidden_columns=page_hidden,
+            detail_ids=detail_ids,
         )
         await ctx.recheck_access()
+        if ctx.access is not None:
+            ctx.analytics_executed_sql = sql
+            ctx.analytics_source = {
+                "version": 1,
+                "resource": "analytics",
+                "auth_epoch": ctx.user.auth_epoch,
+                "sql": source_sql[0],
+            }
         chart = jsonable_encoder(
             {
-                "generated_sql": sql,
+                "generated_sql": (
+                    "-- 当前可见对象由服务端追加过滤\n" + source_sql[0] if ctx.access is not None else sql
+                ),
                 "recommended_chart": chart_type(rows),
                 "columns": list(rows[0]) if rows else [],
                 "rows": rows,
             }
         )
         writer(("chart_data", chart))
-        return {"chart": chart}
+        model_allowed = True
+        if ctx.access is not None:
+            try:
+                guard_sql(sql, talent_ids=talent_ids, forbidden_columns=model_hidden)
+            except AppException as exc:
+                if exc.code != ErrorCode.SQL_GUARD_BLOCKED:
+                    raise
+                model_allowed = False
+        return {"chart": chart, "model_allowed": model_allowed}
 
     async def analyze(state):
         writer = get_stream_writer()
+        if not state.get("model_allowed", True):
+            writer(
+                (
+                    "delta",
+                    {
+                        "content": (
+                            "已返回当前权限内的核验统计。部分字段未获模型读取许可，本次未生成 AI 研判。"
+                        )
+                    },
+                )
+            )
+            return {}
         writer(("step_status", {"step": "analyzing", "label": "正在分析统计结果与人才结构..."}))
         async for chunk in gateway.stream(
             "analysis",

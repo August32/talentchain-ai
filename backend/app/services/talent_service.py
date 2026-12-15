@@ -194,8 +194,21 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
         ):
             ctx = Context(mysql, pg, parent.user)
             try:
+                if parent.access is not None:
+                    from app.services.access.engine import AccessService, ObjectRef
+
+                    ctx.access = AccessService(mysql, pg, parent.user, parent.access.space)
+                    await ctx.access.refresh()
+                    await ctx.access.authorize(
+                        "talent_archive",
+                        "edit",
+                        ObjectRef(owner_id=defaults.get("user_id"), dept_id=defaults.get("dept_id")),
+                    )
+                    await mysql.commit()
+                    await ctx.recheck_access()
                 text = await extract_text(path, ctx.gateway("skill_resume_parse", "archive_parser"))
                 state = await parse_archive(ctx, text, preference)
+                await ctx.recheck_access()
                 extracted = state["extracted"]
                 data = {
                     **extracted["basic_info"],
@@ -207,6 +220,14 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                     "resume_file_path": path,
                 }
                 await snapshots(ctx, data)
+                if ctx.access is not None:
+                    await ctx.access.authorize(
+                        "talent_archive",
+                        "edit",
+                        ObjectRef(owner_id=data.get("user_id"), dept_id=data.get("dept_id")),
+                    )
+                    await mysql.commit()
+                    await ctx.recheck_access()
                 if state["duplicate_id"]:
                     existing = await ctx.pg.get(TalentArchive, state["duplicate_id"])
                     for field in ("person_status", "dept_id", "job_id"):
@@ -250,6 +271,7 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                     )
                     await index_talent(ctx, row, state["embedding"])
                     item = {"filename": filename, "result_status": "completed", "talent_id": row.id}
+                await ctx.recheck_access()
                 await ctx.save()
                 items.append(item)
                 hitl_count += int(item["result_status"] == "awaiting_approval")
@@ -259,7 +281,7 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                     task_id,
                     filename,
                     type(error).__name__,
-                    getattr(error, "message", None) or str(error),
+                    getattr(error, "message", None) if isinstance(error, AppException) else "解析失败",
                 )
                 await ctx.mysql.rollback()
                 await ctx.pg.rollback()

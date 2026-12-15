@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Any, TypedDict
 
@@ -198,18 +199,25 @@ async def parse_archive(ctx, text, preference):
     async def dedupe(state):
         basic = state["extracted"]["basic_info"]
         duplicate = None
+        authorized_ids = None
+        if ctx.access is not None:
+            authorized_ids = set(await ctx.access.authorized_talent_ids("talent_archive", "edit"))
+            authorized_ids &= set(await ctx.access.authorized_talent_ids("talent_archive", "read"))
         if basic.get("phone"):
-            duplicate = await ctx.pg.scalar(
-                ctx.scope(
-                    select(TalentArchive.id).where(
-                        TalentArchive.full_name == basic["full_name"],
-                        TalentArchive.phone == basic["phone"],
-                        TalentArchive.deleted_at.is_(None),
-                    )
-                )
+            candidate_query = select(TalentArchive.id).where(
+                TalentArchive.full_name == basic["full_name"],
+                TalentArchive.phone == basic["phone"],
+                TalentArchive.deleted_at.is_(None),
             )
+            if authorized_ids is None:
+                candidate_query = ctx.scope(candidate_query)
+            else:
+                candidate_query = candidate_query.where(TalentArchive.id.in_(authorized_ids))
+            duplicate = await ctx.pg.scalar(candidate_query)
         if not duplicate:
             filter = f"dept_id in [{ctx.user.dept_id}]" if ctx.user.data_scope == "dept" else ""
+            if authorized_ids is not None:
+                filter = "talent_id in " + json.dumps(sorted(authorized_ids))
             hits = await ctx.vectors.search(
                 "col_talent_resumes", state["embedding"], filter=filter, limit=5
             )

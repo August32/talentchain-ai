@@ -82,6 +82,8 @@ def guard_sql(
     *,
     user_id: int | None = None,
     talent_ids: list[int] | None = None,
+    forbidden_columns: set[str] | None = None,
+    detail_ids: dict[str, list[int]] | None = None,
 ) -> str:
     def blocked():
         raise AppException(ErrorCode.SQL_GUARD_BLOCKED)
@@ -99,7 +101,8 @@ def guard_sql(
             blocked()
         if any(c.alias_or_name in TABLES for c in tree.find_all(exp.CTE)):
             blocked()
-        if any(c.name in PRIVATE_COLUMNS for c in tree.find_all(exp.Column)):
+        hidden = PRIVATE_COLUMNS | (forbidden_columns or set())
+        if any(c.name.lower() in hidden for c in tree.find_all(exp.Column)):
             blocked()
         for function in tree.find_all(exp.Func):
             if isinstance(function, (exp.And, exp.Or, exp.Not)):
@@ -116,6 +119,46 @@ def guard_sql(
                     base_tables.append(source)
         if not base_tables:
             blocked()
+        limited = detail_ids is not None and any(
+            set(talent_ids or ()) - set(detail_ids.get(t.name, ())) for t in base_tables
+        )
+        if limited:
+            dimensions = {
+                "dept_id",
+                "dept_name",
+                "job_id",
+                "job_name",
+                "person_status",
+                "gender",
+                "birth_year",
+                "highest_education",
+                "talent_level",
+                "potential_grade",
+            }
+            hidden |= {"full_name", "school_name", "major", "radar_scores"}
+            if any(c.name.lower() in hidden for c in tree.find_all(exp.Column)):
+                blocked()
+            roots = list(tree.find_all(exp.Select))
+            for root in roots:
+                if not any(e.find(exp.AggFunc) for e in root.expressions) and not root.args.get("distinct"):
+                    blocked()
+                for expression in root.expressions:
+                    if isinstance(expression, exp.Star):
+                        blocked()
+                    for column in expression.find_all(exp.Column):
+                        if not column.find_ancestor(exp.AggFunc) and column.name.lower() not in dimensions:
+                            blocked()
+                        if column.name.lower() in {
+                            "id",
+                            "user_id",
+                            "talent_id",
+                        } and not column.find_ancestor(exp.Count):
+                            blocked()
+            for where in tree.find_all(exp.Where):
+                if any(
+                    c.name.lower() in {"id", "talent_id", "user_id"} for c in where.find_all(exp.Column)
+                ):
+                    blocked()
         for table in base_tables:
             name, alias = table.name, table.alias_or_name
             # Every occurrence is wrapped: OR/UNION/CTEs cannot bypass row-level permissions.
@@ -144,7 +187,7 @@ def guard_sql(
                     )
                 condition = exp.In(this=exp.column("talent_id"), query=owners.subquery())
             replacement = (
-                exp.select(*PROJECTIONS[name].split(","))
+                exp.select(*[c for c in PROJECTIONS[name].split(",") if c not in hidden])
                 .from_(exp.to_table(name))
                 .where(condition)
                 .subquery(alias)

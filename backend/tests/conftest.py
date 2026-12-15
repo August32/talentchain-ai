@@ -241,7 +241,12 @@ async def uninitialized_world(tmp_path, monkeypatch):
     }
     tokens["dept_hr"] = create_access_token(
         auth_epoch=1,
-        user_id=5, username="hr5", display_name="hr", role_code="hr", dept_id=1, data_scope="dept"
+        user_id=5,
+        username="hr5",
+        display_name="hr",
+        role_code="hr",
+        dept_id=1,
+        data_scope="dept",
     )[0]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
 
@@ -273,3 +278,23 @@ async def world(uninitialized_world):
         db.add_all(AuthEpoch(user_id=i, epoch=1) for i in range(1, 6))
         await db.commit()
     return uninitialized_world
+
+
+@pytest_asyncio.fixture
+async def operations_policy():
+    async def provision(db, actor_id):
+        from app.models.governance import Role, RoleRule, UserRoleBinding
+
+        role = Role(code="test_operations_" + str(actor_id), is_preset=False, status="active")
+        db.add(role)
+        await db.flush()
+        db.add(UserRoleBinding(user_id=actor_id, role_id=role.id, scope_type="all"))
+        for action in ("read", "manage"):
+            db.add(
+                RoleRule(
+                    role_id=role.id, resource="operations", action=action, effect="allow", scope_type="all"
+                )
+            )
+        await db.flush()
+
+    return provision

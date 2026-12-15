@@ -117,6 +117,8 @@ class Context:
         )
 
     def audit(self, action, resource, id=None, detail=None, request_id=None):
+        if self.access is not None and detail is not None:
+            detail = {"detail_redacted": True}
         self.mysql.add(
             AuditLog(
                 user_id=self.user.user_id,
