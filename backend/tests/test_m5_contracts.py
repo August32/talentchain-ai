@@ -103,9 +103,9 @@ def test_policy_manifest_fingerprint_tracks_source_and_model():
 
 
 def test_policy_result_migration_matches_model(monkeypatch):
-    from alembic import op
     from sqlalchemy.dialects.postgresql import dialect
 
+    from alembic import op
     from app.models.pgsql_models import ChatMessage
 
     root = Path(__file__).resolve().parents[2]
