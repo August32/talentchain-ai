@@ -380,38 +380,77 @@ async def _versioned_chunks_db(ctx, as_of, db):
 
 
 async def single_policy_result(ctx, body, history=()):
-    from app.ai.rag.single import SingleRound
+    from app.ai.rag.bounded import run_policy
+    from app.ai.rag.index import indexed_candidates
+    from app.ai.rag.single import rewrite
     from app.schemas.knowledge import PolicyResult
 
-    if body.retrieval_mode != "single":
-        raise AppException(ErrorCode.INVALID_PARAMS, "有限补检尚未放行")
     await begin_policy_operation(ctx, "read")
     chunks = await versioned_chunks(ctx, body.as_of)
     gateway = ctx.gateway("skill_policy_rag", "policy_kb")
-    from app.ai.rag.index import indexed_candidates
-    from app.ai.rag.single import rewrite
+
+    async def guard():
+        live = {
+            item["source"].evidence_id: item["source"].snippet
+            for c in await versioned_chunks(ctx, body.as_of)
+            for item in ([c, c["parent"]] if c.get("parent") else [c])
+        }
+        original = [item for c in chunks for item in ([c, c["parent"]] if c.get("parent") else [c])]
+        if any(live.get(c["source"].evidence_id) != c["source"].snippet for c in original):
+            raise AppException(ErrorCode.FORBIDDEN, "制度来源已变化，请重新查询")
+
+    async def retrieve(query, authorized_history, authorized_chunks):
+        queries = list(dict.fromkeys([query, rewrite(query, authorized_history)]))
+        return await indexed_candidates(ctx, authorized_chunks, gateway, queries)
 
     try:
-        queries = list(dict.fromkeys([body.question, rewrite(body.question, history)]))
-        semantic_ids = await indexed_candidates(ctx, chunks, gateway, queries)
+        verified = await run_policy(
+            body.question,
+            history,
+            chunks,
+            gateway,
+            retrieve,
+            bounded=body.retrieval_mode == "bounded",
+            before_call=guard,
+        )
     except AppException as exc:
         if exc.code == ErrorCode.FORBIDDEN:
             raise
         return PolicyResult(
-            outcome="service_unavailable", answer="制度索引暂时不可用，请重建后重试。", sources=[]
+            outcome="service_unavailable",
+            answer="制度索引暂时不可用，请重建后重试。",
+            sources=[],
+            retrieval_trace=[dict(round=1, stage="retrieval", reason="service_unavailable")],
         )
     except Exception:
         return PolicyResult(
-            outcome="service_unavailable", answer="制度索引暂时不可用，请重建后重试。", sources=[]
+            outcome="service_unavailable",
+            answer="制度索引暂时不可用，请重建后重试。",
+            sources=[],
+            retrieval_trace=[dict(round=1, stage="retrieval", reason="service_unavailable")],
         )
-    result = await SingleRound(gateway).answer(body.question, history, chunks, semantic_ids)
+    result = PolicyResult(
+        **{
+            **verified.result.model_dump(),
+            "sentence_support": verified.support,
+            "retrieval_trace": verified.trace,
+            "elimination_reasons": list(
+                dict.fromkeys(
+                    t["reason"]
+                    for t in verified.trace
+                    if t["reason"]
+                    not in ("selected", "rewrite_applied", "supplement_requested", "supplement_not_needed")
+                )
+            ),
+        }
+    )
     live = {
-        item["source"].evidence_id
+        item["source"].evidence_id: item["source"]
         for c in await versioned_chunks(ctx, body.as_of)
         for item in ([c, c["parent"]] if c.get("parent") else [c])
     }
-    if any(s.evidence_id not in live for s in result.sources):
-        return PolicyResult(outcome="no_evidence", answer="制度来源已变化，请重新查询。", sources=[])
+    if any(s.evidence_id not in live or live[s.evidence_id].snippet != s.snippet for s in result.sources):
+        raise AppException(ErrorCode.FORBIDDEN, "制度来源已变化，请重新查询")
     return result
 
 
@@ -528,6 +567,7 @@ async def versioned_policy_stream(ctx, request, body):
 
     async def produce(history):
         result = await single_policy_result(ctx, body, history)
+        ctx.policy_result = result.model_dump(mode="json")
         if result.outcome == "service_unavailable":
             raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, result.answer)
         citations = [
@@ -541,6 +581,13 @@ async def versioned_policy_stream(ctx, request, body):
             for s in result.sources
         ]
         yield "citations", {"citations": citations}
+        live = {
+            item["source"].evidence_id: item["source"].snippet
+            for c in await versioned_chunks(ctx, body.as_of)
+            for item in ([c, c["parent"]] if c.get("parent") else [c])
+        }
+        if any(live.get(source.evidence_id) != source.snippet for source in result.sources):
+            raise AppException(ErrorCode.FORBIDDEN, "制度来源已变化，请重新查询")
         yield "delta", {"content": result.answer}
 
     return await streaming(
@@ -572,6 +619,68 @@ async def read_sources(ctx, message_id):
         for c in await versioned_chunks(ctx, at)
         for item in ([c, c["parent"]] if c.get("parent") else [c])
     }
+    stored = getattr(message, "policy_result", None)
+    if stored is not None:
+        persisted = PolicyResult.model_validate(stored)
+        persisted.elimination_reasons = list(
+            dict.fromkeys(
+                trace.reason
+                for trace in persisted.retrieval_trace
+                if trace.reason
+                not in ("selected", "rewrite_applied", "supplement_requested", "supplement_not_needed")
+            )
+        )
+        if message.content != persisted.answer:
+            raise AppException(ErrorCode.FORBIDDEN, "历史正文与证据结果不一致")
+        sources = []
+        for source in persisted.sources:
+            current = live.get(source.evidence_id)
+            if current is None or current.snippet != source.snippet:
+                raise AppException(ErrorCode.FORBIDDEN, "制度来源已失效")
+            sources.append(
+                current.model_copy(
+                    update={"score": source.score, "retrieval_round": source.retrieval_round}
+                )
+            )
+        if not sources:
+            messages = {
+                "no_evidence": "在当前可查的有效制度中，未找到能支持该结论的条款。",
+                "clarification": "请补充所指的制度事项和适用对象。",
+                "service_unavailable": "制度检索暂时不可用，请稍后重试。",
+            }
+            permitted = set(messages.values()) | {"当前可查制度无法支持该结论。"}
+            if (
+                persisted.outcome not in messages
+                or persisted.answer not in permitted
+                or persisted.sentence_support
+            ):
+                raise AppException(ErrorCode.FORBIDDEN, "历史结果缺少有效证据")
+            return persisted.model_copy(
+                update={"answer": messages[persisted.outcome], "sentence_support": []}
+            )
+        if persisted.outcome not in ("answered", "conflict") or not persisted.sentence_support:
+            raise AppException(ErrorCode.FORBIDDEN, "历史结论缺少逐句出处")
+        by_id = {s.evidence_id: s for s in sources}
+        numbers = {s.evidence_id: i for i, s in enumerate(sources, 1)}
+        for support in persisted.sentence_support:
+            if any(
+                eid not in by_id or support.sentence not in by_id[eid].snippet
+                for eid in support.evidence_ids
+            ):
+                raise AppException(ErrorCode.FORBIDDEN, "历史结论出处不匹配")
+        answer = "\n".join(
+            item.sentence + " " + " ".join(f"[来源{numbers[eid]}]" for eid in item.evidence_ids)
+            for item in persisted.sentence_support
+        )
+        if persisted.outcome == "conflict":
+            from app.ai.rag.bounded import conflicting_sources
+
+            if not conflicting_sources(sources):
+                raise AppException(ErrorCode.FORBIDDEN, "历史冲突结论未通过复验")
+            answer += "\n同期条款存在冲突，请联系HR核实后执行。"
+        if answer != message.content:
+            raise AppException(ErrorCode.FORBIDDEN, "历史正文未通过逐句复验")
+        return persisted.model_copy(update={"answer": answer, "sources": sources})
     sources = []
     for citation in message.citations or []:
         if not citation.get("policy_source"):
@@ -596,6 +705,9 @@ async def validate_policy_message(ctx, message):
         # A partial answer is never eligible for history, even when the source
         # endpoint returns an availability result without inspecting evidence.
         raise AppException(ErrorCode.FORBIDDEN, "未完成的制度回答不能进入历史")
+    if getattr(message, "policy_result", None) is not None:
+        await read_sources(ctx, message.id)
+        return
     if not message.citations:
         # Text without evidence cannot be re-authorized, including legacy generations.
         if message.content:

@@ -145,12 +145,14 @@ async def test_source_change_during_retrieval_invalidates_answer(monkeypatch):
     monkeypatch.setattr("app.ai.rag.index.indexed_candidates", AsyncMock(return_value=[[1]]))
     monkeypatch.setattr(
         "app.ai.rag.single.SingleRound.answer",
-        AsyncMock(return_value=PolicyResult(outcome="answered", answer="正文", sources=[source])),
+        AsyncMock(return_value=PolicyResult(outcome="answered", answer="正文 [来源1]", sources=[source])),
     )
-    result = await single_policy_result(
-        SimpleNamespace(gateway=lambda *a: None), PolicyQuestion(question="培训")
-    )
-    assert result.outcome == "no_evidence" and not result.sources
+    from app.core.exceptions import AppException
+
+    with pytest.raises(AppException):
+        await single_policy_result(
+            SimpleNamespace(gateway=lambda *a: None), PolicyQuestion(question="培训")
+        )
 
 
 @pytest.mark.asyncio

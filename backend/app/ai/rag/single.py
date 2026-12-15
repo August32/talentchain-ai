@@ -4,6 +4,7 @@ import math
 import re
 from collections import Counter
 
+from app.core.exceptions import AppException, ErrorCode
 from app.schemas.knowledge import PolicyResult
 
 
@@ -20,8 +21,18 @@ def rewrite(question, history):
 
 
 class SingleRound:
-    def __init__(self, gateway):
+    def __init__(self, gateway, trace=None, retrieval_round=1, before_call=None):
         self.gateway = gateway
+        self.trace = trace if trace is not None else []
+        self.retrieval_round = retrieval_round
+        self.before_call = before_call
+
+    async def authorize(self):
+        if self.before_call is not None:
+            await self.before_call()
+
+    def record(self, stage, reason):
+        self.trace.append(dict(round=self.retrieval_round, stage=stage, reason=reason))
 
     async def retrieve(self, question, history, chunks, semantic_ids=None):
         if not chunks:
@@ -29,6 +40,7 @@ class SingleRound:
         queries = list(dict.fromkeys([question, rewrite(question, history)]))
         vectors = None
         if semantic_ids is None:
+            await self.authorize()
             vectors = await self.gateway.embed([c["chunk_text"] for c in chunks] + queries)
         corpus = [Counter(tokens(c["chunk_text"])) for c in chunks]
         avg = sum(sum(c.values()) for c in corpus) / len(corpus) or 1
@@ -68,7 +80,14 @@ class SingleRound:
                 for rank, i in enumerate(channel, 1):
                     fused[i] += 1 / (60 + rank)
         candidates = [chunks[i] for i, _ in fused.most_common(20)]
+        if len(candidates) < len(chunks):
+            self.record("retrieval", "not_retrieved")
+        await self.authorize()
         ranked = await self.gateway.rerank(question, candidates)
+        if any(not math.isfinite(score) or score < 0.35 for _, score in ranked):
+            self.record("rerank", "rerank_below_threshold")
+        if sum(math.isfinite(score) and 0.35 <= score <= 1 for _, score in ranked) > 5:
+            self.record("rerank", "top_k_limit")
         return [
             (candidates[i], score)
             for i, score in ranked
@@ -82,14 +101,26 @@ class SingleRound:
             for child, score in selected:
                 parent = child.get("parent")
                 if parent:
+                    await self.authorize()
                     ranked_parent = await self.gateway.rerank(question, [parent])
                     parent_score = next((s for i, s in ranked_parent if i == 0 and 0.35 <= s <= 1), None)
                     if parent_score is not None:
+                        self.record("parent", "selected")
                         expanded.append((parent, parent_score))
                         continue
+                if parent:
+                    self.record("parent", "parent_below_threshold")
                 expanded.append((child, score))
             selected = list({c["source"].evidence_id: (c, s) for c, s in expanded}.values())
+        except AppException as exc:
+            if exc.code == ErrorCode.FORBIDDEN:
+                raise
+            self.record("retrieval", "service_unavailable")
+            return PolicyResult(
+                outcome="service_unavailable", answer="制度检索暂时不可用，请稍后重试。", sources=[]
+            )
         except Exception:
+            self.record("retrieval", "service_unavailable")
             return PolicyResult(
                 outcome="service_unavailable", answer="制度检索暂时不可用，请稍后重试。", sources=[]
             )

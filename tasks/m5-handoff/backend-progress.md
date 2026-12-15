@@ -67,3 +67,23 @@
 ## 索引收尾专项与提交
 
 持久索引实现提交6a6e0d8。其后补充UTC epoch转换、嵌入前后固定模型身份校验、外部发布后文档/版本最新可见性复核。最新索引10项全过（28.26s），含模型中途漂移和发布中撤权不能ready、停止构建恢复需要服务器证明及精确状态匹配。Ruff与diff --check通过。全量pytest仍在运行（约50%），不记为已通过；完成后另报。S5-03/04不启动。
+
+## 持久索引增量完整回归结果
+
+`uv run pytest -q` 完成：548 passed / 19 skipped / 2 failed / 51 warnings，554.14s。本次基础设施探针恰逢协调者授权服务窗口并通过，不能将原先停止服务的失败抹除。两项当前失败均在共享tests/test_standard_contracts.py：test_lite_operations尚缺GET index/POST index-rebuild两个M5路由；test_capabilities_and_health尚未期望新增policy:manage。未修改共享断言、未subset或skip。
+
+该全量启动时采集早于最后UTC/模型pin/发布中可见性收尾；收尾另经最新索引10项通过28.26s、全树Ruff与diff --check通过。收尾提交5b867cb，协调者已合并为0d07adc，主索引6a6e0d8已合并为daeb9a9。尚无S5-01/02联合验收放行；真实Edge撤权正文残留由协调者修复中；S5-03/04未开始。
+
+## S5-03 实施检查点（已获3508ac2门禁）
+
+- 已按协调者要求merge codex/standard，合并提交f3f4e82；三冲突由协调者解决，业务共享未自行覆盖。读取acceptance-S5-01-02-20261215.md及README，仅进入S5-03，S5-04/05仍锁。
+- 同步共享72a866d→d501a3c及7c0cfb0→350fd82：PolicySentenceSupport/PolicyRetrievalTrace、ChatMessage.policy_result与PG0005均由协调者写。Worker未迁移或启停服务。
+- 新bounded.py：首轮保持single流程，最多一次补检（追问解析或缺证/显式多条件），保留原问否定与例外条件；0.35不变，父段独立重排；两轮保留selected及淘汰阶段轨迹。同期明确同对象条款数值/义务矛盾列出处并转HR；适用对象不同不直接判冲突。
+- 每句精确核验出处，缺引/错引/原文不支持即淘汰，部分有据仅输出获支持的句子并重新编号。服务故障及权限拒绝单列，不当no_evidence。
+- policy_result完整持久化（包括无sources的no_evidence/clarification及trace）。read_sources优先读取后逐源逐句实时复验，重新构造正文与编号，实际message.content须一致；未知旧正文/不一致正文拒绝。无据/澄清仅返回已知非事实文案，不用旧持久正文冒充已核验事实。
+- 全部外部模型步骤前复验原候选与父段；引用yield到正文yield之间再次查源。任何原候选变化保守403，不能统计为正确拒答。补检故障保留实际第2轮阶段。
+- 开发对照见tests/standard/S5-03/DEVELOPMENT-COMPARISON.md：有据分母2，single误拒1/2、bounded0/2；无据分母1，两模式误答0/1。权限/故障另列，不纳入该三题分母。全部固定合成替身，不读取/调优冻结660条，不外推模型质量。
+- 最新S5-03专项17 passed（14.66s），含FastAPI stream→SQLite policy_result→来源GET无据轨迹持久化；早批S5-01/03联合42通过，其后新安全检查另经专项。综合S5-01/03+M5契约+旧KB/员工正在收集；完整pytest已启动，未完成不计通过。全树Ruff通过。
+- 保留边界：确定性改写与抽取式回答，非通用语义冲突识别；真实模型/OCR/生产性能未测。PG0005实库升级因协调者资源门禁仍阻断，隔离SQLite代替不了实库升级。未外发、未付费、未启停迁移、未推送，S5-04/05未开始。
+
+S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests/test_m5_contracts.py tests/test_kb_access.py tests/test_employee_policy.py -q`：80 passed，94.36s。最终17项S5-03专项包含来源复验补丁，14.66s通过；两轮测试有重叠不相加。全量仍运行，先提交供协调者合并评审。
