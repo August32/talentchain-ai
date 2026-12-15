@@ -215,6 +215,25 @@ async def advance(ctx, row):
             await db.commit()
 
     ctx.assistant_retry_claim = claim_retry
+
+    async def active_check():
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        async with AsyncSession(bind=ctx.pg.bind, expire_on_commit=False) as db:
+            current = await db.get(AssistantRun, row.id, populate_existing=True)
+            setting = await db.scalar(
+                select(AssistantState).where(AssistantState.user_id == ctx.user.user_id)
+            )
+            if (
+                current is None
+                or current.status != "running"
+                or setting is None
+                or current.memory_generation != setting.generation
+            ):
+                raise AppException(ErrorCode.VERSION_CONFLICT, "运行已停止或记忆已失效")
+        await ctx.recheck_access()
+
+    ctx.assistant_active_check = active_check
     ctx.assistant_model_modes = []
     ctx.assistant_preferences = settings.preferences if settings.enabled else {}
     ctx.assistant_memory = []

@@ -38,6 +38,7 @@ class RoutedExecution:
         self.approval_id, self.call_key = approval_id, call_key
         self.token_usage = {"prompt_tokens": 0, "completion_tokens": 0}
         self.retry_claim = None
+        self.before_attempt = None
 
     async def execute(self, scene, capability, payload, validate):
         inputs = await self.authority(payload)
@@ -121,6 +122,8 @@ class RoutedExecution:
         spent, repairs, uncertain = Decimal(0), 0, False
         result = None
         for attempt in range(attempts):
+            if self.before_attempt is not None:
+                await self.before_attempt()
             if attempt and self.retry_claim is not None:
                 await self.retry_claim()
             fresh = await self.authority(payload)

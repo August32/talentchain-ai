@@ -198,6 +198,8 @@ class LLMGateway:
         max_tokens=4096,
         temperature=0.1,
     ):
+        if getattr(self, "before_call", None):
+            await self.before_call()
         if getattr(self, "assistant_memory", None):
             data = {**data, "authorized_assistant_history": self.assistant_memory}
         if getattr(self, "assistant_preferences", None):
@@ -287,6 +289,8 @@ class LLMGateway:
             await self._record(model, started, usage, status)
 
     async def stream(self, scene, data, *, mock_text="", preference=None) -> AsyncIterator[str]:
+        if getattr(self, "before_call", None):
+            await self.before_call()
         if getattr(self, "assistant_memory", None):
             data = {**data, "authorized_assistant_history": self.assistant_memory}
         if getattr(self, "assistant_preferences", None):
@@ -368,6 +372,8 @@ class LLMGateway:
             await self._record(model, started, usage, status)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
+        if getattr(self, "before_call", None):
+            await self.before_call()
         if not texts:
             return []
         if len(texts) > 10:
@@ -409,6 +415,8 @@ class LLMGateway:
             await self._record(self.settings.embedding_model, started, usage, status)
 
     async def rerank(self, question: str, chunks: list[dict]) -> list[tuple[int, float]]:
+        if getattr(self, "before_call", None):
+            await self.before_call()
         if not chunks:
             return []
         if self.mock:

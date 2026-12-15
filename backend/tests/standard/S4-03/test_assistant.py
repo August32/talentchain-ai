@@ -249,10 +249,18 @@ async def test_removed_tag_during_delayed_step_never_writes_old_result(assistant
     from app.services import assistant_service
 
     entered, release = asyncio.Event(), asyncio.Event()
+    model_calls = []
+
+    def embedding(text):
+        model_calls.append(text)
+        return [0.0] * 1024
+
+    monkeypatch.setattr("app.ai.llm_gateway.deterministic_text_vector", embedding)
 
     async def delayed(*args):
         entered.set()
         await release.wait()
+        await args[0].gateway("skill_resume_parse", "archive_parser").embed(["obsolete"])
         return {"module": "archive", "rows": ["obsolete"]}
 
     monkeypatch.setattr(assistant_service, "invoke", delayed)
@@ -276,6 +284,7 @@ async def test_removed_tag_during_delayed_step_never_writes_old_result(assistant
     assert "event: done" not in response.text and "obsolete" not in response.text
     latest = (await assistant.request("GET", f"/assistant/runs/{run['id']}")).json()["data"]
     assert latest["results"] == [] and latest["tags"] == []
+    assert model_calls == []
 
 
 async def test_real_browser_assistant_roundtrip(assistant, monkeypatch):

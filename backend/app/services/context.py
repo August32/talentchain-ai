@@ -138,10 +138,12 @@ class Context:
         )
         gateway.assistant_memory = getattr(self, "assistant_memory", [])
         gateway.assistant_preferences = getattr(self, "assistant_preferences", {})
+        gateway.before_call = getattr(self, "assistant_active_check", None)
         if hasattr(self, "assistant_model_modes"):
             self.assistant_model_modes.append("simulated" if gateway.mock else "live")
         if gateway.execution is not None:
             gateway.execution.retry_claim = getattr(self, "assistant_retry_claim", None)
+            gateway.execution.before_attempt = gateway.before_call
         return gateway
 
     def audit(self, action, resource, id=None, detail=None, request_id=None):
