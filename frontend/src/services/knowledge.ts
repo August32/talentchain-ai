@@ -339,12 +339,13 @@ export function buildPolicyQuestion(input: {
   question: string;
   sessionId?: number | null;
   asOfDate?: string | null;
+  bounded?: boolean;
 }): PolicyQuestion {
   const payload: PolicyQuestion = {
     question: input.question.trim(),
     session_id: input.sessionId ?? null,
     as_of: input.asOfDate ? `${input.asOfDate}T23:59:59+08:00` : null,
-    retrieval_mode: 'single',
+    retrieval_mode: input.bounded ? 'bounded' : 'single',
   };
   return payload;
 }

@@ -43,6 +43,8 @@ async def access_permissions(service):
 
     features = {"access:v1"}
     actions = set()
+    if await allows("policy_kb", "read", ObjectRef()):
+        features.add("policy:bounded")
     if await allows("policy_kb", "edit", ObjectRef()):
         actions.add("policy:manage")
     for resource, path in (

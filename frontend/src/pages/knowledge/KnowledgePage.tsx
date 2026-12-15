@@ -290,6 +290,7 @@ export function KnowledgePage() {
       question: q,
       sessionId: activeSessionId,
       asOfDate: asOfDate || null,
+      bounded: hasCapabilityFeature(capabilities, 'policy:bounded'),
     });
 
     await sse.startStreaming('/policy/stream', payload, {
