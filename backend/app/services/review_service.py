@@ -346,6 +346,14 @@ async def decide(ctx, approval_id, body, version, key, path):
         template = await ctx.mysql.get(ApprovalTemplate, row.template_id)
         # Recheck current HR identity and permission at every decision.
         await nodes_valid(ctx, template.nodes["nodes"], talent, row.initiator_id)
+        if body.modified_payload and isinstance(body.modified_payload.get("after"), dict):
+            updates = body.modified_payload["after"]
+            original = row.draft_payload.get("after", {})
+            if any(
+                field in updates and updates[field] != original.get(field)
+                for field in ("dept_id", "dept_name", "job_id", "job_name", "person_status")
+            ):
+                fail("微调不能改变业务归属或扩大范围，请重新建立受控草稿", ErrorCode.FORBIDDEN)
         modified = (
             validate_payload(row, body.modified_payload)
             if body.modified_payload is not None
