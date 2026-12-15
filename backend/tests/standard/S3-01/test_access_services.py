@@ -800,10 +800,35 @@ async def test_archive_routes_share_scope_before_count_and_pagination(aw):
     summary = await aw.request("GET", "/talents/summary", uid=3)
     assert summary.json()["data"]["total"] == 2
     async with aw.world.mysql() as db:
-        db.add(RoleRule(role_id=aw.roles["reader"], resource="talent_archive", action="read",
-                        scope_type="dept", effect="deny"))
+        db.add(
+            RoleRule(
+                role_id=aw.roles["reader"],
+                resource="talent_archive",
+                action="read",
+                scope_type="dept",
+                effect="deny",
+            )
+        )
         await db.commit()
     assert (await aw.request("GET", "/talents/1", uid=3)).status_code == 403
     for url in ("/talents", "/talents/summary"):
         assert (await aw.request("GET", url, uid=3)).json()["data"]["total"] == 0
     assert "nav:talents" not in (await aw.request("GET", "/capabilities", uid=3)).json()["data"]["features"]
+
+
+async def test_semantic_search_does_not_emit_raw_vector_digest(aw, monkeypatch):
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        db.add(UserRoleBinding(user_id=3, role_id=aw.roles["reader"], scope_type="all"))
+        await db.commit()
+
+    async def search(*args, **kwargs):
+        return [{"talent_id": 1, "score": 0.8, "resume_digest": "RAW_VECTOR_SECRET"}]
+
+    monkeypatch.setattr(aw.world.vectors, "search", search)
+    response = await aw.request(
+        "POST", "/talents/semantic-search", uid=3, json={"query": "人才检索", "top_k": 5}
+    )
+    assert response.status_code == 200, response.text
+    assert "RAW_VECTOR_SECRET" not in response.text
+    assert response.json()["data"]["items"][0]["matched_highlights"] == ["人才1"]

@@ -175,7 +175,7 @@ async def talents(
 
 
 @router.post("/talents/semantic-search", responses=r.documented(r.talent.SemanticSearchData))
-async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(reader)):
+async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(archive_reader)):
     await ctx.skill("skill_semantic_search", rate=True)
     if body.dept_id:
         ctx.check_dept(body.dept_id)
@@ -200,9 +200,13 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(re
         clean_digest = re.sub(r"\s+", " ", clean_digest).strip()[:160]
         items.append(
             {
-                "talent": talent_out(row),
+                "talent": await archive_view(ctx, row),
                 "similarity_score": round(max(0, hit["score"]) * 100, 2),
-                "matched_highlights": [clean_digest or (row.ai_summary or row.full_name)],
+                "matched_highlights": [
+                    row.full_name
+                    if ctx.access is not None
+                    else clean_digest or (row.ai_summary or row.full_name)
+                ],
             }
         )
     await ctx.save()
@@ -210,7 +214,7 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(re
 
 
 @router.post("/talents/rag/stream", response_class=r.StreamingResponse, responses=r.STREAM)
-async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(reader)):
+async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(archive_reader)):
     from app.services.chat_service import talent_stream
 
     return await talent_stream(ctx, request, body)
