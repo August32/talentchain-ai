@@ -74,12 +74,29 @@ class PolicySource(Wire):
     score: float = Field(ge=0.35, le=1)
 
 
+class PolicySentenceSupport(Wire):
+    sentence: str = Field(min_length=1, max_length=8000)
+    evidence_ids: list[str] = Field(min_length=1, max_length=5)
+
+
+class PolicyRetrievalTrace(Wire):
+    round: Literal[1, 2]
+    stage: Literal["rewrite", "retrieval", "rerank", "parent", "verification", "conflict"]
+    reason: Literal["rewrite_applied", "clarification_required", "not_retrieved",
+                    "rerank_below_threshold", "top_k_limit", "parent_below_threshold",
+                    "unsupported_sentence", "source_changed", "supplement_requested",
+                    "supplement_not_needed", "concurrent_conflict", "service_unavailable",
+                    "selected", "budget_exhausted"]
+
+
 class PolicyResult(Wire):
     outcome: Literal["answered", "no_evidence", "clarification", "conflict", "service_unavailable"]
     answer: str
     sources: list[PolicySource]
     # Sanitized reasons only; never include hidden document identifiers/counts.
     elimination_reasons: list[str] = Field(default_factory=list)
+    sentence_support: list[PolicySentenceSupport] = Field(default_factory=list)
+    retrieval_trace: list[PolicyRetrievalTrace] = Field(default_factory=list)
 
 
 class GraphPathsRequest(Wire):

@@ -286,6 +286,7 @@ class ChatMessage(Versioned, PgSQLBase):
     """3.13.2 消息、制度出处引用与问数图表快照表（chat_messages）."""
 
     __tablename__ = "chat_messages"
+    policy_result: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD, nullable=True)
     generation_status: Mapped[str] = mapped_column(
         String(64), default="completed", server_default="completed"
     )

@@ -17,4 +17,3 @@
 
 ## M4迁移实库闭环（2026-12-15）
 资源回升后Graph preflight RAM3.4GiB通过；由协调者启动Standard Graph。复用backup.transfer生成两库逻辑备份于D:/TalentChain-Standard/backups/pre-m5-20261215T134129Z，SHA256清单checksums.json回读核验、MySQL建表结构和PG归档目录可读。PG首次目录检查漏docker exec -i导致读入0字节失败，修正命令后通过，备份文件未改；未做隔离恢复演练，无跨库同一时点保证。随后alembic mysql@head、pgsql@head均成功，MySQL0006与PG0004 ready=true。standard.ps1 check Graph的队列/Neo4j/隔离通过；基础设施失败项与迁移结构专项合计3通过（4.77秒）。原全量失败不抹除，不冒称最终全量通过。完成后执行standard.ps1 stop Graph，保留卷；Lite/Dify未操作。此处仅闭环M4遗留升级，不代表M5索引/业务联调通过。
-

@@ -59,11 +59,24 @@ export type PolicySource = {
   score: number;
 };
 
+export type PolicyRetrievalTrace = {
+  round: 1 | 2;
+  stage: "rewrite" | "retrieval" | "rerank" | "parent" | "verification" | "conflict";
+  reason: "rewrite_applied" | "clarification_required" | "not_retrieved" | "rerank_below_threshold" | "top_k_limit" | "parent_below_threshold" | "unsupported_sentence" | "source_changed" | "supplement_requested" | "supplement_not_needed" | "concurrent_conflict" | "service_unavailable" | "selected" | "budget_exhausted";
+};
+
+export type PolicySentenceSupport = {
+  sentence: string;
+  evidence_ids: Array<string>;
+};
+
 export type PolicyResult = {
   outcome: "answered" | "no_evidence" | "clarification" | "conflict" | "service_unavailable";
   answer: string;
   sources: Array<PolicySource>;
   elimination_reasons?: Array<string>;
+  sentence_support?: Array<PolicySentenceSupport>;
+  retrieval_trace?: Array<PolicyRetrievalTrace>;
 };
 
 export type GraphPathsRequest = {

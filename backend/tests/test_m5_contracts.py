@@ -100,3 +100,37 @@ def test_policy_manifest_fingerprint_tracks_source_and_model():
     for change in ({"space": "lite"}, {"chunks": [data["chunks"][0]] * 2}):
         with pytest.raises(ValidationError):
             PolicyIndexManifest(**{**data, **change})
+
+
+def test_policy_result_migration_matches_model(monkeypatch):
+    from alembic import op
+    from sqlalchemy.dialects.postgresql import dialect
+
+    from app.models.pgsql_models import ChatMessage
+
+    root = Path(__file__).resolve().parents[2]
+    migration = runpy.run_path(str(root / "backend/alembic/versions/pgsql/0005_pgsql_policy_result.py"))
+    columns = []
+    monkeypatch.setattr(op, "add_column", lambda table, col: columns.append((table, col)))
+    migration["upgrade"]()
+    assert migration["down_revision"] == "0004_pgsql_assistant"
+    table, column = columns[0]
+    assert table == "chat_messages" and column.name == "policy_result" and column.nullable
+    assert str(column.type) == str(ChatMessage.__table__.c.policy_result.type.compile(dialect=dialect()))
+
+
+async def test_policy_result_roundtrips_without_citations(world):
+    from app.models.pgsql_models import ChatMessage, ChatSession
+    from app.schemas.knowledge import PolicyResult, PolicyRetrievalTrace
+
+    result = PolicyResult(outcome="no_evidence", answer="未找到条款", sources=[],
+                          retrieval_trace=[PolicyRetrievalTrace(
+                              round=1, stage="retrieval", reason="not_retrieved")])
+    async with world.pg() as db:
+        db.add(ChatSession(id=702, user_id=2, session_type="policy_rag", title="无据合成问题"))
+        await db.flush()
+        db.add(ChatMessage(id=802, session_id=702, sender_role="assistant", content=result.answer,
+                           citations=[], policy_result=result.model_dump(mode="json")))
+        await db.commit()
+    async with world.pg() as db:
+        assert PolicyResult.model_validate((await db.get(ChatMessage, 802)).policy_result) == result

@@ -113,6 +113,8 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                         stored.generation_status = status
                         stored.content = content + ("[用户已中止生成]" if interrupted else "")
                         stored.citations, stored.chart_payload = citations, chart
+                        if type == "policy_rag":
+                            stored.policy_result = getattr(ctx, "policy_result", None)
                         stored.generated_sql = chart.get("generated_sql") if chart else None
                         if type == "ask_data" and ctx.access is not None and chart:
                             stored.source_query = getattr(ctx, "analytics_source", None)
