@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.governance import FileObject
-from app.models.mysql_models import KBDocument
+from app.models.mysql_models import AuditLog, KBDocument
 from app.services.storage_service import get_storage_provider
 
 
@@ -59,3 +59,20 @@ async def resolve_policy_file(ctx, file_id):
         raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "制度原件校验失败")
     await authorize_policy(ctx, "edit")
     return key
+
+
+async def record_policy_retirement(ctx, document_id, reason):
+    """Retain a source-operation reason internally; audit API still redacts details."""
+    from app.services.kb_service import authorize_policy
+
+    levels = await authorize_policy(ctx, "edit")
+    document = await ctx.mysql.get(KBDocument, document_id)
+    if not document or document.deleted_at or document.visibility_level not in levels:
+        raise AppException(ErrorCode.FORBIDDEN)
+    if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 1000:
+        raise AppException(ErrorCode.INVALID_PARAMS)
+    ctx.mysql.add(AuditLog(
+        user_id=ctx.user.user_id, username=ctx.user.username, role_code=ctx.user.role_code,
+        action="policy_retired", resource_type="policy_kb", resource_id=str(document_id),
+        detail_json={"reason": reason.strip()}, request_id=ctx.request_id,
+    ))
