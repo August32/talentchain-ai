@@ -20,7 +20,7 @@ from app.schemas.auth_org import (
 from app.services.access.engine import current_login_epoch
 from app.services.access.epochs import advance_epoch
 from app.services.access.provision import insert_accounts, sync_preset_edit
-from app.services.context import Context, get_context, get_settings, ok, out, page, roles
+from app.services.context import Context, get_context, get_settings, global_resource, ok, out, page, roles
 from app.services.org_service import delete_department, department_update, profile
 
 router = APIRouter()
@@ -155,7 +155,7 @@ async def users(
     request: Request,
     page_no: int = Query(1, alias="page", ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    ctx=Depends(roles("admin")),
+    ctx=Depends(global_resource("access_governance", "read", "admin")),
 ):
     return ok(
         request,
@@ -177,7 +177,11 @@ async def validate_user(ctx, data):
 
 
 @router.post("/users", responses=r.documented(r.auth.UserOut))
-async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("admin"))):
+async def user_create(
+    request: Request,
+    body: UserCreate,
+    ctx=Depends(global_resource("access_governance", "manage", "admin")),
+):
     data = body.model_dump(exclude={"password"})
     await validate_user(ctx, data)
     row = User(**data, password_hash=hash_password(body.password))
@@ -190,7 +194,12 @@ async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("adm
 
 
 @router.put("/users/{id}", responses=r.documented(r.auth.UserOut))
-async def user_edit(id: int, request: Request, body: UserUpdate, ctx=Depends(roles("admin"))):
+async def user_edit(
+    id: int,
+    request: Request,
+    body: UserUpdate,
+    ctx=Depends(global_resource("access_governance", "manage", "admin")),
+):
     row = await ctx.mysql.get(User, id, with_for_update=True, populate_existing=True)
     if not row or row.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)

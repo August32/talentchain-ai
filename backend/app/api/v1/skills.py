@@ -16,10 +16,12 @@ from app.schemas.modules import (
     SkillComponentUpdateRequest,
     SkillExecuteRequest,
 )
-from app.services.context import ok, out, roles
+from app.services.context import global_resource, ok, out
 
 router = APIRouter()
-staff = roles("hr", "admin")
+staff = global_resource("skills", "read", "hr", "admin")
+manager = global_resource("skills", "manage", "admin")
+editor = global_resource("skills", "manage", "hr", "admin")
 
 
 def safe_skill(row):
@@ -46,14 +48,14 @@ async def listing(request: Request, ctx=Depends(staff)):
 
 
 @router.put("/skills/{skill_code}", responses=r.documented(r.mod.SkillComponentOut))
-async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequest, ctx=Depends(staff)):
+async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequest, ctx=Depends(editor)):
     row = await ctx.mysql.scalar(select(SkillComponent).where(SkillComponent.skill_code == skill_code))
     if not row:
         raise AppException(ErrorCode.NOT_FOUND)
     row.is_enabled, row.custom_preference_rule = body.is_enabled, body.custom_preference_rule
     if body.config_json is not None:
         if row.provider_type == "dify":
-            if ctx.user.role_code != "admin" and body.config_json:
+            if ctx.access is None and ctx.user.role_code != "admin" and body.config_json:
                 raise AppException(ErrorCode.FORBIDDEN)
             config = {**(row.config_json or {}), **body.config_json}
             if config.get("base_url"):
@@ -76,7 +78,7 @@ async def edit(skill_code: str, request: Request, body: SkillComponentUpdateRequ
 
 
 @router.post("/skills/dify/register", responses=r.documented(r.mod.SkillComponentOut))
-async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends(roles("admin"))):
+async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends(manager)):
     validate_url(body.dify_base_url)
     row = SkillComponent(
         skill_code=body.skill_code,
@@ -97,6 +99,8 @@ async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends
 async def execute(skill_code: str, request: Request, body: SkillExecuteRequest, ctx=Depends(staff)):
     skill = await ctx.skill(skill_code, rate=True)
     if skill.provider_type == "dify":
+        if ctx.access is not None:
+            await ctx.access.authorize("skills", "manage")
         result = await execute_workflow(skill.config_json or {}, body.inputs, ctx.user.user_id)
         await ctx.save()
         return ok(request, result)
@@ -122,7 +126,7 @@ async def execute(skill_code: str, request: Request, body: SkillExecuteRequest, 
             from app.services.training_service import draft_plan
 
             inputs = TrainingPlanGenerateRequest.model_validate(body.inputs)
-            talent = await ctx.talent(inputs.talent_id, lock=True)
+            talent = await ctx.talent(inputs.talent_id, lock=True, resource="training")
             result = await draft_plan(ctx, talent, await position_for_exam(ctx, talent.job_id))
         elif skill_code == "skill_adaptive_exam":
             from app.schemas.modules import AssessmentGenerateRequest

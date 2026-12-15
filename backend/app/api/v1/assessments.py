@@ -5,25 +5,20 @@ from app.models.pgsql_models import AssessmentTask, TalentArchive
 from app.schemas import responses as r
 from app.schemas.modules import AssessmentGenerateRequest, AssessmentSubmitRequest
 from app.services.assessment_service import generate, protected_assessment_out, submit, tab_switch, task
-from app.services.context import get_context, ok, page, roles
+from app.services.context import employee_actor, get_context, ok, page, roles
 
 router = APIRouter()
 
 
-async def employee_actor(ctx=Depends(get_context)):
-    enabled = (
-        ctx.access.has_identity("employee") if ctx.access is not None else ctx.user.role_code == "employee"
-    )
-    if not enabled:
-        from app.core.exceptions import AppException, ErrorCode
-
-        raise AppException(ErrorCode.FORBIDDEN)
+async def generator(ctx=Depends(get_context)):
+    if ctx.access is None:
+        return await roles("hr", "admin")(ctx)
     return ctx
 
 
 @router.post("/assessments/generate", responses=r.documented(r.mod.AssessmentGenerateData))
 async def generate_route(
-    request: Request, body: AssessmentGenerateRequest, ctx=Depends(roles("hr", "admin"))
+    request: Request, body: AssessmentGenerateRequest, ctx=Depends(generator)
 ):
     return ok(request, await generate(ctx, body))
 

@@ -6,7 +6,7 @@ from app.ai.agents.assessment_analyst import Paper, grade
 from app.ai.agents.training_coach import coach
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import TrainingCourse
-from app.models.pgsql_models import GrowthEvent, TrainingPlan
+from app.models.pgsql_models import AssessmentTask, GrowthEvent, TrainingPlan
 from app.schemas.modules import TrainingPlanOut
 from app.services.assessment_service import without_answers
 from app.services.context import out
@@ -32,6 +32,22 @@ async def diagnosis(ctx, talent, job):
 
 
 async def draft_plan(ctx, talent, job, source_assessment_id=None):
+    if ctx.access is not None:
+        await ctx.access.authorize("training", "read", ctx.access.ref(talent))
+        if source_assessment_id is None:
+            await ctx.access.authorize("training", "edit", ctx.access.ref(talent))
+        else:
+            # The existing personal assessment relay creates an approval draft,
+            # never an active plan. Its source cannot be supplied by the skills API.
+            source = await ctx.pg.get(AssessmentTask, source_assessment_id)
+            if (
+                source is None
+                or source.status != "completed"
+                or source.talent_id != talent.id
+                or talent.user_id != ctx.user.user_id
+            ):
+                raise AppException(ErrorCode.FORBIDDEN)
+            await ctx.access.authorize("assessment", "read", ctx.access.ref(talent))
     skill = await ctx.skill("skill_training_plan")
     state = await coach(ctx, talent, job, skill.custom_preference_rule)
     if not state["course_items"]:
@@ -113,7 +129,7 @@ def plan_out(row, user):
     data["course_items_json"] = items
     if items:
         data["progress_pct"] = int(sum(1 for c in items if c["checked_in"]) * 100 / len(items))
-    if user.role_code not in ("hr", "admin") and not row.quiz_passed:
+    if not row.quiz_passed:
         data["quiz_questions_json"] = without_answers(data["quiz_questions_json"])
     return data
 

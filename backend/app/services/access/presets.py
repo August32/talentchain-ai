@@ -72,7 +72,9 @@ async def initialize_empty_space(db):
                     resource=resource,
                     action=action,
                     effect="allow",
-                    scope_type="self" if role.code == "employee" else "all",
+                    scope_type=(
+                        "self" if role.code == "employee" and resource != "policy_kb" else "all"
+                    ),
                 )
                 db.add(RoleRule(role_id=role.id, **rule.model_dump(exclude={"targets"})))
         for entity, fields in MASK_FIELDS.items():

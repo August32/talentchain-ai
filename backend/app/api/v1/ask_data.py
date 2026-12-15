@@ -13,7 +13,16 @@ from app.services.context import get_context, ok, out, page, roles
 from app.services.report_service import export_report
 
 router = APIRouter()
-reader = roles("hr", "executive", "admin")
+legacy_reader = roles("hr", "executive", "admin")
+
+
+async def reader(ctx=Depends(get_context)):
+    if ctx.access is None:
+        return await legacy_reader(ctx)
+    if not await ctx.access.any_authorized("analytics"):
+        raise AppException(ErrorCode.FORBIDDEN)
+    # The query and export services independently scope their actual source rows.
+    return ctx
 
 
 @router.post("/ask-data/stream", response_class=r.StreamingResponse, responses=r.STREAM)

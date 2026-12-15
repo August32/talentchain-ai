@@ -221,6 +221,28 @@ def roles(*allowed):
     return dependency
 
 
+def global_resource(resource, action, *legacy_roles):
+    """A shared catalogue or governance mutation cannot inherit a primary role."""
+    legacy = roles(*legacy_roles)
+
+    async def dependency(ctx=Depends(get_context)):
+        if ctx.access is None:
+            return await legacy(ctx)
+        await ctx.access.authorize(resource, action)
+        return ctx
+
+    return dependency
+
+
+async def employee_actor(ctx=Depends(get_context)):
+    enabled = (
+        ctx.access.has_identity("employee") if ctx.access is not None else ctx.user.role_code == "employee"
+    )
+    if not enabled:
+        raise AppException(ErrorCode.FORBIDDEN)
+    return ctx
+
+
 async def page(db, statement, page=1, page_size=20, transform=lambda row: row):
     total = await db.scalar(select(func.count()).select_from(statement.order_by(None).subquery()))
     rows = (await db.scalars(statement.offset((page - 1) * page_size).limit(page_size))).all()

@@ -177,10 +177,17 @@ async def talents(
 @router.post("/talents/semantic-search", responses=r.documented(r.talent.SemanticSearchData))
 async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(archive_reader)):
     await ctx.skill("skill_semantic_search", rate=True)
-    if body.dept_id:
+    if body.dept_id and ctx.access is None:
         ctx.check_dept(body.dept_id)
     filter = []
-    dept = ctx.user.dept_id if ctx.user.data_scope != "all" else body.dept_id
+    if ctx.access is not None:
+        allowed = await ctx.access.authorized_talent_ids("talent_archive")
+        if not allowed:
+            return ok(request, {"items": []})
+        filter.append("talent_id in " + json.dumps(allowed))
+        dept = body.dept_id
+    else:
+        dept = ctx.user.dept_id if ctx.user.data_scope != "all" else body.dept_id
     if dept:
         filter.append(f"dept_id in [{dept}]")
     if body.person_status:

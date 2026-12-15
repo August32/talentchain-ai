@@ -108,7 +108,13 @@ async def task(ctx, id, *, start=False):
 
 async def generate(ctx, body):
     skill = await ctx.skill("skill_adaptive_exam", rate=True)
-    job = await position(ctx, body.job_id)
+    if ctx.access is None:
+        job = await position(ctx, body.job_id)
+    else:
+        from app.services.access.engine import ObjectRef
+
+        job = await position_for_exam(ctx, body.job_id)
+        await ctx.access.authorize("assessment", "edit", ObjectRef(dept_id=job.dept_id))
     papers, ids = [], []
     for talent_id in dict.fromkeys(body.talent_ids):
         talent = await ctx.talent(talent_id, lock=True, resource="assessment")
