@@ -82,7 +82,10 @@ async def plan(ctx, id):
     )
     if not row:
         raise AppException(ErrorCode.NOT_FOUND)
-    await ctx.talent(row.talent_id, lock=True, resource="training")
+    talent = await ctx.talent(row.talent_id, lock=True, resource="training")
+    # Learning actions are personal participation, even with wider read grants.
+    if talent.user_id != ctx.user.user_id:
+        raise AppException(ErrorCode.FORBIDDEN, "只能操作本人的培训计划")
     if ctx.user.role_code == "employee" and row.status == "draft":
         raise AppException(ErrorCode.NOT_FOUND)
     return row

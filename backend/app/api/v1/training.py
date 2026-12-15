@@ -81,7 +81,9 @@ async def diagnose(talent_id: int, request: Request, ctx=Depends(roles("employee
 @router.post("/training/plans/generate", responses=r.documented(r.PlanDraft))
 async def generate(request: Request, body: TrainingPlanGenerateRequest, ctx=Depends(roles("hr", "admin"))):
     await ctx.skill("skill_training_plan", rate=True)
-    talent = await ctx.talent(body.talent_id, lock=True)
+    talent = await ctx.talent(body.talent_id, lock=True, resource="training")
+    if ctx.access is not None:
+        await ctx.access.authorize("training", "edit", ctx.access.ref(talent))
     result = await draft_plan(ctx, talent, await position_for_exam(ctx, talent.job_id))
     await ctx.save()
     return ok(request, result)
@@ -95,7 +97,11 @@ async def plans(
     talent_id: int | None = None,
     ctx=Depends(get_context),
 ):
-    allowed = ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
+    allowed = (
+        await ctx.access.authorized_talent_ids("training")
+        if ctx.access is not None
+        else ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
+    )
     stmt = select(TrainingPlan).where(TrainingPlan.talent_id.in_(allowed)).order_by(TrainingPlan.id.desc())
     if talent_id is not None:
         stmt = stmt.where(TrainingPlan.talent_id == talent_id)
