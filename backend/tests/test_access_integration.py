@@ -150,7 +150,7 @@ async def test_access_on_migrated_pair(world, tmp_path):
         employee = await login("drill_employee")
         async with factory() as db:
             binding = await db.scalar(select(UserRoleBinding).where(UserRoleBinding.user_id == user_id))
-            assert binding.scope_type == "self"
+            assert binding.scope_type == "all"
             assert (await db.get(Role, binding.role_id)).code == "employee"
             assert await db.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == user_id)) == 1
         response = await world.client.get("/api/v1/admin/roles", headers=employee)

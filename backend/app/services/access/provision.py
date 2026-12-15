@@ -8,6 +8,13 @@ from app.models.governance import AccessScopeChange, AuthEpoch, Role, UserRoleBi
 from app.schemas.access import AccessBindingInput
 
 
+def preset_scope(code, legacy_scope):
+    # Employee business rules are explicitly self-scoped. The binding must
+    # also permit the separate global public-policy rule; this grants no
+    # talent/assessment/training access beyond those rules.
+    return "all" if code == "employee" and legacy_scope == "self" else legacy_scope
+
+
 async def insert_accounts(db, users):
     """Never infer permissions at login or repair existing accounts implicitly."""
     if not users or any(user.id is not None or user.role_code not in set(UserRole) for user in users):
@@ -38,7 +45,9 @@ async def insert_accounts(db, users):
     db.add_all(users)
     await db.flush()
     for user in users:
-        binding = AccessBindingInput(role_id=roles[user.role_code], scope_type=user.data_scope)
+        binding = AccessBindingInput(
+            role_id=roles[user.role_code], scope_type=preset_scope(user.role_code, user.data_scope)
+        )
         db.add(UserRoleBinding(user_id=user.id, **binding.model_dump()))
         db.add(AuthEpoch(user_id=user.id, epoch=1))
     await db.flush()
@@ -79,10 +88,10 @@ async def sync_preset_edit(db, user, changes):
     if (
         len(active) != 1
         or active[0].role_id != roles.get(user.role_code)
-        or active[0].scope_type != user.data_scope
+        or active[0].scope_type != preset_scope(user.role_code, user.data_scope)
         or new_code not in roles
         or any(link.role_id == roles[new_code] and link.deleted_at is not None for link in links)
     ):
         raise AppException(ErrorCode.VERSION_CONFLICT, "角色绑定需在权限治理中核对")
     active[0].role_id = roles[new_code]
-    active[0].scope_type = new_scope
+    active[0].scope_type = preset_scope(new_code, new_scope)
