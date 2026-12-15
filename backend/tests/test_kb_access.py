@@ -101,6 +101,19 @@ async def kw(world, monkeypatch):
 
     monkeypatch.setattr(kb, "save_upload", save)
     monkeypatch.setattr(kb, "extract_text", extract)
+    # This suite isolates authorization from file I/O; real located parsing is
+    # exercised separately by S5-01 format tests.
+    from app.ai.rag import located
+
+    async def parse(path, gateway):
+        import hashlib
+
+        text = await extract(path, gateway)
+        return [(text, {"format": "txt", "line": 1})], hashlib.sha256(
+            await policy_bytes(path)
+        ).hexdigest()
+
+    monkeypatch.setattr(located, "parse_policy", parse)
     monkeypatch.setattr(Context, "gateway", lambda *args, **kwargs: LocalGateway())
     monkeypatch.setattr(world.vectors, "upsert", publish)
     monkeypatch.setattr(world.vectors, "delete", remove)
