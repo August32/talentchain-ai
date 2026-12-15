@@ -81,6 +81,11 @@ async def begin(ctx, type, question, session_id=None, meta=None):
             .limit(12)
         )
     ).all()
+    if type == "policy_rag":
+        from app.services.kb_service import validate_policy_message
+
+        for previous in history_rows:
+            await validate_policy_message(ctx, previous)
     history = [{"role": m.sender_role, "content": m.content[:600]} for m in reversed(history_rows)]
     ctx.pg.add(ChatMessage(session_id=session.id, sender_role="user", content=question))
     message = ChatMessage(

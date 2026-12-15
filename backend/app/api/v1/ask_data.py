@@ -7,6 +7,7 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import SessionType
 from app.models.pgsql_models import ChatMessage, ChatSession
 from app.schemas import responses as r
+from app.schemas.knowledge import PolicyResult
 from app.schemas.modules import AskDataExportRequest, AskDataStreamRequest, ChatMessageOut, ChatSessionOut
 from app.services.chat_service import owned_session, streaming
 from app.services.context import get_context, ok, out, page, roles
@@ -93,18 +94,30 @@ async def sessions(
 
 @router.get("/chat/sessions/{id}/messages", responses=r.documented(r.Items[r.mod.ChatMessageOut]))
 async def messages(id: int, request: Request, ctx=Depends(get_context)):
-    await owned_session(ctx, id)
+    session = await owned_session(ctx, id)
     rows = (
         await ctx.pg.scalars(
             select(ChatMessage).where(ChatMessage.session_id == id).order_by(ChatMessage.id)
         )
     ).all()
+    if session.session_type == "policy_rag":
+        from app.services.kb_service import validate_policy_message
+
+        for row in rows:
+            await validate_policy_message(ctx, row)
     items = [out(row, ChatMessageOut) for row in rows]
     if ctx.access is not None:
         for item, row in zip(items, rows, strict=True):
             if row.source_query is not None:
                 item["generated_sql"] = (row.chart_payload or {}).get("generated_sql")
     return ok(request, {"items": items})
+
+
+@router.get("/chat/messages/{id}/sources", responses=r.documented(PolicyResult))
+async def policy_sources(id: int, request: Request, ctx=Depends(get_context)):
+    from app.services.kb_service import read_sources
+
+    return ok(request, await read_sources(ctx, id))
 
 
 @router.delete("/chat/sessions/{id}", responses=r.documented(None))

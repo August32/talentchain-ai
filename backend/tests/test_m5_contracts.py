@@ -57,3 +57,27 @@ def test_policy_retirement_is_one_way_and_preserves_snapshot():
     row.reason = "overwrite"
     with pytest.raises(ValueError, match="Immutable"):
         protect_history(session, None, None)
+
+
+@pytest.mark.parametrize("entry", ["messages", "model_history"])
+async def test_policy_history_entry_blocks_unverifiable_body(world, entry):
+    from types import SimpleNamespace
+
+    from app.api.v1.ask_data import messages
+    from app.core.exceptions import AppException
+    from app.models.pgsql_models import ChatMessage, ChatSession
+    from app.services.chat_service import begin
+
+    async with world.pg() as db:
+        db.add(ChatSession(id=701, user_id=1, session_type="policy_rag", title="合成制度"))
+        await db.flush()
+        db.add(ChatMessage(id=801, session_id=701, sender_role="assistant",
+                           content="旧受限正文", citations=None, generation_status="completed"))
+        await db.commit()
+        ctx = SimpleNamespace(pg=db, access=None, user=SimpleNamespace(user_id=1))
+        with pytest.raises(AppException) as error:
+            if entry == "messages":
+                await messages(701, None, ctx)
+            else:
+                await begin(ctx, "policy_rag", "新问题", session_id=701)
+        assert error.value.code == 40301
