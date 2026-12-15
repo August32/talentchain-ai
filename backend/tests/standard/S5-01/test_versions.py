@@ -142,6 +142,7 @@ async def test_source_change_during_retrieval_invalidates_answer(monkeypatch):
         "app.services.kb_service.versioned_chunks",
         AsyncMock(side_effect=[[{"source": source, "chunk_text": "正文"}], []]),
     )
+    monkeypatch.setattr("app.ai.rag.index.indexed_candidates", AsyncMock(return_value=[[1]]))
     monkeypatch.setattr(
         "app.ai.rag.single.SingleRound.answer",
         AsyncMock(return_value=PolicyResult(outcome="answered", answer="正文", sources=[source])),

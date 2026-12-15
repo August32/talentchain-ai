@@ -2,12 +2,20 @@
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import select
 
+from app.ai.rag.index import policy_index_status, rebuild_policy_index
 from app.models.enums import VisibilityLevel
 from app.models.mysql_models import KBDocument
 from app.schemas import responses as r
-from app.schemas.knowledge import PolicyQuestion, PolicyRetire, PolicyVersionCreate, PolicyVersionView
-from app.schemas.modules import KBChatStreamRequest, KBDocumentOut
-from app.services.context import get_context, ok, out
+from app.schemas.knowledge import (
+    PolicyIndexRebuild,
+    PolicyIndexStatus,
+    PolicyQuestion,
+    PolicyRetire,
+    PolicyVersionCreate,
+    PolicyVersionView,
+)
+from app.schemas.modules import KBChatStreamRequest
+from app.services.context import get_context, ok
 from app.services.kb_service import (
     authorize_policy,
     create_policy_version,
@@ -18,6 +26,7 @@ from app.services.kb_service import (
     upload_document,
     versioned_policy_stream,
 )
+from app.services.policy_files import policy_document_view
 
 router = APIRouter()
 
@@ -29,7 +38,8 @@ async def documents(request: Request, ctx=Depends(get_context)):
     if ctx.access is not None or ctx.user.role_code not in ("hr", "admin"):
         stmt = stmt.where(KBDocument.visibility_level.in_(levels))
     return ok(
-        request, {"items": [out(row, KBDocumentOut) for row in (await ctx.mysql.scalars(stmt)).all()]}
+        request,
+        {"items": [await policy_document_view(ctx, row) for row in (await ctx.mysql.scalars(stmt)).all()]},
     )
 
 
@@ -42,7 +52,7 @@ async def upload(
     ctx=Depends(get_context),
 ):
     row = await upload_document(ctx, file, doc_title, visibility_level)
-    return ok(request, {"id": row.id, "chunk_count": row.chunk_count, "index_status": row.index_status})
+    return ok(request, await policy_document_view(ctx, row))
 
 
 @router.delete("/kb/documents/{id}", responses=r.documented(None))
@@ -79,3 +89,13 @@ async def retire(id: int, body: PolicyRetire, request: Request, ctx=Depends(get_
 @router.post("/policy/stream", response_class=r.StreamingResponse, responses=r.STREAM)
 async def versioned_chat(request: Request, body: PolicyQuestion, ctx=Depends(get_context)):
     return await versioned_policy_stream(ctx, request, body)
+
+
+@router.post("/policy-versions/{id}/index-rebuild", responses=r.documented(PolicyIndexStatus))
+async def rebuild_index(id: int, body: PolicyIndexRebuild, request: Request, ctx=Depends(get_context)):
+    return ok(request, await rebuild_policy_index(ctx, id, expected_version=body.expected_version))
+
+
+@router.get("/policy-versions/{id}/index", responses=r.documented(PolicyIndexStatus))
+async def index_status(id: int, request: Request, ctx=Depends(get_context)):
+    return ok(request, await policy_index_status(ctx, id))

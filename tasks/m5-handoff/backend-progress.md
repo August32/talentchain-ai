@@ -50,3 +50,16 @@
 协调者发现read_sources对非completed消息返回service_unavailable，validate_policy_message此前误把正常返回当授权通过。现增加独立门禁：assistant消息只要含正文且generation_status不是completed，直接403拒绝进入历史，不依赖来源端点的可用性结果。失败/中断正文即使带旧引用也不能用于历史列表或模型重放。
 
 回归真实read_sources的提前返回分支，并用撤权后的空权威来源集合验证其不会被当作历史授权；failed/interrupted两种状态均拒绝。最新S5-01专项19 passed（18.21s），Ruff全树及diff --check通过。未重新运行长全量，先前全量基础设施及共享清单两项失败记录保持。未开始S5-03。
+
+## S5-01 持久索引增量（待协调实服务验收）
+
+- 共享同步：c9e9165→f3337d8，3fdf042→33978e5，0a7c8d1→e0d101f。无共享文件自行改写。
+- 新增rag/index.py：现有Standard物理projection、PolicyChunk.id主键、版本/来源/规则/模型/空间元数据；无正文标题进入投影。复用共享PolicyIndexManifest.watermark与SyncState（target policy_vectors/generation1/object_type policy_version）。
+- building→外部向量写入/Strong核验→重新授权与锁源复核→ready；失败净化projection_failed并计数，取消持久化由shield保护。并发building拒绝，row_version精确发布，源锁统一doc→version；失败保存也先doc后state。外部verify不持DB事务。
+- 检索只嵌入查询并使用持久向量ID候选，ORM授权正文负责BM25/重排/最终证据。缺清单、清单不匹配、向量缺失/模型不符一律不可用；不再请求内全量嵌入正文兜底。
+- 新路由GET /policy-versions/{id}/index、POST /policy-versions/{id}/index-rebuild（expected_version必填）。新源indexing、当前版本核验发布才ready、失败failed，可显式重建。
+- 管理函数recover_stopped_build：不对普通API暴露，必须协调者证明worker_stopped=True且expected_state_version及watermark精确匹配才building→failed。无TTL抢占。硬退出后的恢复由协调者先证明旧进程停止再执行。
+- 模型mock固定synthetic标识；非mock缺policy_embedding_pin不可用；namespace只认Context服务器注入standard_m0，其余空间未授权映射不可用。
+- kb列表/上传已接policy_document_view，返回row_version/current_version_id/file_id；维持原必要字段及共享response Schema。
+- 验证：早一轮56项通过（5索引+19既有S5-01+21旧KB/员工+11契约）；状态/恢复增量后的46项通过（6索引+19既有S5-01+21旧KB/员工），86.12s。锁顺序/版本可见性修订后索引与版本12项通过20.20s；新增旧投影元数据下撤权/有效期权威回查测试执行中。Ruff全树通过，完整pytest正在运行（未完成不记通过）。
+- 协调者已报告Standard备份/两库升级ready及基础设施3项通过、随后停止留卷；本Worker未启停迁移。本索引尚未在真实Milvus验收，不能将隔离向量适配测试当实服务/容量通过。S5-03/04仍未开始。

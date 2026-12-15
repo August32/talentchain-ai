@@ -128,6 +128,7 @@ async def upload_document(ctx, file, title, visibility):
 
             version = await capture(ctx.mysql, "policy", row, ctx.user.user_id, "制度上传")
             await write_policy_chunks(ctx.mysql, version.id, located_units)
+            row.index_status = "indexing"
         await ctx.save()
         return row
     except Exception:
@@ -387,7 +388,23 @@ async def single_policy_result(ctx, body, history=()):
     await begin_policy_operation(ctx, "read")
     chunks = await versioned_chunks(ctx, body.as_of)
     gateway = ctx.gateway("skill_policy_rag", "policy_kb")
-    result = await SingleRound(gateway).answer(body.question, history, chunks)
+    from app.ai.rag.index import indexed_candidates
+    from app.ai.rag.single import rewrite
+
+    try:
+        queries = list(dict.fromkeys([body.question, rewrite(body.question, history)]))
+        semantic_ids = await indexed_candidates(ctx, chunks, gateway, queries)
+    except AppException as exc:
+        if exc.code == ErrorCode.FORBIDDEN:
+            raise
+        return PolicyResult(
+            outcome="service_unavailable", answer="制度索引暂时不可用，请重建后重试。", sources=[]
+        )
+    except Exception:
+        return PolicyResult(
+            outcome="service_unavailable", answer="制度索引暂时不可用，请重建后重试。", sources=[]
+        )
+    result = await SingleRound(gateway).answer(body.question, history, chunks, semantic_ids)
     live = {
         item["source"].evidence_id
         for c in await versioned_chunks(ctx, body.as_of)
@@ -465,7 +482,7 @@ async def create_policy_version(ctx, document_id, body, file_authority=None):
             if depth == 0:
                 parent_ids.append(row.id)
     doc.current_version_id = version.id
-    doc.chunk_count, doc.index_status = len(children), "ready"
+    doc.chunk_count, doc.index_status = len(children), "indexing"
     await ctx.save()
     return version
 
@@ -477,7 +494,8 @@ async def retire_policy_version(ctx, version_id, body):
     version = await ctx.mysql.get(PolicyVersion, version_id)
     if version is None:
         raise AppException(ErrorCode.NOT_FOUND)
-    await policy_versions(ctx, version.document_id, "edit")
+    if version_id not in {v.id for v in await policy_versions(ctx, version.document_id, "edit")}:
+        raise AppException(ErrorCode.FORBIDDEN)
     doc = await ctx.mysql.get(KBDocument, version.document_id, with_for_update=True, populate_existing=True)
     if doc.row_version != body.expected_version:
         raise AppException(ErrorCode.VERSION_CONFLICT)
@@ -626,7 +644,7 @@ async def legacy_policy_ids(ctx, levels):
                     .outerjoin(PolicyVersion, KBDocument.current_version_id == PolicyVersion.id)
                     .where(
                         KBDocument.deleted_at.is_(None),
-                        KBDocument.index_status == "ready",
+                        KBDocument.index_status.in_(("ready", "indexing")),
                         KBDocument.visibility_level.in_(levels),
                         or_(
                             KBDocument.current_version_id.is_(None),

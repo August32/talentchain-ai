@@ -23,22 +23,33 @@ class SingleRound:
     def __init__(self, gateway):
         self.gateway = gateway
 
-    async def retrieve(self, question, history, chunks):
+    async def retrieve(self, question, history, chunks, semantic_ids=None):
         if not chunks:
             return []
         queries = list(dict.fromkeys([question, rewrite(question, history)]))
-        vectors = await self.gateway.embed([c["chunk_text"] for c in chunks] + queries)
+        vectors = None
+        if semantic_ids is None:
+            vectors = await self.gateway.embed([c["chunk_text"] for c in chunks] + queries)
         corpus = [Counter(tokens(c["chunk_text"])) for c in chunks]
         avg = sum(sum(c.values()) for c in corpus) / len(corpus) or 1
         fused = Counter()
         for qi, query in enumerate(queries):
-            qv = vectors[len(chunks) + qi]
+            qv = vectors[len(chunks) + qi] if vectors else None
 
             def cosine(v, qv=qv):
                 denominator = math.sqrt(sum(x * x for x in v) * sum(x * x for x in qv))
                 return sum(a * b for a, b in zip(v, qv, strict=True)) / denominator if denominator else 0
 
-            semantic = sorted(range(len(chunks)), key=lambda i: -cosine(vectors[i]))[:10]
+            semantic = (
+                sorted(range(len(chunks)), key=lambda i: -cosine(vectors[i]))[:10]
+                if semantic_ids is None
+                else [
+                    i
+                    for hit in semantic_ids[qi]
+                    for i, c in enumerate(chunks)
+                    if c["source"].chunk_id == hit
+                ]
+            )
             lexical = []
             for i, counts in enumerate(corpus):
                 score = 0
@@ -64,9 +75,9 @@ class SingleRound:
             if 0 <= i < len(candidates) and math.isfinite(score) and 0.35 <= score <= 1
         ][:5]
 
-    async def answer(self, question, history, chunks):
+    async def answer(self, question, history, chunks, semantic_ids=None):
         try:
-            selected = await self.retrieve(question, history, chunks)
+            selected = await self.retrieve(question, history, chunks, semantic_ids)
             expanded = []
             for child, score in selected:
                 parent = child.get("parent")
