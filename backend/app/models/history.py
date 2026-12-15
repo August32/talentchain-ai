@@ -48,7 +48,15 @@ def protect_history(session, flush_context, instances):
             raise ValueError("Append-only record")
         if isinstance(item, Snapshot):
             changed = {a.key for a in inspect(item).attrs if a.history.has_changes()}
-            if item in session.deleted or changed - {"valid_to"}:
+            allowed = {"valid_to"}
+            if isinstance(item, PolicyVersion) and {"status", "repealed_at"} <= changed:
+                status = inspect(item).attrs.status.history
+                repeal = inspect(item).attrs.repealed_at.history
+                if (list(status.deleted) == ["active"] and list(status.added) == ["retired"]
+                        and list(repeal.deleted) == [None] and item.repealed_at is not None
+                        and as_utc(item.valid_from) <= as_utc(item.repealed_at) <= datetime.now(UTC)):
+                    allowed |= {"status", "repealed_at"}
+            if item in session.deleted or changed - allowed:
                 raise ValueError("Immutable snapshot")
 
 

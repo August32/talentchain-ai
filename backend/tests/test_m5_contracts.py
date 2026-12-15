@@ -36,3 +36,24 @@ def test_policy_key_rejects_untrusted_paths(key):
 
     with pytest.raises(AppException):
         policy_key(key)
+
+
+def test_policy_retirement_is_one_way_and_preserves_snapshot():
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from sqlalchemy.orm import make_transient_to_detached
+
+    from app.models.governance import PolicyVersion
+    from app.models.history import protect_history
+
+    now = datetime.now(UTC)
+    row = PolicyVersion(id=1, status="active", repealed_at=None,
+                        valid_from=now - timedelta(days=1), reason="original")
+    make_transient_to_detached(row)
+    row.status, row.repealed_at = "retired", now
+    session = SimpleNamespace(dirty={row}, deleted=set())
+    protect_history(session, None, None)
+    row.reason = "overwrite"
+    with pytest.raises(ValueError, match="Immutable"):
+        protect_history(session, None, None)
