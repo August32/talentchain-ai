@@ -42,6 +42,21 @@ class Context:
         self.skills_seen = set()
         self.ai_rate_checked = False
 
+    async def recheck_access(self):
+        if self.access is None:
+            return
+        from app.core.security import is_token_revoked
+        from app.services.access.engine import AccessService
+
+        if self.user.exp <= int(datetime.now(UTC).timestamp()) or await is_token_revoked(self.user.jti):
+            raise AppException(ErrorCode.UNAUTHORIZED)
+        async with AsyncSession(bind=self.mysql.bind, expire_on_commit=False) as mysql:
+            async with AsyncSession(bind=self.pg.bind, expire_on_commit=False) as pg:
+                live = AccessService(mysql, pg, self.user, self.access.space)
+                await live.refresh()
+                await mysql.rollback()
+                await pg.rollback()
+
     def scope(self, statement, model=TalentArchive):
         if self.user.role_code == "employee":
             return statement.where(model.user_id == self.user.user_id)
@@ -51,7 +66,7 @@ class Context:
             return statement.where(model.user_id == self.user.user_id)
         return statement
 
-    async def talent(self, id, *, lock=False):
+    async def talent(self, id, *, lock=False, resource="talent_archive"):
         statement = select(TalentArchive).where(TalentArchive.id == id, TalentArchive.deleted_at.is_(None))
         if lock:
             statement = statement.with_for_update()
@@ -64,6 +79,8 @@ class Context:
             or (self.user.data_scope == "self" and row.user_id != self.user.user_id)
         ):
             raise AppException(ErrorCode.FORBIDDEN)
+        if self.access is not None:
+            await self.access.authorize(resource, "read", self.access.ref(row))
         return row
 
     def check_dept(self, dept_id):

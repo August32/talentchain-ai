@@ -95,9 +95,19 @@ def build_report(title, format, content, chart, image):
 
 
 async def export_report(ctx, body, message):
+    await ctx.recheck_access()
+    if ctx.access is not None:
+        from app.services.access.engine import ObjectRef
+
+        await ctx.access.authorize(
+            "analytics", "export", ObjectRef(owner_id=ctx.user.user_id, dept_id=ctx.user.dept_id)
+        )
     image = decode_chart(body.chart_image_base64)
     if len(body.report_title) > 255 or not body.report_title.strip():
         raise AppException(ErrorCode.INVALID_PARAMS)
+    if ctx.access is not None:
+        # Release authorization read locks before document rendering.
+        await ctx.mysql.commit()
     raw = await asyncio.to_thread(
         build_report,
         body.report_title,
@@ -106,6 +116,7 @@ async def export_report(ctx, body, message):
         message.chart_payload or {},
         image,
     )
+    await ctx.recheck_access()
     path = await asyncio.to_thread(
         get_storage_provider().save_bytes, "reports", "talent_report." + body.export_format, raw
     )
@@ -116,4 +127,5 @@ async def export_report(ctx, body, message):
         {"export_format": body.export_format, "file_path": path},
     )
     await ctx.save()
+    await ctx.recheck_access()
     return raw

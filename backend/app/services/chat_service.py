@@ -46,10 +46,22 @@ async def owned_session(ctx, id, type=None):
         raise AppException(ErrorCode.NOT_FOUND)
     if row.user_id != ctx.user.user_id or (type and row.session_type != type):
         raise AppException(ErrorCode.FORBIDDEN)
+    if ctx.access is not None:
+        metadata = row.context_meta or {}
+        if metadata.get("auth_epoch") != ctx.user.auth_epoch:
+            raise AppException(ErrorCode.FORBIDDEN, "会话授权已变化，请新建会话")
+        await ctx.recheck_access()
+        if row.session_type == "talent_rag":
+            for talent_id in metadata.get("talent_ids", []):
+                talent = await ctx.access.talent(talent_id)
+                await ctx.access.authorize("talent_archive", "read", ctx.access.ref(talent))
     return row
 
 
 async def begin(ctx, type, question, session_id=None, meta=None):
+    if ctx.access is not None:
+        await ctx.recheck_access()
+        meta = {**(meta or {}), "auth_epoch": ctx.user.auth_epoch}
     if session_id:
         session = await owned_session(ctx, session_id, type)
         if type == "talent_rag" and session.context_meta != meta:
@@ -118,6 +130,7 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                 await ctx.flush_ai_audit()
 
         try:
+            await ctx.recheck_access()
             yield event(
                 "meta",
                 {
@@ -128,6 +141,7 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
             )
             async with aclosing(produce(history)) as source:
                 async for name, data in source:
+                    await ctx.recheck_access()
                     if name == "delta":
                         content += data["content"]
                     elif name == "citations":
@@ -135,6 +149,7 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                     elif name == "chart_data":
                         chart = jsonable_encoder(data)
                     yield event(name, data)
+            await ctx.recheck_access()
             await persist()
             persisted = True
             yield event(
@@ -168,7 +183,16 @@ async def talent_stream(ctx, request, body):
     skill = await ctx.skill("skill_semantic_search", rate=True)
     talents = [await ctx.talent(id) for id in dict.fromkeys(body.talent_ids)]
 
+    projected = {}
+    if ctx.access is not None:
+        for talent in talents:
+            obj = ctx.access.ref(talent)
+            safe = await ctx.access.mask_values("talent_archive", "model", obj, vars(talent))
+            projected[talent.id] = json.dumps(safe, ensure_ascii=False, default=str)
+
     def authorized_digest(t):
+        if ctx.access is not None:
+            return projected[t.id]
         return digest(t) if ctx.user.role_code in ("hr", "admin") else redact_private(digest(t))
 
     mock_answer = "；".join(
@@ -178,6 +202,8 @@ async def talent_stream(ctx, request, body):
     if ctx.user.role_code not in ("hr", "admin"):
         mock_answer = redact_private(mock_answer)
 
+    if ctx.access is not None:
+        mock_answer = "；".join(projected.values())
     gateway = ctx.gateway("skill_semantic_search", "archive_parser", request.state.request_id)
 
     async def produce(history):

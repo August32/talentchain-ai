@@ -52,7 +52,7 @@ async def task(ctx, id, *, start=False):
     )
     if not row:
         raise AppException(ErrorCode.NOT_FOUND)
-    await ctx.talent(row.talent_id, lock=True)
+    await ctx.talent(row.talent_id, lock=True, resource="assessment")
     if ctx.user.role_code == "employee" and row.status not in ("assigned", "completed"):
         raise AppException(ErrorCode.NOT_FOUND)
     if (
@@ -75,7 +75,7 @@ async def generate(ctx, body):
     job = await position(ctx, body.job_id)
     papers, ids = [], []
     for talent_id in dict.fromkeys(body.talent_ids):
-        talent = await ctx.talent(talent_id, lock=True)
+        talent = await ctx.talent(talent_id, lock=True, resource="assessment")
         questions = await generate_paper(ctx, job, talent, body, skill.custom_preference_rule)
         row = AssessmentTask(
             talent_id=talent_id,
@@ -134,7 +134,7 @@ async def submit(ctx, row, body):
         "completed",
         datetime.now(UTC),
     )
-    talent = await ctx.talent(row.talent_id, lock=True)
+    talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
     talent.radar_scores = {**talent.radar_scores, **result["dimension_scores"]}
     row.dimension_scores = talent.radar_scores
     next_level = (

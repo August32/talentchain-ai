@@ -64,6 +64,8 @@ async def sessions(
     ctx=Depends(get_context),
 ):
     stmt = select(ChatSession).where(ChatSession.user_id == ctx.user.user_id)
+    if ctx.access is not None:
+        stmt = stmt.where(ChatSession.context_meta["auth_epoch"].as_integer() == ctx.user.auth_epoch)
     if session_type:
         stmt = stmt.where(ChatSession.session_type == session_type)
     return ok(

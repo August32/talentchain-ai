@@ -82,7 +82,7 @@ async def plan(ctx, id):
     )
     if not row:
         raise AppException(ErrorCode.NOT_FOUND)
-    await ctx.talent(row.talent_id, lock=True)
+    await ctx.talent(row.talent_id, lock=True, resource="training")
     if ctx.user.role_code == "employee" and row.status == "draft":
         raise AppException(ErrorCode.NOT_FOUND)
     return row
@@ -216,7 +216,7 @@ async def quiz_submit(ctx, row, answers):
     row.quiz_score, row.quiz_passed = result["total_score"], result["total_score"] >= 60
     if row.quiz_passed:
         row.status = "completed"
-        talent = await ctx.talent(row.talent_id)
+        talent = await ctx.talent(row.talent_id, resource="training")
         ctx.pg.add(
             GrowthEvent(
                 talent_id=row.talent_id,

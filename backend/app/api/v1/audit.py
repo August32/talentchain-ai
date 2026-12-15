@@ -9,7 +9,29 @@ from app.schemas.modules import AICallLogOut, AuditLogOut
 from app.services.context import ok, out, page, roles
 
 router = APIRouter()
-admin = roles("admin")
+legacy_admin = roles("admin")
+
+
+async def admin(ctx=Depends(legacy_admin)):
+    if ctx.access is not None:
+        from app.services.access.engine import ObjectRef
+
+        await ctx.access.authorize("operations", "read", ObjectRef())
+    return ctx
+
+
+def audit_view(ctx, row):
+    result = out(row, AuditLogOut)
+    if ctx.access is not None and result["detail_json"] is not None:
+        result["detail_json"] = {"redacted": True}
+    return result
+
+
+def call_view(ctx, row):
+    result = out(row, AICallLogOut)
+    if ctx.access is not None and result["error_msg"]:
+        result["error_msg"] = "调用失败，请按请求标识核查"
+    return result
 
 
 @router.get("/admin/audit-logs", responses=r.documented(r.Page[r.mod.AuditLogOut]))
@@ -38,7 +60,7 @@ async def logs(
             stmt.order_by(AuditLog.id.desc()),
             page_no,
             page_size,
-            lambda row: out(row, AuditLogOut),
+            lambda row: audit_view(ctx, row),
         ),
     )
 
@@ -62,7 +84,7 @@ async def calls(
         stmt.order_by(AICallLog.id.desc()),
         page_no,
         page_size,
-        lambda row: out(row, AICallLogOut),
+        lambda row: call_view(ctx, row),
     )
     sub = stmt.subquery()
     metrics = (
