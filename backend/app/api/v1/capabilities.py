@@ -78,6 +78,9 @@ async def access_permissions(service):
             features.update(("versions:v1", "versions:" + kind, "nav:operations"))
     if await allows("operations", "read", ObjectRef()):
         features.update(("audit:v1", "nav:operations"))
+        features.add("models:v1")
+    if await allows("operations", "manage", ObjectRef()):
+        actions.add("models:manage")
     if await allows("access_governance", "read", ObjectRef()) and await allows(
         "access_governance", "manage", ObjectRef()
     ):

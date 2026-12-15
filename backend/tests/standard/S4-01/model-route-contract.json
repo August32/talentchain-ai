@@ -520,6 +520,10 @@
     "version": 1,
     "capability_marker": "models:v1",
     "registered": false,
+    "registered_paths": [
+      "/admin/model-routes",
+      "/admin/model-routes/{id}/probe"
+    ],
     "endpoints": [
       {
         "method": "GET",

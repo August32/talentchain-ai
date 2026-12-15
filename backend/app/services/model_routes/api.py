@@ -6,8 +6,10 @@ No fake run records, live probes, or process-local write receipts are created.
 
 from sqlalchemy import func, select
 
+from app.core.contracts import Intent, check_version
 from app.core.exceptions import AppException, ErrorCode
 from app.models.governance import ModelRoute
+from app.models.model_execution import ModelMutationReceipt
 from app.schemas.model_routes import ModelProbeResult, ModelRouteOut, ModelRoutesView
 from app.services.model_routes.routing import Registry, blocked
 
@@ -59,11 +61,42 @@ async def list_routes(ctx, page, page_size):
 
 
 async def write_route(ctx, body, if_match, idempotency_key, path):
-    await access(ctx, "manage")
+    if ctx.access is None:
+        raise AppException(ErrorCode.FORBIDDEN)
+    # Lock the actor first, consistently with access changes and receipt replays.
+    await ctx.access.refresh(write=True)
+    await ctx.access.authorize("operations", "manage")
     registry(ctx).validate(body.route)
-    # AccessMutationReceipt explicitly covers access writes only. Reusing it for
-    # model writes would silently change the coordinator-owned storage contract.
-    blocked("模型配置持久幂等回执尚未接入，写入已阻断")
+    intent = Intent(ctx.access.space, ctx.access.user.id, "PUT", path, idempotency_key or "")
+    token, digest = intent.fingerprint({"body": body.model_dump(mode="json"), "if_match": if_match})
+    old = await ctx.mysql.scalar(
+        select(ModelMutationReceipt).where(ModelMutationReceipt.intent_hash == token).with_for_update()
+    )
+    if old:
+        if old.request_digest != digest:
+            raise AppException(ErrorCode.VERSION_CONFLICT)
+        row = await ctx.mysql.get(ModelRoute, old.route_id, populate_existing=True)
+        if row is None or row.deleted_at:
+            raise AppException(ErrorCode.NOT_FOUND)
+        return view(row)
+    if body.id is None:
+        row = ModelRoute(**body.route.model_dump())
+        ctx.mysql.add(row)
+    else:
+        row = await ctx.mysql.get(ModelRoute, body.id, with_for_update=True, populate_existing=True)
+        if row is None or row.deleted_at:
+            raise AppException(ErrorCode.NOT_FOUND)
+        check_version(if_match, row.row_version)
+        for name, value in body.route.model_dump().items():
+            setattr(row, name, value)
+    await ctx.mysql.flush()
+    ctx.mysql.add(
+        ModelMutationReceipt(
+            intent_hash=token, request_digest=digest, actor_id=ctx.access.user.id, route_id=row.id
+        )
+    )
+    await ctx.mysql.flush()
+    return view(row)
 
 
 async def probe_route(ctx, id, body, idempotency_key, path):

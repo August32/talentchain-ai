@@ -25,6 +25,7 @@ def artifacts():
         "version": 1,
         "capability_marker": "models:v1",
         "registered": False,
+        "registered_paths": ["/admin/model-routes", "/admin/model-routes/{id}/probe"],
         "endpoints": [
             {
                 "method": method,

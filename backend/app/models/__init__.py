@@ -2,6 +2,7 @@
 
 from app.models import governance as governance
 from app.models import history as history
+from app.models import model_execution as model_execution
 from app.models import talent_history as talent_history
 from app.models.base import MySQLBase, PgSQLBase
 from app.models.enums import (
