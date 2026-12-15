@@ -107,7 +107,7 @@ def main():
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf8", newline="\n")
-    print("Access contracts " + ("checked" if check else "generated") + "; endpoints not enabled")
+    print("Access contracts " + ("checked" if check else "generated") + "; capability availability is determined at runtime")
 
 
 if __name__ == "__main__":

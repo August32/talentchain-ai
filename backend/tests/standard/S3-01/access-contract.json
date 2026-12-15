@@ -1056,7 +1056,7 @@
   },
   "contract": {
     "version": "access-v1",
-    "registered": false,
+    "registered": true,
     "endpoints": [
       {
         "method": "GET",

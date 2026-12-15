@@ -16,8 +16,9 @@ from app.services.tasks import ledger as l
 from app.workers.tasks import GROUP, consume, publish, schedule
 
 
-async def write(world, path, body, key="one", version=1, method="POST"):
+async def write(world, path, body, key="one", version=1, method="POST", *, epoch=1):
     token = create_access_token(
+        auth_epoch=epoch,
         user_id=1, username="admin1", display_name="admin", role_code="admin", dept_id=1, data_scope="all"
     )[0]
     return await world.client.request(
@@ -57,16 +58,25 @@ async def test_schedule_and_revoke(world):
     async with world.mysql() as db:
         await schedule(db)
         await schedule(db)
-        db.add(AuthEpoch(user_id=1, epoch=2))
+        (await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 1))).epoch = 2
         await db.commit()
         t = (await db.scalars(select(Task))).one()
         assert await db.scalar(select(func.count(ControlEvent.id))) == 2
     await l.execute(world.mysql, world.pg, t.id, "one", None)
-    assert (await world.request("GET", f"/tasks/{t.id}", "admin")).json()["data"]["error_code"] == 40301
+    assert (await world.request("GET", f"/tasks/{t.id}", "admin")).status_code == 403
+    renewed = create_access_token(
+        user_id=1, username="admin1", display_name="admin", role_code="admin", auth_epoch=2
+    )[0]
+    fresh = await world.client.get(
+        f"/api/v1/tasks/{t.id}", headers={"Authorization": "Bearer " + renewed}
+    )
+    assert fresh.json()["data"]["error_code"] == 40301
     async with world.mysql() as db:
         task = await db.get(Task, t.id)
         assert (
-            await write(world, f"/tasks/{t.id}/actions", {"action": "retry"}, version=task.row_version)
+            await write(
+                world, f"/tasks/{t.id}/actions", {"action": "retry"}, version=task.row_version, epoch=2
+            )
         ).status_code == 403
 
 
@@ -186,6 +196,8 @@ async def test_real_concurrent_replay():
                 data_scope="all",
             )
             db.add(actor)
+            await db.flush()
+            db.add(AuthEpoch(user_id=actor.id, epoch=1))
             await db.commit()
 
         async def submit():

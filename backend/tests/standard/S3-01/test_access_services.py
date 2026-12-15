@@ -57,7 +57,8 @@ def request_grant():
 
 
 @pytest_asyncio.fixture
-async def aw(world):
+async def aw(uninitialized_world):
+    world = uninitialized_world
     clock = [NOW]
     async with world.mysql() as db, world.pg() as pg:
         token = create_access_token(user_id=1, username="admin1", display_name="admin", role_code="admin")[
@@ -169,14 +170,7 @@ async def aw(world):
         async with world.mysql() as db, world.pg() as pg:
             yield AccessService(db, pg, user, SPACE, "test-request", clock=lambda: clock[0])
 
-    world.app.include_router(access.router, prefix="/api/v1")
-    world.app.state.test_access_bound = True
-
-    @world.app.middleware("http")
-    async def bind(request, call_next):
-        if world.app.state.test_access_bound:
-            request.state.access_space_key = SPACE
-        return await call_next(request)
+    world.app.state.access_space_key = SPACE
 
     # Exercise the real dependency/handlers with a deterministic server clock.
     original = access.AccessService
@@ -226,7 +220,7 @@ async def test_uninitialized_and_old_claims_fail_closed_and_login_uses_storage(a
     assert result.status_code == 200
     assert set(result.json()["data"]) == {"access_token", "expires_in", "user"}
     assert decode_access_token(result.json()["data"]["access_token"]).auth_epoch == 1
-    aw.world.app.state.test_access_bound = False
+    aw.world.app.state.access_space_key = None
     assert (await aw.request("GET", "/admin/roles")).status_code == 503
 
 

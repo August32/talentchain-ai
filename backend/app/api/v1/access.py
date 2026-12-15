@@ -30,7 +30,7 @@ async def access_context(
     sessions. Never derive space from a query/body/header supplied by a caller.
     Uninstalled integration fails closed even if the router is registered.
     """
-    space = getattr(request.state, "access_space_key", None)
+    space = getattr(request.app.state, "access_space_key", None)
     if not isinstance(space, str) or not space:
         raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "授权空间尚未绑定")
     service = AccessService(mysql, pg, identity, space, getattr(request.state, "request_id", None))

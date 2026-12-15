@@ -18,6 +18,8 @@ from app.schemas.auth_org import (
     UserUpdate,
 )
 from app.services.access.engine import current_login_epoch
+from app.services.access.epochs import advance_epoch
+from app.services.access.provision import insert_accounts, sync_preset_edit
 from app.services.context import Context, get_context, get_settings, ok, out, page, roles
 from app.services.org_service import delete_department, department_update, profile
 
@@ -169,8 +171,8 @@ async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("adm
     data = body.model_dump(exclude={"password"})
     await validate_user(ctx, data)
     row = User(**data, password_hash=hash_password(body.password))
-    ctx.mysql.add(row)
     try:
+        await insert_accounts(ctx.mysql, [row])
         await ctx.save()
     except IntegrityError:
         raise AppException(ErrorCode.INVALID_PARAMS, "账号已存在") from None
@@ -179,15 +181,24 @@ async def user_create(request: Request, body: UserCreate, ctx=Depends(roles("adm
 
 @router.put("/users/{id}", responses=r.documented(r.auth.UserOut))
 async def user_edit(id: int, request: Request, body: UserUpdate, ctx=Depends(roles("admin"))):
-    row = await ctx.mysql.get(User, id)
+    row = await ctx.mysql.get(User, id, with_for_update=True, populate_existing=True)
     if not row or row.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)
     data = body.model_dump(exclude_unset=True)
     await validate_user(ctx, data)
+    permission_change = any(
+        key in data and data[key] != getattr(row, key)
+        for key in ("dept_id", "role_code", "data_scope", "is_active")
+    )
+    if permission_change and row.id == ctx.user.user_id:
+        raise AppException(ErrorCode.FORBIDDEN)
+    await sync_preset_edit(ctx.mysql, row, data)
     for key, value in data.items():
         if value is None and key != "dept_id":
             raise AppException(ErrorCode.INVALID_PARAMS)
         setattr(row, key, value)
+    if permission_change:
+        await advance_epoch(ctx.mysql, row.id)
     await ctx.save()
     return ok(request, out(row, UserOut))
 

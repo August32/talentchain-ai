@@ -15,6 +15,7 @@ from app.core.database import get_mysql_db, get_pg_db, get_redis
 from app.core.exceptions import AppException, ErrorCode, build_envelope
 from app.core.security import get_current_user
 from app.models.enums import DataScope, UserRole
+from app.models.governance import AuthEpoch
 from app.models.mysql_models import AuditLog, SkillComponent, User
 from app.models.pgsql_models import TalentArchive
 
@@ -139,6 +140,10 @@ async def get_context(mysql=Depends(get_mysql_db), pg=Depends(get_pg_db), user=D
     # Legacy filters cannot enforce extended Standard scopes yet.
     if live.role_code not in set(UserRole) or live.data_scope not in set(DataScope):
         raise AppException(ErrorCode.FORBIDDEN)
+    # Entry snapshot only. Do not keep a locking read across streams or model calls.
+    epoch = await mysql.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == live.id))
+    if epoch is None or epoch != user.auth_epoch:
+        raise AppException(ErrorCode.FORBIDDEN, "授权已变化，请重新登录")
     user = user.model_copy(
         update={
             k: getattr(live, k) for k in ("username", "display_name", "role_code", "dept_id", "data_scope")

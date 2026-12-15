@@ -105,7 +105,8 @@ def test_window_checks_identity_purpose_and_utc_storage():
         grant_window_active(row, user_id=1, purpose="核查履历", now=now.replace(tzinfo=None))
 
 
-async def test_epoch_missing_backfill_old_token_cache_and_transaction_rollback(world):
+async def test_epoch_missing_backfill_old_token_cache_and_transaction_rollback(uninitialized_world):
+    world = uninitialized_world
     async with world.mysql() as db:
         # A missing epoch is not interpreted as a universal epoch-1 grant.
         with pytest.raises(AppException):

@@ -52,8 +52,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
             settings.app_env,
             "mock" if LLMGateway(audit=False).mock else "real",
         )
+        # Both relational markers and migrations were checked before engine creation.
+        _app.state.access_space_key = "m0"
         yield
     finally:
+        _app.state.access_space_key = None
         await close_db_and_redis()
         logger.info("%s shutdown cleanly.", settings.app_name)
 

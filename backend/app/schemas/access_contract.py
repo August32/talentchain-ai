@@ -1,4 +1,4 @@
-"""Single coordinator-owned inventory for not-yet-enabled S3 access endpoints."""
+"""Single coordinator-owned inventory for registered S3 access endpoints."""
 
 from app.schemas.access import GRANT_FIELDS, MASK_FIELDS, MASK_STRENGTH, RESOURCE_ACTIONS
 
@@ -24,7 +24,7 @@ ACCESS_ENDPOINTS = (
 def access_inventory():
     return {
         "version": "access-v1",
-        "registered": False,
+        "registered": True,
         "endpoints": [
             {
                 "method": method, "path": path, "request": request, "response": response,

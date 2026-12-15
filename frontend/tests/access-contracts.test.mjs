@@ -9,9 +9,9 @@ import { ACCESS_CONTRACT } from '../src/types/access.ts';
 const require = createRequire(import.meta.url);
 const bundle = JSON.parse(readFileSync(new URL('../../backend/tests/standard/S3-01/access-contract.json', import.meta.url), 'utf8'));
 
-test('浏览器共享清单和后端生成契约一致，未注册功能不能被声明为已开放', () => {
+test('浏览器共享清单和后端生成契约一致，路由注册与能力开放分别核验', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(ACCESS_CONTRACT)), bundle.contract);
-  assert.equal(ACCESS_CONTRACT.registered, false);
+  assert.equal(ACCESS_CONTRACT.registered, true);
   assert.equal(ACCESS_CONTRACT.capability_marker, 'access:v1');
   for (const endpoint of ACCESS_CONTRACT.endpoints) {
     assert.ok(bundle.$defs[endpoint.response], endpoint.path);

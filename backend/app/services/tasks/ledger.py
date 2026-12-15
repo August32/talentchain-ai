@@ -28,7 +28,7 @@ def due(value):
 
 
 async def epoch(db, actor):
-    return await db.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == actor).with_for_update()) or 1
+    return await db.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == actor).with_for_update())
 
 
 async def authorized(db, actor, expected):
@@ -39,6 +39,8 @@ async def authorized(db, actor, expected):
         and not user.deleted_at
         and user.role_code == "admin"
         and user.data_scope == "all"
+        and type(expected) is int
+        and expected > 0
         and await epoch(db, actor) == expected
     )
 

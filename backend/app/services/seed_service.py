@@ -48,6 +48,7 @@ from app.models.pgsql_models import (
     TalentArchive,
     TrainingPlan,
 )
+from app.services.access.provision import insert_accounts
 from app.services.tasks.ledger import digest
 
 logger = logging.getLogger(__name__)
@@ -790,8 +791,7 @@ async def run_seed_if_needed(
                 dept_id=dept_map["DEPT_RND"].id,
                 data_scope="self",
             )
-            m_db.add_all([u_admin, u_exec, u_hr, u_emp])
-            await m_db.flush()
+            await insert_accounts(m_db, [u_admin, u_exec, u_hr, u_emp])
 
             # 8 门培训课程
             courses_defs = [

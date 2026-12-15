@@ -212,4 +212,19 @@ def test_generated_contracts_are_current_and_survive_openapi_component_generatio
         assert request is None or request in models
         assert response in components
     bundle = json.loads(generator.SCHEMA_PATH.read_text(encoding="utf8"))
-    assert bundle["contract"]["registered"] is False
+    assert bundle["contract"]["registered"] is True
+    from app.main import create_app
+
+    paths = create_app().openapi()["paths"]
+    for method, path, body, response, query, versioned, idempotent in ACCESS_ENDPOINTS:
+        operation = paths["/api/v1" + path][method.lower()]
+        params = operation.get("parameters", [])
+        assert {p["name"] for p in params if p["in"] == "query"} == set(filter(None, query.split(",")))
+        headers = {p["name"].lower() for p in params if p["in"] == "header"}
+        assert ("if-match" in headers) == versioned
+        assert ("idempotency-key" in headers) == idempotent
+        if body:
+            ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+            assert ref.endswith("/" + body)
+        schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        assert response in schema["$ref"]

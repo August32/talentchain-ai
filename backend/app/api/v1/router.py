@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.v1 import (
+    access,
     approvals,
     ask_data,
     assessments,
@@ -21,6 +22,7 @@ from app.schemas.responses import ERROR_RESPONSES
 
 router = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES, dependencies=[Depends(request_guard)])
 router.include_router(capabilities.router)
+router.include_router(access.router)
 router.include_router(tasks.router)
 router.include_router(simulations.router)
 router.include_router(quality.router)

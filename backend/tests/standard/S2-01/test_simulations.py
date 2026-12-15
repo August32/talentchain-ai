@@ -117,12 +117,13 @@ async def target(root, name, *, real=False):
 async def api(world, monkeypatch):
     monkeypatch.setenv("TC_STANDARD", "m0")
     token = create_access_token(
+        auth_epoch=1,
         user_id=1, username="admin1", display_name="admin", role_code="admin", dept_id=1, data_scope="all"
     )[0]
 
-    async def send(body=None, run=None, key="create", *, status=200, version=None):
+    async def send(body=None, run=None, key="create", *, status=200, version=None, renewed=None):
         path = "/api/v1/simulations"
-        headers = {"Authorization": "Bearer " + token}
+        headers = {"Authorization": "Bearer " + (renewed or token)}
         if run:
             path += f"/{run['id']}"
             if body:
@@ -341,20 +342,24 @@ async def test_authority_preconditions_and_replay(world, api):
     assert await api(SMALL, status=409) == 40902
     assert await api({"action": "reset"}, queued, "busy", status=409) == 40902
     async with world.mysql() as db:
-        db.add(AuthEpoch(user_id=1, epoch=2))
+        (await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 1))).epoch = 2
         await db.commit()
 
     async def unexpected(name):
         pytest.fail("revoked worker accessed " + name)
 
     await execute(world.mysql, queued["task"]["task_id"], unexpected)
-    assert (await api(run=queued))["status"] == "failed"
+    assert await api(run=queued, status=403) == 40301
+    fresh = create_access_token(
+        user_id=1, username="admin1", display_name="admin", role_code="admin", auth_epoch=2
+    )[0]
+    assert (await api(run=queued, renewed=fresh))["status"] == "failed"
     async with world.mysql() as db:
         task = await db.get(Task, queued["task"]["task_id"])
         assert task.error_code == "40301"
         (await db.get(User, 1)).data_scope = "self"
         await db.commit()
-    assert await api(BASE, status=403) == 40301
+    assert await api(BASE, status=403, renewed=fresh) == 40301
 
 
 async def test_wrong_space_is_not_a_reset(world, api, tmp_path):
@@ -465,6 +470,8 @@ async def test_concurrent_submission(world, api, tmp_path):
                     password_hash="!",
                 )
             )
+            await db.flush()
+            db.add(AuthEpoch(user_id=1, epoch=1))
             await db.commit()
 
         async def session():

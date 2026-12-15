@@ -35,6 +35,7 @@ async def test_real_http_disconnect_closes_provider_and_saves_partial(world, mon
                 break
             await asyncio.sleep(0.01)
         token, _ = create_access_token(
+            auth_epoch=1,
             user_id=2, username="hr2", display_name="hr", role_code="hr", data_scope="all"
         )
         async with httpx.AsyncClient() as client:

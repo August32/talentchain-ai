@@ -105,7 +105,7 @@ class MemoryVectors:
 
 
 @pytest_asyncio.fixture
-async def world(tmp_path, monkeypatch):
+async def uninitialized_world(tmp_path, monkeypatch):
     from app.ai import llm_gateway
     from app.ai.rag import vectors
     from app.main import create_app
@@ -229,6 +229,7 @@ async def world(tmp_path, monkeypatch):
     app.dependency_overrides.update({get_mysql_db: mysql, get_pg_db: pg, get_pg_readonly_db: pg})
     tokens = {
         role: create_access_token(
+            auth_epoch=1,
             user_id=id,
             username=f"{role}{id}",
             display_name=role,
@@ -239,6 +240,7 @@ async def world(tmp_path, monkeypatch):
         for id, role in [(1, "admin"), (2, "hr"), (3, "employee"), (4, "executive")]
     }
     tokens["dept_hr"] = create_access_token(
+        auth_epoch=1,
         user_id=5, username="hr5", display_name="hr", role_code="hr", dept_id=1, data_scope="dept"
     )[0]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -261,3 +263,13 @@ async def world(tmp_path, monkeypatch):
         )
     for engine in engines:
         await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def world(uninitialized_world):
+    from app.models.governance import AuthEpoch
+
+    async with uninitialized_world.mysql() as db:
+        db.add_all(AuthEpoch(user_id=i, epoch=1) for i in range(1, 6))
+        await db.commit()
+    return uninitialized_world

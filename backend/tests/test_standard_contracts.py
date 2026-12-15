@@ -44,8 +44,10 @@ def test_lite_operations():
     spec = app.openapi()
     baseline = json.loads(FIXTURE.read_text(encoding="utf8"))
     assert len(baseline) == 64
+    from app.schemas.access_contract import ACCESS_ENDPOINTS
+
     current = signature(spec)
-    assert set(current) - set(baseline) == {
+    assert set(current) - set(baseline) == {f"{m} /api/v1{p}" for m, p, *_ in ACCESS_ENDPOINTS} | {
         "GET /api/v1/capabilities",
         "GET /api/v1/quality/issues",
         "POST /api/v1/quality/scans",
@@ -176,6 +178,7 @@ async def test_conditional_put_and_legacy_client(world):
     from app.core.security import create_access_token
 
     token = create_access_token(
+        auth_epoch=1,
         user_id=2, username="hr2", display_name="hr", role_code="hr", dept_id=1, data_scope="all"
     )[0]
 

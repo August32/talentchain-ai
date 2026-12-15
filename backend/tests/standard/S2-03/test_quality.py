@@ -94,6 +94,7 @@ async def test_api_permissions_replay_versions(world):
         uid = {"admin": 1, "employee": 3, "executive": 4, "dept_hr": 5}[role]
         actual_role = "hr" if role == "dept_hr" else role
         token = create_access_token(
+            auth_epoch=1,
             user_id=uid,
             username=f"{actual_role}{uid}",
             display_name=role,
