@@ -8,12 +8,14 @@ import {
   PlugZap,
   Power,
   Save,
+  ShieldCheck,
   Sliders,
   Terminal,
   X,
 } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ModalDialog } from '@/components/ai/SSEComponents';
 import { LumiMascot } from '@/components/brand/LumiMascot';
 import {
@@ -27,10 +29,21 @@ import {
   cn,
 } from '@/components/ui';
 import { skillsHitlAdminApi } from '@/services/api';
-import { useAuthStore } from '@/stores/authStore';
+import { MODELS_CAPABILITY_FEATURE } from '@/services/models';
+import { hasCapabilityFeature, useAuthStore } from '@/stores/authStore';
 import type { SkillComponentOut } from '@/types';
+import { ModelGovernancePanel } from './ModelGovernancePanel';
 
+type SkillsWorkspaceSection = 'skills' | 'models';
 type SkillFilter = 'all' | 'enabled' | 'disabled' | 'dify';
+
+const WORKSPACE_SECTIONS: ReadonlyArray<{
+  value: SkillsWorkspaceSection;
+  label: string;
+}> = [
+  { value: 'skills', label: '技能组件管理' },
+  { value: 'models', label: '模型路由与复核' },
+];
 
 const SKILL_TABS: Array<{ value: SkillFilter; label: string }> = [
   { value: 'all', label: '全部技能' },
@@ -41,7 +54,27 @@ const SKILL_TABS: Array<{ value: SkillFilter; label: string }> = [
 
 export function SkillsPage() {
   const user = useAuthStore((s) => s.user);
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const sessionNonce = useAuthStore((s) => s.sessionNonce);
   const isAdmin = user?.role_code === 'admin';
+  const modelsEnabled = hasCapabilityFeature(
+    capabilities,
+    MODELS_CAPABILITY_FEATURE,
+  );
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection: SkillsWorkspaceSection =
+    searchParams.get('tab') === 'models' ? 'models' : 'skills';
+
+  const switchSection = (next: SkillsWorkspaceSection) => {
+    const updated = new URLSearchParams(searchParams);
+    if (next === 'skills') {
+      updated.delete('tab');
+    } else {
+      updated.set('tab', 'models');
+    }
+    setSearchParams(updated, { replace: true });
+  };
 
   const [skills, setSkills] = useState<SkillComponentOut[]>([]);
   const [filter, setFilter] = useState<SkillFilter>('all');
@@ -89,8 +122,11 @@ export function SkillsPage() {
   }, []);
 
   useEffect(() => {
+    setExecResult(null);
+    setToastMsg(null);
+    setErrorMsg(null);
     void loadSkills();
-  }, [loadSkills]);
+  }, [loadSkills, sessionNonce]);
 
   const handleToggleEnabled = async (sk: SkillComponentOut) => {
     const nextEnabled = sk.is_enabled === 1 ? 0 : 1;
@@ -219,7 +255,79 @@ export function SkillsPage() {
 
   return (
     <div className="min-w-0 space-y-3.5">
-      {/* 1. 顶部 4 栏交互式技能中台 KPI 带 */}
+      {/* 0. 技能中心二级工作区切换（保留原有技能管理 + 新增模型路由与复核） */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
+        <LayoutGroup id="skills-workspace-section-tabs">
+          <div
+            role="tablist"
+            aria-label="技能中心工作区"
+            className="inline-flex flex-wrap rounded-lg border border-border bg-subtle p-1"
+          >
+            {WORKSPACE_SECTIONS.map((sec) => {
+              const active = activeSection === sec.value;
+              return (
+                <button
+                  key={sec.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => switchSection(sec.value)}
+                  className={cn(
+                    'relative inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-medium transition-colors duration-150',
+                    active
+                      ? 'text-on-accent'
+                      : 'text-secondary hover:text-primary',
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="skills-workspace-section-pill"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 320,
+                        damping: 23,
+                        mass: 0.9,
+                      }}
+                      aria-hidden="true"
+                      className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
+                    />
+                  )}
+                  {sec.value === 'skills' ? (
+                    <Blocks className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span className="relative z-10">{sec.label}</span>
+                  {sec.value === 'models' && (
+                    <span
+                      className={cn(
+                        'relative z-10 rounded-full px-1.5 text-xs',
+                        active
+                          ? 'bg-surface/20 text-on-accent'
+                          : 'bg-surface/80 text-muted',
+                      )}
+                    >
+                      {modelsEnabled ? '已开放' : '未启用'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
+
+        <span className="text-xs text-muted">
+          {activeSection === 'skills'
+            ? '管理平台内置技能、业务偏好规则与外部扩展工作流'
+            : '管理模型分级路由、固定连通性探测、多币种定价与输出复核差异'}
+        </span>
+      </div>
+
+      {activeSection === 'models' ? (
+        <ModelGovernancePanel />
+      ) : (
+        <>
+          {/* 1. 顶部 4 栏交互式技能中台 KPI 带 */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
@@ -728,6 +836,8 @@ export function SkillsPage() {
           {difyError && <ErrorState message={difyError} />}
         </div>
       </ModalDialog>
+        </>
+      )}
     </div>
   );
 }
