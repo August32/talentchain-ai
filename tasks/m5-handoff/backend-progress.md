@@ -1,0 +1,44 @@
+# M5 后端进度
+
+- 工作树：C:/Users/Windows/.codex/worktrees/m5-backend/TalentChain_AI_2026；分支 codex/m5-backend；初始基线7f526ed。
+- 仅S5-01实施中；S5-03/04未开始，等待协调者合并联调放行。
+- 协调桥接cf5afad已cherry-pick为a746901；共享文件未自行修改。
+- 已实现可定位多格式解析、父子片段、单轮原问/追问改写、受控gateway dense+BM25/RRF、0.35重排、权威源过滤、版本注册与来源回查服务、新版本路由。
+- 抽取式正文回答；请求内ORM全语料embedding仅作小样路径，不宣称生产性能或持久向量索引验收。
+- 扫描PDF缺定位OCR适配器时明确不可用，不编造原文；待完善。
+- validate_policy_message/read_sources供协调者接历史列表、历史重建、来源GET；旧无版本引用fail closed。
+- Ruff已通过一次；7项初始专项通过，扩展10项正在复验；全量pytest执行中。Standard未启动，未迁移，无付费调用/外发/推送。
+- 当前提案：PolicyVersion不可变钩子阻止废止字段，协调者正在处理；废止理由通过ctx.audit记录，未绕过ORM。
+- 尚未提交实现；本文件将持续更新实际验证结果及未测边界。
+
+## 2026-12-15 检查点（提交前）
+
+- 已同步协调桥接cf5afad→a746901、快照保护031b110→a35d292、审计入口f2af573→47030fb。
+- 最新 `uv run pytest tests/standard/S5-01 -q`：16 passed（合成材料/隔离SQLite/本地文件/模拟网关，无真实供应商）。包含TXT/DOCX/XLSX/PDF定位、父段独立重排、0.35/NaN边界、故障独立分类、历史/当前版本、替代与废止、撤权删源、注册原件校验和审计落库及读取脱敏。
+- `uv run ruff check .`：通过。`git diff --check`：通过。
+- 本树完整 `uv run pytest -q`：526 passed / 19 skipped / 2 failed，552.41s。采集启动较早，后续修订另跑上述专项。失败1：test_core::test_live_four_db_infrastructure_probe，Standard停止，MySQL unreachable；失败2：test_standard_contracts::test_lite_operations，M5四个新增路由尚未进入协调者共享允许清单。未放宽或跳过断言。
+- 最新旧KB回归：5 failed / 32 passed；失败均来自旧test_kb_access夹具mock文件保存与文本解析但未mock新增可定位parse_policy，虚构绝对路径被存储安全层403阻断。已请求协调者修订共享fixture；没有在业务代码按mock状态或虚构路径绕过原件校验。
+- 扫描PDF已接逐页受控OCR并保留页码；模拟模式无可信OCR时明确不可用。尚未验证真实OCR。
+- PolicyResult.outcome=service_unavailable流内走既有error，失败消息来源读取仍返回service_unavailable，不能混为no_evidence。
+- 单session固定适用日期，日期变化拒绝并要求新会话；来源独立短事务回查，不复用模型等待前的MySQL重复读快照。
+- 待协调集成：共享旧夹具、M5路由允许清单、GET来源注册及历史读取/重建调用validate_policy_message；前后端真实接口联调。未宣称S5-01/02联合验收。
+- 实际服务未测：Standard实库/迁移、Milvus持久版本索引重建/容量、真实OCR及供应商质量、生产性能。当前单轮请求内授权ORM语料dense+BM25融合与抽取式原文回答，不冒称生产索引验收。
+- S5-03/04仍未开始；禁止推送、服务启停、付费调用和真实外发均遵守。
+
+## 收尾修订
+
+- 协调者已在本树提交共享旧KB解析夹具修订433c1e7，未放宽原安全断言。
+- 上传改为Standard单次可定位解析；避免重复抽取/OCR。上一重复解析运行2失败/35通过为修订前历史，已在新一轮37 passed关闭。
+- 最新一轮37项（S5-01 16 + 旧KB/员工21）通过，64.41s，Ruff通过。
+- 收尾增加旧/kb/chat/stream版本保护：后续版本不再用未带版本的旧向量回答，需使用/policy/stream；旧首版按当前有效期过滤，最终引用与输出再次回查源。该修订正在复验。
+- 尚无S5-01/02合并联调放行记录；保持S5-03/04未开始。
+
+## 最终实现说明
+
+旧问答入口检测到后续版本时已透明委托versioned_policy_stream，保留原question/session_id并采用single模式；不会因旧向量缺新版而误拒。补充委托专项1 passed。原首版链的逐段源复验37项回归通过；透明委托后的最后37项回归执行中。共享M5响应允许清单由协调者合并时更新，未擅改共享契约。
+
+## 提交检查点
+
+最后一轮 `uv run pytest tests/standard/S5-01 tests/test_kb_access.py tests/test_employee_policy.py -q`：37 passed，65.74s；随后新增旧入口透明委托专项1 passed。合计覆盖17个S5-01专项及21个旧KB/员工用例（非单次38项运行）。最终Ruff和diff --check通过。
+
+已具备可供协调合并评审的S5-01实现；不将早先全量两项失败改记为通过。共享路由清单、来源GET/历史调用挂接、前后端真实接口联调及实际Standard服务仍待协调验收。S5-03/04保持未启动。

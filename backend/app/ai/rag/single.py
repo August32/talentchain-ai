@@ -1,0 +1,97 @@
+"""Single-round hybrid retrieval over already authorized authoritative chunks."""
+
+import math
+import re
+from collections import Counter
+
+from app.schemas.knowledge import PolicyResult
+
+
+def tokens(text):
+    return re.findall(r"[a-z0-9_]+|[\u4e00-\u9fff]", text.lower())
+
+
+def rewrite(question, history):
+    if re.search(r"这|那|也|一样|上述|外派", question):
+        previous = next((h["content"] for h in reversed(history) if h["role"] == "user"), "")
+        if previous:
+            return previous + "\n追问：" + question
+    return question
+
+
+class SingleRound:
+    def __init__(self, gateway):
+        self.gateway = gateway
+
+    async def retrieve(self, question, history, chunks):
+        if not chunks:
+            return []
+        queries = list(dict.fromkeys([question, rewrite(question, history)]))
+        vectors = await self.gateway.embed([c["chunk_text"] for c in chunks] + queries)
+        corpus = [Counter(tokens(c["chunk_text"])) for c in chunks]
+        avg = sum(sum(c.values()) for c in corpus) / len(corpus) or 1
+        fused = Counter()
+        for qi, query in enumerate(queries):
+            qv = vectors[len(chunks) + qi]
+
+            def cosine(v, qv=qv):
+                denominator = math.sqrt(sum(x * x for x in v) * sum(x * x for x in qv))
+                return sum(a * b for a, b in zip(v, qv, strict=True)) / denominator if denominator else 0
+
+            semantic = sorted(range(len(chunks)), key=lambda i: -cosine(vectors[i]))[:10]
+            lexical = []
+            for i, counts in enumerate(corpus):
+                score = 0
+                for word in set(tokens(query)):
+                    df = sum(word in c for c in corpus)
+                    tf = counts[word]
+                    score += (
+                        math.log(1 + (len(corpus) - df + 0.5) / (df + 0.5))
+                        * tf
+                        * 2.5
+                        / (tf + 1.5 * (0.25 + 0.75 * sum(counts.values()) / avg))
+                    )
+                if score:
+                    lexical.append((score, i))
+            for channel in (semantic, [i for _, i in sorted(lexical, reverse=True)[:10]]):
+                for rank, i in enumerate(channel, 1):
+                    fused[i] += 1 / (60 + rank)
+        candidates = [chunks[i] for i, _ in fused.most_common(20)]
+        ranked = await self.gateway.rerank(question, candidates)
+        return [
+            (candidates[i], score)
+            for i, score in ranked
+            if 0 <= i < len(candidates) and math.isfinite(score) and 0.35 <= score <= 1
+        ][:5]
+
+    async def answer(self, question, history, chunks):
+        try:
+            selected = await self.retrieve(question, history, chunks)
+            expanded = []
+            for child, score in selected:
+                parent = child.get("parent")
+                if parent:
+                    ranked_parent = await self.gateway.rerank(question, [parent])
+                    parent_score = next((s for i, s in ranked_parent if i == 0 and 0.35 <= s <= 1), None)
+                    if parent_score is not None:
+                        expanded.append((parent, parent_score))
+                        continue
+                expanded.append((child, score))
+            selected = list({c["source"].evidence_id: (c, s) for c, s in expanded}.values())
+        except Exception:
+            return PolicyResult(
+                outcome="service_unavailable", answer="制度检索暂时不可用，请稍后重试。", sources=[]
+            )
+        if not selected:
+            return PolicyResult(
+                outcome="no_evidence",
+                answer="在当前可查的有效制度中，未找到能支持该结论的条款。",
+                sources=[],
+            )
+        # Extractive first release: every sentence is the exact located source text.
+        sources = [c["source"].model_copy(update={"score": score}) for c, score in selected]
+        return PolicyResult(
+            outcome="answered",
+            answer="\n".join(f"{s.snippet} [来源{i}]" for i, s in enumerate(sources, 1)),
+            sources=sources,
+        )

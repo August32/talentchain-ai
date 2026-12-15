@@ -71,7 +71,14 @@ async def upload_document(ctx, file, title, visibility):
     path = await save_upload(file, "policies")
     gateway = ctx.gateway("skill_policy_rag", "policy_kb")
     await authorize_policy(ctx, "edit")
-    text = await extract_text(path, gateway)
+    located_units = None
+    if ctx.access is not None:
+        from app.ai.rag.located import parse_policy
+
+        located_units, _ = await parse_policy(path, gateway)
+        text = "\n".join(text for text, _ in located_units)
+    else:
+        text = await extract_text(path, gateway)
     row = KBDocument(
         doc_title=title,
         file_path=path,
@@ -119,7 +126,8 @@ async def upload_document(ctx, file, title, visibility):
         if ctx.access is not None:
             from app.services.versions import capture
 
-            await capture(ctx.mysql, "policy", row, ctx.user.user_id, "制度上传")
+            version = await capture(ctx.mysql, "policy", row, ctx.user.user_id, "制度上传")
+            await write_policy_chunks(ctx.mysql, version.id, located_units)
         await ctx.save()
         return row
     except Exception:
@@ -135,17 +143,27 @@ async def upload_document(ctx, file, title, visibility):
 
 async def policy_stream(ctx, request, body):
     levels = await begin_policy_operation(ctx, "read")
+    from app.models.governance import PolicyVersion
+
+    revision = await ctx.mysql.scalar(
+        select(PolicyVersion.id)
+        .join(KBDocument, KBDocument.current_version_id == PolicyVersion.id)
+        .where(
+            KBDocument.deleted_at.is_(None),
+            KBDocument.visibility_level.in_(levels),
+            PolicyVersion.version_no > 1,
+        )
+        .limit(1)
+    )
+    if revision is not None:
+        from app.schemas.knowledge import PolicyQuestion
+
+        return await versioned_policy_stream(
+            ctx, request, PolicyQuestion(question=body.question, session_id=body.session_id)
+        )
     skill = await ctx.skill("skill_policy_rag", rate=True)
     gateway = ctx.gateway("skill_policy_rag", "policy_kb", request.state.request_id)
-    documents = (
-        await ctx.mysql.scalars(
-            select(KBDocument.id).where(
-                KBDocument.deleted_at.is_(None),
-                KBDocument.index_status == "ready",
-                KBDocument.visibility_level.in_(levels),
-            )
-        )
-    ).all()
+    documents = await legacy_policy_ids(ctx, levels)
 
     async def produce(history):
         await authorize_policy(ctx, "read")
@@ -158,6 +176,7 @@ async def policy_stream(ctx, request, body):
         await authorize_policy(ctx, "read")
         selected, citations = await rag.select(body.question, chunks)
         await authorize_policy(ctx, "read")
+        await validate_legacy_selection(ctx, selected)
         yield "citations", {"citations": citations}
         if not selected:
             yield "delta", {"content": REFUSAL}
@@ -174,6 +193,7 @@ async def policy_stream(ctx, request, body):
             preference=skill.custom_preference_rule,
         ):
             await authorize_policy(ctx, "read")
+            await validate_legacy_selection(ctx, selected)
             yield "delta", {"content": chunk}
 
     return await streaming(ctx, request, "policy_rag", body, gateway, produce)
@@ -236,3 +256,392 @@ async def restore_policy_index(ctx, row, snapshot):
     for field, value in snapshot.items():
         setattr(live, field, value)
     live.chunk_count, live.index_status = len(chunks), "ready"
+
+
+# M5 authoritative source access; no vector metadata is trusted as evidence.
+def _utc(value):
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+async def policy_versions(ctx, document_id, action="read"):
+    from app.models.governance import PolicyVersion
+
+    levels = await authorize_policy(ctx, action)
+    doc = await ctx.mysql.get(KBDocument, document_id, populate_existing=True)
+    if not doc or doc.deleted_at:
+        raise AppException(ErrorCode.NOT_FOUND)
+    if doc.visibility_level not in levels:
+        raise AppException(ErrorCode.FORBIDDEN)
+    return list(
+        (
+            await ctx.mysql.scalars(
+                select(PolicyVersion)
+                .where(PolicyVersion.document_id == document_id, PolicyVersion.visibility.in_(levels))
+                .order_by(PolicyVersion.version_no)
+            )
+        ).all()
+    )
+
+
+async def versioned_chunks(ctx, as_of=None):
+    # Independent short read transactions avoid MySQL repeatable-read snapshots
+    # hiding a source deletion/revocation during the model wait.
+    async with AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as db:
+        return await _versioned_chunks_db(ctx, as_of, db)
+
+
+async def _versioned_chunks_db(ctx, as_of, db):
+    from app.models.governance import FileObject, PolicyChunk, PolicyVersion
+    from app.schemas.knowledge import PolicySource
+
+    levels = await authorize_policy(ctx, "read")
+    at = _utc(as_of or datetime.now(UTC))
+    rows = (
+        await db.execute(
+            select(PolicyChunk, PolicyVersion, KBDocument)
+            .join(PolicyVersion, PolicyChunk.policy_version_id == PolicyVersion.id)
+            .join(KBDocument, PolicyVersion.document_id == KBDocument.id)
+            .join(FileObject, PolicyVersion.file_id == FileObject.id)
+            .where(
+                KBDocument.deleted_at.is_(None),
+                KBDocument.visibility_level.in_(levels),
+                PolicyVersion.visibility.in_(levels),
+                PolicyChunk.depth == 1,
+                FileObject.deleted_at.is_(None),
+                FileObject.status == "ready",
+            )
+        )
+    ).all()
+    # Replacement metadata is evaluated even when the replacement itself is hidden.
+    # Otherwise restricting a new version could revive an obsolete public predecessor.
+    replacements = (
+        (
+            await db.scalars(
+                select(PolicyVersion).where(PolicyVersion.document_id.in_({doc.id for _, _, doc in rows}))
+            )
+        ).all()
+        if rows
+        else []
+    )
+    superseded = {
+        v.replaces_id
+        for v in replacements
+        if v.replaces_id and v.status in ("active", "retired") and _utc(v.valid_from) <= at
+    }
+    parent_ids = {chunk.parent_id for chunk, _, _ in rows if chunk.parent_id}
+    parents = (
+        {
+            p.id: p
+            for p in (await db.scalars(select(PolicyChunk).where(PolicyChunk.id.in_(parent_ids)))).all()
+        }
+        if parent_ids
+        else {}
+    )
+    result = []
+    for chunk, version, doc in rows:
+        if version.id in superseded:
+            continue
+        if version.scope != {"type": "all"} or version.status not in ("active", "retired"):
+            continue
+        if _utc(version.valid_from) > at or (version.valid_to and at >= _utc(version.valid_to)):
+            continue
+        if version.repealed_at and (as_of is None or at >= _utc(version.repealed_at)):
+            continue
+        source = PolicySource(
+            evidence_id=f"policy:{version.id}:{chunk.id}:{chunk.content_hash}",
+            kb_doc_id=doc.id,
+            policy_version_id=version.id,
+            chunk_id=chunk.id,
+            doc_title=version.snapshot.get("doc_title", doc.doc_title),
+            version_no=version.version_no,
+            clause=chunk.clause,
+            locator=chunk.locator,
+            snippet=chunk.body,
+            retrieval_round=1,
+            score=0.35,
+        )
+        item = {"chunk_text": chunk.body, "source": source}
+        parent = parents.get(chunk.parent_id)
+        if parent and parent.policy_version_id == version.id:
+            item["parent"] = {
+                "chunk_text": parent.body,
+                "source": source.model_copy(
+                    update={
+                        "evidence_id": f"policy:{version.id}:{parent.id}:{parent.content_hash}",
+                        "chunk_id": parent.id,
+                        "snippet": parent.body,
+                        "locator": parent.locator,
+                    }
+                ),
+            }
+        result.append(item)
+    return result
+
+
+async def single_policy_result(ctx, body, history=()):
+    from app.ai.rag.single import SingleRound
+    from app.schemas.knowledge import PolicyResult
+
+    if body.retrieval_mode != "single":
+        raise AppException(ErrorCode.INVALID_PARAMS, "有限补检尚未放行")
+    await begin_policy_operation(ctx, "read")
+    chunks = await versioned_chunks(ctx, body.as_of)
+    gateway = ctx.gateway("skill_policy_rag", "policy_kb")
+    result = await SingleRound(gateway).answer(body.question, history, chunks)
+    live = {
+        item["source"].evidence_id
+        for c in await versioned_chunks(ctx, body.as_of)
+        for item in ([c, c["parent"]] if c.get("parent") else [c])
+    }
+    if any(s.evidence_id not in live for s in result.sources):
+        return PolicyResult(outcome="no_evidence", answer="制度来源已变化，请重新查询。", sources=[])
+    return result
+
+
+async def create_policy_version(ctx, document_id, body, file_authority=None):
+    from app.ai.rag.located import digest, parse_policy, split_policy
+    from app.models.governance import PolicyChunk, PolicyVersion
+
+    await begin_policy_operation(ctx, "edit")
+    await policy_versions(ctx, document_id, "edit")
+    if file_authority is None:
+        from app.services.policy_files import resolve_policy_file
+
+        file_authority = resolve_policy_file
+    levels = await authorize_policy(ctx, "edit")
+    if body.scope != {"type": "all"} or body.visibility not in levels:
+        raise AppException(ErrorCode.FORBIDDEN)
+    from app.models.governance import FileObject
+
+    path = await file_authority(ctx, body.file_id)
+    file = await ctx.mysql.get(FileObject, body.file_id, populate_existing=True)
+    units, checksum = await parse_policy(path, ctx.gateway("skill_policy_rag", "policy_kb"))
+    if file.checksum != checksum:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "制度原件校验失败")
+    parents, children = split_policy(units)
+    await authorize_policy(ctx, "edit")
+    await file_authority(ctx, body.file_id)
+    doc = await ctx.mysql.get(KBDocument, document_id, with_for_update=True, populate_existing=True)
+    if not doc or doc.deleted_at or doc.row_version != body.expected_version:
+        raise AppException(ErrorCode.VERSION_CONFLICT)
+    versions = await policy_versions(ctx, document_id, "edit")
+    if body.replaces_id is not None and body.replaces_id not in {v.id for v in versions}:
+        raise AppException(ErrorCode.INVALID_PARAMS)
+    version = PolicyVersion(
+        document_id=document_id,
+        version_no=max((v.version_no for v in versions), default=0) + 1,
+        previous_id=doc.current_version_id,
+        operator_id=ctx.user.user_id,
+        reason="制度版本注册",
+        source="policy",
+        changes={},
+        snapshot={"doc_title": doc.doc_title},
+        content_hash=checksum,
+        valid_from=body.valid_from,
+        valid_to=body.valid_to,
+        file_id=file.id,
+        scope=body.scope,
+        visibility=body.visibility,
+        status="active",
+        replaces_id=body.replaces_id,
+    )
+    ctx.mysql.add(version)
+    await ctx.mysql.flush()
+    parent_ids = []
+    for depth, items in ((0, parents), (1, children)):
+        for ordinal, item in enumerate(items):
+            data = {k: v for k, v in item.items() if k != "parent"}
+            row = PolicyChunk(
+                **data,
+                policy_version_id=version.id,
+                depth=depth,
+                ordinal=ordinal,
+                parent_id=parent_ids[item["parent"]] if depth else None,
+                content_hash=digest(item["body"]),
+                rule_version=1,
+            )
+            ctx.mysql.add(row)
+            await ctx.mysql.flush()
+            if depth == 0:
+                parent_ids.append(row.id)
+    doc.current_version_id = version.id
+    doc.chunk_count, doc.index_status = len(children), "ready"
+    await ctx.save()
+    return version
+
+
+async def retire_policy_version(ctx, version_id, body):
+    from app.models.governance import PolicyVersion
+
+    await begin_policy_operation(ctx, "edit")
+    version = await ctx.mysql.get(PolicyVersion, version_id)
+    if version is None:
+        raise AppException(ErrorCode.NOT_FOUND)
+    await policy_versions(ctx, version.document_id, "edit")
+    doc = await ctx.mysql.get(KBDocument, version.document_id, with_for_update=True, populate_existing=True)
+    if doc.row_version != body.expected_version:
+        raise AppException(ErrorCode.VERSION_CONFLICT)
+    version = await ctx.mysql.get(PolicyVersion, version_id, with_for_update=True, populate_existing=True)
+    now = datetime.now(UTC)
+    if _utc(version.valid_from) >= now:
+        raise AppException(ErrorCode.INVALID_PARAMS, "未生效版本需要独立撤销契约")
+    if version.status != "active" or version.repealed_at is not None:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "版本已废止")
+    version.valid_to = min(_utc(version.valid_to), now) if version.valid_to else now
+    version.status, version.repealed_at = "retired", now
+    from app.services.policy_files import record_policy_retirement
+
+    await record_policy_retirement(ctx, doc.id, body.reason)
+    doc.row_version += 1
+    await ctx.save()
+
+
+async def versioned_policy_stream(ctx, request, body):
+    await begin_policy_operation(ctx, "read")
+    if body.session_id:
+        from app.services.chat_service import owned_session
+
+        session = await owned_session(ctx, body.session_id, "policy_rag")
+        expected = body.as_of.isoformat() if body.as_of else None
+        if (session.context_meta or {}).get("policy_as_of") != expected:
+            raise AppException(ErrorCode.INVALID_PARAMS, "适用日期改变时请新建会话")
+    await ctx.skill("skill_policy_rag", rate=True)
+    gateway = ctx.gateway("skill_policy_rag", "policy_kb", request.state.request_id)
+
+    async def produce(history):
+        result = await single_policy_result(ctx, body, history)
+        if result.outcome == "service_unavailable":
+            raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, result.answer)
+        citations = [
+            dict(
+                kb_doc_id=s.kb_doc_id,
+                doc_title=s.doc_title,
+                section_title=s.clause,
+                snippet=s.snippet,
+                policy_source=s.model_dump(mode="json"),
+            )
+            for s in result.sources
+        ]
+        yield "citations", {"citations": citations}
+        yield "delta", {"content": result.answer}
+
+    return await streaming(
+        ctx,
+        request,
+        "policy_rag",
+        body,
+        gateway,
+        produce,
+        meta={"policy_as_of": body.as_of.isoformat() if body.as_of else None},
+    )
+
+
+async def read_sources(ctx, message_id):
+    from app.models.pgsql_models import ChatMessage
+    from app.schemas.knowledge import PolicyResult, PolicySource
+    from app.services.chat_service import owned_session
+
+    message = await ctx.pg.get(ChatMessage, message_id)
+    if message is None:
+        raise AppException(ErrorCode.NOT_FOUND)
+    session = await owned_session(ctx, message.session_id, "policy_rag")
+    if message.generation_status != "completed":
+        return PolicyResult(outcome="service_unavailable", answer="制度回答尚未成功完成。", sources=[])
+    as_of = (session.context_meta or {}).get("policy_as_of")
+    at = datetime.fromisoformat(as_of) if as_of else None
+    live = {
+        item["source"].evidence_id: item["source"]
+        for c in await versioned_chunks(ctx, at)
+        for item in ([c, c["parent"]] if c.get("parent") else [c])
+    }
+    sources = []
+    for citation in message.citations or []:
+        if not citation.get("policy_source"):
+            continue
+        source = PolicySource.model_validate(citation["policy_source"])
+        current = live.get(source.evidence_id)
+        if current is None or current.snippet != source.snippet:
+            raise AppException(ErrorCode.FORBIDDEN, "制度来源已失效")
+        sources.append(current.model_copy(update={"score": source.score}))
+    return PolicyResult(
+        outcome="answered" if sources else "no_evidence",
+        answer=message.content if sources else "当前没有可核验的制度来源。",
+        sources=sources,
+    )
+
+
+async def validate_policy_message(ctx, message):
+    """Coordinator hook for history reads; legacy unversioned citations fail closed."""
+    if message.sender_role != "assistant":
+        return
+    if not message.citations:
+        # Text without evidence cannot be re-authorized, including legacy generations.
+        if message.content:
+            raise AppException(ErrorCode.FORBIDDEN, "历史制度回答缺少可核验来源")
+        return
+    if any(not c.get("policy_source") for c in message.citations):
+        raise AppException(ErrorCode.FORBIDDEN, "历史制度来源需要重新查询")
+    await read_sources(ctx, message.id)
+
+
+async def write_policy_chunks(db, version_id, units):
+    from app.ai.rag.located import digest, split_policy
+    from app.models.governance import PolicyChunk
+
+    parents, children = split_policy(units)
+    parent_ids = []
+    for depth, items in ((0, parents), (1, children)):
+        for ordinal, item in enumerate(items):
+            row = PolicyChunk(
+                **{k: v for k, v in item.items() if k != "parent"},
+                policy_version_id=version_id,
+                depth=depth,
+                ordinal=ordinal,
+                parent_id=parent_ids[item["parent"]] if depth else None,
+                content_hash=digest(item["body"]),
+                rule_version=1,
+            )
+            db.add(row)
+            await db.flush()
+            if depth == 0:
+                parent_ids.append(row.id)
+    return len(children)
+
+
+async def legacy_policy_ids(ctx, levels):
+    from sqlalchemy import and_, or_
+
+    from app.models.governance import PolicyVersion
+
+    now = datetime.now(UTC)
+    async with AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as db:
+        return list(
+            (
+                await db.scalars(
+                    select(KBDocument.id)
+                    .outerjoin(PolicyVersion, KBDocument.current_version_id == PolicyVersion.id)
+                    .where(
+                        KBDocument.deleted_at.is_(None),
+                        KBDocument.index_status == "ready",
+                        KBDocument.visibility_level.in_(levels),
+                        or_(
+                            KBDocument.current_version_id.is_(None),
+                            and_(
+                                PolicyVersion.version_no == 1,
+                                PolicyVersion.status == "active",
+                                PolicyVersion.visibility.in_(levels),
+                                PolicyVersion.valid_from <= now,
+                                or_(PolicyVersion.valid_to.is_(None), PolicyVersion.valid_to > now),
+                            ),
+                        ),
+                    )
+                )
+            ).all()
+        )
+
+
+async def validate_legacy_selection(ctx, selected):
+    levels = await authorize_policy(ctx, "read")
+    ids = set(await legacy_policy_ids(ctx, levels))
+    if any(c["kb_doc_id"] not in ids for c in selected):
+        raise AppException(ErrorCode.FORBIDDEN, "制度来源已变化，请使用版本化制度查询")

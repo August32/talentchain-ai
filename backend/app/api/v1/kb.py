@@ -1,12 +1,23 @@
+# M5 routes stay within the existing KB router; registration belongs to coordinator.
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy import select
 
 from app.models.enums import VisibilityLevel
 from app.models.mysql_models import KBDocument
 from app.schemas import responses as r
+from app.schemas.knowledge import PolicyQuestion, PolicyRetire, PolicyVersionCreate, PolicyVersionView
 from app.schemas.modules import KBChatStreamRequest, KBDocumentOut
 from app.services.context import get_context, ok, out
-from app.services.kb_service import authorize_policy, delete_document, policy_stream, upload_document
+from app.services.kb_service import (
+    authorize_policy,
+    create_policy_version,
+    delete_document,
+    policy_stream,
+    policy_versions,
+    retire_policy_version,
+    upload_document,
+    versioned_policy_stream,
+)
 
 router = APIRouter()
 
@@ -43,3 +54,28 @@ async def remove(id: int, request: Request, ctx=Depends(get_context)):
 @router.post("/kb/chat/stream", response_class=r.StreamingResponse, responses=r.STREAM)
 async def chat(request: Request, body: KBChatStreamRequest, ctx=Depends(get_context)):
     return await policy_stream(ctx, request, body)
+
+
+@router.get("/kb/documents/{id}/versions", responses=r.documented(r.Items[PolicyVersionView]))
+async def versions(id: int, request: Request, ctx=Depends(get_context)):
+    rows = await policy_versions(ctx, id)
+    return ok(
+        request, {"items": [PolicyVersionView.model_validate(row, from_attributes=True) for row in rows]}
+    )
+
+
+@router.post("/kb/documents/{id}/versions", responses=r.documented(PolicyVersionView))
+async def add_version(id: int, body: PolicyVersionCreate, request: Request, ctx=Depends(get_context)):
+    row = await create_policy_version(ctx, id, body)
+    return ok(request, PolicyVersionView.model_validate(row, from_attributes=True))
+
+
+@router.post("/policy-versions/{id}/retire", responses=r.documented(None))
+async def retire(id: int, body: PolicyRetire, request: Request, ctx=Depends(get_context)):
+    await retire_policy_version(ctx, id, body)
+    return ok(request)
+
+
+@router.post("/policy/stream", response_class=r.StreamingResponse, responses=r.STREAM)
+async def versioned_chat(request: Request, body: PolicyQuestion, ctx=Depends(get_context)):
+    return await versioned_policy_stream(ctx, request, body)
