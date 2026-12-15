@@ -1,0 +1,112 @@
+"""Coordinator-owned M5 wire contracts. Visibility is always server evaluated."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from app.schemas.model_routes import Id, Version, Wire
+
+
+class PolicyVersionCreate(Wire):
+    file_id: Id
+    expected_version: Version
+    valid_from: datetime
+    valid_to: datetime | None = None
+    visibility: Literal["public", "hr", "executive"]
+    scope: dict = Field(default_factory=lambda: {"type": "all"})
+    replaces_id: Id | None = None
+
+    @model_validator(mode="after")
+    def interval(self):
+        if self.valid_to is not None and self.valid_to <= self.valid_from:
+            raise ValueError("valid_to must follow valid_from")
+        return self
+
+
+class PolicyRetire(Wire):
+    expected_version: Version
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class PolicyVersionView(Wire):
+    id: Id
+    document_id: Id
+    version_no: Version
+    valid_from: datetime
+    valid_to: datetime | None
+    status: str
+    visibility: str
+    replaces_id: Id | None
+
+
+class PolicyQuestion(Wire):
+    question: str = Field(min_length=2, max_length=1000)
+    session_id: Id | None = None
+    as_of: datetime | None = None
+    retrieval_mode: Literal["single", "bounded"] = "single"
+
+
+class PolicySource(Wire):
+    evidence_id: str
+    kb_doc_id: Id
+    policy_version_id: Id
+    chunk_id: Id
+    doc_title: str
+    version_no: Version
+    clause: str
+    locator: dict
+    snippet: str
+    retrieval_round: int = Field(ge=1, le=2)
+    score: float = Field(ge=0.35, le=1)
+
+
+class PolicyResult(Wire):
+    outcome: Literal["answered", "no_evidence", "clarification", "conflict", "service_unavailable"]
+    answer: str
+    sources: list[PolicySource]
+    # Sanitized reasons only; never include hidden document identifiers/counts.
+    elimination_reasons: list[str] = Field(default_factory=list)
+
+
+class GraphPathsRequest(Wire):
+    entity_key: str = Field(min_length=1, max_length=255)
+    hops: int = Field(default=1, ge=1, le=3)
+    relation_types: list[str] = Field(default_factory=list, max_length=20)
+    as_of: datetime | None = None
+
+
+class GraphNode(Wire):
+    key: str
+    kind: str
+    label: str
+
+
+class GraphEdge(Wire):
+    key: str
+    start: str
+    end: str
+    kind: str
+    layer: Literal["fact", "inference"]
+    evidence: list[PolicySource]
+    source_type: str
+    source_id: Id
+    source_version: Version
+
+
+class GraphPathsView(Wire):
+    status: Literal["verified", "partial", "unavailable"]
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    paths: list[list[str]]
+    limitation: str | None = None
+
+
+class GraphCorrection(Wire):
+    relation_key: str = Field(min_length=1, max_length=255)
+    reason: str = Field(min_length=1, max_length=1000)
+    evidence_ids: list[str] = Field(min_length=1, max_length=20)
+
+
+M5_MODELS = (PolicyVersionCreate, PolicyRetire, PolicyVersionView, PolicyQuestion,
+             PolicySource, PolicyResult, GraphPathsRequest, GraphPathsView, GraphCorrection)

@@ -1,0 +1,6 @@
+你承接TalentChain M5后端完整包。唯一工作目录 C:/Users/Windows/.codex/worktrees/m5-backend/TalentChain_AI_2026，分支codex/m5-backend。每条shell调用必须显式workdir到此树或其backend，禁止依赖默认cwd，禁止写主仓。
+先读AGENTS.md、docs/00、docs/06、tasks/m4-handoff/acceptance-M4-20261215.md、tasks/m5-handoff/README.md，再按路由读03、05高层意图、07与现有Models/Alembic/Schemas。共同基线以本树初始HEAD为准。先核实git状态。
+你一次接全部后端任务，但串行遵守检查点：S5-01制度版本/权限/解析/父子分块/改写/混合召回与单轮；等待协调者记录S5-01/02合并联调放行后S5-03有限一轮补检/同期冲突/逐句出处复核/淘汰原因及单轮对照；之后S5-04增量同步/补偿/事实推断/路径过滤/证据回查。不得以mock宣称依赖通过。
+独占：backend/app/services/kb_service.py、backend/app/ai/rag、backend/app/api/v1/kb.py；S5-04才可写backend/app/ai/graph、backend/app/workers/graph、backend/app/api/v1/graph.py。可写backend/tests/standard/S5-01、S5-03、S5-04与tasks/m5-handoff/backend-progress.md。共享契约、路由注册及README等协调文件只读，所需变更先发契约提案；不得顺手改Context、旧入口、共享模型。使用knowledge.py契约，若接口/图源表达不足报告最小提案。
+验证：历史指定日期和当前有效版分别命中，原文定位一致；服务故障与无据分开；0.35下不得入证据，有据误拒与无据误答分列；1～3跳逐边证据，隐藏中间节点不泄露路径计数，删源撤权立即失效。异步ORM无手写业务SQL，沿用M4预算网关，不调用真实付费模型，不外发，不用冻结660条调参，不启动迁移基础设施，不动Lite/Dify，不推送。
+Standard Python环境TC_STANDARD=m0、UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime，uv为$HOME/.local/bin/uv.exe。每Task运行专项、自检、backend下uv run ruff check .和uv run pytest；基础设施不可用如实记录失败跳过，不能冒称通过。完成S5-01提交后在进度文件报告提交、文件、命令结果、契约提案、实际服务未测边界，然后等待协调者。后续整包已授权，不再向用户重复申请派单。
