@@ -554,6 +554,7 @@ test('A03 核心：自然到期无点击自动清空、跨窗口撤权重验、�
   let getGrantCalls = 0;
   let readCalls = [];
   let releaseResumeCheck = null;
+  let epochChanged = false;
 
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -617,6 +618,12 @@ test('A03 核心：自然到期无点击自动清空、跨窗口撤权重验、�
     }
     if (path === '/access-grants/810' && req.method() === 'GET') {
       getGrantCalls += 1;
+      if (epochChanged) {
+        return route.fulfill({
+          status: 403,
+          json: { code: 40301, message: '授权已变化', request_id: 's302-epoch', data: null },
+        });
+      }
       if (releaseResumeCheck) {
         const wait = releaseResumeCheck;
         releaseResumeCheck = null;
@@ -705,6 +712,21 @@ test('A03 核心：自然到期无点击自动清空、跨窗口撤权重验、�
   await page.clock.fastForward(16_000);
   await expect(page.getByText('138****6021')).toHaveCount(0);
   await expect(page.getByText(/已在其他会话被撤销，敏感详情已立即清空/)).toBeVisible();
+
+  // A revoked session may receive 403 before it can read the new grant status.
+  grantStatus = 'approved';
+  grantActive = true;
+  grantRevokedAt = null;
+  await page.getByRole('button', { name: '刷新授权状态' }).click();
+  await page.getByRole('button', { name: '查看已授权敏感详情' }).click();
+  await expect(page.getByText('138****6021')).toBeVisible();
+  epochChanged = true;
+  await page.clock.fastForward(16_000);
+  await expect(page.getByText(/原授权状态已清空/)).toBeVisible();
+  await expect(page.getByText('138****6021')).toHaveCount(0);
+  await expect(page.getByText(/限时访问授权生效中/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '查看已授权敏感详情' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '查看与处理 #810' })).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

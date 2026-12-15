@@ -92,7 +92,18 @@ async def test_access_on_migrated_pair(world, tmp_path):
                     ("drill_executive", "executive"),
                 )
             ]
-            await insert_accounts(db, [admin, hr, lead, reviewer])
+            accounts = [admin, hr, lead, reviewer]
+            if os.getenv("TC_ACCESS_BROWSER_DRILL") == "1":
+                accounts.append(
+                    User(
+                        username="drill_other",
+                        display_name="演练申请人",
+                        role_code="admin",
+                        data_scope="all",
+                        password_hash=hash_password(password),
+                    )
+                )
+            await insert_accounts(db, accounts)
             await appoint_hr_lead(db, lead.id)
             await db.commit()
         async with factory() as db:

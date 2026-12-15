@@ -55,6 +55,50 @@ try {
     await view.screenshot({path:'../.standard-local/access-live/' + name + '.png'});
     await view.close();
   }
+  // Two genuinely independent browser contexts. Never share storage or inject sessions.
+  async function grantPage(name) {
+    const view = await browser.newPage({ viewport: size, screen: size, deviceScaleFactor: 1 });
+    await view.goto(origin + '/login');
+    await view.getByLabel('系统账号').fill('drill_' + name);
+    await view.getByLabel('登录密码').fill(password);
+    await view.locator('button[type=submit]').click();
+    await expect(view).toHaveURL(origin + '/dashboard');
+    await view.goto(origin + '/admin?tab=grants');
+    return view;
+  }
+  const requester = await grantPage('other');
+  await requester.getByRole('button', {name:'发起限时访问申请'}).click();
+  const form = requester.getByRole('dialog', {name:'发起限时访问授权申请'});
+  await form.getByLabel('演练人才', {exact:true}).check();
+  await form.getByLabel(/核查用途说明/).fill('演练人员联系方式核对');
+  const submitted = requester.waitForResponse(r =>
+    r.request().method() === 'POST' && r.url() === origin + '/api/v1/access-grants');
+  await form.getByRole('button', {name:'提交限时访问申请'}).click();
+  const created = await submitted;
+  expect(created.status()).toBe(200);
+  const id = (await created.json()).data.id;
+  const reviewer = await grantPage('lead');
+  await reviewer.getByRole('button', {name:'查看与处理 #' + id, exact:true}).click();
+  const drawer = reviewer.getByRole('dialog', {name:'限时访问授权详情 · #' + id});
+  await drawer.getByLabel('审批说明（驳回时必填）').fill('合成演练核查');
+  await drawer.getByRole('button', {name:'批准限时授权'}).click();
+  await expect(reviewer.getByText('已批准限时访问授权 #' + id, {exact:false})).toBeVisible();
+  await requester.close();
+  const active = await grantPage('other');
+  await active.getByRole('button', {name:'查看已授权敏感详情'}).click();
+  const phone = active.getByText('13812345671', {exact:true});
+  await expect(phone).toBeVisible();
+  await drawer.getByRole('button', {name:'立即撤销授权'}).click();
+  await drawer.getByRole('button', {name:'确认立即撤销'}).click();
+  await expect(reviewer.getByText('限时访问授权 #' + id + ' 已立即撤销', {exact:false})).toBeVisible();
+  await expect(phone).toHaveCount(0, {timeout:22000});
+  await expect(active.getByText(/原授权状态已清空/)).toBeVisible();
+  await expect(active.getByText(/限时访问授权生效中/)).toHaveCount(0);
+  await expect(active.getByRole('button', {name:'查看已授权敏感详情'})).toHaveCount(0);
+  await expect(active.getByRole('button', {name:'查看与处理 #' + id, exact:true})).toHaveCount(0);
+  await active.screenshot({path:'../.standard-local/access-live/revoked.png'});
+  await active.close();
+  await reviewer.close();
 } finally {
   await browser.close();
 }

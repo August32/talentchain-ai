@@ -238,6 +238,18 @@ export function TemporaryAccessGrantsPanel({
     [invalidateSensitiveReads],
   );
 
+  const discardUnverifiedGrants = useCallback(() => {
+    listAbortRef.current?.abort();
+    clearSensitiveDetail();
+    setLoading(false);
+    setGrants([]);
+    setGrantsTotal(0);
+    setSelectedGrant(null);
+    setConfirmRevokeId(null);
+    setNotice(null);
+    setRevocationBanner(null);
+  }, [clearSensitiveDetail]);
+
   const syncModeUrl = useCallback(
     (nextMode: AccessDataMode) => {
       if (compact) return;
@@ -297,6 +309,7 @@ export function TemporaryAccessGrantsPanel({
         }
         syncServerClock(page.server_time);
         const nowMs = Date.parse(page.server_time) || getServerNowMs();
+        setDetailError(null);
         setGrants(page.items);
         setGrantsTotal(page.total);
 
@@ -320,12 +333,8 @@ export function TemporaryAccessGrantsPanel({
         );
       } catch (err) {
         if (controller.signal.aborted) return;
-        if (isForbiddenAccessError(err)) {
-          setGrants([]);
-          setGrantsTotal(0);
-          clearSensitiveDetail();
-          setSelectedGrant(null);
-        }
+        discardUnverifiedGrants();
+        setDetailError(null);
         setErrorObj(err);
       } finally {
         if (!controller.signal.aborted && !silent) {
@@ -335,6 +344,7 @@ export function TemporaryAccessGrantsPanel({
     },
     [
       clearSensitiveDetail,
+      discardUnverifiedGrants,
       dataMode,
       getServerNowMs,
       sessionNonce,
@@ -405,14 +415,17 @@ export function TemporaryAccessGrantsPanel({
         if (controller.signal.aborted || detailEpochRef.current !== boundEpoch) {
           return;
         }
-        clearSensitiveDetail();
+        discardUnverifiedGrants();
         setDetailError(
-          `${reasonLabel ? `${reasonLabel}：` : ''}重新核验授权有效性失败（${errorMessageOf(err)}），为保障安全已立即清空敏感详情，请恢复连接后重新核验。`,
+          isForbiddenAccessError(err)
+            ? '授权已变化，敏感详情和原授权状态已清空。请重新登录后核对最新权限。'
+            : (reasonLabel || '授权核验') + '失败（' + errorMessageOf(err) + '），已清空旧数据。请恢复连接后重试。',
         );
       }
     },
     [
       clearSensitiveDetail,
+      discardUnverifiedGrants,
       dataMode,
       getServerNowMs,
       sessionNonce,
@@ -544,7 +557,7 @@ export function TemporaryAccessGrantsPanel({
       grants.find(
         (g) =>
           isGrantEffectivelyActive(g, serverNowSnapshot) &&
-          (!user || g.applicant_id === user.id || user.role_code === 'admin'),
+          g.applicant_id === user?.id,
       ) ?? null,
     [grants, serverNowSnapshot, user],
   );
@@ -801,8 +814,10 @@ export function TemporaryAccessGrantsPanel({
       if (controller.signal.aborted || detailEpochRef.current !== requestEpoch) {
         return;
       }
-      setSensitiveDetail(null);
-      setDetailError(errorMessageOf(err));
+      discardUnverifiedGrants();
+      setDetailError(isForbiddenAccessError(err)
+        ? '当前授权无法核验，请重新登录后核对最新权限。'
+        : errorMessageOf(err));
     } finally {
       if (detailEpochRef.current === requestEpoch) {
         setDetailLoading(false);
