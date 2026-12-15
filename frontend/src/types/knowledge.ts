@@ -92,10 +92,21 @@ export type GraphEdge = {
   end: string;
   kind: string;
   layer: "fact" | "inference";
-  evidence: Array<PolicySource>;
+  evidence: Array<GraphEvidence>;
+  confidence?: number | null;
   source_type: string;
   source_id: number;
   source_version: number;
+};
+
+export type GraphEvidence = {
+  evidence_id: string;
+  source_type: string;
+  source_id: number;
+  source_version: number;
+  label: string;
+  locator?: Record<string, unknown>;
+  snippet: string;
 };
 
 export type GraphNode = {

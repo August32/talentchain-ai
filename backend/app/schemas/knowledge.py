@@ -112,13 +112,24 @@ class GraphNode(Wire):
     label: str
 
 
+class GraphEvidence(Wire):
+    evidence_id: str = Field(min_length=1, max_length=255)
+    source_type: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    source_id: Id
+    source_version: Version
+    label: str
+    locator: dict = Field(default_factory=dict)
+    snippet: str
+
+
 class GraphEdge(Wire):
     key: str
     start: str
     end: str
     kind: str
     layer: Literal["fact", "inference"]
-    evidence: list[PolicySource]
+    evidence: list[GraphEvidence] = Field(min_length=1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
     source_type: str
     source_id: Id
     source_version: Version
