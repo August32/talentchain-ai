@@ -134,3 +134,16 @@ async def test_policy_result_roundtrips_without_citations(world):
         await db.commit()
     async with world.pg() as db:
         assert PolicyResult.model_validate((await db.get(ChatMessage, 802)).policy_result) == result
+
+
+def test_graph_correction_requires_version_and_sync_is_bounded():
+    from app.schemas.knowledge import GraphCorrection, GraphEdge, GraphSyncRequest
+
+    with pytest.raises(ValidationError):
+        GraphCorrection(relation_key="a" * 64, reason="合成纠错", evidence_ids=["e1"])
+    for invalid in ({"generation": 2}, {"relation_ids": [1] * 201}):
+        with pytest.raises(ValidationError):
+            GraphSyncRequest(**invalid)
+    with pytest.raises(ValidationError):
+        GraphEdge(key="e1", start="n1", end="n2", kind="has_skill", layer="inference",
+                  evidence=[], source_type="archive", source_id=1, source_version=1)
