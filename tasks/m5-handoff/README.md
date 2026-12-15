@@ -28,3 +28,5 @@
 初始检查：Ruff、knowledge_contracts.py --check、前端tsc、11项契约及旧接口专项通过。生成器首轮runpy模块导入失败已修复复测；全量回归正在收集，尚不计通过。
 
 后续预检RAM降至1.3GiB，Graph启动被preflight拒绝，未绕过；M4实库迁移仍阻断。前端lint/tsc/20单测/build通过，大分包提示保留，无页面改动未跑Playwright。文件解析与引用兼容增量专项16通过，Ruff通过；新增CitationItem.policy_source可选，Worker发citations时保留旧四字段并附完整PolicySource。正文delta禁止塞JSON。policy_files.register_policy_file仅接服务端上传key，resolve_policy_file要求活跃可访问制度源和摘要匹配，不能拿游离FileObject越权。
+
+S5-01首批实现d535569已合并为1e25b3c，来源GET/历史入口复验/严格路由清单在c9e9165接入；未完成正文保护a611282合并为0feebe3。协调联合55项通过，其后两入口专项10项通过，补丁后回归另记。不代表S5-01/02验收：持久Milvus版本索引及真实接口联调仍缺，后端继续S5-01补齐或提契约方案，S5-03/04/05未放行。前端共享基础仍可按工作包推进S5-02，最终按协调基线同步。
