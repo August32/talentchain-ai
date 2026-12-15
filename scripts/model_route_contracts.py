@@ -24,8 +24,8 @@ def artifacts():
     inventory = {
         "version": 1,
         "capability_marker": "models:v1",
-        "registered": False,
-        "registered_paths": ["/admin/model-routes", "/admin/model-routes/{id}/probe"],
+        "registered": True,
+        "registered_paths": ["/admin/model-routes", "/admin/model-routes/{id}/probe", "/assistant/runs/{id}/checks"],
         "endpoints": [
             {
                 "method": method,

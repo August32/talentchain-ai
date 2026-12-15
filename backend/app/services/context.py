@@ -126,7 +126,7 @@ class Context:
         return skill
 
     def gateway(self, code, agent, request_id=None):
-        return LLMGateway(
+        gateway = LLMGateway(
             user_id=self.user.user_id,
             request_id=request_id or self.request_id,
             agent_type=agent,
@@ -136,6 +136,13 @@ class Context:
             if self.model_execution_factory
             else None,
         )
+        gateway.assistant_memory = getattr(self, "assistant_memory", [])
+        gateway.assistant_preferences = getattr(self, "assistant_preferences", {})
+        if hasattr(self, "assistant_model_modes"):
+            self.assistant_model_modes.append("simulated" if gateway.mock else "live")
+        if gateway.execution is not None:
+            gateway.execution.retry_claim = getattr(self, "assistant_retry_claim", None)
+        return gateway
 
     def audit(self, action, resource, id=None, detail=None, request_id=None):
         if self.access is not None and detail is not None:

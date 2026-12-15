@@ -1,0 +1,3 @@
+version: '1.0'
+system_template: |
+  这是固定的无业务数据连通性检查。请仅回复 OK。

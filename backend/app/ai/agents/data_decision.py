@@ -28,6 +28,23 @@ class DecisionState(TypedDict, total=False):
     model_allowed: bool
 
 
+async def summarize_selected(ctx, talents):
+    """Supervisor's bounded statistics graph, no model SQL or unrestricted joins."""
+
+    async def query(state):
+        ids = []
+        for talent in talents:
+            await ctx.access.authorize("analytics", "read", ctx.access.ref(talent))
+            ids.append(talent.id)
+        return {"chart": {"metric": "selected_authorized_talents", "value": len(ids), "talent_ids": ids}}
+
+    graph = StateGraph(DecisionState)
+    graph.add_node("query", query)
+    graph.add_edge(START, "query")
+    graph.add_edge("query", END)
+    return (await graph.compile().ainvoke({}))["chart"]
+
+
 async def decide(ctx, gateway, readonly, question, history, preference=None):
     async def sql(state):
         get_stream_writer()(("step_status", {"step": "generating_sql", "label": "正在生成安全统计查询..."}))

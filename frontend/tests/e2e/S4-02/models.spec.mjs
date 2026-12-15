@@ -596,7 +596,7 @@ test('S4-02-03：固定探测（模拟与真实区分、无Prompt框、无付费
   expect(probeCalls.length).toBe(0);
 
   // Explicit unwired state for RunChecksPanel (does not fabricate run_id)
-  await expect(page.getByText('尚未绑定助手运行记录（未接入态）')).toBeVisible();
+  await expect(page.getByText('尚未选择助手运行记录')).toBeVisible();
 
   // Simulated probe on route 102 -> 503 -> retry with exact same Idempotency-Key -> simulated pass wording
   const cloudCard = page.getByRole('article', { name: '模型路由 policy_public_qa' });

@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { AssistantPanel } from '@/components/assistant/AssistantPanel';
 import {
   FlowingStatusPill,
   TactileBellButton,
@@ -778,6 +779,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
+      <AssistantPanel />
       {/* 跨页面全局简历解析进度 / 完成通知浮窗（切走左侧菜单后不丢失进度） */}
       {location.pathname !== '/talents' &&
         uploadUploading &&

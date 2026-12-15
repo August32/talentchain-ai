@@ -156,7 +156,7 @@ async def test_gateway_uses_durable_execution(world):
     async with world.mysql() as db:
         approval_id, _ = await setup(db, payload)
         approval = await db.get(ModelExecutionApproval, approval_id)
-        approval.scope = {**approval.scope, "scene": "structured"}
+        approval.scope = {**approval.scope, "scene": "structured", "output_limit": 4096}
         route = await db.get(ModelRoute, 1)
         route.scenario = "structured"
         await db.commit()
@@ -200,3 +200,50 @@ async def test_sensitive_timeout_retains_reservation_and_no_cloud(world):
     assert calls == ["local"]
     async with world.mysql() as db:
         assert (await db.get(BudgetBatch, batch_id)).reserved > 0
+
+
+async def test_fixed_live_probe_uses_approved_chain_and_replay(world):
+    from types import SimpleNamespace
+
+    from app.ai.prompts import render_prompt
+    from app.schemas.model_routes import ModelProbeInput
+    from app.services.model_routes.api import probe_route
+
+    payload = {"prompt": render_prompt("model_probe", {}), "max_tokens": 8}
+    async with world.mysql() as db:
+        approval_id, batch_id = await setup(db, payload)
+    calls = []
+
+    async def authorize(value):
+        assert value == payload
+        return AuthorizedInputs(("sensitive",), True)
+
+    async def transport(*args):
+        calls.append(True)
+        return dict(data="OK", input_tokens=1, output_tokens=1)
+
+    class Access:
+        space = "synthetic"
+        user = SimpleNamespace(id=2)
+
+        async def refresh(self):
+            pass
+
+        async def authorize(self, resource, action):
+            assert (resource, action) == ("operations", "manage")
+
+    async with world.mysql() as db:
+        ctx = SimpleNamespace(mysql=db, access=Access(), model_endpoint_registry=registry())
+        ctx.model_execution_factory = lambda context, code, agent: RoutedExecution(
+            world.mysql, registry(), {"local": transport}, authorize, 2, approval_id, context.model_call_key
+        )
+        for _ in range(2):
+            response = await probe_route(
+                ctx,
+                1,
+                ModelProbeInput(mode="live", budget_batch_id=batch_id),
+                "stable-probe",
+                "/api/v1/admin/model-routes/1/probe",
+            )
+            assert response.status == "succeeded"
+        assert calls == [True]

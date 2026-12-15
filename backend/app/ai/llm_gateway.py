@@ -128,6 +128,8 @@ class LLMGateway:
 
     async def _record(self, model, started, usage=None, status="success"):
         self.latency_ms = int((time.monotonic() - started) * 1000)
+        if usage is None and self.execution is not None:
+            usage = SimpleNamespace(**self.execution.token_usage)
         if usage:
             self.token_usage = {
                 "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
@@ -196,6 +198,10 @@ class LLMGateway:
         max_tokens=4096,
         temperature=0.1,
     ):
+        if getattr(self, "assistant_memory", None):
+            data = {**data, "authorized_assistant_history": self.assistant_memory}
+        if getattr(self, "assistant_preferences", None):
+            preference = json.dumps(self.assistant_preferences)
         started = time.monotonic()
         model = model or self.settings.llm_main_model
         usage = None
@@ -281,6 +287,10 @@ class LLMGateway:
             await self._record(model, started, usage, status)
 
     async def stream(self, scene, data, *, mock_text="", preference=None) -> AsyncIterator[str]:
+        if getattr(self, "assistant_memory", None):
+            data = {**data, "authorized_assistant_history": self.assistant_memory}
+        if getattr(self, "assistant_preferences", None):
+            preference = json.dumps(self.assistant_preferences)
         started, usage, status = time.monotonic(), None, "success"
         model = self.settings.llm_fast_model if scene == "policy_rag" else self.settings.llm_main_model
         try:
@@ -297,6 +307,7 @@ class LLMGateway:
                             "data": data,
                             "preference": preference,
                             "prompt": render_prompt(scene, data, preference),
+                            "max_tokens": 2048,
                         },
                         lambda value: str(value),
                     )

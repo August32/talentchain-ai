@@ -191,7 +191,7 @@ export function RunChecksPanel({
               模型输出核验与复核差异
             </h2>
             {!view && !loading && (
-              <Badge tone="neutral">助手运行未接入（待 S4-03/S4-04 接线）</Badge>
+              <Badge tone="neutral">请选择助手运行记录</Badge>
             )}
             {evaluation && (
               <Badge tone={evaluation.overallTone}>
@@ -285,8 +285,8 @@ export function RunChecksPanel({
         />
       ) : !view || !evaluation ? (
         <EmptyState
-          title="尚未绑定助手运行记录（未接入态）"
-          description="主控与助手运行链路将在 S4-03 / S4-04 完成后由主会话接线。本组件不伪造运行编号，亦不写入模拟通过结果；如服务端已有真实运行编号，可在右上方手动输入查询。"
+          title="尚未选择助手运行记录"
+          description="可在全局助手完成运行后查看核验结果，也可输入当前账号已有的运行编号。没有运行记录时不展示通过结论。"
           icon={<FileSearch className="h-5 w-5" aria-hidden="true" />}
         />
       ) : (

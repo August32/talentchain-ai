@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import AppException, ErrorCode
-from app.models.governance import ModelRoute
+from app.models.governance import BudgetBatch, ModelRoute
 from app.models.model_execution import ModelDispatch, ModelExecutionApproval
 from app.schemas.model_routes import ModelRouteOut
 from app.services.model_routes.budget import reserve, settle
@@ -36,6 +36,8 @@ class RoutedExecution:
         self.sessions, self.registry, self.transports = sessions, registry, transports
         self.authority, self.actor_id = authority, actor_id
         self.approval_id, self.call_key = approval_id, call_key
+        self.token_usage = {"prompt_tokens": 0, "completion_tokens": 0}
+        self.retry_claim = None
 
     async def execute(self, scene, capability, payload, validate):
         inputs = await self.authority(payload)
@@ -84,6 +86,11 @@ class RoutedExecution:
                 "input_limit", 0
             ):
                 blocked("完整输入超出批准Token保守上界")
+            requested_output = payload.get("max_tokens", 0)
+            if type(requested_output) is not int or not 0 <= requested_output <= scope.get(
+                "output_limit", 0
+            ):
+                blocked("请求输出上限超过批准范围")
             maximum = max(
                 estimate(e.price, scope.get("input_limit"), scope.get("output_limit"))
                 for _, e in candidates
@@ -114,9 +121,15 @@ class RoutedExecution:
         spent, repairs, uncertain = Decimal(0), 0, False
         result = None
         for attempt in range(attempts):
+            if attempt and self.retry_claim is not None:
+                await self.retry_claim()
             fresh = await self.authority(payload)
             if fresh.classification() != level:
                 blocked("输入等级已变化")
+            async with self.sessions() as db:
+                batch = await db.get(BudgetBatch, batch_id, populate_existing=True)
+                if expiry <= datetime.now(UTC) or batch is None or batch.status != "approved":
+                    blocked("调用批准已到期或批次已停止")
             route, endpoint = candidates[min(attempt, len(candidates) - 1)]
             transport = self.transports.get(endpoint.endpoint_ref)
             if transport is None:
@@ -133,6 +146,8 @@ class RoutedExecution:
                 ):
                     blocked("模型用量无法核对")
                 spent += estimate(endpoint.price, used_in, used_out)
+                self.token_usage["prompt_tokens"] += used_in
+                self.token_usage["completion_tokens"] += used_out
                 if response.get("status", 200) in (429, 502, 503, 504):
                     continue
                 if response.get("status", 200) != 200:
@@ -146,6 +161,11 @@ class RoutedExecution:
                         break
             except (TimeoutError, OSError):
                 # No usage receipt: reserve the maximum instead of pretending zero cost.
+                uncertain = True
+                break
+            except Exception:
+                # Unknown provider failures carry no trustworthy usage receipt.
+                # Never expose provider exception text or release its reservation.
                 uncertain = True
                 break
         async with self.sessions() as db:

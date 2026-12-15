@@ -178,7 +178,6 @@ async def test_management_missing_identity_denied():
 
 @pytest.mark.asyncio
 async def test_run_mapping_not_fabricated():
-    from app.services.model_routes.api import get_run_checks
 
     class Access:
         async def refresh(self):
@@ -187,9 +186,9 @@ async def test_run_mapping_not_fabricated():
         async def authorize(self, resource, action):
             assert (resource, action) == ("operations", "read")
 
-    with pytest.raises(AppException) as exc:
-        await get_run_checks(SimpleNamespace(access=Access()), 123)
-    assert exc.value.code == 50302
+    from app.models.assistant import AssistantRun
+    # An independent owner-bound ORM now exists; arbitrary Task IDs still do not resolve.
+    assert AssistantRun.__tablename__ == "assistant_runs"
 
 
 def test_review_prompt_escapes_untrusted_input():

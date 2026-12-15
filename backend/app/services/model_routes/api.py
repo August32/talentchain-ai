@@ -105,6 +105,42 @@ async def probe_route(ctx, id, body, idempotency_key, path):
     if row is None or row.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)
     registry(ctx).validate(view(row))
+    if (
+        body.mode == "live"
+        and body.budget_batch_id is not None
+        and getattr(ctx, "model_execution_factory", None)
+    ):
+        from app.ai.prompts import render_prompt
+        from app.models.model_execution import ModelExecutionApproval
+
+        intent = Intent(ctx.access.space, ctx.access.user.id, "POST", path, idempotency_key or "")
+        ctx.model_call_key = intent.fingerprint({"route_id": id, "body": body.model_dump(mode="json")})[0]
+        execution = ctx.model_execution_factory(ctx, "model_probe", row.scenario)
+        if execution is not None:
+            approval = await ctx.mysql.get(ModelExecutionApproval, execution.approval_id)
+            if approval is not None and approval.batch_id == body.budget_batch_id:
+                try:
+                    await execution.execute(
+                        row.scenario,
+                        row.capability,
+                        {"prompt": render_prompt("model_probe", {}), "max_tokens": 8},
+                        lambda result: (
+                            result if result else (_ for _ in ()).throw(ValueError("empty probe"))
+                        ),
+                    )
+                    return ModelProbeResult(
+                        route_id=id,
+                        mode="live",
+                        status="succeeded",
+                        message="已获准的固定探测完成，未发送业务材料",
+                    )
+                except AppException as exc:
+                    return ModelProbeResult(
+                        route_id=id,
+                        mode="live",
+                        status="failed" if exc.code == ErrorCode.AI_UPSTREAM_ERROR else "blocked",
+                        message="探测未完成，请核对授权范围、费用回执与服务状态",
+                    )
     # A simulated probe verifies configuration only, and performs no network I/O.
     return ModelProbeResult(
         route_id=id,
@@ -112,10 +148,16 @@ async def probe_route(ctx, id, body, idempotency_key, path):
         status="succeeded" if body.mode == "simulated" else "blocked",
         message="模拟配置检查通过，未验证连通性"
         if body.mode == "simulated"
-        else "真实探测缺少批准范围及持久预算预留，已阻断",
+        else "未提供有效批准或未配置受控探测通道，已阻断",
     )
 
 
 async def get_run_checks(ctx, id):
     await access(ctx, "read")
-    blocked("助手运行所有者与核验证据持久关联尚未接入")
+    from app.schemas.model_routes import RunChecksView
+    from app.services.assistant_service import owned
+
+    row = await owned(ctx, id)
+    return RunChecksView(
+        run_id=row.id, status="needs_human_review" if row.checks else "pending", items=row.checks
+    )

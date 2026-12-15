@@ -1,5 +1,6 @@
 """双库 ORM 模型与全局枚举统一导出."""
 
+from app.models import assistant as assistant
 from app.models import governance as governance
 from app.models import history as history
 from app.models import model_execution as model_execution
