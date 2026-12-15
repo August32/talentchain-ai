@@ -174,9 +174,9 @@ async def test_capabilities_and_health(world, monkeypatch):
         data = (await world.request("GET", "/capabilities", role)).json()["data"]
         assert data == {
             "features": ["backups", "quality", "simulations", "tasks"] if role == "admin" else ["tasks"],
-            "actions": ["backups:manage", "health:probe", "quality:scan", "simulations:manage"]
+            "actions": ["backups:manage", "health:probe", "policy:manage", "quality:scan", "simulations:manage"]
             if role == "admin"
-            else [],
+            else ["policy:manage"] if role == "hr" else [],
         }
     assert (await world.request("GET", "/health?probe_db=true", "employee")).status_code == 403
 

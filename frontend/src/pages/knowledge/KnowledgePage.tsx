@@ -45,7 +45,7 @@ import {
   toDisplayCitation,
   type KnowledgeDocumentItem,
 } from '@/services/knowledge';
-import { hasCapabilityAction, useAuthStore } from '@/stores/authStore';
+import { hasCapabilityAction, hasCapabilityFeature, useAuthStore } from '@/stores/authStore';
 import type {
   ChatMessageOut,
   ChatSessionOut,
@@ -100,8 +100,8 @@ export function KnowledgePage() {
 
   const canManageDocs =
     hasCapabilityAction(capabilities, 'policy:manage') ||
-    user?.role_code === 'admin' ||
-    user?.role_code === 'hr';
+    (!hasCapabilityFeature(capabilities, 'access:v1') &&
+      (user?.role_code === 'admin' || user?.role_code === 'hr'));
 
   const [sessions, setSessions] = useState<ChatSessionOut[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
