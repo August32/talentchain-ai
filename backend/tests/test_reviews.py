@@ -253,3 +253,10 @@ async def test_reminder_is_deduplicated_and_never_changes_decision(rw):
             == 1
         )
         assert (await db.get(HITLApproval, rw.id)).status == "pending"
+
+
+async def test_micro_adjustment_cannot_expand_department_scope(rw):
+    result = await rw.decide(2, modified={"after": {"dept_id": 2}})
+    assert result.status_code == 403
+    async with rw.world.mysql() as db:
+        assert (await db.get(HITLApproval, rw.id)).draft_version == 1
