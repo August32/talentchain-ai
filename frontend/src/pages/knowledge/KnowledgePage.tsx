@@ -1,6 +1,7 @@
 import {
   BookOpenCheck,
   Calendar,
+  Compass,
   FolderLock,
   History,
   MessageSquarePlus,
@@ -18,6 +19,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { GraphPage } from '@/pages/graph/GraphPage';
 import {
   FormattedMarkdownText,
   ThinkingStepBar,
@@ -94,6 +97,8 @@ const QUICK_POLICY_QUESTIONS = [
 ];
 
 export function KnowledgePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'graph' ? 'graph' : 'policy';
   const user = useAuthStore((s) => s.user);
   const capabilities = useAuthStore((s) => s.capabilities);
   const sessionNonce = useAuthStore((s) => s.sessionNonce);
@@ -398,11 +403,49 @@ export function KnowledgePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="accent" className="font-mono tabular-nums">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            已授权 {docs.length} 份文档 · {totalChunks} 条条款
-          </Badge>
-          {canManageDocs && (
+          <div
+            role="tablist"
+            aria-label="知识库与图谱视图切换"
+            className="inline-flex items-center rounded-lg border border-border bg-elevated p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'policy'}
+              onClick={() => setSearchParams({})}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors',
+                activeTab === 'policy'
+                  ? 'bg-surface text-accent shadow-xs'
+                  : 'text-secondary hover:text-primary',
+              )}
+            >
+              <BookOpenCheck className="h-3.5 w-3.5" />
+              制度问答
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'graph'}
+              onClick={() => setSearchParams({ tab: 'graph' })}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors',
+                activeTab === 'graph'
+                  ? 'bg-surface text-accent shadow-xs'
+                  : 'text-secondary hover:text-primary',
+              )}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              知识图谱探索
+            </button>
+          </div>
+          {activeTab === 'policy' && (
+            <Badge tone="accent" className="font-mono tabular-nums">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              已授权 {docs.length} 份文档 · {totalChunks} 条条款
+            </Badge>
+          )}
+          {activeTab === 'policy' && canManageDocs && (
             <Button
               variant="primary"
               onClick={() => setDocsDrawerOpen(true)}
@@ -414,7 +457,10 @@ export function KnowledgePage() {
         </div>
       </div>
 
-      {/* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */}
+      {activeTab === 'graph' ? (
+        <GraphPage embedded />
+      ) : (
+      /* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */
       <div className="grid grid-cols-12 items-start gap-4">
         {/* 左 3 列：深曜石授权制度库锚点 + 历史会话 */}
         <aside className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-3">
@@ -801,6 +847,7 @@ export function KnowledgePage() {
           </div>
         </section>
       </div>
+      )}
 
       {/* HR / Admin 分级制度与版本维护抽屉 */}
       <PolicyVersionsDrawer

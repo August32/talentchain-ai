@@ -317,6 +317,42 @@ export function PolicyEvidencePanel({
         </div>
       )}
 
+      {outcome === 'conflict' && items.length >= 2 && (
+        <div
+          aria-label="同期冲突制度来源对照"
+          className="space-y-2 rounded-lg border border-border bg-elevated/70 p-3 text-xs"
+        >
+          <div className="flex items-center justify-between gap-2 font-semibold text-primary">
+            <span>同期冲突条款出处对照（共 {items.length} 处）</span>
+            <span className="text-[11px] font-normal text-status-warning">
+              系统未自行裁决，请对照版本与定位核实
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {items.map((item, idx) => (
+              <div
+                key={`conflict-${item.key}`}
+                className="space-y-1.5 rounded-lg border border-border bg-surface p-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone="warning">冲突出处 {idx + 1}</Badge>
+                  <span className="font-semibold text-primary">{item.docTitle}</span>
+                  {item.versionNo !== null && (
+                    <Badge tone="neutral" className="font-mono tabular-nums">
+                      v{item.versionNo}
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-[11px] text-secondary">
+                  {[item.clause, item.locatorText].filter(Boolean).join(' · ') || '条款定位已记录'}
+                </div>
+                <p className="leading-relaxed text-secondary">{item.snippet}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {record?.result && (record.result.retrieval_trace?.length ?? 0) > 0 && (
         <details className="rounded-lg border border-border px-3 py-2 text-xs text-secondary">
           <summary className="cursor-pointer font-medium">查看条款核验记录</summary>
