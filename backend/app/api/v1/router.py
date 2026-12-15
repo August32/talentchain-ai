@@ -11,6 +11,7 @@ from app.api.v1 import (
     jobs,
     kb,
     quality,
+    reviews,
     simulations,
     skills,
     talents,
@@ -26,5 +27,6 @@ router.include_router(access.router)
 router.include_router(tasks.router)
 router.include_router(simulations.router)
 router.include_router(quality.router)
+router.include_router(reviews.router)
 for module in (auth, jobs, talents, assessments, training, ask_data, kb, skills, approvals, audit):
     router.include_router(module.router)

@@ -41,4 +41,5 @@ export interface ReviewDetails {
   steps: Array<{step_no: number; status: string; approver_id: number | null}>;
   actions: ReviewAction[];
   task_id: number | null;
+    execution_status?: string | null;
 }

@@ -131,3 +131,4 @@ class ReviewDetails(StrictSnakeModel):
     steps: list[ReviewStep]
     actions: list[Literal["approve", "reject", "return", "withdraw"]]
     task_id: int | None
+    execution_status: str | None = None

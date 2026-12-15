@@ -124,7 +124,15 @@ async def initialize():
 
 async def create_approval(ctx, kind, talent_id, payload, title, reason):
     # Lock the same talent before callers draft, so concurrent drafts serialize across both DBs.
-    await ctx.talent(talent_id, lock=True)
+    if ctx.access is not None:
+        source = (
+            "training"
+            if kind == "task_dispatch" and payload.get("dispatch_kind") == "training_plan"
+            else ("assessment" if kind in ("task_dispatch", "level_change") else "talent_archive")
+        )
+        await ctx.talent(talent_id, lock=True, resource=source)
+    else:
+        await ctx.talent(talent_id, lock=True)
     if kind in ("level_change", "task_dispatch"):
         stale_rows = (
             await ctx.mysql.scalars(
@@ -171,6 +179,12 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
     )
     ctx.mysql.add(row)
     await ctx.mysql.flush()
+    if ctx.access is not None:
+        from app.services.review_service import install
+
+        await install(ctx, row)
+        if row.template_id:
+            return row
     is_manual_level = kind == "level_change" and ("uid=" in reason or "人工" in reason)
     target_roles = ["admin", "executive"] if is_manual_level else ["admin", "hr"]
     staff = (
