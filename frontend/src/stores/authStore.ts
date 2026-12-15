@@ -160,6 +160,7 @@ export const SCOPE_LABELS: Record<StandardScope, string> = {
 };
 
 const CUSTOM_ROLE_PREFIX = 'role_label:';
+export const ACCESS_CAPABILITY_MARKER = 'access:v1';
 
 export function resolveScopeLabel(scope: string | null | undefined): string {
   if (!scope) return '个人视角';
@@ -194,6 +195,16 @@ export function hasExplicitNavCapabilities(
   );
 }
 
+export function isModernAccessCapabilities(
+  capabilities: Capabilities | null | undefined,
+): boolean {
+  return Boolean(
+    capabilities &&
+      (capabilities.features.includes(ACCESS_CAPABILITY_MARKER) ||
+        hasExplicitNavCapabilities(capabilities)),
+  );
+}
+
 export function hasCapabilityFeature(
   capabilities: Capabilities | null | undefined,
   feature: string,
@@ -211,9 +222,18 @@ export function hasCapabilityAction(
 export function resolveVisibleNavItems(
   user: UserProfileOut | null,
   capabilities: Capabilities | null | undefined,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
 ): NavItemConfig[] {
   if (!user) return [];
-  if (hasExplicitNavCapabilities(capabilities)) {
+  if (
+    backendMode === 'checking' ||
+    capabilitiesStatus === 'loading' ||
+    capabilitiesStatus === 'error'
+  ) {
+    return [];
+  }
+  if (isModernAccessCapabilities(capabilities)) {
     return APP_NAV_ITEMS.filter((item) => {
       const feature = NAV_FEATURE_BY_PATH[item.path];
       return Boolean(feature && capabilities?.features.includes(feature));
@@ -228,14 +248,24 @@ export function resolveVisibleNavItems(
 export function resolveHomePath(
   user: UserProfileOut | null,
   capabilities?: Capabilities | null,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
 ): string {
   if (!user) return '/login';
-  const visible = resolveVisibleNavItems(user, capabilities);
+  const visible = resolveVisibleNavItems(
+    user,
+    capabilities,
+    capabilitiesStatus,
+    backendMode,
+  );
   if (visible.some((item) => item.path === '/dashboard')) {
     return '/dashboard';
   }
   if (visible.length > 0) {
     return visible[0].path;
+  }
+  if (isModernAccessCapabilities(capabilities)) {
+    return '/dashboard';
   }
   if (Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
     return ROLE_DISPLAY_META[user.role_code].homePath;
@@ -247,6 +277,8 @@ export function canAccessRouteWithCapabilities(
   user: UserProfileOut | null,
   capabilities: Capabilities | null | undefined,
   pathname: string,
+  capabilitiesStatus: CapabilitiesLoadStatus = 'idle',
+  backendMode: BackendConnectionMode = 'live',
 ): boolean {
   if (!user) return false;
   const clean = pathname.split('?')[0].replace(/\/+$/, '') || '/';
@@ -254,9 +286,12 @@ export function canAccessRouteWithCapabilities(
   if (!matched) {
     return false;
   }
-  return resolveVisibleNavItems(user, capabilities).some(
-    (item) => item.path === matched.path,
-  );
+  return resolveVisibleNavItems(
+    user,
+    capabilities,
+    capabilitiesStatus,
+    backendMode,
+  ).some((item) => item.path === matched.path);
 }
 
 export function isAdminSensitiveDetailBlocked(
@@ -264,7 +299,7 @@ export function isAdminSensitiveDetailBlocked(
   capabilities: Capabilities | null | undefined,
 ): boolean {
   if (!user || user.role_code !== 'admin') return false;
-  if (!hasExplicitNavCapabilities(capabilities)) return false;
+  if (!isModernAccessCapabilities(capabilities)) return false;
   return !hasCapabilityAction(capabilities, 'talents:sensitive_detail');
 }
 
@@ -454,6 +489,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       capabilities: null,
       capabilitiesStatus: 'idle',
       capabilitiesError: null,
+      backendMode: 'checking',
       sessionNonce: state.sessionNonce + 1,
       unreadCount: 0,
       pendingApprovalCount: 0,

@@ -22,30 +22,38 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Select,
   SkeletonBlock,
   Textarea,
   cn,
 } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
-import type { StandardScope } from '@/types';
+import type {
+  AccessChoice,
+  AccessGrantOut,
+  GrantStatus,
+  JsonValue,
+  SensitiveAccessView,
+} from '@/types';
+import { AccessChoicePicker } from './AccessChoicePicker';
 import {
-  SIX_SCOPE_OPTIONS,
-  SYNTHETIC_SENSITIVE_TARGETS,
+  ACCESS_GRANT_REVOKED_STORAGE_KEY,
+  GRANT_FIELD_OPTIONS,
   accessGovernanceApi,
-  formatScopeLabel,
+  broadcastGrantInvalidation,
+  computeServerClockOffsetMs,
+  deriveDisplayGrantStatus,
+  formatMaskFieldLabel,
   isForbiddenAccessError,
-  isUnavailableAccessError,
+  isGrantEffectivelyActive,
+  isNotImplementedAccessError,
+  isVersionConflictError,
   resetIsolatedAccessMockStore,
   type AccessDataMode,
-  type AccessGrantAction,
-  type AccessGrantItem,
-  type AccessGrantStatus,
-  type SensitiveDetailPreview,
+  type GrantAction,
 } from './accessContracts';
 
 const GRANT_STATUS_META: Record<
-  AccessGrantStatus,
+  GrantStatus,
   {
     label: string;
     tone: 'warning' | 'success' | 'neutral' | 'danger';
@@ -79,6 +87,8 @@ const GRANT_STATUS_META: Record<
   },
 };
 
+const REVALIDATE_INTERVAL_MS = 15_000;
+
 function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '-';
   const ts = Date.parse(iso);
@@ -103,10 +113,34 @@ function toInputDateTime(offsetMinutes: number): string {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
+function formatSensitiveFieldValue(value: JsonValue): string {
+  if (value === null || value === undefined) return '已隐藏（无明文）';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '已隐藏（空列表）';
+    return value
+      .map((item) =>
+        typeof item === 'object' && item !== null
+          ? Object.values(item as Record<string, unknown>).join(' · ')
+          : String(item),
+      )
+      .join('；');
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return '已隐藏';
+    return entries.map(([k, v]) => `${k}: ${String(v)}`).join('；');
+  }
+  return String(value);
+}
+
 /**
- * 模块 2（选款 A：Tremor Callout + Tracker 时效条 Apache-2.0 + 项目 SlideOverDrawer 审批抽屉）
- * 覆盖：管理员默认敏感详情不可见、限时访问申请、HR 负责人/管理层审批与禁自审、
- * 有效期内受控只读核查、到期与撤权后立即清空敏感详情缓存。
+ * 模块 2（选款 A：Tremor Callout + Tracker Apache-2.0 + 项目 SlideOverDrawer）
+ * - A02：完全使用 `frontend/src/types/access.ts`，专用 `POST /access-grants/{id}/read`
+ * - A03：服务端时间偏移 + 自动到期清理 + 跨会话/跨标签有界重验 + 失焦恢复隐藏重验 + 迟到响应隔离
+ * - A05：申请弹窗通过 `/admin/access-choices?kind=talent` 动态分页/搜索加载当前空间人员
  */
 export function TemporaryAccessGrantsPanel({
   canApply,
@@ -126,39 +160,83 @@ export function TemporaryAccessGrantsPanel({
     searchParams.get('access_mock') === '1' ? 'mock' : 'live';
 
   const [dataMode, setDataMode] = useState<AccessDataMode>(initialMode);
-  const [grants, setGrants] = useState<AccessGrantItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState<AccessGrantStatus | ''>('');
+  const [grants, setGrants] = useState<AccessGrantOut[]>([]);
+  const [grantsTotal, setGrantsTotal] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<GrantStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [errorObj, setErrorObj] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [revocationBanner, setRevocationBanner] = useState<string | null>(null);
 
+  // Resolved talent labels from /admin/access-choices (never hardcoded in live mode)
+  const [talentLabels, setTalentLabels] = useState<Record<number, string>>({});
+
   // Selected grant drawer
-  const [selectedGrant, setSelectedGrant] = useState<AccessGrantItem | null>(null);
+  const [selectedGrant, setSelectedGrant] = useState<AccessGrantOut | null>(null);
   const [reviewComment, setReviewComment] = useState('');
   const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Create request modal
+  // Create request modal (strict AccessGrantCreate, zero hardcoded fallback object)
   const [applyOpen, setApplyOpen] = useState(false);
-  const [applyTargetId, setApplyTargetId] = useState<number>(
-    SYNTHETIC_SENSITIVE_TARGETS[0].id,
-  );
-  const [applyScope, setApplyScope] = useState<StandardScope>('project');
+  const [applyObjectIds, setApplyObjectIds] = useState<number[]>([]);
+  const [applyFields, setApplyFields] = useState<string[]>(['phone', 'email']);
   const [applyPurpose, setApplyPurpose] = useState('');
   const [applyStartsAt, setApplyStartsAt] = useState(() => toInputDateTime(0));
   const [applyExpiresAt, setApplyExpiresAt] = useState(() => toInputDateTime(120));
   const [submittingApply, setSubmittingApply] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
-  // Controlled sensitive detail preview (strictly cleared on expiry / revocation / account switch)
+  // Controlled sensitive detail view + revalidation masking state (A03)
   const [sensitiveDetail, setSensitiveDetail] =
-    useState<SensitiveDetailPreview | null>(null);
+    useState<SensitiveAccessView | null>(null);
+  const [revalidatingDetail, setRevalidatingDetail] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  const abortRef = useRef<AbortController | null>(null);
+  // Authoritative server clock offset (server_time - Date.now()) and race guards
+  const serverClockOffsetRef = useRef(0);
+  const listAbortRef = useRef<AbortController | null>(null);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const revalidateAbortRef = useRef<AbortController | null>(null);
+  const detailEpochRef = useRef(0);
+  const sensitiveDetailRef = useRef<SensitiveAccessView | null>(null);
+  const grantsRef = useRef<AccessGrantOut[]>([]);
+
+  sensitiveDetailRef.current = sensitiveDetail;
+  grantsRef.current = grants;
+
+  const getServerNowMs = useCallback(
+    () => Date.now() + serverClockOffsetRef.current,
+    [],
+  );
+
+  const syncServerClock = useCallback((serverTimeIso: string | null | undefined) => {
+    if (!serverTimeIso) return;
+    serverClockOffsetRef.current = computeServerClockOffsetMs(serverTimeIso);
+  }, []);
+
+  const invalidateSensitiveReads = useCallback(() => {
+    detailEpochRef.current += 1;
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
+    revalidateAbortRef.current?.abort();
+    revalidateAbortRef.current = null;
+    setDetailLoading(false);
+    setRevalidatingDetail(false);
+  }, []);
+
+  const clearSensitiveDetail = useCallback(
+    (bannerMessage?: string) => {
+      invalidateSensitiveReads();
+      setSensitiveDetail(null);
+      if (bannerMessage) {
+        setRevocationBanner(bannerMessage);
+      }
+    },
+    [invalidateSensitiveReads],
+  );
 
   const syncModeUrl = useCallback(
     (nextMode: AccessDataMode) => {
@@ -180,100 +258,318 @@ export function TemporaryAccessGrantsPanel({
     [compact, setSearchParams],
   );
 
-  // Immediately clear sensitive details on account switch
+  // Immediately clear sensitive details, abort in-flight requests, and clear stale choices on account/mode switch
   useEffect(() => {
-    setSensitiveDetail(null);
+    clearSensitiveDetail();
     setSelectedGrant(null);
     setDetailError(null);
     setRevocationBanner(null);
-  }, [sessionNonce, user?.id]);
+    setApplyObjectIds([]);
+    setTalentLabels({});
+    return () => {
+      invalidateSensitiveReads();
+      listAbortRef.current?.abort();
+    };
+  }, [clearSensitiveDetail, dataMode, invalidateSensitiveReads, sessionNonce, user?.id]);
 
   const loadGrants = useCallback(
-    async (modeOverride?: AccessDataMode) => {
+    async (modeOverride?: AccessDataMode, silent = false) => {
       const targetMode = modeOverride ?? dataMode;
-      abortRef.current?.abort();
+      listAbortRef.current?.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
+      listAbortRef.current = controller;
+      const boundSession = sessionNonce;
+      const boundUserId = user?.id ?? null;
 
-      setLoading(true);
+      if (!silent) setLoading(true);
       setErrorObj(null);
       try {
-        const list = await accessGovernanceApi.listGrants({
-          signal: controller.signal,
-          mode: targetMode,
-        });
-        if (controller.signal.aborted) return;
-        setGrants(list);
+        const page = await accessGovernanceApi.listGrants(
+          { page: 1, page_size: 20 },
+          { signal: controller.signal, mode: targetMode },
+        );
+        if (
+          controller.signal.aborted ||
+          useAuthStore.getState().sessionNonce !== boundSession ||
+          (useAuthStore.getState().user?.id ?? null) !== boundUserId
+        ) {
+          return;
+        }
+        syncServerClock(page.server_time);
+        const nowMs = Date.parse(page.server_time) || getServerNowMs();
+        setGrants(page.items);
+        setGrantsTotal(page.total);
 
-        // If previously loaded sensitive detail is no longer backed by an active approved grant, wipe it immediately!
-        setSensitiveDetail((prev) => {
-          if (!prev) return null;
-          const matching = list.find((g) => g.id === prev.grant_id);
+        const openDetail = sensitiveDetailRef.current;
+        if (openDetail) {
+          const matching = page.items.find((g) => g.id === openDetail.grant_id);
           const stillValid = Boolean(
             matching &&
-              matching.status === 'approved' &&
-              matching.is_currently_active,
+              isGrantEffectivelyActive(matching, nowMs) &&
+              nowMs < Date.parse(openDetail.expires_at),
           );
           if (!stillValid) {
-            setRevocationBanner(
-              `限时访问授权 #${prev.grant_id} 已到期或已被撤销，先前查看的敏感详情已立即清空。`,
+            clearSensitiveDetail(
+              `限时访问授权 #${openDetail.grant_id} 已到期或已被撤销，敏感详情已自动清除。`,
             );
-            return null;
           }
-          return prev;
-        });
+        }
 
         setSelectedGrant((prev) =>
-          prev ? list.find((g) => g.id === prev.id) ?? null : null,
+          prev ? page.items.find((g) => g.id === prev.id) ?? null : null,
         );
       } catch (err) {
         if (controller.signal.aborted) return;
         if (isForbiddenAccessError(err)) {
           setGrants([]);
-          setSensitiveDetail(null);
+          setGrantsTotal(0);
+          clearSensitiveDetail();
           setSelectedGrant(null);
         }
         setErrorObj(err);
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !silent) {
           setLoading(false);
         }
       }
     },
-    [dataMode],
+    [
+      clearSensitiveDetail,
+      dataMode,
+      getServerNowMs,
+      sessionNonce,
+      syncServerClock,
+      user?.id,
+    ],
   );
 
   useEffect(() => {
     void loadGrants();
     return () => {
-      abortRef.current?.abort();
+      listAbortRef.current?.abort();
     };
   }, [loadGrants, sessionNonce]);
+
+  // A03: Revalidate currently open sensitive detail against GET /access-grants/{id}
+  const revalidateOpenDetail = useCallback(
+    async (maskWhileChecking: boolean, reasonLabel?: string) => {
+      const openDetail = sensitiveDetailRef.current;
+      if (!openDetail) return;
+
+      const boundEpoch = detailEpochRef.current;
+      const boundSession = sessionNonce;
+      const boundUserId = user?.id ?? null;
+
+      if (maskWhileChecking) {
+        setRevalidatingDetail(true);
+      }
+      revalidateAbortRef.current?.abort();
+      const controller = new AbortController();
+      revalidateAbortRef.current = controller;
+
+      try {
+        const freshGrant = await accessGovernanceApi.getGrant(openDetail.grant_id, {
+          signal: controller.signal,
+          mode: dataMode,
+        });
+        if (
+          controller.signal.aborted ||
+          detailEpochRef.current !== boundEpoch ||
+          useAuthStore.getState().sessionNonce !== boundSession ||
+          (useAuthStore.getState().user?.id ?? null) !== boundUserId
+        ) {
+          return;
+        }
+        syncServerClock(freshGrant.server_time);
+        const nowMs = Date.parse(freshGrant.server_time) || getServerNowMs();
+        setGrants((prev) =>
+          prev.map((g) => (g.id === freshGrant.id ? freshGrant : g)),
+        );
+        setSelectedGrant((prev) =>
+          prev?.id === freshGrant.id ? freshGrant : prev,
+        );
+
+        const stillValid =
+          isGrantEffectivelyActive(freshGrant, nowMs) &&
+          nowMs < Date.parse(openDetail.expires_at);
+        if (!stillValid) {
+          clearSensitiveDetail(
+            freshGrant.status === 'revoked'
+              ? `限时访问授权 #${freshGrant.id} 已在其他会话被撤销，敏感详情已立即清空。`
+              : `限时访问授权 #${freshGrant.id} 已到期失效，敏感详情已自动清除。`,
+          );
+          return;
+        }
+        setRevalidatingDetail(false);
+      } catch (err) {
+        if (controller.signal.aborted || detailEpochRef.current !== boundEpoch) {
+          return;
+        }
+        clearSensitiveDetail();
+        setDetailError(
+          `${reasonLabel ? `${reasonLabel}：` : ''}重新核验授权有效性失败（${errorMessageOf(err)}），为保障安全已立即清空敏感详情，请恢复连接后重新核验。`,
+        );
+      }
+    },
+    [
+      clearSensitiveDetail,
+      dataMode,
+      getServerNowMs,
+      sessionNonce,
+      syncServerClock,
+      user?.id,
+    ],
+  );
+
+  // A03: Automatic expiration timer based on server_time & expires_at (no manual click required!)
+  useEffect(() => {
+    const nowMs = getServerNowMs();
+    let earliestExpiryMs: number | null = null;
+    let earliestGrantId: number | null = null;
+
+    if (sensitiveDetail) {
+      const exp = Date.parse(sensitiveDetail.expires_at);
+      if (!Number.isNaN(exp)) {
+        earliestExpiryMs = exp;
+        earliestGrantId = sensitiveDetail.grant_id;
+      }
+    }
+    for (const grant of grants) {
+      if (grant.status === 'approved' && grant.is_currently_active) {
+        const exp = Date.parse(grant.expires_at);
+        if (
+          !Number.isNaN(exp) &&
+          (earliestExpiryMs === null || exp < earliestExpiryMs)
+        ) {
+          earliestExpiryMs = exp;
+          earliestGrantId = grant.id;
+        }
+      }
+    }
+
+    if (earliestExpiryMs === null || earliestGrantId === null) {
+      return;
+    }
+
+    const triggerExpiryCleanup = () => {
+      const checkNow = getServerNowMs();
+      const hadDetail = sensitiveDetailRef.current !== null;
+      const expiredIds: number[] = [];
+
+      setGrants((prev) =>
+        prev.map((g) => {
+          if (
+            g.status === 'approved' &&
+            g.is_currently_active &&
+            checkNow >= Date.parse(g.expires_at)
+          ) {
+            expiredIds.push(g.id);
+            return {
+              ...g,
+              status: 'expired',
+              is_currently_active: false,
+              available_actions: [],
+            };
+          }
+          return g;
+        }),
+      );
+
+      if (
+        hadDetail &&
+        sensitiveDetailRef.current &&
+        checkNow >= Date.parse(sensitiveDetailRef.current.expires_at)
+      ) {
+        clearSensitiveDetail(
+          `限时访问授权 #${sensitiveDetailRef.current.grant_id} 已自然到期，敏感详情已自动清除。`,
+        );
+      } else if (expiredIds.length > 0) {
+        setRevocationBanner(
+          `限时访问授权 #${expiredIds[0]} 已自然到期，授权状态已自动更新为已到期。`,
+        );
+      }
+
+      void loadGrants(dataMode, true);
+    };
+
+    const delayMs = earliestExpiryMs - nowMs;
+    if (delayMs <= 0) {
+      triggerExpiryCleanup();
+      return;
+    }
+
+    const cappedDelay = Math.min(delayMs, 2_147_483_000);
+    const timerId = window.setTimeout(triggerExpiryCleanup, cappedDelay);
+    return () => window.clearTimeout(timerId);
+  }, [clearSensitiveDetail, dataMode, getServerNowMs, grants, loadGrants, sensitiveDetail]);
+
+  // A03: Bounded cross-session revocation polling + visibility/focus resume hide-and-revalidate + cross-tab storage event
+  useEffect(() => {
+    if (!sensitiveDetail) return;
+
+    const handleResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!sensitiveDetailRef.current) return;
+      void revalidateOpenDetail(true, '页面恢复核验');
+    };
+
+    const handleStorage = (evt: StorageEvent) => {
+      if (evt.key === ACCESS_GRANT_REVOKED_STORAGE_KEY && sensitiveDetailRef.current) {
+        void revalidateOpenDetail(true, '跨窗口撤权同步');
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('storage', handleStorage);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && sensitiveDetailRef.current) {
+        void revalidateOpenDetail(false, '定时状态核验');
+      }
+    }, REVALIDATE_INTERVAL_MS);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('storage', handleStorage);
+      window.clearInterval(intervalId);
+    };
+  }, [revalidateOpenDetail, sensitiveDetail]);
+
+  const serverNowSnapshot = getServerNowMs();
 
   const myActiveGrant = useMemo(
     () =>
       grants.find(
         (g) =>
-          g.status === 'approved' &&
-          g.is_currently_active &&
+          isGrantEffectivelyActive(g, serverNowSnapshot) &&
           (!user || g.applicant_id === user.id || user.role_code === 'admin'),
       ) ?? null,
-    [grants, user],
+    [grants, serverNowSnapshot, user],
   );
 
   const hasExpiredOrRevoked = useMemo(
-    () => grants.some((g) => g.status === 'expired' || g.status === 'revoked'),
-    [grants],
+    () =>
+      grants.some((g) => {
+        const displayStatus = deriveDisplayGrantStatus(g, serverNowSnapshot);
+        return displayStatus === 'expired' || displayStatus === 'revoked';
+      }),
+    [grants, serverNowSnapshot],
   );
 
   const filteredGrants = useMemo(
     () =>
-      statusFilter ? grants.filter((g) => g.status === statusFilter) : grants,
-    [grants, statusFilter],
+      statusFilter
+        ? grants.filter(
+            (g) => deriveDisplayGrantStatus(g, serverNowSnapshot) === statusFilter,
+          )
+        : grants,
+    [grants, serverNowSnapshot, statusFilter],
   );
 
   const statusCounts = useMemo(() => {
-    const counts: Record<AccessGrantStatus, number> = {
+    const counts: Record<GrantStatus, number> = {
       pending: 0,
       approved: 0,
       expired: 0,
@@ -281,15 +577,34 @@ export function TemporaryAccessGrantsPanel({
       revoked: 0,
     };
     for (const item of grants) {
-      counts[item.status] += 1;
+      counts[deriveDisplayGrantStatus(item, serverNowSnapshot)] += 1;
     }
     return counts;
-  }, [grants]);
+  }, [grants, serverNowSnapshot]);
+
+  const mergeTalentLabels = useCallback((choices: AccessChoice[]) => {
+    setTalentLabels((prev) => {
+      const next = { ...prev };
+      for (const item of choices) {
+        next[item.object_id] = item.label;
+      }
+      return next;
+    });
+  }, []);
+
+  const formatTalentTarget = (objectId: number) =>
+    talentLabels[objectId] ?? `人才档案 #${objectId}`;
+
+  const formatActorLabel = (actorId: number | null) => {
+    if (actorId === null) return '-';
+    if (user && actorId === user.id) return `${user.display_name}（当前账号）`;
+    return `账号 #${actorId}`;
+  };
 
   const handleEnterMock = () => {
     resetIsolatedAccessMockStore();
     setDataMode('mock');
-    setNotice('已显式切换至本地隔离测试 Mock 沙箱（仅用于契约与状态验证）。');
+    setNotice('已显式切换至本地隔离测试 Mock 沙箱（仅用于本地契约验证）。');
     syncModeUrl('mock');
     void loadGrants('mock');
   };
@@ -297,15 +612,29 @@ export function TemporaryAccessGrantsPanel({
   const handleExitMock = () => {
     resetIsolatedAccessMockStore();
     setDataMode('live');
-    setSensitiveDetail(null);
+    clearSensitiveDetail();
     setNotice('已退出 Mock 沙箱，恢复连接真实限时授权接口。');
     syncModeUrl('live');
     void loadGrants('live');
   };
 
+  const handleToggleApplyField = (field: string) => {
+    setApplyFields((prev) =>
+      prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field],
+    );
+  };
+
   const handleSubmitApply = async () => {
     if (!user) return;
     setApplyError(null);
+    if (applyObjectIds.length === 0) {
+      setApplyError('请先从当前空间授权范围选择至少一个目标人员档案');
+      return;
+    }
+    if (applyFields.length === 0) {
+      setApplyError('请至少勾选一项拟核查的敏感字段');
+      return;
+    }
     if (!applyPurpose.trim()) {
       setApplyError('请填写清晰的业务核查用途');
       return;
@@ -316,30 +645,30 @@ export function TemporaryAccessGrantsPanel({
       setApplyError('失效时间必须晚于生效开始时间');
       return;
     }
-    const target =
-      SYNTHETIC_SENSITIVE_TARGETS.find((t) => t.id === applyTargetId) ??
-      SYNTHETIC_SENSITIVE_TARGETS[0];
     setSubmittingApply(true);
     try {
       const created = await accessGovernanceApi.createGrant(
         {
           purpose: applyPurpose.trim(),
           scope_snapshot: {
-            scope_type: applyScope,
             resource: 'talent_archive',
-            target_ids: [target.id],
-            target_labels: [target.label],
-            actions: ['read_sensitive_detail'],
+            object_ids: applyObjectIds,
+            actions: ['read'],
+            scenarios: ['page'],
+            fields: applyFields,
           },
           starts_at: startIso,
           expires_at: endIso,
         },
-        { id: user.id, name: `${user.display_name}（系统管理员）` },
         crypto.randomUUID(),
         dataMode,
+        user.id,
       );
+      syncServerClock(created.server_time);
       setGrants((prev) => [created, ...prev]);
+      setGrantsTotal((t) => t + 1);
       setApplyOpen(false);
+      setApplyObjectIds([]);
       setApplyPurpose('');
       setNotice(
         `已提交限时访问申请 #${created.id}，待 HR 负责人或管理层审批通过后方可在有效期内只读查看。`,
@@ -351,10 +680,7 @@ export function TemporaryAccessGrantsPanel({
     }
   };
 
-  const handleGrantAction = async (
-    grant: AccessGrantItem,
-    action: AccessGrantAction,
-  ) => {
+  const handleGrantAction = async (grant: AccessGrantOut, action: GrantAction) => {
     if (!user) return;
     setActionError(null);
     if (action === 'reject' && !reviewComment.trim()) {
@@ -366,58 +692,129 @@ export function TemporaryAccessGrantsPanel({
       const updated = await accessGovernanceApi.actOnGrant(
         grant.id,
         grant.row_version,
-        action,
-        { id: user.id, name: user.display_name },
-        reviewComment,
+        {
+          action,
+          review_comment: reviewComment.trim() || null,
+        },
         crypto.randomUUID(),
         dataMode,
+        user.id,
       );
+      syncServerClock(updated.server_time);
       setGrants((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
       setSelectedGrant(updated);
       setReviewComment('');
       setConfirmRevokeId(null);
 
       if (action === 'revoke') {
-        setSensitiveDetail((prev) => (prev?.grant_id === updated.id ? null : prev));
-        setRevocationBanner(
+        broadcastGrantInvalidation(updated.id, 'revoked');
+        clearSensitiveDetail(
           `限时访问授权 #${updated.id} 已立即撤销，受控敏感详情已清空，后续读取将被拒绝。`,
         );
       } else if (action === 'approve') {
         setRevocationBanner(null);
         setNotice(
-          `已批准限时访问授权 #${updated.id}（审批人：${user.display_name}），仅在批准时间窗内允许只读核查指定对象。`,
+          `已批准限时访问授权 #${updated.id}，仅在批准时间窗内允许按原申请用途只读核查指定字段。`,
         );
       } else {
         setNotice(`已驳回限时访问申请 #${updated.id}。`);
       }
     } catch (err) {
-      setActionError(errorMessageOf(err));
+      if (isVersionConflictError(err)) {
+        void loadGrants(dataMode, true);
+        setActionError(
+          '该授权记录已被其他审批人处理（40902），系统已刷新最新状态，请核对后再操作。',
+        );
+      } else {
+        setActionError(errorMessageOf(err));
+      }
     } finally {
       setActing(false);
     }
   };
 
-  const handleInspectSensitiveDetail = async (grant: AccessGrantItem, talentId: number) => {
+  // A02 & A03: Dedicated POST /access-grants/{id}/read with strict session/epoch/grant/version guard
+  const handleInspectSensitiveDetail = async (
+    grant: AccessGrantOut,
+    objectId: number,
+  ) => {
+    const nowMs = getServerNowMs();
+    if (!isGrantEffectivelyActive(grant, nowMs)) {
+      clearSensitiveDetail(
+        `限时访问授权 #${grant.id} 未生效或已到期，无法读取敏感详情。`,
+      );
+      return;
+    }
+
+    invalidateSensitiveReads();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const requestEpoch = detailEpochRef.current;
+    const requestSessionNonce = sessionNonce;
+    const requestUserId = user?.id ?? null;
+    const requestGrantId = grant.id;
+    const requestGrantVersion = grant.row_version;
+
     setDetailLoading(true);
     setDetailError(null);
     setRevocationBanner(null);
+
     try {
-      const detail = await accessGovernanceApi.fetchScopedSensitiveDetail(
+      const detail = await accessGovernanceApi.readSensitiveGrant(
         grant.id,
-        talentId,
-        { mode: dataMode },
+        {
+          object_id: objectId,
+          purpose: grant.purpose,
+        },
+        { signal: controller.signal, mode: dataMode },
       );
+
+      // Strict late-response protection even if abort did not cancel network promise
+      if (
+        controller.signal.aborted ||
+        detailEpochRef.current !== requestEpoch ||
+        useAuthStore.getState().sessionNonce !== requestSessionNonce ||
+        (useAuthStore.getState().user?.id ?? null) !== requestUserId
+      ) {
+        return;
+      }
+
+      syncServerClock(detail.server_time);
+      const responseNowMs = Date.parse(detail.server_time) || getServerNowMs();
+      const latestGrant = grantsRef.current.find((g) => g.id === requestGrantId);
+
+      if (
+        !latestGrant ||
+        latestGrant.row_version !== requestGrantVersion ||
+        !isGrantEffectivelyActive(latestGrant, responseNowMs) ||
+        responseNowMs >= Date.parse(detail.expires_at)
+      ) {
+        clearSensitiveDetail(
+          `限时访问授权 #${requestGrantId} 在读取期间已失效或变更，已丢弃延迟返回的敏感数据。`,
+        );
+        return;
+      }
+
       setSensitiveDetail(detail);
+      setRevalidatingDetail(false);
     } catch (err) {
+      if (controller.signal.aborted || detailEpochRef.current !== requestEpoch) {
+        return;
+      }
       setSensitiveDetail(null);
       setDetailError(errorMessageOf(err));
     } finally {
-      setDetailLoading(false);
+      if (detailEpochRef.current === requestEpoch) {
+        setDetailLoading(false);
+      }
     }
   };
 
   const isSelfApplicant = Boolean(
     selectedGrant && user && selectedGrant.applicant_id === user.id,
+  );
+  const selectedGrantEffectiveActive = Boolean(
+    selectedGrant && isGrantEffectivelyActive(selectedGrant, serverNowSnapshot),
   );
 
   return (
@@ -429,21 +826,15 @@ export function TemporaryAccessGrantsPanel({
             <h2 className="text-sm font-semibold text-primary">
               限时访问授权与敏感详情边界控制
             </h2>
-            {dataMode === 'mock' ? (
+            {dataMode === 'mock' && (
               <Badge tone="warning">
                 <FlaskConical className="h-3 w-3" aria-hidden="true" />
                 隔离测试 Mock 沙箱（仅本地验证）
               </Badge>
-            ) : (
-              <Badge tone="success">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                真实接口契约模式
-              </Badge>
             )}
-            <Badge tone="neutral">非流式审批页（思考/流式态不适用）</Badge>
           </div>
           <p className="mt-1 text-xs text-secondary">
-            运维管理员默认不可查看敏感档案详情；须按对象、用途、范围与期限提交申请，由 HR 负责人或管理层批准（严禁自审）。
+            运维管理员默认不可查看敏感档案详情；须按当前空间对象、字段、用途与期限提交申请，经 HR 负责人或管理层批准后方可在有效期内只读核查。
           </p>
         </div>
 
@@ -468,6 +859,8 @@ export function TemporaryAccessGrantsPanel({
               size="sm"
               onClick={() => {
                 setApplyError(null);
+                setApplyObjectIds([]);
+                setApplyFields(['phone', 'email']);
                 setApplyStartsAt(toInputDateTime(0));
                 setApplyExpiresAt(toInputDateTime(120));
                 setApplyOpen(true);
@@ -480,7 +873,7 @@ export function TemporaryAccessGrantsPanel({
         </div>
       </div>
 
-      {/* Tremor Callout 适配：安全态势顶条（清晰区分 默认受限 / 生效中 / 已到期或撤销） */}
+      {/* Tremor Callout 适配：安全态势顶条 */}
       <div
         role="region"
         aria-label="当前账号敏感访问安全态势"
@@ -508,17 +901,17 @@ export function TemporaryAccessGrantsPanel({
               </div>
               <p className="mt-0.5 opacity-90">
                 {myActiveGrant
-                  ? `已获 ${myActiveGrant.approver_name ?? '授权审批人'} 批准，仅允许只读查看「${myActiveGrant.scope_snapshot.target_labels.join('、')}」，禁止下载或访问范围外对象。`
+                  ? `仅允许在有效期内按原申请用途只读查看「${myActiveGrant.scope_snapshot.object_ids.map(formatTalentTarget).join('、')}」的已获准字段（${myActiveGrant.scope_snapshot.fields.map(formatMaskFieldLabel).join('、')}），到期或撤权将自动清除视图。`
                   : !canApply && canApprove
-                    ? '请核对申请人的核查用途、目标对象范围及有效时间窗；批准后可随时撤销，且系统严格禁止申请人自审。'
+                    ? '请核对申请人的核查用途、目标档案对象、申请字段与有效时间窗；批准后可随时撤销，且系统严格禁止申请人自审。'
                     : hasExpiredOrRevoked
-                      ? '当前无生效中的限时访问授权（历史授权已到期或被撤销），所有敏感联系方式与附件已自动隐藏。'
+                      ? '当前无生效中的限时访问授权（历史授权已到期或被撤销），所有敏感联系方式与明细字段已自动隐藏。'
                       : '未获得 HR 负责人或管理层批准前，管理员不可查看任何敏感人才详情与联系方式。'}
               </p>
             </div>
           </div>
 
-          {myActiveGrant && myActiveGrant.scope_snapshot.target_ids[0] && (
+          {myActiveGrant && myActiveGrant.scope_snapshot.object_ids[0] !== undefined && (
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
@@ -527,7 +920,7 @@ export function TemporaryAccessGrantsPanel({
                 onClick={() =>
                   void handleInspectSensitiveDetail(
                     myActiveGrant,
-                    myActiveGrant.scope_snapshot.target_ids[0],
+                    myActiveGrant.scope_snapshot.object_ids[0],
                   )
                 }
               >
@@ -539,7 +932,7 @@ export function TemporaryAccessGrantsPanel({
         </div>
       </div>
 
-      {/* 撤权/到期后清空敏感详情的即时反馈横幅 */}
+      {/* 到期 / 撤权清除横幅 */}
       <AnimatePresence>
         {revocationBanner && (
           <motion.div
@@ -590,84 +983,113 @@ export function TemporaryAccessGrantsPanel({
         )}
       </AnimatePresence>
 
-      {/* 受控敏感详情核查卡片：未授权时不渲染任何敏感明文；到期/撤权即刻清空 */}
+      {/* 受控敏感详情只读视图（后台恢复重验时立即隐藏旧内容，到期/撤权自动清空） */}
       {sensitiveDetail ? (
-        <section
-          aria-label="已授权敏感详情只读视图"
-          className="rounded-xl border border-border-accent bg-surface p-4 shadow-island"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-              <Eye className="h-4 w-4 text-accent" aria-hidden="true" />
-              <span>已授权敏感详情（受控只读） · {sensitiveDetail.full_name}</span>
-              <Badge tone="success">授权单 #{sensitiveDetail.grant_id}</Badge>
+        revalidatingDetail ? (
+          <section
+            aria-label="正在重新核验限时授权有效性"
+            className="rounded-xl border border-border bg-surface p-4 shadow-island"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold text-secondary">
+              <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span>页面已恢复，正在向服务端重新核验授权 #{sensitiveDetail.grant_id} 有效性，已暂时隐藏敏感内容…</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] text-muted tabular-nums">
-                {sensitiveDetail.watermark}
+            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <SkeletonBlock className="h-14 w-full rounded-lg" />
+              <SkeletonBlock className="h-14 w-full rounded-lg" />
+            </div>
+          </section>
+        ) : (
+          <section
+            aria-label="已授权敏感详情只读视图"
+            className="rounded-xl border border-border-accent bg-surface p-4 shadow-island"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-primary">
+                <Eye className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>
+                  已授权敏感详情（受控只读） · {formatTalentTarget(sensitiveDetail.object_id)}
+                </span>
+                <Badge tone="success">授权单 #{sensitiveDetail.grant_id}</Badge>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-status-warning tabular-nums">
+                  截止 {formatDateTime(sensitiveDetail.expires_at)}（到期自动清空）
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => clearSensitiveDetail()}
+                >
+                  收起敏感视图
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 text-xs lg:grid-cols-3">
+              {Object.entries(sensitiveDetail.values).map(([fieldKey, val]) => (
+                <div
+                  key={fieldKey}
+                  className="rounded-lg border border-border bg-elevated p-3"
+                >
+                  <div className="text-muted">{formatMaskFieldLabel(fieldKey)}</div>
+                  <div className="mt-1 break-words font-mono font-semibold text-primary tabular-nums">
+                    {formatSensitiveFieldValue(val)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px] text-muted">
+              <span className="break-words">核查用途：{sensitiveDetail.purpose}</span>
+              <span className="font-mono tabular-nums">
+                服务端核验时间：{formatDateTime(sensitiveDetail.server_time)}
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSensitiveDetail(null)}
-              >
-                收起敏感视图
-              </Button>
             </div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="text-muted">姓名与部门</div>
-              <div className="mt-1 font-semibold text-primary">
-                {sensitiveDetail.full_name} · {sensitiveDetail.dept_name}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="text-muted">授权核查电话</div>
-              <div className="mt-1 font-mono font-semibold text-primary tabular-nums">
-                {sensitiveDetail.phone}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="text-muted">电子邮箱</div>
-              <div className="mt-1 font-mono text-primary">{sensitiveDetail.email}</div>
-            </div>
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="text-muted">授权失效时间</div>
-              <div className="mt-1 font-mono font-semibold text-status-warning tabular-nums">
-                {formatDateTime(sensitiveDetail.expires_at)}
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        )
       ) : (
         detailError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl border border-border bg-status-danger-bg px-4 py-3 text-xs font-medium text-status-danger"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-status-danger-bg px-4 py-3 text-xs font-medium text-status-danger"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{detailError}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="break-words">{detailError}</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setDetailError(null);
+                void loadGrants();
+              }}
+            >
+              刷新授权状态
+            </Button>
           </div>
         )
       )}
 
-      {/* 服务异常提示（绝不静默伪造） */}
+      {/* 服务异常 / 未开放提示（live 模式绝不静默伪造） */}
       {Boolean(errorObj) && (
         <div className="space-y-2.5">
           <ErrorState
             title={
               isForbiddenAccessError(errorObj)
                 ? '无权查看或操作限时访问授权（40301）'
-                : '限时访问授权列表加载失败'
+                : isNotImplementedAccessError(errorObj)
+                  ? '限时访问授权接口尚未开放'
+                  : '限时访问授权列表加载失败'
             }
             message={errorMessageOf(errorObj)}
             onRetry={() => void loadGrants()}
           />
-          {dataMode === 'live' && isUnavailableAccessError(errorObj) && (
+          {dataMode === 'live' && isNotImplementedAccessError(errorObj) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning">
               <span>
-                限时授权后端接口尚未汇合。系统已拦截空结果伪造；如需验证申请、审批、禁自审及撤权清空链路，可显式开启隔离测试 Mock。
+                限时授权后端接口尚未开放。正式模式不会静默伪造数据；如需验证申请、审批、禁自审及撤权清空链路，可显式开启隔离测试 Mock。
               </span>
               <Button variant="secondary" size="sm" onClick={handleEnterMock}>
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -683,7 +1105,7 @@ export function TemporaryAccessGrantsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-primary">
             <Clock className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span>限时授权生命周期态势（共 {grants.length} 条）</span>
+            <span>限时授权生命周期态势（共 {grantsTotal} 条）</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="按授权状态筛选">
             <button
@@ -698,27 +1120,26 @@ export function TemporaryAccessGrantsPanel({
             >
               全部 ({grants.length})
             </button>
-            {(
-              ['pending', 'approved', 'expired', 'revoked', 'rejected'] as AccessGrantStatus[]
-            ).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(statusFilter === st ? '' : st)}
-                className={cn(
-                  'cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
-                  statusFilter === st
-                    ? 'border-border-accent bg-accent-subtle text-accent'
-                    : 'border-border bg-elevated text-secondary hover:text-primary',
-                )}
-              >
-                {GRANT_STATUS_META[st].label} ({statusCounts[st]})
-              </button>
-            ))}
+            {(['pending', 'approved', 'expired', 'revoked', 'rejected'] as GrantStatus[]).map(
+              (st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(statusFilter === st ? '' : st)}
+                  className={cn(
+                    'cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
+                    statusFilter === st
+                      ? 'border-border-accent bg-accent-subtle text-accent'
+                      : 'border-border bg-elevated text-secondary hover:text-primary',
+                  )}
+                >
+                  {GRANT_STATUS_META[st].label} ({statusCounts[st]})
+                </button>
+              ),
+            )}
           </div>
         </div>
 
-        {/* Tremor Tracker 风格紧凑块状状态条（配合下方完整文字表格） */}
         <div
           aria-hidden="true"
           className="mt-3 flex h-3 w-full items-center gap-1 overflow-hidden rounded-md bg-subtle p-0.5"
@@ -726,16 +1147,19 @@ export function TemporaryAccessGrantsPanel({
           {grants.length === 0 ? (
             <span className="h-full w-full rounded-sm bg-elevated" />
           ) : (
-            grants.map((grant) => (
-              <span
-                key={grant.id}
-                title={`#${grant.id} ${GRANT_STATUS_META[grant.status].label}`}
-                className={cn(
-                  'h-full flex-1 rounded-sm transition-opacity',
-                  GRANT_STATUS_META[grant.status].barClass,
-                )}
-              />
-            ))
+            grants.map((grant) => {
+              const displayStatus = deriveDisplayGrantStatus(grant, serverNowSnapshot);
+              return (
+                <span
+                  key={grant.id}
+                  title={`#${grant.id} ${GRANT_STATUS_META[displayStatus].label}`}
+                  className={cn(
+                    'h-full flex-1 rounded-sm transition-opacity',
+                    GRANT_STATUS_META[displayStatus].barClass,
+                  )}
+                />
+              );
+            })
           )}
         </div>
       </section>
@@ -760,7 +1184,7 @@ export function TemporaryAccessGrantsPanel({
               <thead>
                 <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
                   <th className="px-4 py-3 whitespace-nowrap">单号与申请人</th>
-                  <th className="px-4 py-3 whitespace-nowrap">授权范围与目标对象</th>
+                  <th className="px-4 py-3 whitespace-nowrap">授权对象与字段快照</th>
                   <th className="px-4 py-3">申请用途</th>
                   <th className="px-4 py-3 whitespace-nowrap">生效时间窗</th>
                   <th className="px-4 py-3 whitespace-nowrap">当前状态</th>
@@ -769,21 +1193,33 @@ export function TemporaryAccessGrantsPanel({
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredGrants.map((grant) => {
-                  const stMeta = GRANT_STATUS_META[grant.status];
+                  const displayStatus = deriveDisplayGrantStatus(grant, serverNowSnapshot);
+                  const stMeta = GRANT_STATUS_META[displayStatus];
                   return (
-                    <tr key={grant.id} className="align-top transition-colors hover:bg-elevated">
+                    <tr
+                      key={grant.id}
+                      className="align-top transition-colors hover:bg-elevated"
+                    >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="font-mono font-semibold text-primary tabular-nums">
                           #{grant.id}
                         </div>
-                        <div className="mt-0.5 text-secondary">{grant.applicant_name}</div>
+                        <div className="mt-0.5 text-secondary">
+                          {formatActorLabel(grant.applicant_id)}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone="neutral">
-                          {formatScopeLabel(grant.scope_snapshot.scope_type)}
-                        </Badge>
-                        <div className="mt-1 max-w-xs break-words font-medium text-primary">
-                          {grant.scope_snapshot.target_labels.join('、') || '未指定对象'}
+                        <div className="max-w-xs break-words font-medium text-primary">
+                          {grant.scope_snapshot.object_ids
+                            .map(formatTalentTarget)
+                            .join('、') || '未指定对象'}
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {grant.scope_snapshot.fields.map((field) => (
+                            <Badge key={field} tone="neutral">
+                              {formatMaskFieldLabel(field)}
+                            </Badge>
+                          ))}
                         </div>
                       </td>
                       <td className="max-w-sm px-4 py-3 break-words leading-relaxed text-secondary">
@@ -795,9 +1231,9 @@ export function TemporaryAccessGrantsPanel({
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
-                        {grant.approver_name && (
+                        {grant.approver_id !== null && (
                           <div className="mt-1 text-[11px] text-muted">
-                            审批人：{grant.approver_name}
+                            审批人：{formatActorLabel(grant.approver_id)}
                           </div>
                         )}
                       </td>
@@ -824,7 +1260,7 @@ export function TemporaryAccessGrantsPanel({
         )}
       </section>
 
-      {/* 右侧审批与撤权滑出抽屉（含严格禁自审与内联确认条，禁 window.confirm） */}
+      {/* 右侧审批与撤权滑出抽屉 */}
       <SlideOverDrawer
         open={Boolean(selectedGrant)}
         onClose={() => {
@@ -837,7 +1273,7 @@ export function TemporaryAccessGrantsPanel({
         title={selectedGrant ? `限时访问授权详情 · #${selectedGrant.id}` : '授权详情'}
         subtitle={
           selectedGrant
-            ? `${selectedGrant.applicant_name} · 版本 v${selectedGrant.row_version}`
+            ? `${formatActorLabel(selectedGrant.applicant_id)} · 版本 v${selectedGrant.row_version}`
             : undefined
         }
         widthClass="max-w-xl"
@@ -846,8 +1282,18 @@ export function TemporaryAccessGrantsPanel({
           <div className="space-y-4 text-xs">
             <div className="rounded-xl border border-border bg-elevated p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge tone={GRANT_STATUS_META[selectedGrant.status].tone}>
-                  {GRANT_STATUS_META[selectedGrant.status].label}
+                <Badge
+                  tone={
+                    GRANT_STATUS_META[
+                      deriveDisplayGrantStatus(selectedGrant, serverNowSnapshot)
+                    ].tone
+                  }
+                >
+                  {
+                    GRANT_STATUS_META[
+                      deriveDisplayGrantStatus(selectedGrant, serverNowSnapshot)
+                    ].label
+                  }
                 </Badge>
                 <span className="font-mono text-muted tabular-nums">
                   {formatDateTime(selectedGrant.starts_at)} ～{' '}
@@ -858,22 +1304,23 @@ export function TemporaryAccessGrantsPanel({
               <p className="mt-1 break-words leading-relaxed text-secondary">
                 {selectedGrant.purpose}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Badge tone="accent">
-                  范围：{formatScopeLabel(selectedGrant.scope_snapshot.scope_type)}
-                </Badge>
-                {selectedGrant.scope_snapshot.target_labels.map((label) => (
-                  <Badge key={label} tone="neutral">
-                    {label}
-                  </Badge>
-                ))}
-              </div>
-              {selectedGrant.review_comment && (
-                <div className="mt-3 rounded-lg border border-border bg-surface p-2.5 text-secondary">
-                  <span className="font-semibold text-primary">审批意见：</span>
-                  {selectedGrant.review_comment}
+              <div className="mt-3 space-y-1.5">
+                <div className="text-[11px] font-medium text-muted">
+                  授权快照（仅限页面只读，不含附件下载、导出与模型输入）
                 </div>
-              )}
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedGrant.scope_snapshot.object_ids.map((objId) => (
+                    <Badge key={objId} tone="accent">
+                      {formatTalentTarget(objId)}
+                    </Badge>
+                  ))}
+                  {selectedGrant.scope_snapshot.fields.map((field) => (
+                    <Badge key={field} tone="neutral">
+                      字段：{formatMaskFieldLabel(field)}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
               {selectedGrant.revoked_at && (
                 <div className="mt-2 font-mono text-status-danger tabular-nums">
                   已于 {formatDateTime(selectedGrant.revoked_at)} 撤销失效
@@ -891,7 +1338,7 @@ export function TemporaryAccessGrantsPanel({
               </div>
             )}
 
-            {/* 待审批动作区（含严格禁自审护栏） */}
+            {/* 待审批决策区（含禁自审） */}
             {selectedGrant.status === 'pending' && (
               <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                 <div className="font-semibold text-primary">授权审批决策</div>
@@ -945,12 +1392,12 @@ export function TemporaryAccessGrantsPanel({
               </div>
             )}
 
-            {/* 生效中：查看受控只读详情 + 内联撤销确认条 */}
-            {selectedGrant.status === 'approved' && selectedGrant.is_currently_active && (
+            {/* 生效中：专用受控只读接口 + 内联撤销确认条 */}
+            {selectedGrantEffectiveActive && (
               <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-semibold text-primary">生效中授权控制</div>
-                  {selectedGrant.scope_snapshot.target_ids[0] && (
+                  {selectedGrant.scope_snapshot.object_ids[0] !== undefined && (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -958,7 +1405,7 @@ export function TemporaryAccessGrantsPanel({
                       onClick={() =>
                         void handleInspectSensitiveDetail(
                           selectedGrant,
-                          selectedGrant.scope_snapshot.target_ids[0],
+                          selectedGrant.scope_snapshot.object_ids[0],
                         )
                       }
                     >
@@ -968,8 +1415,8 @@ export function TemporaryAccessGrantsPanel({
                   )}
                 </div>
 
-                {(canRevoke || selectedGrant.available_actions.includes('revoke')) && (
-                  confirmRevokeId === selectedGrant.id ? (
+                {(canRevoke || selectedGrant.available_actions.includes('revoke')) &&
+                  (confirmRevokeId === selectedGrant.id ? (
                     <div className="space-y-2.5 rounded-lg border border-border bg-status-danger-bg p-3 text-status-danger">
                       <p className="font-medium">
                         确认立即撤销授权 #{selectedGrant.id}？撤销后敏感详情缓存将立即清空且不可继续读取。
@@ -1002,21 +1449,20 @@ export function TemporaryAccessGrantsPanel({
                       <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                       立即撤销授权
                     </Button>
-                  )
-                )}
+                  ))}
               </div>
             )}
           </div>
         )}
       </SlideOverDrawer>
 
-      {/* 发起限时访问申请弹窗 */}
+      {/* 发起限时访问申请弹窗（A05：/admin/access-choices?kind=talent 真实分页选择，零固定合成兜底） */}
       <ModalDialog
         open={applyOpen}
         onClose={() => setApplyOpen(false)}
         title="发起限时访问授权申请"
-        subtitle="申请须明确对象、用途、范围与有效期限，经 HR 负责人或管理层审批通过后方可在有效期内只读查看"
-        maxWidthClass="max-w-lg"
+        subtitle="从当前空间受控对象清单中选择目标人才档案与拟核查字段（仅限页面只读，不含原始附件下载与导出）"
+        maxWidthClass="max-w-xl"
         footer={
           <>
             <Button variant="secondary" onClick={() => setApplyOpen(false)}>
@@ -1025,6 +1471,7 @@ export function TemporaryAccessGrantsPanel({
             <Button
               variant="primary"
               loading={submittingApply}
+              disabled={applyObjectIds.length === 0 || applyFields.length === 0}
               onClick={() => void handleSubmitApply()}
             >
               提交限时访问申请
@@ -1042,35 +1489,49 @@ export function TemporaryAccessGrantsPanel({
             </div>
           )}
 
-          <label className="block">
-            <span className="mb-1 block font-medium text-secondary">访问目标对象</span>
-            <Select
-              className="w-full text-xs"
-              value={String(applyTargetId)}
-              onChange={(e) => setApplyTargetId(Number(e.target.value))}
-            >
-              {SYNTHETIC_SENSITIVE_TARGETS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div>
+            <span className="mb-1 block font-medium text-secondary">
+              目标人才档案（来自当前空间授权清单）
+            </span>
+            <AccessChoicePicker
+              kind="talent"
+              mode={dataMode}
+              selectedIds={applyObjectIds}
+              labelMap={talentLabels}
+              onLabelsLoaded={mergeTalentLabels}
+              onChange={(nextIds) => setApplyObjectIds(nextIds)}
+              ariaLabel="选择限时访问目标人员档案"
+            />
+          </div>
 
-          <label className="block">
-            <span className="mb-1 block font-medium text-secondary">申请范围类型</span>
-            <Select
-              className="w-full text-xs"
-              value={applyScope}
-              onChange={(e) => setApplyScope(e.target.value as StandardScope)}
-            >
-              {SIX_SCOPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div>
+            <span className="mb-1.5 block font-medium text-secondary">
+              申请查看的敏感字段（不含原始附件路径）
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {GRANT_FIELD_OPTIONS.map((opt) => {
+                const checked = applyFields.includes(opt.value);
+                return (
+                  <label
+                    key={opt.value}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 transition-colors',
+                      checked
+                        ? 'border-border-accent bg-accent-subtle font-medium text-accent'
+                        : 'border-border bg-surface text-secondary',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => handleToggleApplyField(opt.value)}
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -1095,12 +1556,12 @@ export function TemporaryAccessGrantsPanel({
 
           <label className="block">
             <span className="mb-1 block font-medium text-secondary">
-              核查用途说明（必填）
+              核查用途说明（必填，读取时须严格一致）
             </span>
             <Textarea
               value={applyPurpose}
               onChange={(e) => setApplyPurpose(e.target.value)}
-              placeholder="例如：核查异常档案同步差异，仅需只读比对脱敏联系方式，不做导出或修改。"
+              placeholder="例如：核查异常档案联系方式同步差异，仅执行页面只读核对。"
               className="min-h-20 text-xs"
             />
           </label>

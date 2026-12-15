@@ -114,8 +114,8 @@ export function AdminPage() {
     effectiveCaps?.features.includes('access:mask_rules') ||
       effectiveCaps?.actions.includes('mask_rules:manage'),
   );
-  const rolesMaskEnabled = canManageRoles || canManageMaskRules;
-  const grantsEnabled = Boolean(effectiveCaps?.features.includes('access:grants'));
+  const rolesMaskEnabled = !caps.isError && (canManageRoles || canManageMaskRules);
+  const grantsEnabled = !caps.isError && Boolean(effectiveCaps?.features.includes('access:grants'));
   const canApplyGrants = Boolean(
     effectiveCaps?.actions.includes('access_grants:apply'),
   );

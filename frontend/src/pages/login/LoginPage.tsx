@@ -43,7 +43,13 @@ const ROLE_BRIEF: Record<UserRole, string> = {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { setSession, backendMode } = useAuthStore();
+  const {
+    setSession,
+    setCapabilities,
+    setCapabilitiesStatus,
+    setBackendMode,
+    backendMode,
+  } = useAuthStore();
 
   const [username, setUsername] = useState('hr_demo');
   const [password, setPassword] = useState('Talent@2026');
@@ -95,7 +101,48 @@ export function LoginPage() {
       useResumeUploadStore.getState().reset();
       clearStaleBusinessStorage();
       setSession(res.access_token, res.user);
-      const target = resolveHomePath(res.user, null);
+
+      // Sync Standard capabilities before redirecting so custom roles land on their permitted route
+      let supportsStandardCapabilities = false;
+      try {
+        const healthRes = await fetch('/api/v1/health', { method: 'GET' });
+        if (healthRes.ok) {
+          const ct = healthRes.headers.get('content-type') ?? '';
+          if (ct.includes('application/json')) {
+            const parsed = (await healthRes.json()) as {
+              data?: { infrastructure?: unknown };
+            };
+            if (parsed?.data && 'infrastructure' in parsed.data) {
+              supportsStandardCapabilities = true;
+            }
+          }
+        }
+      } catch {
+        // let AppShell retry health discovery
+      }
+
+      if (supportsStandardCapabilities) {
+        setCapabilitiesStatus('loading', null);
+        setBackendMode('live');
+        try {
+          const nextCaps = await authOrgApi.capabilities();
+          setCapabilities(nextCaps);
+          const target = resolveHomePath(res.user, nextCaps, 'ready', 'live');
+          navigate(target, { replace: true });
+          return;
+        } catch (capErr) {
+          setCapabilities(null);
+          setCapabilitiesStatus(
+            'error',
+            capErr instanceof Error ? capErr.message : '能力授权信息拉取失败',
+          );
+          navigate('/dashboard', { replace: true });
+          return;
+        }
+      }
+
+      setBackendMode('live');
+      const target = resolveHomePath(res.user, null, 'idle', 'live');
       navigate(target, { replace: true });
     } catch (err) {
       setErrorMsg(

@@ -37,8 +37,8 @@ import { TemporaryAccessGrantsPanel } from '@/pages/admin/TemporaryAccessGrantsP
 import {
   canAccessRouteWithCapabilities,
   hasCapabilityAction,
-  hasExplicitNavCapabilities,
   isAdminSensitiveDetailBlocked,
+  isModernAccessCapabilities,
   resolveHomePath,
   resolveRoleDisplayLabel,
   resolveScopeLabel,
@@ -187,15 +187,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
   const resetResumeUpload = useResumeUploadStore((s) => s.reset);
 
+  const handshakeReady =
+    backendMode !== 'checking' &&
+    capabilitiesStatus !== 'loading' &&
+    capabilitiesStatus !== 'error';
+
   useEffect(() => {
-    if (user) {
+    if (user && handshakeReady) {
       resumeUploadIfActive();
     }
-  }, [resumeUploadIfActive, user]);
+  }, [handshakeReady, resumeUploadIfActive, user]);
 
   const visibleNavItems = useMemo(() => {
-    return resolveVisibleNavItems(user, capabilities);
-  }, [user, capabilities]);
+    return resolveVisibleNavItems(
+      user,
+      capabilities,
+      capabilitiesStatus,
+      backendMode,
+    );
+  }, [backendMode, capabilities, capabilitiesStatus, user]);
 
   const activeNav = useMemo(() => {
     return (
@@ -224,9 +234,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const showHeaderGrantApprover = useMemo(
     () =>
+      handshakeReady &&
       !canAccessAdmin &&
       hasCapabilityAction(capabilities, 'access_grants:approve'),
-    [canAccessAdmin, capabilities],
+    [canAccessAdmin, capabilities, handshakeReady],
   );
 
   // Clear local transient UI caches whenever account or session changes
@@ -241,6 +252,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Probe health and load Standard capabilities when infrastructure metadata is present
   useEffect(() => {
     if (!token || !user) return;
+    const currentState = useAuthStore.getState();
+    if (
+      currentState.backendMode === 'live' &&
+      currentState.capabilitiesStatus === 'ready' &&
+      currentState.capabilities !== null
+    ) {
+      return;
+    }
     let cancelled = false;
     const syncHealthAndCapabilities = async () => {
       let supportsStandardCapabilities = false;
@@ -252,9 +271,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             const parsed = (await res.json()) as {
               data?: { infrastructure?: unknown };
             };
-            if (!cancelled) setBackendMode('live');
             if (parsed?.data && 'infrastructure' in parsed.data) {
               supportsStandardCapabilities = true;
+            }
+            if (!cancelled) {
+              if (supportsStandardCapabilities) {
+                setCapabilitiesStatus('loading', null);
+              }
+              setBackendMode('live');
             }
           }
         } else if (!cancelled) {
@@ -265,7 +289,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
 
       if (!supportsStandardCapabilities || cancelled) return;
-      setCapabilitiesStatus('loading', null);
       try {
         const nextCaps = await authOrgApi.capabilities();
         if (!cancelled) {
@@ -310,7 +333,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const fetchPendingApprovals = useCallback(
     async (withDetails = false) => {
-      if (!user || !canAccessApprovals) {
+      if (!user || !handshakeReady || !canAccessApprovals) {
         return;
       }
       try {
@@ -335,10 +358,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         // ignore
       }
     },
-    [canAccessApprovals, setPendingApprovalCount, user],
+    [canAccessApprovals, handshakeReady, setPendingApprovalCount, user],
   );
 
   useEffect(() => {
+    if (!handshakeReady) return;
     void fetchNotifications(unreadOnly, true);
     void fetchPendingApprovals(false);
 
@@ -349,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, 30000);
 
     return () => window.clearInterval(timer);
-  }, [fetchNotifications, fetchPendingApprovals, unreadOnly]);
+  }, [fetchNotifications, fetchPendingApprovals, handshakeReady, unreadOnly]);
 
   const handleOpenBell = () => {
     setBellOpen(true);
@@ -412,17 +436,30 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const roleLabel = resolveRoleDisplayLabel(user.role_code, capabilities);
-  const homePath = resolveHomePath(user, capabilities);
+  const homePath = resolveHomePath(
+    user,
+    capabilities,
+    capabilitiesStatus,
+    backendMode,
+  );
   const scopeLabel = resolveScopeLabel(user.data_scope);
   const avatarInitial = (user.display_name || user.username || '启').slice(-1);
 
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const adminSensitiveBlocked =
+    handshakeReady &&
     normalizedPath === '/talents' &&
     isAdminSensitiveDetailBlocked(user, capabilities);
   const capabilityRouteDenied =
-    hasExplicitNavCapabilities(capabilities) &&
-    !canAccessRouteWithCapabilities(user, capabilities, location.pathname);
+    handshakeReady &&
+    isModernAccessCapabilities(capabilities) &&
+    !canAccessRouteWithCapabilities(
+      user,
+      capabilities,
+      location.pathname,
+      capabilitiesStatus,
+      backendMode,
+    );
 
   return (
     <div className="flex h-screen w-full gap-2.5 overflow-hidden bg-canvas p-2.5 text-primary">
@@ -731,8 +768,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
             ) : capabilityRouteDenied ? (
               <ForbiddenPage
-                title="当前有效能力未开放该业务模块"
-                description="系统已按服务端有效权限实时裁剪导航并阻断受限深链。如需调整权限，请联系权限管理员或切换至授权账号。"
+                title="当前账号角色无权访问该业务模块"
+                description="系统已按服务端有效能力裁剪导航并阻断受限深链。如需调整权限，请联系权限管理员或切换至授权账号。"
               />
             ) : (
               children
@@ -977,7 +1014,10 @@ export function ForbiddenPage({
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const capabilities = useAuthStore((s) => s.capabilities);
-  const homePath = ctaPath ?? resolveHomePath(user, capabilities);
+  const capabilitiesStatus = useAuthStore((s) => s.capabilitiesStatus);
+  const backendMode = useAuthStore((s) => s.backendMode);
+  const homePath =
+    ctaPath ?? resolveHomePath(user, capabilities, capabilitiesStatus, backendMode);
 
   return (
     <div className="mx-auto max-w-lg py-16">

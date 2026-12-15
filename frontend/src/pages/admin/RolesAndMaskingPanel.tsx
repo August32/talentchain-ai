@@ -1,5 +1,8 @@
 import {
+  AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   EyeOff,
   FlaskConical,
   KeyRound,
@@ -7,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -29,71 +31,136 @@ import {
   cn,
 } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
-import type { StandardScope } from '@/types';
 import {
-  ACTION_OPTIONS,
-  MASK_ENTITY_OPTIONS,
+  ACCESS_CONTRACT,
+  type AccessAction,
+  type AccessBindingInput,
+  type AccessChoice,
+  type AccessResource,
+  type AccessRoleOut,
+  type AccessRuleInput,
+  type AccessTarget,
+  type AccessUserBindings,
+  type MaskMethod,
+  type MaskRuleInput,
+  type MaskRulesView,
+  type MaskScenario,
+  type StandardScope,
+} from '@/types';
+import { AccessChoicePicker } from './AccessChoicePicker';
+import {
+  BINDING_SCOPE_OPTIONS,
+  MASK_ENTITY_LABELS,
   MASK_METHOD_OPTIONS,
   MASK_SCENARIO_OPTIONS,
   RESOURCE_OPTIONS,
   SIX_SCOPE_OPTIONS,
-  SYNTHETIC_DEPARTMENTS,
-  SYNTHETIC_PROJECTS,
   accessGovernanceApi,
   formatActionLabel,
   formatMaskFieldLabel,
   formatMaskMethodLabel,
+  formatMaskScenarioLabel,
   formatResourceLabel,
+  formatRoleLabel,
   formatScopeLabel,
+  getAllowedActionsForResource,
+  getAllowedMaskMethodsForField,
   isForbiddenAccessError,
-  isUnavailableAccessError,
+  isNotImplementedAccessError,
+  isVersionConflictError,
   resetIsolatedAccessMockStore,
   type AccessDataMode,
-  type AccessRoleItem,
+  type BindingScope,
   type MaskEntity,
-  type MaskMethod,
-  type MaskRuleItem,
-  type MaskScenario,
-  type RuleEffect,
-  type RuleTargetItem,
-  type UserRoleAssignmentItem,
 } from './accessContracts';
 
 type SubSection = 'roles' | 'masking';
 
 interface DraftRuleRow {
   localId: string;
-  resource: string;
-  action: string;
-  effect: RuleEffect;
+  resource: AccessResource;
+  action: AccessAction;
+  effect: 'allow' | 'deny';
   scope_type: StandardScope;
-  targets: RuleTargetItem[];
+  targets: AccessTarget[];
+}
+
+interface ConflictSummary {
+  title: string;
+  detail: string;
+  diffs: string[];
 }
 
 function errorMessageOf(err: unknown): string {
   return err instanceof Error ? err.message : '权限配置服务暂不可用，请稍后重试';
 }
 
-function maskMethodTone(
-  method: MaskMethod,
-): 'danger' | 'warning' | 'accent' | 'neutral' | 'success' {
+function maskMethodTone(method: MaskMethod): 'danger' | 'warning' | 'success' {
   switch (method) {
     case 'hide':
       return 'danger';
-    case 'mask_middle':
+    case 'partial':
       return 'warning';
-    case 'mask_tail':
-      return 'accent';
-    case 'hash':
-      return 'neutral';
-    case 'plain':
+    case 'reveal':
       return 'success';
   }
 }
 
+function maskRuleKey(
+  entity: MaskEntity,
+  fieldName: string,
+  scenario: MaskScenario,
+): string {
+  return `${entity}:${fieldName}:${scenario}`;
+}
+
+function toRuleInputs(rows: DraftRuleRow[]): AccessRuleInput[] {
+  return rows.map((row) => {
+    const scopeMeta = SIX_SCOPE_OPTIONS.find((s) => s.value === row.scope_type);
+    if (!scopeMeta?.requiresTargets) {
+      return {
+        resource: row.resource,
+        action: row.action,
+        effect: row.effect,
+        scope_type: row.scope_type,
+        targets: [],
+      };
+    }
+    const unique = new Map<number, AccessTarget>();
+    for (const t of row.targets) {
+      if (t.object_type === scopeMeta.requiresTargets) {
+        unique.set(t.object_id, {
+          object_type: scopeMeta.requiresTargets,
+          object_id: t.object_id,
+        });
+      }
+    }
+    return {
+      resource: row.resource,
+      action: row.action,
+      effect: row.effect,
+      scope_type: row.scope_type,
+      targets: Array.from(unique.values()),
+    };
+  });
+}
+
+function validateRuleTargets(rows: DraftRuleRow[]): string | null {
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const scopeMeta = SIX_SCOPE_OPTIONS.find((s) => s.value === row.scope_type);
+    if (scopeMeta?.requiresTargets && row.targets.length === 0) {
+      return `规则 #${i + 1} 选择了「${scopeMeta.label}」，请至少从当前空间选择一个目标${scopeMeta.requiresTargets === 'department' ? '部门' : '项目'}。`;
+    }
+  }
+  return null;
+}
+
 /**
  * 模块 1（选款 A：Mantine UsersRolesTable + SwitchesCard 组合，MIT 许可适配本项目 Tokens）
- * 覆盖：四预设与自定义角色、允许/显式拒绝优先规则、六类数据范围与目标对象、账号多角色分配、动态字段脱敏矩阵。
+ * - 100% 对齐 `frontend/src/types/access.ts` 共享契约（A02）
+ * - 部门与项目范围目标由 `/admin/access-choices` 当前空间分页加载（A05）
+ * - 并发版本冲突（40902）回读最新数据并展示差异，禁止自动覆盖他人修改
  */
 export function RolesAndMaskingPanel({
   canManageRoles,
@@ -102,6 +169,7 @@ export function RolesAndMaskingPanel({
   canManageRoles: boolean;
   canManageMaskRules: boolean;
 }) {
+  const currentUser = useAuthStore((s) => s.user);
   const sessionNonce = useAuthStore((s) => s.sessionNonce);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialMode: AccessDataMode =
@@ -111,44 +179,66 @@ export function RolesAndMaskingPanel({
   const [subSection, setSubSection] = useState<SubSection>(
     canManageRoles ? 'roles' : 'masking',
   );
-  const [roles, setRoles] = useState<AccessRoleItem[]>([]);
-  const [userBindings, setUserBindings] = useState<UserRoleAssignmentItem[]>([]);
-  const [maskRules, setMaskRules] = useState<MaskRuleItem[]>([]);
+
+  // Paginated roles
+  const [roles, setRoles] = useState<AccessRoleOut[]>([]);
+  const [rolesPage, setRolesPage] = useState(1);
+  const [rolesTotal, setRolesTotal] = useState(0);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
+
+  // Independent paginated user role bindings
+  const [userBindings, setUserBindings] = useState<AccessUserBindings[]>([]);
+  const [bindingsPage, setBindingsPage] = useState(1);
+  const [bindingsTotal, setBindingsTotal] = useState(0);
+
+  // Mask rules view per role_id (full replacement with role_version If-Match)
+  const [maskRoleId, setMaskRoleId] = useState<number | null>(null);
+  const [maskEntity, setMaskEntity] = useState<MaskEntity>('talent_archive');
+  const [maskView, setMaskView] = useState<MaskRulesView | null>(null);
+  const [draftMaskMap, setDraftMaskMap] = useState<Record<string, MaskMethod>>({});
+  const [dirtyMaskRules, setDirtyMaskRules] = useState(false);
+  const [maskLoading, setMaskLoading] = useState(false);
+  const [savingMasks, setSavingMasks] = useState(false);
+  const [maskConflict, setMaskConflict] = useState<ConflictSummary | null>(null);
+
+  // Resolved labels for department/project targets from /admin/access-choices (never hardcoded)
+  const [deptLabels, setDeptLabels] = useState<Record<number, string>>({});
+  const [projectLabels, setProjectLabels] = useState<Record<number, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [errorObj, setErrorObj] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [roleConflict, setRoleConflict] = useState<ConflictSummary | null>(null);
 
-  // Create custom role modal
+  // Create custom role modal (strict AccessRoleCreate: code + rules, no display_name)
   const [createOpen, setCreateOpen] = useState(false);
   const [newRoleCode, setNewRoleCode] = useState('');
-  const [newRoleName, setNewRoleName] = useState('');
-  const [newRoleResource, setNewRoleResource] = useState('talent_archive');
-  const [newRoleAction, setNewRoleAction] = useState('read');
-  const [newRoleEffect, setNewRoleEffect] = useState<RuleEffect>('allow');
-  const [newRoleScope, setNewRoleScope] = useState<StandardScope>('selected_depts');
-  const [newRoleTargetIds, setNewRoleTargetIds] = useState<number[]>([1]);
+  const [newRoleResource, setNewRoleResource] =
+    useState<AccessResource>('talent_archive');
+  const [newRoleAction, setNewRoleAction] = useState<AccessAction>('read');
+  const [newRoleEffect, setNewRoleEffect] = useState<'allow' | 'deny'>('allow');
+  const [newRoleScope, setNewRoleScope] =
+    useState<StandardScope>('selected_depts');
+  const [newRoleTargetIds, setNewRoleTargetIds] = useState<number[]>([]);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [savingRole, setSavingRole] = useState(false);
 
-  // Inline SwitchesCard rule editor for selected role
+  // Selected role rule editor
   const [draftRules, setDraftRules] = useState<DraftRuleRow[]>([]);
+  const [draftStatus, setDraftStatus] = useState<'active' | 'disabled'>('active');
   const [dirtyRules, setDirtyRules] = useState(false);
   const [savingRules, setSavingRules] = useState(false);
 
-  // User multi-role assignment drawer (Mantine UsersRolesTable pattern)
-  const [editingUser, setEditingUser] = useState<UserRoleAssignmentItem | null>(null);
-  const [userDraftBindings, setUserDraftBindings] = useState<
-    Array<{ role_id: number; scope_type: StandardScope }>
-  >([]);
+  // User multi-role assignment drawer (AccessBindingInput: self | dept | dept_tree | all)
+  const [editingUser, setEditingUser] = useState<AccessUserBindings | null>(null);
+  const [userDraftBindings, setUserDraftBindings] = useState<AccessBindingInput[]>(
+    [],
+  );
   const [savingUserRoles, setSavingUserRoles] = useState(false);
-
-  // Field masking matrix state
-  const [maskRoleId, setMaskRoleId] = useState<number>(4);
-  const [maskEntity, setMaskEntity] = useState<MaskEntity>('talent_archive');
-  const [savingMaskCell, setSavingMaskCell] = useState<string | null>(null);
+  const [bindingError, setBindingError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const maskAbortRef = useRef<AbortController | null>(null);
 
   const syncModeUrl = useCallback(
     (nextMode: AccessDataMode) => {
@@ -169,9 +259,28 @@ export function RolesAndMaskingPanel({
     [setSearchParams],
   );
 
-  const loadData = useCallback(
-    async (modeOverride?: AccessDataMode) => {
-      const targetMode = modeOverride ?? dataMode;
+  // Clear stale choice caches and drafts on account switch or data mode switch
+  useEffect(() => {
+    setDeptLabels({});
+    setProjectLabels({});
+    setNewRoleTargetIds([]);
+    setEditingUser(null);
+    setRoleConflict(null);
+    setMaskConflict(null);
+  }, [dataMode, sessionNonce, currentUser?.id]);
+
+  const loadRolesAndBindings = useCallback(
+    async (
+      overrides: {
+        mode?: AccessDataMode;
+        rPage?: number;
+        bPage?: number;
+      } = {},
+    ) => {
+      const targetMode = overrides.mode ?? dataMode;
+      const targetRolePage = overrides.rPage ?? rolesPage;
+      const targetBindingPage = overrides.bPage ?? bindingsPage;
+
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -179,29 +288,40 @@ export function RolesAndMaskingPanel({
       setLoading(true);
       setErrorObj(null);
       try {
-        const [rolePayload, masks] = await Promise.all([
-          accessGovernanceApi.listRoles({ signal: controller.signal, mode: targetMode }),
-          accessGovernanceApi.listMaskRules({ signal: controller.signal, mode: targetMode }),
+        const [rolePage, bindingPage] = await Promise.all([
+          accessGovernanceApi.listRoles(
+            { page: targetRolePage, page_size: 20 },
+            { signal: controller.signal, mode: targetMode },
+          ),
+          accessGovernanceApi.listUserBindings(
+            { page: targetBindingPage, page_size: 20 },
+            { signal: controller.signal, mode: targetMode },
+          ),
         ]);
         if (controller.signal.aborted) return;
-        setRoles(rolePayload.roles);
-        setUserBindings(rolePayload.userBindings);
-        setMaskRules(masks);
+
+        setRoles(rolePage.items);
+        setRolesTotal(rolePage.total);
+        setUserBindings(bindingPage.items);
+        setBindingsTotal(bindingPage.total);
+
         setSelectedRoleId((prev) => {
-          if (prev && rolePayload.roles.some((r) => r.id === prev)) return prev;
-          return rolePayload.roles[0]?.id ?? null;
+          if (prev && rolePage.items.some((r) => r.id === prev)) return prev;
+          return rolePage.items[0]?.id ?? null;
         });
         setMaskRoleId((prev) => {
-          if (rolePayload.roles.some((r) => r.id === prev)) return prev;
-          return rolePayload.roles[0]?.id ?? 4;
+          if (prev && rolePage.items.some((r) => r.id === prev)) return prev;
+          return rolePage.items[0]?.id ?? null;
         });
       } catch (err) {
         if (controller.signal.aborted) return;
         if (isForbiddenAccessError(err)) {
           setRoles([]);
+          setRolesTotal(0);
           setUserBindings([]);
-          setMaskRules([]);
+          setBindingsTotal(0);
           setSelectedRoleId(null);
+          setMaskRoleId(null);
         }
         setErrorObj(err);
       } finally {
@@ -210,54 +330,123 @@ export function RolesAndMaskingPanel({
         }
       }
     },
+    [bindingsPage, dataMode, rolesPage],
+  );
+
+  const loadMaskRulesForRole = useCallback(
+    async (roleId: number, modeOverride?: AccessDataMode) => {
+      const targetMode = modeOverride ?? dataMode;
+      maskAbortRef.current?.abort();
+      const controller = new AbortController();
+      maskAbortRef.current = controller;
+
+      setMaskLoading(true);
+      setMaskConflict(null);
+      try {
+        const view = await accessGovernanceApi.getMaskRules(roleId, {
+          signal: controller.signal,
+          mode: targetMode,
+        });
+        if (controller.signal.aborted) return;
+        setMaskView(view);
+        const nextMap: Record<string, MaskMethod> = {};
+        for (const rule of view.rules) {
+          nextMap[maskRuleKey(rule.entity, rule.field_name, rule.scenario)] =
+            rule.method;
+        }
+        setDraftMaskMap(nextMap);
+        setDirtyMaskRules(false);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setMaskView(null);
+        setErrorObj(err);
+      } finally {
+        if (!controller.signal.aborted) {
+          setMaskLoading(false);
+        }
+      }
+    },
     [dataMode],
   );
 
   useEffect(() => {
-    void loadData();
+    void loadRolesAndBindings();
     return () => {
       abortRef.current?.abort();
     };
-  }, [loadData, sessionNonce]);
+  }, [loadRolesAndBindings, sessionNonce]);
+
+  useEffect(() => {
+    if (maskRoleId === null || !canManageMaskRules) return;
+    void loadMaskRulesForRole(maskRoleId);
+    return () => {
+      maskAbortRef.current?.abort();
+    };
+  }, [canManageMaskRules, loadMaskRulesForRole, maskRoleId, sessionNonce]);
 
   const selectedRole = useMemo(
     () => roles.find((r) => r.id === selectedRoleId) ?? null,
     [roles, selectedRoleId],
   );
 
-  useEffect(() => {
-    if (!selectedRole) {
+  const applyServerRoleToDraft = useCallback((role: AccessRoleOut | null) => {
+    if (!role) {
       setDraftRules([]);
+      setDraftStatus('active');
       setDirtyRules(false);
       return;
     }
     setDraftRules(
-      selectedRole.rules.map((rule) => ({
+      role.rules.map((rule) => ({
         localId: `rule-${rule.id}`,
         resource: rule.resource,
         action: rule.action,
         effect: rule.effect,
         scope_type: rule.scope_type,
-        targets: rule.targets,
+        targets: rule.targets ?? [],
       })),
     );
+    setDraftStatus(role.status);
     setDirtyRules(false);
-  }, [selectedRole]);
+  }, []);
+
+  useEffect(() => {
+    applyServerRoleToDraft(selectedRole);
+    setRoleConflict(null);
+  }, [applyServerRoleToDraft, selectedRole]);
+
+  const mergeChoiceLabels = useCallback(
+    (kind: 'department' | 'project', loaded: AccessChoice[]) => {
+      const setter = kind === 'department' ? setDeptLabels : setProjectLabels;
+      setter((prev) => {
+        const next = { ...prev };
+        for (const item of loaded) {
+          next[item.object_id] = item.label;
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
   const handleEnterMock = () => {
     resetIsolatedAccessMockStore();
     setDataMode('mock');
+    setRolesPage(1);
+    setBindingsPage(1);
     setNotice('已显式切换至本地隔离测试 Mock 沙箱，所有变更仅保存在当前浏览器会话。');
     syncModeUrl('mock');
-    void loadData('mock');
+    void loadRolesAndBindings({ mode: 'mock', rPage: 1, bPage: 1 });
   };
 
   const handleExitMock = () => {
     resetIsolatedAccessMockStore();
     setDataMode('live');
+    setRolesPage(1);
+    setBindingsPage(1);
     setNotice('已退出 Mock 沙箱并恢复调用真实权限接口。');
     syncModeUrl('live');
-    void loadData('live');
+    void loadRolesAndBindings({ mode: 'live', rPage: 1, bPage: 1 });
   };
 
   const handleAddDraftRule = () => {
@@ -282,52 +471,17 @@ export function RolesAndMaskingPanel({
     setDraftRules((prev) =>
       prev.map((row) => {
         if (row.localId !== localId) return row;
-        const next = { ...row, ...patch };
-        if (patch.scope_type) {
-          if (patch.scope_type === 'selected_depts') {
-            next.targets = [
-              {
-                object_type: 'department',
-                object_id: SYNTHETIC_DEPARTMENTS[0].id,
-                object_label: SYNTHETIC_DEPARTMENTS[0].name,
-              },
-            ];
-          } else if (patch.scope_type === 'project') {
-            next.targets = [
-              {
-                object_type: 'project',
-                object_id: SYNTHETIC_PROJECTS[0].id,
-                object_label: SYNTHETIC_PROJECTS[0].name,
-              },
-            ];
-          } else {
-            next.targets = [];
+        const next: DraftRuleRow = { ...row, ...patch };
+        if (patch.resource) {
+          const allowed = getAllowedActionsForResource(patch.resource);
+          if (!allowed.some((item) => item.value === next.action)) {
+            next.action = allowed[0].value;
           }
         }
+        if (patch.scope_type && patch.scope_type !== row.scope_type) {
+          next.targets = [];
+        }
         return next;
-      }),
-    );
-    setDirtyRules(true);
-  };
-
-  const handleToggleRuleTarget = (
-    localId: string,
-    objectType: 'department' | 'project',
-    id: number,
-    label: string,
-  ) => {
-    setDraftRules((prev) =>
-      prev.map((row) => {
-        if (row.localId !== localId) return row;
-        const exists = row.targets.some(
-          (t) => t.object_type === objectType && t.object_id === id,
-        );
-        const nextTargets = exists
-          ? row.targets.filter(
-              (t) => !(t.object_type === objectType && t.object_id === id),
-            )
-          : [...row.targets, { object_type: objectType, object_id: id, object_label: label }];
-        return { ...row, targets: nextTargets };
       }),
     );
     setDirtyRules(true);
@@ -340,72 +494,100 @@ export function RolesAndMaskingPanel({
 
   const handleSaveSelectedRoleRules = async () => {
     if (!selectedRole || !canManageRoles) return;
+    const validationErr = validateRuleTargets(draftRules);
+    if (validationErr) {
+      setErrorObj(new Error(validationErr));
+      return;
+    }
     setSavingRules(true);
     setErrorObj(null);
+    setRoleConflict(null);
     setNotice(null);
     try {
       const updated = await accessGovernanceApi.updateRole(
         selectedRole.id,
         selectedRole.row_version,
         {
-          rules: draftRules.map((r) => ({
-            resource: r.resource,
-            action: r.action,
-            effect: r.effect,
-            scope_type: r.scope_type,
-            targets: r.targets,
-          })),
+          status: selectedRole.is_preset ? 'active' : draftStatus,
+          rules: toRuleInputs(draftRules),
         },
         crypto.randomUUID(),
         dataMode,
       );
       setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setDirtyRules(false);
+      if (maskRoleId === updated.id) {
+        void loadMaskRulesForRole(updated.id);
+      }
       setNotice(
-        `已保存角色「${updated.display_name}」的 ${updated.rules.length} 条范围规则（版本 v${updated.row_version}），关联账号授权代次已刷新。`,
+        `已保存角色「${formatRoleLabel(updated)}」的 ${updated.rules.length} 条范围规则（版本 v${updated.row_version}），关联账号授权代次已刷新。`,
       );
     } catch (err) {
-      setErrorObj(err);
+      if (isVersionConflictError(err)) {
+        try {
+          const freshPage = await accessGovernanceApi.listRoles(
+            { page: rolesPage, page_size: 20 },
+            { mode: dataMode },
+          );
+          const freshRole = freshPage.items.find((r) => r.id === selectedRole.id);
+          if (freshRole) {
+            setRoleConflict({
+              title: `并发版本冲突（40902）：服务端已更新至版本 v${freshRole.row_version}`,
+              detail:
+                '系统未覆盖他人修改，请核对服务端最新规则后点击「采用服务端最新配置」再重新编辑。',
+              diffs: [
+                `本地待保存规则数：${draftRules.length} 条（基于旧版本 v${selectedRole.row_version}）`,
+                `服务端最新规则数：${freshRole.rules.length} 条（最新版本 v${freshRole.row_version}，状态：${freshRole.status === 'active' ? '启用' : '停用'}）`,
+              ],
+            });
+          } else {
+            setErrorObj(err);
+          }
+        } catch {
+          setErrorObj(err);
+        }
+      } else {
+        setErrorObj(err);
+      }
     } finally {
       setSavingRules(false);
     }
   };
 
   const handleCreateRole = async () => {
-    if (!newRoleCode.trim() || !newRoleName.trim()) return;
+    setCreateError(null);
+    const trimmedCode = newRoleCode.trim();
+    if (!trimmedCode) {
+      setCreateError('请输入唯一角色编码');
+      return;
+    }
+    const scopeMeta = SIX_SCOPE_OPTIONS.find((s) => s.value === newRoleScope);
+    if (scopeMeta?.requiresTargets && newRoleTargetIds.length === 0) {
+      setCreateError(
+        `请选择至少一个当前空间授权范围内的目标${scopeMeta.requiresTargets === 'department' ? '部门' : '项目'}`,
+      );
+      return;
+    }
     setSavingRole(true);
     setErrorObj(null);
     setNotice(null);
     try {
-      const targetList: RuleTargetItem[] =
-        newRoleScope === 'selected_depts'
-          ? SYNTHETIC_DEPARTMENTS.filter((d) => newRoleTargetIds.includes(d.id)).map(
-              (d) => ({
-                object_type: 'department',
-                object_id: d.id,
-                object_label: d.name,
-              }),
-            )
-          : newRoleScope === 'project'
-            ? SYNTHETIC_PROJECTS.filter((p) => newRoleTargetIds.includes(p.id)).map(
-                (p) => ({
-                  object_type: 'project',
-                  object_id: p.id,
-                  object_label: p.name,
-                }),
-              )
-            : [];
+      const targets: AccessTarget[] = scopeMeta?.requiresTargets
+        ? newRoleTargetIds.map((id) => ({
+            object_type: scopeMeta.requiresTargets!,
+            object_id: id,
+          }))
+        : [];
       const created = await accessGovernanceApi.createRole(
         {
-          code: newRoleCode.trim(),
-          display_name: newRoleName.trim(),
+          code: trimmedCode,
           rules: [
             {
               resource: newRoleResource,
               action: newRoleAction,
               effect: newRoleEffect,
               scope_type: newRoleScope,
-              targets: targetList,
+              targets,
             },
           ],
         },
@@ -413,22 +595,24 @@ export function RolesAndMaskingPanel({
         dataMode,
       );
       setRoles((prev) => [...prev, created]);
+      setRolesTotal((t) => t + 1);
       setSelectedRoleId(created.id);
       setCreateOpen(false);
       setNewRoleCode('');
-      setNewRoleName('');
+      setNewRoleTargetIds([]);
       setNotice(
-        `已创建自定义角色「${created.display_name}」（编码 ${created.code}），可在下方多角色分配表绑定至业务账号。`,
+        `已创建自定义角色「${created.code}」（版本 v${created.row_version}），可在下方账号绑定表中分配至业务账号。`,
       );
     } catch (err) {
-      setErrorObj(err);
+      setCreateError(errorMessageOf(err));
     } finally {
       setSavingRole(false);
     }
   };
 
-  const openUserRoleDrawer = (item: UserRoleAssignmentItem) => {
+  const openUserRoleDrawer = (item: AccessUserBindings) => {
     setEditingUser(item);
+    setBindingError(null);
     setUserDraftBindings(
       item.bindings.map((b) => ({
         role_id: b.role_id,
@@ -446,7 +630,7 @@ export function RolesAndMaskingPanel({
     });
   };
 
-  const updateUserRoleScope = (roleId: number, scopeType: StandardScope) => {
+  const updateUserRoleScope = (roleId: number, scopeType: BindingScope) => {
     setUserDraftBindings((prev) =>
       prev.map((b) => (b.role_id === roleId ? { ...b, scope_type: scopeType } : b)),
     );
@@ -455,13 +639,13 @@ export function RolesAndMaskingPanel({
   const handleSaveUserRoles = async () => {
     if (!editingUser || userDraftBindings.length === 0) return;
     setSavingUserRoles(true);
-    setErrorObj(null);
+    setBindingError(null);
     setNotice(null);
     try {
-      const updated = await accessGovernanceApi.updateUserRoles(
+      const updated = await accessGovernanceApi.updateUserBindings(
         editingUser.user_id,
         editingUser.row_version,
-        userDraftBindings,
+        { bindings: userDraftBindings },
         crypto.randomUUID(),
         dataMode,
       );
@@ -470,68 +654,139 @@ export function RolesAndMaskingPanel({
       );
       setEditingUser(null);
       setNotice(
-        `已更新账号「${updated.display_name}」的多角色授权，授权代次递增至 #${updated.auth_epoch}（旧令牌与缓存即时失效）。`,
+        `已更新账号「${updated.display_name}」的多角色绑定，授权代次递增至 #${updated.auth_epoch}（旧会话与缓存即时失效）。`,
       );
     } catch (err) {
-      setErrorObj(err);
+      if (isVersionConflictError(err)) {
+        void loadRolesAndBindings();
+        setBindingError(
+          '账号绑定版本发生并发冲突（40902），列表已重新拉取最新状态，请关闭后重新核对再保存。',
+        );
+      } else {
+        setBindingError(errorMessageOf(err));
+      }
     } finally {
       setSavingUserRoles(false);
     }
   };
 
-  const handleUpdateMaskCell = async (
+  const handleChangeMaskCell = (
     fieldName: string,
     scenario: MaskScenario,
     method: MaskMethod,
   ) => {
-    if (!canManageMaskRules) return;
-    const cellKey = `${maskRoleId}:${maskEntity}:${fieldName}:${scenario}`;
-    setSavingMaskCell(cellKey);
+    const key = maskRuleKey(maskEntity, fieldName, scenario);
+    setDraftMaskMap((prev) => ({ ...prev, [key]: method }));
+    setDirtyMaskRules(true);
+  };
+
+  const handleSaveMaskRules = async () => {
+    if (maskRoleId === null || !maskView || !canManageMaskRules) return;
+    setSavingMasks(true);
     setErrorObj(null);
+    setMaskConflict(null);
     setNotice(null);
-    const existing = maskRules.find(
-      (m) =>
-        m.role_id === maskRoleId &&
-        m.entity === maskEntity &&
-        m.field_name === fieldName &&
-        m.scenario === scenario,
-    );
+
+    const nextRules: MaskRuleInput[] = [];
+    for (const entity of Object.keys(ACCESS_CONTRACT.mask_fields) as MaskEntity[]) {
+      const fields = ACCESS_CONTRACT.mask_fields[entity] as readonly string[];
+      for (const fieldName of fields) {
+        for (const sc of MASK_SCENARIO_OPTIONS) {
+          const key = maskRuleKey(entity, fieldName, sc.value);
+          const method = draftMaskMap[key];
+          if (method) {
+            nextRules.push({
+              entity,
+              field_name: fieldName,
+              scenario: sc.value,
+              method,
+            });
+          }
+        }
+      }
+    }
+
     try {
-      const saved = await accessGovernanceApi.upsertMaskRule(
-        {
-          role_id: maskRoleId,
-          entity: maskEntity,
-          field_name: fieldName,
-          scenario,
-          method,
-        },
-        existing?.row_version,
+      const saved = await accessGovernanceApi.replaceMaskRules(
+        maskRoleId,
+        maskView.role_version,
+        { rules: nextRules },
         crypto.randomUUID(),
         dataMode,
       );
-      setMaskRules((prev) => {
-        const exists = prev.some((m) => m.id === saved.id);
-        return exists
-          ? prev.map((m) => (m.id === saved.id ? saved : m))
-          : [...prev, saved];
-      });
+      setMaskView(saved);
+      const nextMap: Record<string, MaskMethod> = {};
+      for (const rule of saved.rules) {
+        nextMap[maskRuleKey(rule.entity, rule.field_name, rule.scenario)] =
+          rule.method;
+      }
+      setDraftMaskMap(nextMap);
+      setDirtyMaskRules(false);
+      setRoles((prev) =>
+        prev.map((r) =>
+          r.id === saved.role_id ? { ...r, row_version: saved.role_version } : r,
+        ),
+      );
       setNotice(
-        `字段「${formatMaskFieldLabel(maskEntity, fieldName)}」在当前场景已更新为「${formatMaskMethodLabel(method)}」（规则版本 v${saved.row_version}）。`,
+        `已按角色整集保存 ${saved.rules.length} 条字段脱敏规则（角色版本 v${saved.role_version}），关联账号授权代次已刷新。`,
       );
     } catch (err) {
-      setErrorObj(err);
+      if (isVersionConflictError(err)) {
+        try {
+          const latest = await accessGovernanceApi.getMaskRules(maskRoleId, {
+            mode: dataMode,
+          });
+          const latestMap: Record<string, MaskMethod> = {};
+          for (const rule of latest.rules) {
+            latestMap[maskRuleKey(rule.entity, rule.field_name, rule.scenario)] =
+              rule.method;
+          }
+          const diffs: string[] = [];
+          const allKeys = new Set([
+            ...Object.keys(latestMap),
+            ...Object.keys(draftMaskMap),
+          ]);
+          for (const key of allKeys) {
+            const serverVal = latestMap[key] ?? 'hide';
+            const localVal = draftMaskMap[key] ?? 'hide';
+            if (serverVal !== localVal) {
+              const [ent, field, sc] = key.split(':') as [
+                MaskEntity,
+                string,
+                MaskScenario,
+              ];
+              diffs.push(
+                `${MASK_ENTITY_LABELS[ent]} · ${formatMaskFieldLabel(field)}（${formatMaskScenarioLabel(sc)}）：服务端「${formatMaskMethodLabel(serverVal)}」 vs 本地「${formatMaskMethodLabel(localVal)}」`,
+              );
+            }
+          }
+          setMaskConflict({
+            title: `脱敏规则集版本冲突（40902）：服务端已更新至角色版本 v${latest.role_version}`,
+            detail:
+              '系统已中止写入，未覆盖他人配置。请核对以下差异后点击「加载服务端最新脱敏配置」再修改。',
+            diffs:
+              diffs.length > 0
+                ? diffs.slice(0, 6)
+                : ['角色集合版本已由其他操作更新（内容无字段差异）。'],
+          });
+        } catch {
+          setErrorObj(err);
+        }
+      } else {
+        setErrorObj(err);
+      }
     } finally {
-      setSavingMaskCell(null);
+      setSavingMasks(false);
     }
   };
 
-  const activeEntityMeta = useMemo(
-    () =>
-      MASK_ENTITY_OPTIONS.find((item) => item.value === maskEntity) ??
-      MASK_ENTITY_OPTIONS[0],
-    [maskEntity],
-  );
+  const roleById = useMemo(() => {
+    const map = new Map<number, AccessRoleOut>();
+    for (const r of roles) map.set(r.id, r);
+    return map;
+  }, [roles]);
 
+  const activeMaskFields = ACCESS_CONTRACT.mask_fields[maskEntity] as readonly string[];
   const denyRuleCount = useMemo(
     () =>
       roles.reduce(
@@ -540,33 +795,36 @@ export function RolesAndMaskingPanel({
       ),
     [roles],
   );
-
   const customRoleCount = useMemo(
     () => roles.filter((r) => !r.is_preset).length,
     [roles],
   );
+  const rolesTotalPages = Math.max(1, Math.ceil(rolesTotal / 20));
+  const bindingsTotalPages = Math.max(1, Math.ceil(bindingsTotal / 20));
+  const newRoleAllowedActions = useMemo(
+    () => getAllowedActionsForResource(newRoleResource),
+    [newRoleResource],
+  );
+  const newRoleScopeMeta = useMemo(
+    () => SIX_SCOPE_OPTIONS.find((s) => s.value === newRoleScope),
+    [newRoleScope],
+  );
 
   return (
     <div className="min-w-0 space-y-4">
-      {/* 顶部治理摘要与显式数据模式控制条 */}
+      {/* 顶部控制条 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-primary">
               角色权限、六类数据范围与动态字段脱敏
             </h2>
-            {dataMode === 'mock' ? (
+            {dataMode === 'mock' && (
               <Badge tone="warning">
                 <FlaskConical className="h-3 w-3" aria-hidden="true" />
                 隔离测试 Mock 沙箱（仅本地验证）
               </Badge>
-            ) : (
-              <Badge tone="success">
-                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                真实接口契约模式
-              </Badge>
             )}
-            <Badge tone="neutral">非流式配置页（思考/流式态不适用）</Badge>
           </div>
           <p className="mt-1 text-xs text-secondary">
             显式拒绝优先于允许规则；未授权敏感字段默认隐藏；变更角色或脱敏规则后立即刷新授权代次。
@@ -632,7 +890,12 @@ export function RolesAndMaskingPanel({
             variant="secondary"
             size="sm"
             loading={loading}
-            onClick={() => void loadData()}
+            onClick={() => {
+              void loadRolesAndBindings();
+              if (maskRoleId !== null && canManageMaskRules) {
+                void loadMaskRulesForRole(maskRoleId);
+              }
+            }}
           >
             {!loading && <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
             刷新配置
@@ -640,14 +903,14 @@ export function RolesAndMaskingPanel({
         </div>
       </div>
 
-      {/* 顶部 4 项紧凑状态指标带 */}
+      {/* 顶部 4 项状态指标带 */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-island">
           <div className="text-xs font-medium text-muted">角色总数（预设 / 自定义）</div>
           <div className="mt-1 font-mono text-xl font-bold text-primary tabular-nums">
-            {roles.length}{' '}
+            {rolesTotal}{' '}
             <span className="font-sans text-xs font-normal text-secondary">
-              （含 {customRoleCount} 个自定义角色）
+              （本页含 {customRoleCount} 个自定义角色）
             </span>
           </div>
         </div>
@@ -661,11 +924,11 @@ export function RolesAndMaskingPanel({
           </div>
         </div>
         <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-island">
-          <div className="text-xs font-medium text-muted">生效字段脱敏规则</div>
+          <div className="text-xs font-medium text-muted">当前角色脱敏规则</div>
           <div className="mt-1 font-mono text-xl font-bold text-accent tabular-nums">
-            {maskRules.length}{' '}
+            {maskView ? maskView.rules.length : 0}{' '}
             <span className="font-sans text-xs font-normal text-secondary">
-              条（覆盖页面、导出与审批快照）
+              条（{maskView ? `集合版本 v${maskView.role_version}` : '按角色整集维护'}）
             </span>
           </div>
         </div>
@@ -673,7 +936,7 @@ export function RolesAndMaskingPanel({
           <div className="text-xs font-medium text-muted">管理员默认敏感详情策略</div>
           <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-status-warning">
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>默认拒绝（须限时授权）</span>
+            <span>默认不可见（须限时授权）</span>
           </div>
         </div>
       </div>
@@ -703,22 +966,24 @@ export function RolesAndMaskingPanel({
         )}
       </AnimatePresence>
 
-      {/* 错误与显式隔离 Mock 入口（绝不静默伪造） */}
+      {/* 错误与未开放提示（live 模式绝不静默切换 Mock） */}
       {Boolean(errorObj) && (
         <div className="space-y-2.5">
           <ErrorState
             title={
               isForbiddenAccessError(errorObj)
                 ? '权限不足或授权已失效（40301）'
-                : '角色与脱敏规则加载或保存失败'
+                : isNotImplementedAccessError(errorObj)
+                  ? '权限配置接口尚未开放'
+                  : '角色与脱敏规则加载或保存失败'
             }
             message={errorMessageOf(errorObj)}
-            onRetry={() => void loadData()}
+            onRetry={() => void loadRolesAndBindings()}
           />
-          {dataMode === 'live' && isUnavailableAccessError(errorObj) && (
+          {dataMode === 'live' && isNotImplementedAccessError(errorObj) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning">
               <span>
-                后端权限配置接口尚未部署完成。系统不会静默伪造线上配置；如需在当前浏览器进行前端契约验证，可显式开启隔离测试 Mock。
+                后端权限配置接口尚未开放。正式模式不会静默伪造线上数据；如需在本地浏览器验证交互流程，可显式开启隔离测试 Mock。
               </span>
               <Button variant="secondary" size="sm" onClick={handleEnterMock}>
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -736,19 +1001,53 @@ export function RolesAndMaskingPanel({
         </div>
       ) : subSection === 'roles' ? (
         <div className="space-y-4">
-          {/* Mantine SwitchesCard 适配：左侧角色列表 + 右侧六类范围与允许/拒绝规则配置卡 */}
+          {roleConflict && (
+            <div
+              role="alert"
+              className="space-y-2 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{roleConflict.title}</span>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setRoleConflict(null);
+                    void loadRolesAndBindings();
+                  }}
+                >
+                  采用服务端最新配置
+                </Button>
+              </div>
+              <p>{roleConflict.detail}</p>
+              <ul className="list-disc space-y-0.5 pl-4">
+                {roleConflict.diffs.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Mantine SwitchesCard 适配：左角色分页目录 + 右六类范围与规则编辑器 */}
           <div className="grid grid-cols-12 items-start gap-4">
             <section className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-4">
               <div className="flex items-center justify-between gap-2 border-b border-border bg-elevated px-4 py-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                   <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
-                  <span>预设与自定义角色（{roles.length}）</span>
+                  <span>预设与自定义角色（{rolesTotal}）</span>
                 </div>
                 {canManageRoles && (
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setCreateOpen(true)}
+                    onClick={() => {
+                      setCreateError(null);
+                      setNewRoleTargetIds([]);
+                      setCreateOpen(true);
+                    }}
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     新建自定义角色
@@ -764,71 +1063,117 @@ export function RolesAndMaskingPanel({
                   />
                 </div>
               ) : (
-                <div className="divide-y divide-border" role="listbox" aria-label="角色列表">
-                  {roles.map((role) => {
-                    const active = role.id === selectedRoleId;
-                    const denyCount = role.rules.filter((r) => r.effect === 'deny').length;
-                    return (
-                      <button
-                        key={role.id}
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        onClick={() => setSelectedRoleId(role.id)}
-                        className={cn(
-                          'flex w-full cursor-pointer items-start justify-between gap-2 px-4 py-3 text-left transition-colors',
-                          active
-                            ? 'bg-accent-subtle/60'
-                            : 'bg-surface hover:bg-elevated',
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate text-xs font-semibold text-primary">
-                              {role.display_name}
-                            </span>
-                            <Badge tone={role.is_preset ? 'neutral' : 'accent'}>
-                              {role.is_preset ? '预设' : '自定义'}
+                <>
+                  <div className="divide-y divide-border" role="listbox" aria-label="角色列表">
+                    {roles.map((role) => {
+                      const active = role.id === selectedRoleId;
+                      const denyCount = role.rules.filter((r) => r.effect === 'deny').length;
+                      return (
+                        <button
+                          key={role.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => setSelectedRoleId(role.id)}
+                          className={cn(
+                            'flex w-full cursor-pointer items-start justify-between gap-2 px-4 py-3 text-left transition-colors',
+                            active
+                              ? 'bg-accent-subtle/60'
+                              : 'bg-surface hover:bg-elevated',
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-xs font-semibold text-primary">
+                                {formatRoleLabel(role)}
+                              </span>
+                              <Badge tone={role.is_preset ? 'neutral' : 'accent'}>
+                                {role.is_preset ? '预设' : '自定义'}
+                              </Badge>
+                              {role.status === 'disabled' && (
+                                <Badge tone="danger">已停用</Badge>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
+                              <span>{role.code}</span>
+                              <span>版本 v{role.row_version}</span>
+                              <span>{role.rules.length} 条规则</span>
+                            </div>
+                          </div>
+                          {denyCount > 0 && (
+                            <Badge tone="danger" className="shrink-0">
+                              {denyCount} 条拒绝
                             </Badge>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular-nums">
-                            <span>{role.code}</span>
-                            <span>版本 v{role.row_version}</span>
-                            <span>{role.rules.length} 条规则</span>
-                          </div>
-                        </div>
-                        {denyCount > 0 && (
-                          <Badge tone="danger" className="shrink-0">
-                            {denyCount} 条拒绝
-                          </Badge>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {rolesTotalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-border bg-elevated px-4 py-2 text-[11px] text-muted">
+                      <span className="font-mono tabular-nums">
+                        第 {rolesPage} / {rolesTotalPages} 页
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={rolesPage <= 1}
+                          onClick={() => setRolesPage((p) => Math.max(1, p - 1))}
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={rolesPage >= rolesTotalPages}
+                          onClick={() =>
+                            setRolesPage((p) => Math.min(rolesTotalPages, p + 1))
+                          }
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </section>
 
-            {/* 右侧：Mantine SwitchesCard 风格规则与六类范围维护卡 */}
+            {/* 右侧：规则与六类数据范围维护卡 */}
             <section className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-elevated px-4 py-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-primary">
                     <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
                     <span className="truncate">
                       {selectedRole
-                        ? `${selectedRole.display_name} · 动作与六类数据范围规则`
+                        ? `${formatRoleLabel(selectedRole)} · 动作与六类数据范围规则`
                         : '选择左侧角色以查看范围规则'}
                     </span>
                   </div>
                   {selectedRole && (
                     <p className="mt-0.5 text-[11px] text-secondary">
-                      每条规则同时绑定「业务模块 + 动作 + 允许/拒绝 + 六类范围」；若命中显式拒绝将无条件阻断访问。
+                      每条规则绑定受控模块动作白名单与六类数据范围；有效范围为角色绑定范围与规则范围的交集，显式拒绝优先。
                     </p>
                   )}
                 </div>
                 {selectedRole && canManageRoles && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!selectedRole.is_preset && (
+                      <Select
+                        aria-label="自定义角色启用状态"
+                        className="h-8 text-xs"
+                        value={draftStatus}
+                        onChange={(e) => {
+                          setDraftStatus(e.target.value as 'active' | 'disabled');
+                          setDirtyRules(true);
+                        }}
+                      >
+                        <option value="active">状态：正常启用</option>
+                        <option value="disabled">状态：停用</option>
+                      </Select>
+                    )}
                     <Button
                       variant="secondary"
                       size="sm"
@@ -870,6 +1215,7 @@ export function RolesAndMaskingPanel({
                     const scopeMeta = SIX_SCOPE_OPTIONS.find(
                       (s) => s.value === rule.scope_type,
                     );
+                    const allowedActions = getAllowedActionsForResource(rule.resource);
                     const isDeny = rule.effect === 'deny';
                     return (
                       <div
@@ -888,7 +1234,8 @@ export function RolesAndMaskingPanel({
                               {isDeny ? '显式拒绝（优先）' : '允许放行'}
                             </Badge>
                             <span className="text-xs font-semibold text-primary">
-                              {formatResourceLabel(rule.resource)} · {formatActionLabel(rule.action)}
+                              {formatResourceLabel(rule.resource)} ·{' '}
+                              {formatActionLabel(rule.action)}
                             </span>
                             <Badge tone="neutral">{formatScopeLabel(rule.scope_type)}</Badge>
                           </div>
@@ -935,7 +1282,7 @@ export function RolesAndMaskingPanel({
                               value={rule.resource}
                               onChange={(e) =>
                                 handleUpdateDraftRule(rule.localId, {
-                                  resource: e.target.value,
+                                  resource: e.target.value as AccessResource,
                                 })
                               }
                             >
@@ -955,11 +1302,11 @@ export function RolesAndMaskingPanel({
                               value={rule.action}
                               onChange={(e) =>
                                 handleUpdateDraftRule(rule.localId, {
-                                  action: e.target.value,
+                                  action: e.target.value as AccessAction,
                                 })
                               }
                             >
-                              {ACTION_OPTIONS.map((opt) => (
+                              {allowedActions.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
                                   {opt.label}
                                 </option>
@@ -990,91 +1337,32 @@ export function RolesAndMaskingPanel({
 
                         <div className="text-[11px] text-muted">{scopeMeta?.hint}</div>
 
-                        {/* 当选择「指定部门」或「指定项目」时展示具体目标对象勾选组 */}
-                        {scopeMeta?.requiresTargets === 'department' && (
-                          <div className="rounded-lg border border-border bg-elevated p-3">
-                            <div className="mb-2 text-[11px] font-semibold text-secondary">
-                              授权目标部门清单（未勾选部门默认拒绝）：
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              {SYNTHETIC_DEPARTMENTS.map((dept) => {
-                                const checked = rule.targets.some(
-                                  (t) =>
-                                    t.object_type === 'department' &&
-                                    t.object_id === dept.id,
-                                );
-                                return (
-                                  <label
-                                    key={dept.id}
-                                    className={cn(
-                                      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
-                                      checked
-                                        ? 'border-border-accent bg-accent-subtle text-accent font-medium'
-                                        : 'border-border bg-surface text-secondary',
-                                    )}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      disabled={!canManageRoles}
-                                      checked={checked}
-                                      onChange={() =>
-                                        handleToggleRuleTarget(
-                                          rule.localId,
-                                          'department',
-                                          dept.id,
-                                          dept.name,
-                                        )
-                                      }
-                                    />
-                                    <span>{dept.name}</span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {scopeMeta?.requiresTargets === 'project' && (
-                          <div className="rounded-lg border border-border bg-elevated p-3">
-                            <div className="mb-2 text-[11px] font-semibold text-secondary">
-                              授权重点项目清单（成员移出项目后立即失效）：
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              {SYNTHETIC_PROJECTS.map((proj) => {
-                                const checked = rule.targets.some(
-                                  (t) =>
-                                    t.object_type === 'project' &&
-                                    t.object_id === proj.id,
-                                );
-                                return (
-                                  <label
-                                    key={proj.id}
-                                    className={cn(
-                                      'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors',
-                                      checked
-                                        ? 'border-border-accent bg-accent-subtle text-accent font-medium'
-                                        : 'border-border bg-surface text-secondary',
-                                    )}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      disabled={!canManageRoles}
-                                      checked={checked}
-                                      onChange={() =>
-                                        handleToggleRuleTarget(
-                                          rule.localId,
-                                          'project',
-                                          proj.id,
-                                          proj.name,
-                                        )
-                                      }
-                                    />
-                                    <span>{proj.name}</span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
+                        {scopeMeta?.requiresTargets && (
+                          <AccessChoicePicker
+                            kind={scopeMeta.requiresTargets}
+                            mode={dataMode}
+                            disabled={!canManageRoles}
+                            selectedIds={rule.targets
+                              .filter((t) => t.object_type === scopeMeta.requiresTargets)
+                              .map((t) => t.object_id)}
+                            labelMap={
+                              scopeMeta.requiresTargets === 'department'
+                                ? deptLabels
+                                : projectLabels
+                            }
+                            onLabelsLoaded={(loaded) =>
+                              mergeChoiceLabels(scopeMeta.requiresTargets!, loaded)
+                            }
+                            onChange={(nextIds) =>
+                              handleUpdateDraftRule(rule.localId, {
+                                targets: nextIds.map((id) => ({
+                                  object_type: scopeMeta.requiresTargets!,
+                                  object_id: id,
+                                })),
+                              })
+                            }
+                            ariaLabel={`规则 ${idx + 1} 目标${scopeMeta.requiresTargets === 'department' ? '部门' : '项目'}选择`}
+                          />
                         )}
                       </div>
                     );
@@ -1084,15 +1372,15 @@ export function RolesAndMaskingPanel({
             </section>
           </div>
 
-          {/* Mantine UsersRolesTable 适配：账号多角色绑定与授权代次表 */}
+          {/* 独立分页：账号多角色绑定表（GET /admin/users/role-bindings） */}
           <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-elevated px-4 py-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                 <Users className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span>账号多角色分配与授权代次追踪（{userBindings.length}）</span>
+                <span>账号多角色分配与授权代次追踪（{bindingsTotal}）</span>
               </div>
               <span className="text-[11px] text-secondary">
-                角色或数据范围变更后立即递增授权代次，旧会话与导出缓存自动失效
+                绑定范围支持本人/本部门/本部门及下级/全单位；指定部门与项目目标在角色规则中维护
               </span>
             </div>
 
@@ -1100,212 +1388,301 @@ export function RolesAndMaskingPanel({
               <div className="p-6">
                 <EmptyState
                   title="暂无账号多角色绑定记录"
-                  description="后端返回账号绑定清单后将在此展示四角色与自定义角色叠加状态。"
+                  description="后端返回账号绑定清单后将在此展示四预设与自定义角色叠加状态。"
                 />
+              </div>
+            ) : (
+              <>
+                <div className="w-full overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
+                        <th className="px-4 py-3 whitespace-nowrap">账号与姓名</th>
+                        <th className="px-4 py-3 whitespace-nowrap">已绑定角色与范围</th>
+                        <th className="px-4 py-3 whitespace-nowrap">授权代次</th>
+                        <th className="px-4 py-3 text-right whitespace-nowrap">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {userBindings.map((item) => {
+                        const isSelfAccount = currentUser?.id === item.user_id;
+                        return (
+                          <tr
+                            key={item.user_id}
+                            className="transition-colors hover:bg-elevated"
+                          >
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2.5">
+                                <PersonaAvatar
+                                  name={item.display_name}
+                                  role={item.primary_role_code}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-primary">
+                                    {item.display_name}
+                                  </div>
+                                  <div className="font-mono text-[11px] text-muted">
+                                    @{item.username}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap gap-1.5">
+                                {item.bindings.map((binding) => {
+                                  const matchedRole = roleById.get(binding.role_id);
+                                  const label = matchedRole
+                                    ? formatRoleLabel(matchedRole)
+                                    : `角色 #${binding.role_id}`;
+                                  return (
+                                    <Badge
+                                      key={`${item.user_id}-${binding.role_id}`}
+                                      tone={
+                                        matchedRole?.code === 'admin'
+                                          ? 'neutral'
+                                          : matchedRole?.code === 'executive'
+                                            ? 'warning'
+                                            : matchedRole?.code === 'hr'
+                                              ? 'accent'
+                                              : 'success'
+                                      }
+                                    >
+                                      {label} · {formatScopeLabel(binding.scope_type)}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold text-primary tabular-nums">
+                              代次 #{item.auth_epoch}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {isSelfAccount ? (
+                                <Badge tone="neutral">本人账号不可自改</Badge>
+                              ) : canManageRoles ? (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => openUserRoleDrawer(item)}
+                                >
+                                  配置角色与范围
+                                </Button>
+                              ) : (
+                                <Badge tone="neutral">只读</Badge>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {bindingsTotalPages > 1 && (
+                  <div className="flex items-center justify-between border-t border-border bg-elevated px-4 py-2 text-[11px] text-muted">
+                    <span className="font-mono tabular-nums">
+                      第 {bindingsPage} / {bindingsTotalPages} 页 · 共 {bindingsTotal} 个账号
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={bindingsPage <= 1}
+                        onClick={() => setBindingsPage((p) => Math.max(1, p - 1))}
+                      >
+                        上一页
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={bindingsPage >= bindingsTotalPages}
+                        onClick={() =>
+                          setBindingsPage((p) => Math.min(bindingsTotalPages, p + 1))
+                        }
+                      >
+                        下一页
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      ) : (
+        /* 子视图 2：动态字段脱敏规则矩阵（严格 5 场景 × 3 遮盖方式，按 role_id 整集替换） */
+        <section className="space-y-3">
+          {maskConflict && (
+            <div
+              role="alert"
+              className="space-y-2 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{maskConflict.title}</span>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    if (maskRoleId !== null) {
+                      void loadMaskRulesForRole(maskRoleId);
+                    }
+                  }}
+                >
+                  加载服务端最新脱敏配置
+                </Button>
+              </div>
+              <p>{maskConflict.detail}</p>
+              <ul className="list-disc space-y-0.5 pl-4">
+                {maskConflict.diffs.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
+                  <span>目标角色</span>
+                  <Select
+                    aria-label="选择脱敏目标角色"
+                    className="h-8 text-xs"
+                    value={maskRoleId !== null ? String(maskRoleId) : ''}
+                    onChange={(e) => setMaskRoleId(Number(e.target.value))}
+                  >
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {formatRoleLabel(r)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
+                  <span>业务对象</span>
+                  <Select
+                    aria-label="选择脱敏业务对象"
+                    className="h-8 text-xs"
+                    value={maskEntity}
+                    onChange={(e) => setMaskEntity(e.target.value as MaskEntity)}
+                  >
+                    {(Object.keys(MASK_ENTITY_LABELS) as MaskEntity[]).map((ent) => (
+                      <option key={ent} value={ent}>
+                        {MASK_ENTITY_LABELS[ent]}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex items-center gap-1.5 text-xs text-status-warning">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>仅电话与邮箱支持局部遮盖，原始文件路径始终完全隐藏</span>
+                </span>
+                {canManageMaskRules && maskView && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!dirtyMaskRules || maskLoading}
+                    loading={savingMasks}
+                    onClick={() => void handleSaveMaskRules()}
+                  >
+                    保存脱敏规则（角色版本 v{maskView.role_version}）
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {maskLoading ? (
+              <div aria-label="正在加载脱敏规则" className="space-y-2 p-5">
+                <SkeletonBlock className="h-10 w-full rounded-lg" />
+                <SkeletonBlock className="h-10 w-full rounded-lg" />
               </div>
             ) : (
               <div className="w-full overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
-                      <th className="px-4 py-3 whitespace-nowrap">账号与所属部门</th>
-                      <th className="px-4 py-3 whitespace-nowrap">已绑定角色与范围</th>
-                      <th className="px-4 py-3 whitespace-nowrap">授权代次</th>
-                      <th className="px-4 py-3 text-right whitespace-nowrap">操作</th>
+                      <th className="px-4 py-3 whitespace-nowrap">敏感字段</th>
+                      {MASK_SCENARIO_OPTIONS.map((sc) => (
+                        <th key={sc.value} className="px-3 py-3 whitespace-nowrap">
+                          {sc.label}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {userBindings.map((item) => (
-                      <tr key={item.user_id} className="transition-colors hover:bg-elevated">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2.5">
-                            <PersonaAvatar
-                              name={item.display_name}
-                              role={item.primary_role_code}
-                              size="sm"
-                            />
-                            <div className="min-w-0">
-                              <div className="font-semibold text-primary">
-                                {item.display_name}
-                              </div>
-                              <div className="font-mono text-[11px] text-muted">
-                                @{item.username} · {item.dept_name}
-                              </div>
+                    {activeMaskFields.map((fieldName) => {
+                      const allowedMethods = getAllowedMaskMethodsForField(fieldName);
+                      const lockedHide = allowedMethods.length === 1;
+                      return (
+                        <tr key={fieldName} className="align-top hover:bg-elevated/50">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="font-semibold text-primary">
+                              {formatMaskFieldLabel(fieldName)}
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {item.bindings.map((binding) => (
-                              <Badge
-                                key={`${item.user_id}-${binding.role_id}`}
-                                tone={
-                                  binding.role_code === 'admin'
-                                    ? 'neutral'
-                                    : binding.role_code === 'executive'
-                                      ? 'warning'
-                                      : binding.role_code === 'hr'
-                                        ? 'accent'
-                                        : 'success'
-                                }
-                              >
-                                {binding.role_label} · {formatScopeLabel(binding.scope_type)}
-                              </Badge>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 font-mono font-semibold text-primary tabular-nums">
-                          代次 #{item.auth_epoch}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {canManageRoles ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => openUserRoleDrawer(item)}
-                            >
-                              配置角色与范围
-                            </Button>
-                          ) : (
-                            <Badge tone="neutral">只读</Badge>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                            <div className="mt-0.5 text-[11px] text-muted">
+                              {lockedHide ? '强制完全隐藏' : '未配置时默认隐藏'}
+                            </div>
+                          </td>
+                          {MASK_SCENARIO_OPTIONS.map((sc) => {
+                            const key = maskRuleKey(maskEntity, fieldName, sc.value);
+                            const effectiveMethod: MaskMethod = lockedHide
+                              ? 'hide'
+                              : draftMaskMap[key] ?? 'hide';
+                            return (
+                              <td key={sc.value} className="px-3 py-3">
+                                <div className="space-y-1.5">
+                                  <Select
+                                    aria-label={`${formatMaskFieldLabel(fieldName)}在${sc.label}的脱敏策略`}
+                                    disabled={!canManageMaskRules || lockedHide}
+                                    className="h-8 w-full min-w-28 text-xs"
+                                    value={effectiveMethod}
+                                    onChange={(e) =>
+                                      handleChangeMaskCell(
+                                        fieldName,
+                                        sc.value,
+                                        e.target.value as MaskMethod,
+                                      )
+                                    }
+                                  >
+                                    {MASK_METHOD_OPTIONS.filter((opt) =>
+                                      allowedMethods.includes(opt.value),
+                                    ).map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                  <Badge tone={maskMethodTone(effectiveMethod)}>
+                                    {formatMaskMethodLabel(effectiveMethod)}
+                                  </Badge>
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
-          </section>
-        </div>
-      ) : (
-        /* 子视图 2：动态字段脱敏规则矩阵（FR-706） */
-        <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
-                <span>目标角色</span>
-                <Select
-                  aria-label="选择脱敏目标角色"
-                  className="h-8 text-xs"
-                  value={String(maskRoleId)}
-                  onChange={(e) => setMaskRoleId(Number(e.target.value))}
-                >
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.display_name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
-                <span>业务对象</span>
-                <Select
-                  aria-label="选择脱敏业务对象"
-                  className="h-8 text-xs"
-                  value={maskEntity}
-                  onChange={(e) => setMaskEntity(e.target.value as MaskEntity)}
-                >
-                  {MASK_ENTITY_OPTIONS.map((ent) => (
-                    <option key={ent.value} value={ent.value}>
-                      {ent.label}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-xs text-status-warning">
-              <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>未显式配置的敏感字段默认按「完全隐藏」处理，多角色重叠取最严格规则</span>
-            </div>
-          </div>
-
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
-                  <th className="px-4 py-3 whitespace-nowrap">敏感字段</th>
-                  {MASK_SCENARIO_OPTIONS.map((sc) => (
-                    <th key={sc.value} className="px-3 py-3 whitespace-nowrap">
-                      {sc.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {activeEntityMeta.fields.map((field) => (
-                  <tr key={field.value} className="align-top hover:bg-elevated/50">
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-semibold text-primary">{field.label}</div>
-                      <div className="mt-0.5 text-[11px] text-muted">
-                        示例：{field.sample}
-                      </div>
-                    </td>
-                    {MASK_SCENARIO_OPTIONS.map((sc) => {
-                      const matched = maskRules.find(
-                        (m) =>
-                          m.role_id === maskRoleId &&
-                          m.entity === maskEntity &&
-                          m.field_name === field.value &&
-                          m.scenario === sc.value,
-                      );
-                      const effectiveMethod: MaskMethod = matched?.method ?? 'hide';
-                      const cellKey = `${maskRoleId}:${maskEntity}:${field.value}:${sc.value}`;
-                      const methodMeta = MASK_METHOD_OPTIONS.find(
-                        (o) => o.value === effectiveMethod,
-                      );
-                      return (
-                        <td key={sc.value} className="px-3 py-3">
-                          <div className="space-y-1.5">
-                            <Select
-                              aria-label={`${field.label}在${sc.label}的脱敏策略`}
-                              disabled={!canManageMaskRules || savingMaskCell === cellKey}
-                              className="h-8 w-full min-w-28 text-xs"
-                              value={effectiveMethod}
-                              onChange={(e) =>
-                                void handleUpdateMaskCell(
-                                  field.value,
-                                  sc.value,
-                                  e.target.value as MaskMethod,
-                                )
-                              }
-                            >
-                              {MASK_METHOD_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </Select>
-                            <div className="flex items-center justify-between gap-1">
-                              <Badge tone={maskMethodTone(effectiveMethod)}>
-                                {methodMeta?.label}
-                              </Badge>
-                              {matched && (
-                                <span className="font-mono text-[10.5px] text-muted tabular-nums">
-                                  v{matched.row_version}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </section>
       )}
 
-      {/* 新建自定义角色弹窗 */}
+      {/* 新建自定义角色弹窗（严格对齐 AccessRoleCreate：仅持久化 code 与 rules） */}
       <ModalDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="新建自定义角色"
-        subtitle="自定义角色可按六类数据范围精确配置允许与显式拒绝规则，创建后可叠加绑定至任意账号"
+        subtitle="自定义角色以唯一角色编码持久化（创建后不可修改），预设角色由系统提供标准中文名称"
         maxWidthClass="max-w-lg"
         footer={
           <>
@@ -1315,7 +1692,7 @@ export function RolesAndMaskingPanel({
             <Button
               variant="primary"
               loading={savingRole}
-              disabled={!newRoleCode.trim() || !newRoleName.trim()}
+              disabled={!newRoleCode.trim()}
               onClick={() => void handleCreateRole()}
             >
               创建自定义角色
@@ -1324,26 +1701,26 @@ export function RolesAndMaskingPanel({
         }
       >
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="mb-1 block font-medium text-secondary">角色唯一编码</span>
-              <Input
-                value={newRoleCode}
-                onChange={(e) => setNewRoleCode(e.target.value)}
-                placeholder="如：project_reviewer"
-                className="font-mono text-xs"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-medium text-secondary">角色显示名称</span>
-              <Input
-                value={newRoleName}
-                onChange={(e) => setNewRoleName(e.target.value)}
-                placeholder="如：项目专项评审员"
-                className="text-xs"
-              />
-            </label>
-          </div>
+          {createError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-status-danger"
+            >
+              {createError}
+            </div>
+          )}
+
+          <label className="block">
+            <span className="mb-1 block font-medium text-secondary">
+              角色唯一编码（服务端持久化标识）
+            </span>
+            <Input
+              value={newRoleCode}
+              onChange={(e) => setNewRoleCode(e.target.value)}
+              placeholder="如：project_reviewer"
+              className="font-mono text-xs"
+            />
+          </label>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -1351,7 +1728,14 @@ export function RolesAndMaskingPanel({
               <Select
                 className="w-full text-xs"
                 value={newRoleResource}
-                onChange={(e) => setNewRoleResource(e.target.value)}
+                onChange={(e) => {
+                  const nextRes = e.target.value as AccessResource;
+                  setNewRoleResource(nextRes);
+                  const allowed = getAllowedActionsForResource(nextRes);
+                  if (!allowed.some((a) => a.value === newRoleAction)) {
+                    setNewRoleAction(allowed[0].value);
+                  }
+                }}
               >
                 {RESOURCE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -1365,9 +1749,9 @@ export function RolesAndMaskingPanel({
               <Select
                 className="w-full text-xs"
                 value={newRoleAction}
-                onChange={(e) => setNewRoleAction(e.target.value)}
+                onChange={(e) => setNewRoleAction(e.target.value as AccessAction)}
               >
-                {ACTION_OPTIONS.map((opt) => (
+                {newRoleAllowedActions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -1382,7 +1766,7 @@ export function RolesAndMaskingPanel({
               <Select
                 className="w-full text-xs"
                 value={newRoleEffect}
-                onChange={(e) => setNewRoleEffect(e.target.value as RuleEffect)}
+                onChange={(e) => setNewRoleEffect(e.target.value as 'allow' | 'deny')}
               >
                 <option value="allow">允许放行</option>
                 <option value="deny">显式拒绝（优先）</option>
@@ -1394,11 +1778,8 @@ export function RolesAndMaskingPanel({
                 className="w-full text-xs"
                 value={newRoleScope}
                 onChange={(e) => {
-                  const nextScope = e.target.value as StandardScope;
-                  setNewRoleScope(nextScope);
-                  if (nextScope === 'selected_depts') setNewRoleTargetIds([1]);
-                  else if (nextScope === 'project') setNewRoleTargetIds([201]);
-                  else setNewRoleTargetIds([]);
+                  setNewRoleScope(e.target.value as StandardScope);
+                  setNewRoleTargetIds([]);
                 }}
               >
                 {SIX_SCOPE_OPTIONS.map((opt) => (
@@ -1410,64 +1791,22 @@ export function RolesAndMaskingPanel({
             </label>
           </div>
 
-          {newRoleScope === 'selected_depts' && (
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="mb-2 font-medium text-secondary">选择允许/拒绝的指定部门</div>
-              <div className="flex flex-wrap gap-2">
-                {SYNTHETIC_DEPARTMENTS.map((dept) => {
-                  const checked = newRoleTargetIds.includes(dept.id);
-                  return (
-                    <label
-                      key={dept.id}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setNewRoleTargetIds((prev) =>
-                            checked
-                              ? prev.filter((id) => id !== dept.id)
-                              : [...prev, dept.id],
-                          )
-                        }
-                      />
-                      <span>{dept.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {newRoleScope === 'project' && (
-            <div className="rounded-lg border border-border bg-elevated p-3">
-              <div className="mb-2 font-medium text-secondary">选择关联项目范围</div>
-              <div className="flex flex-wrap gap-2">
-                {SYNTHETIC_PROJECTS.map((proj) => {
-                  const checked = newRoleTargetIds.includes(proj.id);
-                  return (
-                    <label
-                      key={proj.id}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setNewRoleTargetIds((prev) =>
-                            checked
-                              ? prev.filter((id) => id !== proj.id)
-                              : [...prev, proj.id],
-                          )
-                        }
-                      />
-                      <span>{proj.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+          {newRoleScopeMeta?.requiresTargets && (
+            <AccessChoicePicker
+              kind={newRoleScopeMeta.requiresTargets}
+              mode={dataMode}
+              selectedIds={newRoleTargetIds}
+              labelMap={
+                newRoleScopeMeta.requiresTargets === 'department'
+                  ? deptLabels
+                  : projectLabels
+              }
+              onLabelsLoaded={(loaded) =>
+                mergeChoiceLabels(newRoleScopeMeta.requiresTargets!, loaded)
+              }
+              onChange={(nextIds) => setNewRoleTargetIds(nextIds)}
+              ariaLabel={`新角色目标${newRoleScopeMeta.requiresTargets === 'department' ? '部门' : '项目'}选择`}
+            />
           )}
         </div>
       </ModalDialog>
@@ -1483,7 +1822,7 @@ export function RolesAndMaskingPanel({
         }
         subtitle={
           editingUser
-            ? `当前授权代次 #${editingUser.auth_epoch} · 变更后旧会话与导出权限立即失效`
+            ? `当前授权代次 #${editingUser.auth_epoch} · 版本 v${editingUser.row_version}`
             : undefined
         }
         widthClass="max-w-lg"
@@ -1511,8 +1850,16 @@ export function RolesAndMaskingPanel({
       >
         {editingUser && (
           <div className="space-y-3 text-xs">
+            {bindingError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-status-danger"
+              >
+                {bindingError}
+              </div>
+            )}
             <p className="rounded-lg border border-border bg-elevated p-3 leading-relaxed text-secondary">
-              可为同一账号叠加绑定多个预设或自定义角色。系统按「显式拒绝优先、字段取最严格遮盖」实时计算有效权限。
+              可为同一账号叠加绑定多个预设或自定义角色。绑定范围与角色动作规则取交集，多角色冲突时显式拒绝与更严遮盖优先。
             </p>
             <div className="space-y-2.5">
               {roles.map((role) => {
@@ -1535,7 +1882,7 @@ export function RolesAndMaskingPanel({
                           checked={checked}
                           onChange={() => toggleUserRoleBinding(role.id)}
                         />
-                        <span>{role.display_name}</span>
+                        <span>{formatRoleLabel(role)}</span>
                       </label>
                       <Badge tone={role.is_preset ? 'neutral' : 'accent'}>
                         {role.is_preset ? '预设' : '自定义'}
@@ -1543,19 +1890,19 @@ export function RolesAndMaskingPanel({
                     </div>
                     {checked && binding && (
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                        <span className="text-secondary">该角色数据范围</span>
+                        <span className="text-secondary">该角色绑定范围</span>
                         <Select
-                          aria-label={`${role.display_name}数据范围`}
+                          aria-label={`${formatRoleLabel(role)}绑定范围`}
                           className="h-8 text-xs"
                           value={binding.scope_type}
                           onChange={(e) =>
                             updateUserRoleScope(
                               role.id,
-                              e.target.value as StandardScope,
+                              e.target.value as BindingScope,
                             )
                           }
                         >
-                          {SIX_SCOPE_OPTIONS.map((opt) => (
+                          {BINDING_SCOPE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
                               {opt.label}
                             </option>
