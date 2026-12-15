@@ -60,6 +60,23 @@ def archive_before_snapshot(row: TalentArchive | None, after: dict | None = None
     return snapshot
 
 
+async def model_digest(ctx, row):
+    if ctx.access is None:
+        return digest(row)
+    obj = ctx.access.ref(row)
+    await ctx.access.authorize("position_matching", "read", obj)
+    safe = {
+        "talent_id": row.id,
+        "highest_education": row.highest_education,
+        "work_years": float(row.work_years),
+        "talent_level": row.talent_level,
+    }
+    effects, _ = await ctx.access.effects("talent_archive", "read", obj)
+    if effects == {"allow"}:
+        safe.update(await ctx.access.mask_values("talent_archive", "model", obj, vars(row)))
+    return json.dumps(safe, ensure_ascii=False, default=str)
+
+
 def digest(row):
     return " ".join(
         [

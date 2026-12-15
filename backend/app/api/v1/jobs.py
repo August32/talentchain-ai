@@ -93,7 +93,10 @@ async def reverse(request: Request, body: TalentToJobsMatchRequest, ctx=Depends(
 
     skill = await ctx.skill("skill_job_match", rate=True)
     result = await reverse_matches(
-        ctx, await ctx.talent(body.talent_id), body.top_k, skill.custom_preference_rule
+        ctx,
+        await ctx.talent(body.talent_id, resource="position_matching"),
+        body.top_k,
+        skill.custom_preference_rule,
     )
     await ctx.save()
     return ok(request, {"items": result})

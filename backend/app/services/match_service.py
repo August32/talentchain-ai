@@ -11,6 +11,14 @@ from app.models.pgsql_models import JobMatchResult, TalentArchive
 from app.schemas.modules import JobMatchResultOut
 from app.services.context import out
 
+
+async def scoped_candidates(ctx, statement):
+    if ctx.access is None:
+        return ctx.scope(statement)
+    ids = await ctx.access.authorized_talent_ids("position_matching")
+    return statement.where(TalentArchive.id.in_(ids))
+
+
 EDUCATION = ["其他", "大专", "本科", "硕士", "博士"]
 
 
@@ -96,13 +104,14 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
     statuses = ([] if not include_in_service else ["in_service"]) + (
         [] if not include_candidates else ["candidate_pool"]
     )
-    statement = ctx.scope(
+    statement = await scoped_candidates(
+        ctx,
         select(TalentArchive).where(
             TalentArchive.deleted_at.is_(None),
             TalentArchive.person_status.in_(statuses),
             TalentArchive.highest_education.in_(EDUCATION[EDUCATION.index(job.min_education) :]),
             TalentArchive.work_years >= job.min_work_years,
-        )
+        ),
     )
     talents = (await ctx.pg.scalars(statement)).all()
     if not talents:
@@ -118,13 +127,21 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
     talents = sorted(
         talents, key=lambda t: (t.id not in scores, -scores.get(t.id, 0), -float(t.work_years))
     )[:top_k]
+    from app.services.talent_service import model_digest
+
+    archives = {t.id: await model_digest(ctx, t) for t in talents}
+    if ctx.access is not None:
+        await ctx.mysql.commit()
     sem = asyncio.Semaphore(5)
 
     async def _eval_candidate(t):
         async with sem:
-            return t, await explain_match(ctx, job, t, preference, scores.get(t.id, 0.0))
+            return t, await explain_match(
+                ctx, job, t, preference, scores.get(t.id, 0.0), candidate_archive=archives[t.id]
+            )
 
     evaluated = await asyncio.gather(*(_eval_candidate(t) for t in talents))
+    await ctx.recheck_access()
     results = []
     for talent, state in evaluated:
         report = state["report"]
@@ -158,7 +175,7 @@ async def matches(ctx, job, *, include_in_service=True, include_candidates=True,
 
 
 async def reverse_matches(ctx, talent, top_k, preference):
-    from app.services.talent_service import digest
+    from app.services.talent_service import model_digest
 
     stmt = select(Position).where(
         Position.deleted_at.is_(None), Position.min_work_years <= talent.work_years
@@ -172,7 +189,10 @@ async def reverse_matches(ctx, talent, top_k, preference):
     ]
     if not jobs:
         return []
-    vector = (await ctx.gateway("skill_job_match", "job_matcher").embed([digest(talent)]))[0]
+    candidate_archive = await model_digest(ctx, talent)
+    if ctx.access is not None:
+        await ctx.mysql.commit()
+    vector = (await ctx.gateway("skill_job_match", "job_matcher").embed([candidate_archive]))[0]
     hits = await ctx.vectors.search(
         "col_job_models", vector, filter="job_id in " + json.dumps([j.id for j in jobs]), limit=top_k
     )
@@ -182,9 +202,12 @@ async def reverse_matches(ctx, talent, top_k, preference):
 
     async def _eval_job(j):
         async with sem:
-            return j, await explain_match(ctx, j, talent, preference, scores.get(j.id, 0.0))
+            return j, await explain_match(
+                ctx, j, talent, preference, scores.get(j.id, 0.0), candidate_archive=candidate_archive
+            )
 
     evaluated_jobs = await asyncio.gather(*(_eval_job(j) for j in shortlisted_jobs))
+    await ctx.recheck_access()
     rows = []
     for job, state in evaluated_jobs:
         report = state["report"]
@@ -212,7 +235,9 @@ async def shortages(ctx):
         stmt = stmt.where(Position.dept_id == ctx.user.dept_id)
     jobs = (await ctx.mysql.scalars(stmt)).all()
     all_talents = (
-        await ctx.pg.scalars(ctx.scope(select(TalentArchive).where(TalentArchive.deleted_at.is_(None))))
+        await ctx.pg.scalars(
+            await scoped_candidates(ctx, select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))
+        )
     ).all()
     alerts = []
     for job in jobs:

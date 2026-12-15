@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.core.exceptions import AppException
 from app.models.enums import EducationLevel
-from app.services.talent_service import digest
+from app.services.talent_service import model_digest
 
 
 class JobModel(BaseModel):
@@ -29,7 +29,10 @@ class MatchState(TypedDict, total=False):
     report: dict
 
 
-async def explain_match(ctx, job, talent, preference, vector_score=None):
+async def explain_match(ctx, job, talent, preference, vector_score=None, *, candidate_archive=None):
+    candidate_archive = (
+        candidate_archive if candidate_archive is not None else await model_digest(ctx, talent)
+    )
     gateway = ctx.gateway("skill_job_match", "job_matcher")
 
     async def score(state):
@@ -42,7 +45,7 @@ async def explain_match(ctx, job, talent, preference, vector_score=None):
         if hits:
             value = hits[0]["score"]
         else:
-            other = (await gateway.embed([digest(talent)]))[0]
+            other = (await gateway.embed([candidate_archive]))[0]
             value = sum(a * b for a, b in zip(vector, other, strict=True))
         return {"vector_score": round(max(0, min(1, value)) * 100, 2)}
 
@@ -99,7 +102,7 @@ async def explain_match(ctx, job, talent, preference, vector_score=None):
                         "standard_radar_json": job.standard_radar_json,
                     },
                     "candidate_archive_json": {
-                        "digest": digest(talent),
+                        "digest": candidate_archive,
                         "radar_scores": talent.radar_scores,
                     },
                     "vector_similarity_score": state["vector_score"],
