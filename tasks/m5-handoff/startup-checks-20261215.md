@@ -14,3 +14,7 @@
 ## S5-01首批合并复验
 主仓接入来源GET、历史列表与模型历史来源复验、严格五条新路由清单后联合55项通过；新增两入口拒绝旧无来源正文后专项10通过。审查补丁0feebe3修复failed/interrupted正文重放，最终uv run pytest tests/standard/S5-01 tests/test_m5_contracts.py tests/test_standard_contracts.py -q：38通过，37.63秒；Ruff与前端tsc通过。进度文件冲突保留双方历史后解决。未重跑长全量，原失败记录保留。持久版本索引与S5-02联调未验收，后端继续S5-01，S5-03～05锁定。
 
+
+## M4迁移实库闭环（2026-12-15）
+资源回升后Graph preflight RAM3.4GiB通过；由协调者启动Standard Graph。复用backup.transfer生成两库逻辑备份于D:/TalentChain-Standard/backups/pre-m5-20261215T134129Z，SHA256清单checksums.json回读核验、MySQL建表结构和PG归档目录可读。PG首次目录检查漏docker exec -i导致读入0字节失败，修正命令后通过，备份文件未改；未做隔离恢复演练，无跨库同一时点保证。随后alembic mysql@head、pgsql@head均成功，MySQL0006与PG0004 ready=true。standard.ps1 check Graph的队列/Neo4j/隔离通过；基础设施失败项与迁移结构专项合计3通过（4.77秒）。原全量失败不抹除，不冒称最终全量通过。完成后执行standard.ps1 stop Graph，保留卷；Lite/Dify未操作。此处仅闭环M4遗留升级，不代表M5索引/业务联调通过。
+
