@@ -42,3 +42,11 @@
 最后一轮 `uv run pytest tests/standard/S5-01 tests/test_kb_access.py tests/test_employee_policy.py -q`：37 passed，65.74s；随后新增旧入口透明委托专项1 passed。合计覆盖17个S5-01专项及21个旧KB/员工用例（非单次38项运行）。最终Ruff和diff --check通过。
 
 已具备可供协调合并评审的S5-01实现；不将早先全量两项失败改记为通过。共享路由清单、来源GET/历史调用挂接、前后端真实接口联调及实际Standard服务仍待协调验收。S5-03/04保持未启动。
+
+实现提交：`d535569 feat(m5): implement versioned policy sources and single-round retrieval`。提交后工作树干净；等待协调者合并检查点放行，不进入S5-03。
+
+## S5-01 审查补丁：未完成正文历史门禁
+
+协调者发现read_sources对非completed消息返回service_unavailable，validate_policy_message此前误把正常返回当授权通过。现增加独立门禁：assistant消息只要含正文且generation_status不是completed，直接403拒绝进入历史，不依赖来源端点的可用性结果。失败/中断正文即使带旧引用也不能用于历史列表或模型重放。
+
+回归真实read_sources的提前返回分支，并用撤权后的空权威来源集合验证其不会被当作历史授权；failed/interrupted两种状态均拒绝。最新S5-01专项19 passed（18.21s），Ruff全树及diff --check通过。未重新运行长全量，先前全量基础设施及共享清单两项失败记录保持。未开始S5-03。

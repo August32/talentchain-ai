@@ -574,6 +574,10 @@ async def validate_policy_message(ctx, message):
     """Coordinator hook for history reads; legacy unversioned citations fail closed."""
     if message.sender_role != "assistant":
         return
+    if message.content and getattr(message, "generation_status", None) != "completed":
+        # A partial answer is never eligible for history, even when the source
+        # endpoint returns an availability result without inspecting evidence.
+        raise AppException(ErrorCode.FORBIDDEN, "未完成的制度回答不能进入历史")
     if not message.citations:
         # Text without evidence cannot be re-authorized, including legacy generations.
         if message.content:

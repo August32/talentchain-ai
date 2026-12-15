@@ -192,3 +192,34 @@ async def test_register_located_version_from_authorized_file(world):
         assert chunks[0]["source"].snippet == "第一条 培训申请需审批。"
         assert chunks[0]["source"].locator["start"] == 0
         assert doc.row_version == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["failed", "interrupted"])
+async def test_partial_policy_history_rejects_revoked_source_after_availability_shortcut(
+    monkeypatch, status
+):
+    from app.core.exceptions import AppException, ErrorCode
+    from app.services.kb_service import read_sources, validate_policy_message
+
+    message = SimpleNamespace(
+        id=1,
+        session_id=2,
+        sender_role="assistant",
+        generation_status=status,
+        content="sensitive partial answer",
+        citations=[{"policy_source": {"evidence_id": "revoked-source"}}],
+    )
+    ctx = SimpleNamespace(pg=SimpleNamespace(get=AsyncMock(return_value=message)))
+    monkeypatch.setattr(
+        "app.services.chat_service.owned_session", AsyncMock(return_value=SimpleNamespace())
+    )
+    # A revoked source would no longer be in the authoritative set. The source
+    # endpoint does not reach that lookup for unfinished messages.
+    live_sources = AsyncMock(return_value=[])
+    monkeypatch.setattr("app.services.kb_service.versioned_chunks", live_sources)
+    assert (await read_sources(ctx, message.id)).outcome == "service_unavailable"
+    live_sources.assert_not_awaited()
+    with pytest.raises(AppException) as error:
+        await validate_policy_message(ctx, message)
+    assert error.value.code == ErrorCode.FORBIDDEN
