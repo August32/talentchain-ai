@@ -92,6 +92,13 @@ async def initialize_empty_space(db):
                             method = "reveal"
                     if entity == "assessment" and scenario == "page" and field == "dimension_scores":
                         method = "reveal"
+                    if (
+                        role.code == "employee"
+                        and entity == "assessment"
+                        and scenario == "model"
+                        and field in ("answers_json", "dimension_scores")
+                    ):
+                        method = "reveal"
                     mask = MaskRuleInput(entity=entity, field_name=field, scenario=scenario, method=method)
                     db.add(MaskRule(role_id=role.id, **mask.model_dump()))
     await db.flush()

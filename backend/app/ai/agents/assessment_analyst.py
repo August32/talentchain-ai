@@ -122,7 +122,7 @@ def validate_answers(questions, answers):
         raise AppException(ErrorCode.INVALID_PARAMS, "题号重复或不属于本试卷")
 
 
-async def grade(ctx, questions, answers):
+async def grade(ctx, questions, answers, *, model_fields=None):
     validate_answers(questions, answers)
     gateway = ctx.gateway("skill_adaptive_exam", "assessment_analyst")
 
@@ -133,6 +133,11 @@ async def grade(ctx, questions, answers):
             answer = response.get(question["question_idx"], "")
             reference = question["reference_answer"] or ""
             if question["question_type"] == "scenario" and answer.strip():
+                if model_fields is not None and model_fields.get("answers_json") != "reveal":
+                    raise AppException(
+                        ErrorCode.FORBIDDEN, "答卷已保存，模型尚无阅卷字段许可，请联系测评负责人"
+                    )
+                await ctx.recheck_access()
                 result = await gateway.structured(
                     "structured",
                     {
@@ -165,6 +170,9 @@ async def grade(ctx, questions, answers):
         return {"total_score": total, "dimension_scores": radar}
 
     async def report(state):
+        await ctx.recheck_access()
+        if model_fields is not None and model_fields.get("dimension_scores") != "reveal":
+            return {"report": "已完成程序评分，当前模型字段许可不足，未生成 AI 研判。"}
         text = "".join(
             [
                 chunk

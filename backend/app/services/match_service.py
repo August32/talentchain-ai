@@ -80,6 +80,10 @@ async def update_job(ctx, row, body):
     data = body.model_dump(exclude_unset=True)
     if any(value is None for value in data.values()):
         raise AppException(ErrorCode.INVALID_PARAMS)
+    if ctx.access is not None and data.get("dept_id", row.dept_id) != row.dept_id:
+        object_id, version = row.id, row.row_version
+        await ctx.change_scope("position", object_id, data, version)
+        return await ctx.mysql.get(Position, object_id, populate_existing=True)
     if data.get("dept_id"):
         ctx.check_dept(data["dept_id"])
         dept = await ctx.mysql.get(Department, data["dept_id"])

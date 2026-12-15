@@ -204,7 +204,8 @@ async def test_project_member_removal_recovery(scope_world, changes):
         ("department", {"parent_id": 1}),
         ("department", {"parent_id": 999}),
         ("department", {"dept_name": ""}),
-        ("department", {"sort_order": 1}),
+        ("department", {"sort_order": True}),
+        ("department", {"sort_order": 2**31}),
         ("position", {"dept_id": 999}),
         ("position", {"job_name": None}),
         ("position", {"target_headcount": True}),
@@ -351,3 +352,47 @@ async def test_department_tree_move_changes_only_accepted_source_once(scope_worl
     async with w.world.mysql() as db:
         row = await db.get(Department, 1)
         assert row.parent_id == 2 and row.row_version == 2
+
+
+async def test_existing_department_route_uses_journal_and_invalidates_old_logins(scope_world):
+    w = scope_world.world
+    w.app.state.access_policy_ready = True
+    w.app.state.access_space_key = "test-space"
+    response = await w.request("PUT", "/departments/1", role="admin", json={"dept_name": "治理研发部"})
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["dept_name"] == "治理研发部"
+    assert (await w.request("GET", "/auth/me", role="employee")).status_code == 403
+    async with w.mysql() as db, w.pg() as pg:
+        rows = (await db.scalars(select(AuthEpoch))).all()
+        assert all(row.epoch == 3 and row.blocked_by is None for row in rows)
+        record = await db.scalar(select(AccessScopeChange))
+        assert record.status == "applied"
+        assert (await pg.get(TalentArchive, 1)).dept_name == "治理研发部"
+
+
+async def test_pending_scope_change_blocks_account_creation(scope_world):
+    from app.models.mysql_models import User
+    from app.services.access.provision import insert_accounts
+
+    w = scope_world
+    async with w.world.mysql() as db:
+        db.add(Role(code="employee", is_preset=True, status="active"))
+        await db.commit()
+    await accept(w)
+    async with w.world.mysql() as db:
+        with pytest.raises(AppException) as error:
+            await insert_accounts(
+                db,
+                [
+                    User(
+                        username="new_during_change",
+                        display_name="test",
+                        role_code="employee",
+                        data_scope="self",
+                        password_hash="disabled",
+                    )
+                ],
+            )
+        assert error.value.code == 40902
+    async with w.world.mysql() as db:
+        assert await db.scalar(select(User.id).where(User.username == "new_during_change")) is None

@@ -38,6 +38,8 @@ def upgrade():
         sa.Column("error_type", sa.String(64), nullable=True),
     )
     op.add_column("auth_epochs", sa.Column("blocked_by", sa.BigInteger(), nullable=True))
+    op.create_index("ix_access_scope_changes_actor_id", "access_scope_changes", ["actor_id"])
+    op.create_index("ix_auth_epochs_blocked_by", "auth_epochs", ["blocked_by"])
     op.create_foreign_key(
         "fk_auth_epoch_scope_change", "auth_epochs", "access_scope_changes", ["blocked_by"], ["id"]
     )

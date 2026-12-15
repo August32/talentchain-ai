@@ -26,6 +26,10 @@ async def department_update(ctx, id, data):
     row = await ctx.mysql.get(Department, id)
     if not row or row.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)
+    if ctx.access is not None:
+        version = row.row_version
+        await ctx.change_scope("department", id, data, version)
+        return await ctx.mysql.get(Department, id, populate_existing=True)
     parent = data.get("parent_id")
     visited = {id}
     while parent:

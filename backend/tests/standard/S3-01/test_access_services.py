@@ -1160,3 +1160,83 @@ async def test_export_recalculates_from_server_source_under_export_scope(aw, mon
     assert sum(row["cnt"] for row in captured[0][1]["rows"]) == 2
     assert captured[0][2] is None
     assert captured[0][0] == "按当前导出权限重新核验的统计结果。"
+
+
+async def test_assessment_fields_and_owner_actions_are_separate(aw, monkeypatch):
+    from app.ai.agents.assessment_analyst import grade
+    from app.ai.llm_gateway import LLMGateway
+    from app.models.pgsql_models import AssessmentTask
+    from app.services.context import Context
+
+    aw.world.app.state.access_policy_ready = True
+    async with aw.world.mysql() as db:
+        for rid in (aw.roles["hr"], aw.roles["employee"]):
+            db.add(
+                RoleRule(
+                    role_id=rid, resource="assessment", action="read", effect="allow", scope_type="all"
+                )
+            )
+        db.add(
+            MaskRule(
+                role_id=aw.roles["hr"],
+                entity="assessment",
+                field_name="dimension_scores",
+                scenario="page",
+                method="reveal",
+            )
+        )
+        await db.commit()
+    async with aw.world.pg() as db:
+        completed = AssessmentTask(
+            talent_id=1,
+            job_id=1,
+            paper_title="completed",
+            questions_snapshot=[],
+            answers_json=[{"question_idx": 0, "answer": "PRIVATE_ANSWER"}],
+            dimension_scores={"专业技术": 75},
+            ai_evaluation_report="PRIVATE_REPORT",
+            status="completed",
+        )
+        other = AssessmentTask(
+            talent_id=2,
+            job_id=1,
+            paper_title="other",
+            questions_snapshot=[],
+            status="assigned",
+            assigned_at=NOW,
+        )
+        db.add_all([completed, other])
+        await db.commit()
+        cid, oid = completed.id, other.id
+    result = await aw.request("GET", f"/assessments/{cid}", uid=2)
+    assert result.status_code == 200, result.text
+    data = result.json()["data"]
+    assert data["answers_json"] is None and data["ai_evaluation_report"] is None
+    assert data["dimension_scores"] == {"专业技术": 75}
+    assert "PRIVATE_" not in result.text
+    detail = await aw.request("GET", f"/assessments/{oid}", uid=3)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["data"]["started_at"] is None
+    submitted = await aw.request("POST", f"/assessments/{oid}/submit", uid=3, json={"answers_json": []})
+    assert submitted.status_code == 403
+    async with aw.service(3) as access:
+        ctx = Context(access.mysql, access.pg, access.identity)
+        ctx.access = access
+
+        async def no_model(*args, **kwargs):
+            pytest.fail("model hidden answers were sent")
+
+        monkeypatch.setattr(LLMGateway, "structured", no_model)
+        questions = [
+            {
+                "question_idx": 0,
+                "question_type": "scenario",
+                "stem": "s",
+                "reference_answer": "r",
+                "capability_dim": "专业技术",
+                "score_weight": 10,
+            }
+        ]
+        with pytest.raises(AppException) as denied:
+            await grade(ctx, questions, [{"question_idx": 0, "answer": "private"}], model_fields={})
+        assert denied.value.code == 40301

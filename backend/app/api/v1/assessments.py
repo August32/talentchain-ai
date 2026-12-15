@@ -4,7 +4,7 @@ from sqlalchemy import select
 from app.models.pgsql_models import AssessmentTask, TalentArchive
 from app.schemas import responses as r
 from app.schemas.modules import AssessmentGenerateRequest, AssessmentSubmitRequest
-from app.services.assessment_service import assessment_out, generate, submit, tab_switch, task
+from app.services.assessment_service import generate, protected_assessment_out, submit, tab_switch, task
 from app.services.context import get_context, ok, page, roles
 
 router = APIRouter()
@@ -24,7 +24,11 @@ async def listing(
     page_size: int = Query(20, ge=1, le=100),
     ctx=Depends(get_context),
 ):
-    allowed = ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
+    allowed = (
+        await ctx.access.authorized_talent_ids("assessment")
+        if ctx.access is not None
+        else ctx.scope(select(TalentArchive.id).where(TalentArchive.deleted_at.is_(None)))
+    )
     stmt = (
         select(AssessmentTask)
         .where(AssessmentTask.talent_id.in_(allowed))
@@ -33,19 +37,21 @@ async def listing(
     if ctx.user.role_code == "employee":
         stmt = stmt.where(AssessmentTask.status.in_(["assigned", "completed"]))
 
-    def project(row):
-        data = assessment_out(row, ctx.user)
+    result = await page(ctx.pg, stmt, page_no, page_size)
+    projected = []
+    for row in result["items"]:
+        data = await protected_assessment_out(ctx, row)
         if ctx.user.role_code == "employee" and not row.started_at and row.status != "completed":
             data["questions_snapshot"] = []
-        return data
-
-    return ok(request, await page(ctx.pg, stmt, page_no, page_size, project))
+        projected.append(data)
+    result["items"] = projected
+    return ok(request, result)
 
 
 @router.get("/assessments/{id}", responses=r.documented(r.mod.AssessmentOut))
 async def detail(id: int, request: Request, ctx=Depends(roles("hr", "admin", "employee"))):
     row = await task(ctx, id, start=True)
-    result = assessment_out(row, ctx.user)
+    result = await protected_assessment_out(ctx, row)
     await ctx.save()
     return ok(request, result)
 

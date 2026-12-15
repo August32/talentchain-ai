@@ -80,7 +80,11 @@ def normalize(resource, changes):
         fail(ErrorCode.INVALID_PARAMS)
     data = dict(changes)
     if resource == "department":
-        if set(data) - {"parent_id", "dept_name"}:
+        if set(data) - {"parent_id", "dept_name", "sort_order"}:
+            fail(ErrorCode.INVALID_PARAMS)
+        if "sort_order" in data and (
+            type(data["sort_order"]) is not int or abs(data["sort_order"]) > 2**31 - 1
+        ):
             fail(ErrorCode.INVALID_PARAMS)
         if "parent_id" in data and data["parent_id"] is not None:
             valid_id(data["parent_id"])
@@ -311,6 +315,7 @@ async def prepare(
     )
     stamp = digest(request)
     async with mysql_factory() as db, pg_factory() as pg:
+        await db.scalars(select(Role).order_by(Role.id).with_for_update())
         rows = await epochs(db)
         affected = await check_users(db, rows)
         old = await db.scalar(

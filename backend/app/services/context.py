@@ -6,7 +6,7 @@ import anyio
 from fastapi import Depends, Request
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, inspect, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ai.llm_gateway import LLMGateway
 from app.ai.rag.vectors import get_vectors
@@ -41,6 +41,22 @@ class Context:
         self.ai_audit_queue = []
         self.skills_seen = set()
         self.ai_rate_checked = False
+
+    async def change_scope(self, resource, object_id, changes, version):
+        from uuid import uuid4
+
+        from app.services.access.scope_changes import apply, prepare
+
+        # Release request locks before the durable preparation owns its sessions.
+        await self.pg.rollback()
+        await self.mysql.rollback()
+        mysql = async_sessionmaker(self.mysql.bind, expire_on_commit=False)
+        pg = async_sessionmaker(self.pg.bind, expire_on_commit=False)
+        change_id = await prepare(
+            mysql, pg, self.user, self.access.space, resource, object_id, changes, version, uuid4().hex
+        )
+        await apply(mysql, pg, change_id)
+        return change_id
 
     async def recheck_access(self):
         if self.access is None:
@@ -134,6 +150,7 @@ class Context:
 
     async def save(self):
         try:
+            await self.recheck_access()
             await self.pg.commit()
             await self.mysql.commit()
             for db in (self.pg, self.mysql):

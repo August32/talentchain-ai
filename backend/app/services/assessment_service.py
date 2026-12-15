@@ -43,6 +43,31 @@ def assessment_out(row, user):
     return data
 
 
+async def protected_assessment_out(ctx, row):
+    data = assessment_out(row, ctx.user)
+    if ctx.access is None:
+        return data
+    talent = await ctx.talent(row.talent_id, resource="assessment")
+    obj = ctx.access.ref(talent)
+    methods = await ctx.access.field_methods("assessment", "page", obj)
+    # These fields are rebuilt from the assigned assessment, never an opaque archive snapshot.
+    for field in ("answers_json", "dimension_scores", "ai_evaluation_report"):
+        if methods.get(field) != "reveal":
+            data[field] = None
+    if data.get("answers_json") is not None:
+        data["answers_json"] = [
+            {"question_idx": a["question_idx"], "answer": a["answer"]}
+            for a in data["answers_json"]
+            if isinstance(a, dict)
+            and type(a.get("question_idx")) is int
+            and isinstance(a.get("answer"), str)
+        ]
+    edit_effects, _ = await ctx.access.effects("assessment", "edit", obj)
+    if row.status != "completed" and (talent.user_id == ctx.user.user_id or edit_effects != {"allow"}):
+        data["questions_snapshot"] = without_answers(data["questions_snapshot"])
+    return data
+
+
 async def task(ctx, id, *, start=False):
     row = await ctx.pg.scalar(
         select(AssessmentTask)
@@ -52,7 +77,8 @@ async def task(ctx, id, *, start=False):
     )
     if not row:
         raise AppException(ErrorCode.NOT_FOUND)
-    await ctx.talent(row.talent_id, lock=True, resource="assessment")
+    talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
+    owner = talent.user_id == ctx.user.user_id
     if ctx.user.role_code == "employee" and row.status not in ("assigned", "completed"):
         raise AppException(ErrorCode.NOT_FOUND)
     if (
@@ -64,7 +90,13 @@ async def task(ctx, id, *, start=False):
         row.status = "expired"
         await ctx.save()
         raise AppException(ErrorCode.INVALID_PARAMS, "测评任务已过期")
-    if start and row.status == "assigned" and ctx.user.role_code == "employee" and not row.started_at:
+    if (
+        start
+        and row.status == "assigned"
+        and ctx.user.role_code == "employee"
+        and owner
+        and not row.started_at
+    ):
         row.started_at = datetime.now(UTC)
         await ctx.pg.flush()
     return row
@@ -101,12 +133,15 @@ async def generate(ctx, body):
             "AI已完成按岗差异化组卷，待HR确认",
         )
         ids.append(approval.id)
-        papers.append(assessment_out(row, ctx.user))
+        papers.append(await protected_assessment_out(ctx, row))
     await ctx.save()
     return {"approval_ids": ids, "preview_papers": papers}
 
 
 async def submit(ctx, row, body):
+    talent = await ctx.talent(row.talent_id, resource="assessment")
+    if talent.user_id != ctx.user.user_id:
+        raise AppException(ErrorCode.FORBIDDEN, "只能提交本人已分配试卷")
     if row.status != "assigned" or not row.started_at:
         raise AppException(ErrorCode.INVALID_PARAMS, "试卷尚未开始或已交卷")
     if not row.submitted_at and datetime.now(UTC) > utc(row.started_at) + timedelta(
@@ -126,7 +161,15 @@ async def submit(ctx, row, body):
         if row.status != "assigned":
             raise AppException(ErrorCode.INVALID_PARAMS, "试卷已完成")
     await ctx.skill("skill_adaptive_exam")
-    result = await grade(ctx, row.questions_snapshot, [a.model_dump() for a in body.answers_json])
+    model_fields = None
+    if ctx.access is not None:
+        model_fields = await ctx.access.field_methods("assessment", "model", ctx.access.ref(talent))
+        await ctx.mysql.commit()
+        await ctx.recheck_access()
+    result = await grade(
+        ctx, row.questions_snapshot, [a.model_dump() for a in body.answers_json], model_fields=model_fields
+    )
+    await ctx.recheck_access()
     row.answers_json = [a.model_dump() for a in body.answers_json]
     row.total_score, row.dimension_scores = result["total_score"], result["dimension_scores"]
     row.ai_evaluation_report, row.status, row.submitted_at = (
@@ -186,7 +229,7 @@ async def submit(ctx, row, body):
         row.ai_evaluation_report += "\n成绩已保存；后续建议暂未生成，HR可手动重试培训计划。"
         ctx.audit("assessment_relay_failed", "assessment", row.id)
         await ctx.save()
-    return assessment_out(row, ctx.user)
+    return await protected_assessment_out(ctx, row)
 
 
 async def position_for_exam(ctx, id):
@@ -199,6 +242,9 @@ async def position_for_exam(ctx, id):
 
 
 async def tab_switch(ctx, row):
+    talent = await ctx.talent(row.talent_id, resource="assessment")
+    if talent.user_id != ctx.user.user_id:
+        raise AppException(ErrorCode.FORBIDDEN, "只能记录本人试卷操作")
     if row.status != "assigned" or not row.started_at:
         raise AppException(ErrorCode.INVALID_PARAMS, "当前试卷不在作答中")
     await ctx.pg.execute(

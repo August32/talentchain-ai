@@ -4,7 +4,7 @@ from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import UserRole
-from app.models.governance import AuthEpoch, Role, UserRoleBinding
+from app.models.governance import AccessScopeChange, AuthEpoch, Role, UserRoleBinding
 from app.schemas.access import AccessBindingInput
 
 
@@ -12,6 +12,13 @@ async def insert_accounts(db, users):
     """Never infer permissions at login or repair existing accounts implicitly."""
     if not users or any(user.id is not None or user.role_code not in set(UserRole) for user in users):
         raise AppException(ErrorCode.INVALID_PARAMS)
+    # Serialize account insertion against whole-unit scope preparation.
+    await db.scalars(select(Role).order_by(Role.id).with_for_update())
+    pending = await db.scalar(
+        select(AccessScopeChange.id).where(AccessScopeChange.status == "pending").limit(1).with_for_update()
+    )
+    if pending is not None:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "组织范围正在变更，请稍后重试")
     roles = dict(
         (
             await db.execute(
