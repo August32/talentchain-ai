@@ -87,3 +87,5 @@
 - 保留边界：确定性改写与抽取式回答，非通用语义冲突识别；真实模型/OCR/生产性能未测。PG0005实库升级因协调者资源门禁仍阻断，隔离SQLite代替不了实库升级。未外发、未付费、未启停迁移、未推送，S5-04/05未开始。
 
 S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests/test_m5_contracts.py tests/test_kb_access.py tests/test_employee_policy.py -q`：80 passed，94.36s。最终17项S5-03专项包含来源复验补丁，14.66s通过；两轮测试有重叠不相加。全量仍运行，先提交供协调者合并评审。
+
+开发对照用例收尾：明确direct问外派培训审批、absent问携带宠物（语料只有培训审批），避免仅凭低重排分给同一培训问题贴“无据”标签。计数与分母不变，单题对照专项1 passed，Ruff通过；不是新增质量评估。

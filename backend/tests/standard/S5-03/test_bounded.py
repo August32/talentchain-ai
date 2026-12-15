@@ -114,7 +114,11 @@ async def test_single_bounded_development_comparison_keeps_false_refusals_separa
     metrics = {mode: {"false_refusal": 0, "unsupported_answer": 0} for mode in ("single", "bounded")}
     for name, has_evidence, first_score, second_score in cases:
         evidence = source("one", "外派培训申请需要5天审批。")
-        question = "外派也一样吗？" if name == "followup" else "培训申请需几天？"
+        question = {
+            "followup": "外派也一样吗？",
+            "direct": "外派培训申请需几天？",
+            "absent": "制度是否允许携带宠物？",
+        }[name]
         history = [{"role": "user", "content": "培训申请材料是什么？"}] if name == "followup" else []
         for mode in metrics:
             gateway = SimpleNamespace(
