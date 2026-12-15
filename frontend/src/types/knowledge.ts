@@ -125,6 +125,40 @@ export type GraphPathsView = {
 
 export type GraphCorrection = {
   relation_key: string;
+  expected_version: number;
   reason: string;
   evidence_ids: Array<string>;
+};
+
+export type GraphCorrectionReceipt = {
+  relation_key: string;
+  version_no: number;
+  status?: "pending";
+};
+
+export type GraphSyncRequest = {
+  mode?: "incremental" | "rebuild";
+  generation?: 1;
+  relation_ids?: Array<number>;
+};
+
+export type GraphSyncStateView = {
+  relation_id: number;
+  source_version: number;
+  status: "pending" | "queued" | "syncing" | "ready" | "failed" | "missing";
+  watermark: string | null;
+  failures: number;
+  task_id?: number | null;
+};
+
+export type GraphSyncView = {
+  items: Array<GraphSyncStateView>;
+};
+
+export type GraphQuestion = {
+  entity_key: string;
+  hops?: number;
+  relation_types?: Array<string>;
+  as_of?: string | null;
+  question: string;
 };

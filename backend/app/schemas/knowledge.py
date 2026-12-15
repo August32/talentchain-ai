@@ -145,10 +145,41 @@ class GraphPathsView(Wire):
 
 class GraphCorrection(Wire):
     relation_key: str = Field(min_length=1, max_length=255)
+    expected_version: Version
     reason: str = Field(min_length=1, max_length=1000)
     evidence_ids: list[str] = Field(min_length=1, max_length=20)
 
 
+class GraphCorrectionReceipt(Wire):
+    relation_key: str
+    version_no: Version
+    status: Literal["pending"] = "pending"
+
+
+class GraphSyncRequest(Wire):
+    mode: Literal["incremental", "rebuild"] = "incremental"
+    generation: Literal[1] = 1
+    relation_ids: list[Id] = Field(default_factory=list, max_length=200)
+
+
+class GraphSyncStateView(Wire):
+    relation_id: Id
+    source_version: Version
+    status: Literal["pending", "queued", "syncing", "ready", "failed", "missing"]
+    watermark: str | None
+    failures: int = Field(ge=0)
+    task_id: Id | None = None
+
+
+class GraphSyncView(Wire):
+    items: list[GraphSyncStateView]
+
+
+class GraphQuestion(GraphPathsRequest):
+    question: str = Field(min_length=2, max_length=1000)
+
+
 M5_MODELS = (PolicyVersionCreate, PolicyRetire, PolicyIndexRebuild, PolicyIndexStatus,
              PolicyVersionView, PolicyQuestion,
-             PolicySource, PolicyResult, GraphPathsRequest, GraphPathsView, GraphCorrection)
+             PolicySource, PolicyResult, GraphPathsRequest, GraphPathsView, GraphCorrection,
+             GraphCorrectionReceipt, GraphSyncRequest, GraphSyncView, GraphQuestion)
