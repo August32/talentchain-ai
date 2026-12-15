@@ -9,7 +9,25 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import Department, Position
 from app.models.pgsql_models import JobMatchResult, TalentArchive
 from app.schemas.modules import JobMatchResultOut
+from app.services.access.engine import ObjectRef
 from app.services.context import out
+
+
+async def authorize_position(ctx, dept_id, action="read"):
+    if ctx.access is None:
+        ctx.check_dept(dept_id)
+    else:
+        await ctx.access.authorize("position_matching", action, ObjectRef(dept_id=dept_id))
+
+
+async def visible_positions(ctx, statement):
+    if ctx.access is None:
+        if ctx.user.data_scope != "all":
+            statement = statement.where(Position.dept_id == ctx.user.dept_id)
+        return (await ctx.mysql.scalars(statement)).all()
+    resolve = await ctx.access.effect_resolver("position_matching", "read")
+    rows = (await ctx.mysql.scalars(statement)).all()
+    return [row for row in rows if resolve(ObjectRef(dept_id=row.dept_id))[0] == {"allow"}]
 
 
 async def scoped_candidates(ctx, statement):
@@ -26,7 +44,7 @@ async def position(ctx, id):
     job = await ctx.mysql.get(Position, id)
     if not job or job.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)
-    ctx.check_dept(job.dept_id)
+    await authorize_position(ctx, job.dept_id)
     return job
 
 
@@ -49,7 +67,7 @@ async def index_job(ctx, row):
 
 async def parse_jd(ctx, body):
     skill = await ctx.skill("skill_job_match", rate=True)
-    ctx.check_dept(body.dept_id)
+    await authorize_position(ctx, body.dept_id, "edit")
     dept = await ctx.mysql.get(Department, body.dept_id)
     if not dept or dept.deleted_at:
         raise AppException(ErrorCode.INVALID_PARAMS, "部门不存在")
@@ -89,7 +107,7 @@ async def update_job(ctx, row, body):
         await ctx.change_scope("position", object_id, data, version)
         return await ctx.mysql.get(Position, object_id, populate_existing=True)
     if data.get("dept_id"):
-        ctx.check_dept(data["dept_id"])
+        await authorize_position(ctx, data["dept_id"], "edit")
         dept = await ctx.mysql.get(Department, data["dept_id"])
         if not dept or dept.deleted_at:
             raise AppException(ErrorCode.INVALID_PARAMS, "部门不存在")
@@ -188,11 +206,9 @@ async def reverse_matches(ctx, talent, top_k, preference):
     stmt = select(Position).where(
         Position.deleted_at.is_(None), Position.min_work_years <= talent.work_years
     )
-    if ctx.user.data_scope != "all":
-        stmt = stmt.where(Position.dept_id == ctx.user.dept_id)
     jobs = [
         j
-        for j in (await ctx.mysql.scalars(stmt)).all()
+        for j in await visible_positions(ctx, stmt)
         if EDUCATION.index(talent.highest_education) >= EDUCATION.index(j.min_education)
     ]
     if not jobs:
@@ -239,9 +255,7 @@ async def reverse_matches(ctx, talent, top_k, preference):
 
 async def shortages(ctx):
     stmt = select(Position).where(Position.deleted_at.is_(None))
-    if ctx.user.data_scope != "all":
-        stmt = stmt.where(Position.dept_id == ctx.user.dept_id)
-    jobs = (await ctx.mysql.scalars(stmt)).all()
+    jobs = await visible_positions(ctx, stmt)
     all_talents = (
         await ctx.pg.scalars(
             await scoped_candidates(ctx, select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))

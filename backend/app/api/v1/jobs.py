@@ -14,12 +14,28 @@ from app.schemas.modules import (
     PositionUpdateRequest,
     TalentToJobsMatchRequest,
 )
-from app.services.context import ok, out, roles
-from app.services.match_service import matches, parse_jd, position, shortages, update_job
+from app.services.context import get_context, ok, out, roles
+from app.services.match_service import (
+    authorize_position,
+    matches,
+    parse_jd,
+    position,
+    shortages,
+    update_job,
+    visible_positions,
+)
 
 router = APIRouter()
-reader = roles("hr", "executive", "admin")
-writer = roles("hr", "admin")
+legacy_reader = roles("hr", "executive", "admin")
+legacy_writer = roles("hr", "admin")
+
+
+async def reader(ctx=Depends(get_context)):
+    return ctx if ctx.access is not None else await legacy_reader(ctx)
+
+
+async def writer(ctx=Depends(get_context)):
+    return ctx if ctx.access is not None else await legacy_writer(ctx)
 
 
 @router.get("/positions/shortage-alerts", responses=r.documented(r.Items[r.mod.PositionShortageAlertOut]))
@@ -30,9 +46,7 @@ async def alerts(request: Request, ctx=Depends(reader)):
 @router.get("/positions", responses=r.documented(r.Items[r.mod.PositionOut]))
 async def positions(request: Request, ctx=Depends(reader)):
     stmt = select(Position).where(Position.deleted_at.is_(None)).order_by(Position.id)
-    if ctx.user.data_scope != "all":
-        stmt = stmt.where(Position.dept_id == ctx.user.dept_id)
-    rows = (await ctx.mysql.scalars(stmt)).all()
+    rows = await visible_positions(ctx, stmt)
     return ok(request, {"items": [out(r, PositionOut) for r in rows]})
 
 
@@ -54,7 +68,7 @@ async def edit(
     await ctx.mysql.refresh(job, with_for_update=True)
     if job.deleted_at:
         raise AppException(ErrorCode.NOT_FOUND)
-    ctx.check_dept(job.dept_id)
+    await authorize_position(ctx, job.dept_id, "edit")
     if if_match is not None:
         check_version(if_match, job.row_version)
     updated = await update_job(ctx, job, body)
@@ -65,6 +79,7 @@ async def edit(
 @router.delete("/positions/{id}", responses=r.documented(None))
 async def delete(id: int, request: Request, ctx=Depends(writer)):
     job = await position(ctx, id)
+    await authorize_position(ctx, job.dept_id, "edit")
     job.deleted_at = datetime.now(UTC).replace(tzinfo=None)
     await ctx.vectors.delete("col_job_models", f"job_id == {id}")
     await ctx.save()
