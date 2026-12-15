@@ -58,7 +58,17 @@ class LLMGateway:
     def config(self, name):
         return (os.environ.get(name, self.env.get(name, "")) or "").strip()
 
+    def _require_live_context(self):
+        # S4-01: legacy callers have no complete server-owned classification,
+        # approved scope or durable reservation. Never infer public from content
+        # or silently send these inputs to the legacy cloud configuration.
+        raise AppException(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "真实模型调用需接入服务端授权分级、批准范围与持久预算预留",
+        )
+
     def client(self):
+        self._require_live_context()
         return AsyncOpenAI(
             api_key=self.key or "missing",
             base_url=self.settings.resolved_openai_base_url,
@@ -382,6 +392,7 @@ class LLMGateway:
             await self._record(self.settings.rerank_model, started, usage, status)
 
     async def _rerank_real(self, question, chunks, started):
+        self._require_live_context()
         async with httpx.AsyncClient(timeout=30) as client:
 
             async def call():
