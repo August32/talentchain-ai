@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, SkeletonBlock } from '@/components/ui';
-import { formatPolicyLocator } from '@/services/knowledge';
+import { formatPolicyLocator, sanitizeEliminationReason } from '@/services/knowledge';
 import type { CitationItem } from '@/types';
 import type { PolicyResult, PolicySource } from '@/types/knowledge';
 
@@ -282,7 +282,7 @@ export function PolicyEvidencePanel({
                     {outcome === 'service_unavailable'
                       ? '服务异常'
                       : outcome === 'no_evidence'
-                        ? '有据校验拒答'
+                        ? '未找到有效依据'
                         : outcome === 'conflict'
                           ? '条款冲突提醒'
                           : '待补充条件'}
@@ -317,6 +317,17 @@ export function PolicyEvidencePanel({
         </div>
       )}
 
+      {record?.result && (record.result.retrieval_trace?.length ?? 0) > 0 && (
+        <details className="rounded-lg border border-border px-3 py-2 text-xs text-secondary">
+          <summary className="cursor-pointer font-medium">查看条款核验记录</summary>
+          <p className="mt-2">已逐句核对 {record.result.sentence_support?.length ?? 0} 句结论。</p>
+          <ul className="mt-2 space-y-1">
+            {record.result.retrieval_trace?.map((item, i) => (
+              <li key={i}>第 {item.round} 轮：{sanitizeEliminationReason(item.reason)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {items.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-secondary">

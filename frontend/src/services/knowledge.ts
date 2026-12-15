@@ -60,6 +60,19 @@ const FORBIDDEN_LOCATOR_KEYS = new Set([
 ]);
 
 const REASON_LABELS: Record<string, string> = {
+  rewrite_applied: '已结合本次会话补全问题中的指代',
+  clarification_required: '请补充制度事项与适用对象',
+  not_retrieved: '本轮未选入最终依据',
+  rerank_below_threshold: '相关性不足，未采信为依据',
+  top_k_limit: '已保留最相关的依据',
+  parent_below_threshold: '上级条款相关性不足，保留已核验的当前条款',
+  unsupported_sentence: '无法由原文支持的结论已移除',
+  source_changed: '来源已变化，需要重新查询',
+  supplement_requested: '已按缺失条件补查一次',
+  supplement_not_needed: '本次无需额外补查',
+  concurrent_conflict: '同期条款存在不同要求，需人工核实',
+  selected: '已核对原文依据',
+  budget_exhausted: '本次补查已达到次数上限',
   below_threshold: '候选条款相关度未达到采信标准，已自动过滤',
   empty_retrieval: '当前授权范围内未命中与问题相关的制度条款',
   expired_version: '相关条款所属制度版本在所选日期已失效或被替代',
@@ -315,6 +328,10 @@ export function normalizeMessageSources(raw: unknown): PolicyResult {
     answer: typeof obj.answer === 'string' ? obj.answer : '',
     sources: rawSources,
     elimination_reasons: eliminationReasons,
+    sentence_support: Array.isArray(obj.sentence_support)
+      ? obj.sentence_support as NonNullable<PolicyResult['sentence_support']> : [],
+    retrieval_trace: Array.isArray(obj.retrieval_trace)
+      ? obj.retrieval_trace as NonNullable<PolicyResult['retrieval_trace']> : [],
   };
 }
 

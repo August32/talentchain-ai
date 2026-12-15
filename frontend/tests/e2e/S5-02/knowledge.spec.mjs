@@ -356,6 +356,9 @@ test('S5-02-02：历史适用日期、流式思考与中断、条款精准定位
       return ok({
         outcome: 'answered',
         answer: '技术序列晋升 L4 专家需满 5 年且测评达 85 分。',
+        sentence_support: [{sentence: '技术序列晋升 L4 专家需满 5 年且测评达 85 分。',
+          evidence_ids: ['ev-10-202-1']}],
+        retrieval_trace: [{round: 1, stage: 'verification', reason: 'selected'}],
         sources: [
           {
             evidence_id: 'ev-10-202-1',
@@ -409,6 +412,9 @@ test('S5-02-02：历史适用日期、流式思考与中断、条款精准定位
 
   // Never leak file_path or object_key
   await expect(page.getByText(/internal_secret_path/)).toHaveCount(0);
+  await page.getByText('查看条款核验记录', {exact:true}).click();
+  await expect(page.getByText('已逐句核对 1 句结论。', {exact:true})).toBeVisible();
+  await expect(page.getByText('第 1 轮：已核对原文依据', {exact:true})).toBeVisible();
 
   // Verify request payload uses retrieval_mode: 'single' and as_of
   expect(streamPayloads[0]).toMatchObject({
@@ -529,7 +535,7 @@ test('S5-02-03：严格区分无据拒答（no_evidence + 拒答原因）与服�
   await page.getByRole('button', { name: '发送提问' }).click();
 
   await expect(page.getByText('无有效制度依据')).toBeVisible();
-  await expect(page.getByText('有据校验拒答')).toBeVisible();
+  await expect(page.getByText('未找到有效依据')).toBeVisible();
   await expect(page.getByText('候选条款相关度未达到采信标准，已自动过滤')).toBeVisible();
 
   // 2. Ask second question -> HTTP 503 -> service error banner (NOT no_evidence)
