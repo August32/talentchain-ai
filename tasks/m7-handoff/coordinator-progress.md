@@ -100,3 +100,8 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 核对testing-M7-routed-realdb-results.md和XML：1失败0通过0跳过，std_app创建随机隔离数据库被1044拒绝，尚未执行到业务事务/预算链；测试没有回退业务表，MySQL/PG namespace均未创建。报告第4节所谓真实服务均只是测试设计组件，不能当作已实际运行成功的证据。Core docker ps确认5服务仍运行。
 
 新增scripts/m7_run_routed_realdb.py固定测试入口，沿用此前m7-run-live-race本地管理员注入方式，从Standard私密配置内读取root凭据到固定子进程环境，PG沿用std_owner，凭据不落盘/不输出/不上命令行；不增授std_app权限。脚本SHA锁定本次已审阅的隔离namespace测试，任意参数或测试内容变化拒绝。管理员作用范围由已审阅测试代码限制，不谎称数据库账号本身最小权限。新增testing-M7-routed-admin-antigravity.md交Antigravity重跑，输出新admin XML/log，旧权限失败保留。Codex未运行脚本或测试，尚不能宣称权限阻断已实测消除、受控链无锁。无源码业务行为修改、无迁移/发布，M7待收口。
+
+## 实库Runner重跑首轮测试自身笔误修订（2026-12-16）
+已读testing-M7-routed-admin-results.md及admin日志尾：建库/建表/合成种子/继任查询/清理成功，目标RoutedExecution未执行；测试调用不存在matching_service.create_draft导致AttributeError。主协调此前静态审查漏项，不能把权限解除说成事务门禁通过。
+
+修订测试为save_draft，同步审阅后续接口并改用HITLApproveRequest(review_comment=...)替代错误SimpleNamespace.comment；撤权守卫使用真实AccessService.refresh校验AuthEpoch（legacy Context不支持该守卫），其余事务/预算/并发断言保留。Runner import顺序调整及SHA更新。交接命令限定backend Ruff+新Runner，原根目录scripts既有10项问题不顺手扩范围。原报告保留，下一轮结果写testing-M7-routed-admin-retry-results.md并先备份旧XML/log。没有执行测试或修改生产源码，无新增测试范围，Core保持运行供该单项复跑，M7未验收。

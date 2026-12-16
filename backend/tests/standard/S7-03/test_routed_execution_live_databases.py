@@ -14,7 +14,6 @@ import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from types import SimpleNamespace
 from uuid import uuid4
 
 import httpx
@@ -92,8 +91,10 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
     from app.models.pgsql_models import AssessmentTask, GrowthEvent, TalentArchive, TrainingPlan
     from app.models.talent_history import AssessmentReport, Paper, PaperVersion
     from app.schemas.matching_m6 import SuccessionDraftRequest
+    from app.schemas.modules import HITLApproveRequest
     from app.services import approval_service, workflow_service
     from app.services import context as ctx_mod
+    from app.services.access.engine import AccessService
     from app.services.assessments.bank import digest as bank_digest
     from app.services.context import Context
     from app.services.matching import explanations as match_explanations
@@ -372,7 +373,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
         async with mysql_factory() as db, pg_factory() as pg:
             ctx_init = Context(db, pg, hr1_user)
             succ = await matching_service.succession(ctx_init, job_id, top_k=10)
-            saved_draft = await matching_service.create_draft(
+            saved_draft = await matching_service.save_draft(
                 ctx_init,
                 job_id,
                 SuccessionDraftRequest(
@@ -735,7 +736,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
                 approval_service.process(
                     ctx2,
                     await my.get(HITLApproval, approval_id),
-                    SimpleNamespace(comment="独立HR2实库核准", modified_payload=None),
+                    HITLApproveRequest(review_comment="独立HR2实库核准"),
                     approved=True,
                 ),
                 45,
@@ -851,10 +852,14 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
             await my.commit()
         async with mysql_factory() as my, pg_factory() as pg:
             ctx_rev = Context(my, pg, hr2_user)
+            ctx_rev.access = AccessService(my, pg, hr2_user, "m0")
             ctx_rev.model_execution_factory = make_factory(
                 hr2_id, {"skill_job_match": [hr2_embed_ap, hr2_explain_ap]}
             )
             with pytest.raises(AppException) as rev_err:
+                # Production access-enabled entrypoints refresh the identity first.
+                # A legacy Context without AccessService cannot enforce AuthEpoch.
+                await ctx_rev.access.refresh()
                 await evidence.validate(ctx_rev, await pg.get(TrainingPlan, plan_id))
             assert rev_err.value.code in (ErrorCode.UNAUTHORIZED, ErrorCode.FORBIDDEN)
 

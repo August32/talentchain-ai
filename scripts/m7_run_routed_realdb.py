@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = "tests/standard/S7-03/test_routed_execution_live_databases.py"
-TEST_SHA256 = "c16ab61ce8bbdd1a1919ecc8508b0a75255d34e73a8aff8835294f2a527eddae"
+TEST_SHA256 = "93af563b66db9b9e1081a5ba35ffcb59644396fcead90c24c9ff96397436c4e4"
 
 
 def main():
@@ -21,10 +21,9 @@ def main():
         )
     os.environ["TC_STANDARD"] = "m0"
     sys.path.insert(0, str(ROOT / "backend"))
-    from sqlalchemy.engine import make_url
-
     from app.core.config import get_settings
     from app.core.standard import secrets, validate
+    from sqlalchemy.engine import make_url
 
     cfg = get_settings()
     validate(cfg)
