@@ -89,3 +89,15 @@ S8-05 DSL已就绪：services/workflows/talent_monthly.yml、department_training
 已实现service.execute(ctx,task_id)固定签名。重要存储说明：ExecutionReceipt.result_ref仅workflow_message:<id>（远小于512），草稿JSON正文存同一PG事务创建的ChatMessage，配套ChatSession绑定workflow_task_id/actor/epoch；run_view每次先重收来源再读正文，现有通用人才聊天读取因无talent_result而失败关闭，不把流程草稿作为普通人才聊天上下文。没有新增模型/迁移。公共Worker只管投递与重建ctx，未知stage不可再次执行POST，需显式reconcile。
 
 首轮轻量3 passed,1 warning in17.66s：真实FastAPI/SQLite/Task/PG回执、Word无关；Dify传输为本地受控替身，覆盖test→publish确认→run幂等/冲突→第二版本测试发布→rollback→旧排队任务固定原ref/一回执→disable拒新run、跨账号、旧任意execute拒绝、嵌套密钥不泄露；另覆盖未知状态不重发→GET对账与三DSL代码节点本地执行。不是三条真实Dify实栈证据。正继续最小来源/错误输出守卫专项。
+
+### S8-05 完整实现补充
+代码7a12de0后补齐：动作reconcile亦持久化幂等键；run/test走技能速率限制。来源失效会清除同actor持久化草稿正文并标记source_invalid，避免恢复后复活。外部workflow_id、run id必须匹配固定绑定/已保存开始事件，total_tokens必须为0；异常输出标记测试失败且不写PG回执。README位于独占services/workflows/，公共Worker签名保持execute(ctx,task_id)。DSL文件/绑定SHA未改。
+
+回归分轮：
+- 初版生命周期/超时/本地三代码节点3 passed,1 warning in17.66s。
+- 增加真实ORM培养报告/制度来源与失效清理、错误输出后首次2失败：测试直接只改PolicyVersion.repealed_at触发Immutable snapshot（已按既有规则status=retired与repealed_at同时设置，未削弱保护）；测试漏pytest导入（已补）。修复后5 passed,1 warning in20.16s。
+- 共享工作流与Standard契约11 passed,1 warning in15.24s。
+- SSE固定版本路径/开始事件捕获MockTransport测试单独通过；错误输出测试增加WorkflowVersion断言漏导入首次NameError，已补齐，未改业务守卫。
+最终S8-05六项专项正在回归，随后补结果；上述全部真实FastAPI/SQLite/PG表结构受控ORM、Dify为本地受控替身/本地DSL节点，不是独立Dify实栈证据。真实三流程仍由协调按7a12de0中DSL导入/绑定/运行。
+
+S8-05最终验证：backend uv run ruff check . -> All checks passed；backend uv run pytest tests/standard/S8-05 -q --tb=short -> exit0，6 passed,1 warning in17.62s；契约单独11 passed如上；git diff --check通过。测试进程均已退出，无后台遗留。没有修改公共Worker/Models/Schema/锁/docs，没有服务启停/付费/推送部署；费用0。交付范围为后端完整生命周期与三DSL，真实独立Dify三运行由协调单独记录，不将受控替身冒充实栈。此后等待S8-05/06联合检查及S9共享契约续派，不自行进入M9。
