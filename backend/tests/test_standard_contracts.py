@@ -60,6 +60,8 @@ def test_lite_operations():
         "GET /api/v1/papers/{id}",
         "GET /api/v1/assessments/{id}/session",
         "PUT /api/v1/assessments/{id}/answers",
+        "GET /api/v1/assessments/{id}/reviews",
+        "POST /api/v1/assessments/{id}/reviews",
         "GET /api/v1/talents/tags",
         "POST /api/v1/talents/tags",
         "PUT /api/v1/talents/tags/{tag_id}",

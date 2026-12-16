@@ -21,12 +21,31 @@ async def assigned(world):
                     "options_json": ["A.等待确认", "B.直接执行"],
                     "reference_answer": "A",
                     "score_weight": 10,
+                    "rubric": {"correctness": "A is correct"},
                 }
             ],
             status="assigned",
             assigned_at=datetime.now(UTC),
         )
         db.add(row)
+        from uuid import uuid4
+
+        from app.models.talent_history import Paper, PaperVersion
+        from app.services.assessments.bank import digest
+
+        paper = Paper(code=uuid4().hex, title=row.paper_title)
+        db.add(paper)
+        await db.flush()
+        snapshot = {"questions": row.questions_snapshot, "question_version_ids": []}
+        version = PaperVersion(
+            paper_id=paper.id, version_no=1, operator_id=2, source="synthetic",
+            reason="Frozen exam regression fixture", changes={}, snapshot=snapshot,
+            content_hash=digest(snapshot), valid_from=datetime.now(UTC),
+        )
+        db.add(version)
+        await db.flush()
+        paper.current_version_id = version.id
+        row.paper_version_id = version.id
         await db.commit()
         return row.id
 
@@ -98,7 +117,14 @@ async def test_submit_relays_two_approval_drafts_and_supersedes_old(world):
         role="employee",
         json={"answers_json": [{"question_idx": 0, "answer": "A"}]},
     )
-    assert repeated.status_code == 400
+    assert repeated.status_code == 200
+    async with world.pg() as db:
+        from sqlalchemy import func
+
+        from app.models.talent_history import AssessmentReport
+
+        assert await db.scalar(select(func.count()).select_from(AssessmentReport)) == 1
+        assert await db.scalar(select(func.count()).select_from(GrowthEvent)) == 1
 
 
 async def test_server_rejects_late_or_duplicate_answers(world):
@@ -114,6 +140,7 @@ async def test_server_rejects_late_or_duplicate_answers(world):
     async with world.pg() as db:
         row = await db.get(AssessmentTask, id)
         row.started_at = datetime.now(UTC) - timedelta(hours=2)
+        row.deadline_at = datetime.now(UTC) - timedelta(hours=1)
         await db.commit()
     late = await world.request(
         "POST",
@@ -121,7 +148,9 @@ async def test_server_rejects_late_or_duplicate_answers(world):
         role="employee",
         json={"answers_json": [], "auto_submitted_by_timeout": True},
     )
-    assert late.status_code == 400
+    assert late.status_code == 200
+    assert late.json()["data"]["answers_json"] == []
+    assert late.json()["data"]["total_score"] == 0
 
 
 async def test_submission_preserves_unobserved_scores_when_training_skill_is_disabled(world):

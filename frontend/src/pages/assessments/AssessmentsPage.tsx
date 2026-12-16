@@ -296,13 +296,12 @@ export function AssessmentsPage() {
     setConfirmEarlySubmit(false);
     autoSubmittedRef.current = false;
     try {
-      const [detail, sessionResult] = await Promise.all([
-        assessmentApi.getDetail(paperId),
-        assessmentM7Api
-          .getSession(paperId)
-          .then((data) => ({ ok: true as const, data }))
-          .catch((err) => ({ ok: false as const, err })),
-      ]);
+      const sessionResult = await assessmentM7Api
+        .getSession(paperId)
+        .then((data) => ({ ok: true as const, data }))
+        .catch((err) => ({ ok: false as const, err }));
+      if (!sessionResult.ok) throw sessionResult.err;
+      const detail = await assessmentApi.getDetail(paperId);
 
       if (
         !isResponseStillValid(
@@ -314,18 +313,6 @@ export function AssessmentsPage() {
         )
       ) {
         return;
-      }
-
-      if (!sessionResult.ok) {
-        const classified = classifyAssessmentError(sessionResult.err);
-        if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
-          revokedRef.current = true;
-          clearActiveExamSession();
-          setStartPaper(null);
-          setTakingPaper(null);
-          setErrorMsg(classified.message);
-          return;
-        }
       }
 
       const sanitizedDetail: AssessmentOut = {
