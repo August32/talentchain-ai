@@ -195,6 +195,34 @@ async def update_talent(ctx, id, body):
 
 
 async def process_upload(parent, task_id, files, defaults, preference, explicit_fields=()):
+    from app.models.governance import Task
+
+    durable = await parent.mysql.scalar(
+        select(Task.id).where(Task.task_key == task_id, Task.task_type == "talent_import")
+    )
+    await parent.mysql.rollback()
+    if durable:
+        from app.services.talents.imports import run_import
+
+        async with (
+            AsyncSession(bind=parent.mysql.bind, expire_on_commit=False) as mysql,
+            AsyncSession(bind=parent.pg.bind, expire_on_commit=False) as pg,
+        ):
+            ctx = Context(mysql, pg, parent.user)
+            ctx.model_execution_factory = parent.model_execution_factory
+            if parent.access is not None:
+                from app.services.access.engine import AccessService
+
+                ctx.access = AccessService(mysql, pg, parent.user, parent.access.space)
+            try:
+                await run_import(ctx, task_id)
+            except Exception:
+                await mysql.rollback()
+                await pg.rollback()
+                logging.getLogger(__name__).exception("Durable import pending recovery: %s", task_id)
+            finally:
+                await ctx.flush_ai_audit()
+        return
     logging.getLogger(__name__).info("Starting resume task %s", task_id)
     items, hitl_count, failed = [], 0, 0
     key = "tc:task_prog:" + task_id

@@ -5,7 +5,6 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Query, Request, UploadFile
 from sqlalchemy import func, select
 
-from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, TalentLevel
 from app.models.pgsql_models import TalentArchive
 from app.schemas import responses as r
@@ -40,21 +39,10 @@ async def upload(
         defaults = await snapshots(ctx, {**defaults, "dept_id": ctx.user.dept_id})
     saved = [(file.filename, await save_upload(file, "resumes")) for file in files]
     task_id = "tsk_" + uuid.uuid4().hex
-    await ctx.redis.hset(
-        "tc:task_prog:" + task_id,
-        mapping={
-            "total": len(files),
-            "done": 0,
-            "failed": 0,
-            "hitl_count": 0,
-            "status": "pending",
-            "items_json": "[]",
-            "owner_id": ctx.user.user_id,
-        },
-    )
-    await ctx.redis.expire("tc:task_prog:" + task_id, 86400)
-    await ctx.save()
     explicit_fields = set((await request.form()).keys())
+    from app.services.talents.imports import create_import
+
+    await create_import(ctx, task_id, saved, defaults, skill.custom_preference_rule, explicit_fields)
     background.add_task(
         process_upload, ctx, task_id, saved, defaults, skill.custom_preference_rule, explicit_fields
     )
@@ -63,20 +51,9 @@ async def upload(
 
 @router.get("/talents/tasks/{task_id}", responses=r.documented(r.talent.UploadTaskProgressData))
 async def progress(task_id: str, request: Request, ctx=Depends(writer)):
-    data = await ctx.redis.hgetall("tc:task_prog:" + task_id)
-    if not data:
-        raise AppException(ErrorCode.NOT_FOUND)
-    if int(data["owner_id"]) != ctx.user.user_id:
-        raise AppException(ErrorCode.FORBIDDEN)
-    return ok(
-        request,
-        {
-            "task_id": task_id,
-            **{k: int(data[k]) for k in ("total", "done", "failed", "hitl_count")},
-            "status": data["status"],
-            "items": json.loads(data["items_json"]),
-        },
-    )
+    from app.services.talents.imports import import_progress
+
+    return ok(request, await import_progress(ctx, task_id))
 
 
 async def archive_reader(ctx=Depends(get_context)):

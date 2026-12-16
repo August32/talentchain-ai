@@ -206,3 +206,17 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 剩余全量失败：基础设施探针mysql unreachable（服务停止，Worker禁止启停）；test_lite_operations缺批准的M6四端点清单。请协调者在backend/tests/test_standard_contracts.py清单增加 GET /api/v1/talents/tags、POST /api/v1/talents/tags、PUT /api/v1/talents/tags/{tag_id}、GET /api/v1/talents/{id}/profile-history；不更改Lite原快照。
 - 本次未验收：完整标签治理/同库幂等写、画像评分证据版本刷新、多档案问答逐句证据、持久导入恢复、批准合并恰好一次与撤权重验。需协调者回复共享提案后继续S6-01；不得放行后续Task。
 - 未触及共享资产，无裸SQL增量、无外发/付费/冻结集、无服务启停、无push发布。
+
+## 续轮共享契约提案（feee92f合并后）
+1. 持久导入无需新增Models：Task(task_type=talent_import,task_key=tsk_...)保存文件清单/defaults/explicit_fields/preference/space；每文件PG ExecutionReceipt(execution_key=talent-import:{task.id}:{index})与档案同事务；Task.plan.items为可重建摘要。ControlEvent(action=talent_import,object_type=task,object_id=task.id,payload_ref=task:{id})同MySQL事务入队。Worker逻辑签名 `await services.talents.imports.run_import(ctx, task_id: str)`；需协调者独立worker创建当前actor身份/space Context并调用，不使用过期请求JWT，重验auth_epoch/角色/当前范围；事件确认仅在task terminal后。
+2. 审批跨库恢复需要共享workflow_service.create_approval新增可选 `idempotency_key: str | None`，确定thread_id且同MySQL事务查重/建审批+通知；接口 `await create_approval(..., idempotency_key=f'talent-import:{task.id}:{index}')`。或协调者提供 `await ensure_import_approval(ctx, execution_key, talent_id, payload, title, reason)` 同语义。PG回执保存approval引用；若MySQL提交后PG回执前崩溃，用确定键回查同一审批；必须保证checkpoint重复suspend安全。Worker暂不修改该共享服务。
+3. FR108模型增量：TalentSkill.proficiency当前NOT NULL且无raw_label/reviewer_id/reviewed_at/graph mapping。请新增 nullable proficiency、original_label(str)、source_locator(dict)、reviewer_id/at、review_note，review_status=pending/approved/rejected，独立TagGraphMapping(tag_id,node_key,version,review_status,reviewer,reason)。保留原始表述及来源不可覆写。
+4. FR108请求建议：TalentSkillWrite(tag_id, original_label, proficiency:float|null, evidence:TalentEvidence)；TalentSkillReview(status:approved|rejected,note)；TagGraphMappingWrite(node_key,reason)。路由建议GET/POST /talents/{id}/skills、POST /talents/{id}/skills/{skill_id}/review、GET/PUT /talents/tags/{tag_id}/graph-mapping，写操作Idempotency-Key，更新If-Match。HR审核不可自审（提交actor持久化），每次审核保留历史，approved前不用于规范化检索/图谱。请协调者硬化准确Schema/Models/迁移后通知。
+5. 恢复任务列表可复用GET /tasks但当前过滤仅operations；建议协调者扩展talent_import到按actor且当前权限重验的列表，或批准GET /talents/tasks返回现有UploadTaskProgressData列表。Worker先不增加未批准端点。
+
+### 持久导入当前接线细节
+- 已实现 `create_import(ctx,task_key,files,defaults,preference,explicit_fields)`、`run_import(ctx,task_key)`、`import_progress(ctx,task_key)`；现有upload保存Task+ControlEvent后，BackgroundTasks仅尝试加速执行，进程丢失仍有outbox待独立worker接线。进度读取完全从MySQL恢复，不依赖Redis。
+- 新档案与ExecutionReceipt、archive/profile版本及PG AnalyticsEvent(action=talent_index,event_key=talent-import:{task.id}:{index}:index)同事务提交；避免在未提交事务中向Milvus写幽灵数据。请协调者索引消费者接线talent_index：按当前源重验，调用index_talent，上游回执已存在时只补索引，禁止重做导入。
+- 重复档案仅调用提案2的ensure_import_approval，未接线时明确依赖异常，保留队列任务等待恢复，不创建新主档。共享ensure必须先从执行键命中同一审批后再返回，支持审批已终审/拒绝也返回同一引用。
+- 初步2项持久导入测试通过：Redis丢失仍可取进度/隔离owner；PG提交后、MySQL进度前模拟进程崩溃，换全新sessions恢复两次只新增一档案一回执。
+- 当前FR108只有分类/别名词表契约，新增独立resolve_labels服务保留original_label、未知不编分、歧义拒绝；审核/熟练度/graph mapping仍等待本轮精确契约增量，不写共享文件。
