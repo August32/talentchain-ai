@@ -12,10 +12,14 @@ import {
   Check,
   CheckCircle2,
   FileUp,
+  History,
   Layers,
   Loader2,
   MessageSquareText,
+  RefreshCw,
+  ShieldAlert,
   Sparkles,
+  Tag,
   Trash2,
   UserCheck,
   Users,
@@ -39,6 +43,8 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
+import { ProfileHistoryDrawer } from './ProfileHistoryDrawer';
+import { SkillTagsDrawer } from './SkillTagsDrawer';
 import { TalentComparison } from './TalentComparison';
 import { TalentProfile } from './TalentProfile';
 import { canCompare, computeAvgRadar } from './scores';
@@ -61,17 +67,25 @@ import {
   skillsHitlAdminApi,
   talentApi,
 } from '@/services/api';
+import {
+  classifyTalentError,
+  loadUploadRecoveryTask,
+  saveUploadRecoveryTask,
+  talentsM6Api,
+} from '@/services/talents';
 import { useAuthStore } from '@/stores/authStore';
 import { useResumeUploadStore } from '@/stores/resumeUploadStore';
-import type {
-  DepartmentOut,
-  EducationLevel,
-  PersonStatus,
-  PositionOut,
-  SemanticSearchHitItem,
-  TalentDetailOut,
-  TalentLevel,
-  TalentListItemOut,
+import {
+  BUSINESS_ERROR_CODES,
+  type DepartmentOut,
+  type EducationLevel,
+  type PersonStatus,
+  type PositionOut,
+  type SemanticSearchHitItem,
+  type TalentDetailOut,
+  type TalentLevel,
+  type TalentListItemOut,
+  type UploadTaskProgressData,
 } from '@/types';
 
 const columnHelper = createColumnHelper<TalentListItemOut>();
@@ -182,8 +196,21 @@ export function TalentsPage() {
   const [uploadStatus, setUploadStatus] = useState<PersonStatus>('candidate_pool');
   const [uploadDeptId, setUploadDeptId] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [recoveryTaskInput, setRecoveryTaskInput] = useState('');
+  const [recoveredTask, setRecoveredTask] =
+    useState<UploadTaskProgressData | null>(null);
+  const [recoveringTask, setRecoveringTask] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoveryAuthRevoked, setRecoveryAuthRevoked] = useState<string | null>(
+    null,
+  );
+
+  // Secondary drawers: skill tag governance & profile history
+  const [tagsDrawerOpen, setTagsDrawerOpen] = useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
 
   const uploading = useResumeUploadStore((s) => s.uploading);
+  const uploadTaskId = useResumeUploadStore((s) => s.taskId);
   const uploadQueueNames = useResumeUploadStore((s) => s.queueNames);
   const uploadError = useResumeUploadStore((s) => s.error);
   const uploadProgress = useResumeUploadStore((s) => s.progress);
@@ -192,6 +219,7 @@ export function TalentsPage() {
   const uploadCelebrateTick = useResumeUploadStore((s) => s.celebrateTick);
   const uploadDrawerRequested = useResumeUploadStore((s) => s.drawerRequested);
   const startGlobalUpload = useResumeUploadStore((s) => s.startUpload);
+  const resumeUploadIfActive = useResumeUploadStore((s) => s.resumeIfActive);
   const setUploadError = useResumeUploadStore((s) => s.setError);
   const dismissUploadBanner = useResumeUploadStore((s) => s.dismissBanner);
   const consumeDrawerRequest = useResumeUploadStore(
@@ -203,6 +231,7 @@ export function TalentsPage() {
   // Single / Multi candidate RAG comparison drawer
   const [ragOpen, setRagOpen] = useState(false);
   const [ragTargetIds, setRagTargetIds] = useState<number[]>([]);
+  const [ragStopped, setRagStopped] = useState(false);
   const [ragQuestion, setRagQuestion] = useState(
     '请客观对比所选人才的技术优势、政企项目适配度与潜在培养风险',
   );
@@ -239,6 +268,69 @@ export function TalentsPage() {
       triggerCelebrate();
     }
   }, [triggerCelebrate, uploadCelebrateTick]);
+
+  // 切页或刷新回到人才台账时自动恢复进行中的上传轮询，并回填最近一次任务号供复查
+  useEffect(() => {
+    resumeUploadIfActive();
+    const saved = loadUploadRecoveryTask(user?.id);
+    if (saved) {
+      setRecoveryTaskInput((prev) => prev || saved.taskId);
+    }
+  }, [resumeUploadIfActive, user?.id]);
+
+  useEffect(() => {
+    const activeId =
+      uploadTaskId ||
+      (uploadProgress?.task_id && uploadProgress.task_id !== 'uploading'
+        ? uploadProgress.task_id
+        : null);
+    if (!activeId || !user?.id) return;
+    setRecoveryTaskInput(activeId);
+    saveUploadRecoveryTask({
+      taskId: activeId,
+      ownerUserId: user.id,
+      queueNames: uploadQueueNames,
+      total: uploadProgress?.total ?? uploadQueueNames.length,
+      savedAt: new Date().toISOString(),
+    });
+  }, [uploadProgress?.task_id, uploadProgress?.total, uploadQueueNames, uploadTaskId, user?.id]);
+
+  const handleRecoverUploadTask = useCallback(async (taskIdOverride?: string) => {
+    const tid = (taskIdOverride ?? recoveryTaskInput).trim();
+    if (!tid) {
+      setRecoveryError('请输入需要回查的上传任务编号。');
+      return;
+    }
+    setRecoveringTask(true);
+    setRecoveryError(null);
+    setRecoveryAuthRevoked(null);
+    try {
+      const prog = await talentsM6Api.getUploadTask(tid);
+      setRecoveredTask(prog);
+      if (user?.id) {
+        saveUploadRecoveryTask({
+          taskId: prog.task_id,
+          ownerUserId: user.id,
+          queueNames: prog.items.map((item) => item.filename),
+          total: prog.total,
+          savedAt: new Date().toISOString(),
+        });
+      }
+    } catch (err) {
+      const classified = classifyTalentError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        setRecoveredTask(null);
+        setRecoveryAuthRevoked(classified.message);
+      } else {
+        setRecoveryError(classified.message);
+      }
+    } finally {
+      setRecoveringTask(false);
+    }
+  }, [recoveryTaskInput, user?.id]);
 
   const fetchTalents = useCallback(async () => {
     const id = ++latestFetch.current;
@@ -370,6 +462,7 @@ export function TalentsPage() {
       ? '总结核心技术优势、短板弱项及近期培养重点'
       : '请客观对比所选人才的技术优势、政企项目适配度与潜在培养风险');
     setRagTargetIds(ids);
+    setRagStopped(false);
     ragSSE.resetStreamState();
     setRagOpen(true);
   };
@@ -378,12 +471,22 @@ export function TalentsPage() {
     if (ragTargetIds.length === 0 || !ragQuestion.trim()) {
       return;
     }
+    setRagStopped(false);
     void ragSSE.startStreaming('/talents/rag/stream', {
       talent_ids: ragTargetIds,
       question: ragQuestion.trim(),
       session_id: null,
     });
   };
+
+  const handleStopRag = () => {
+    ragSSE.stopStreaming();
+    setRagStopped(true);
+  };
+
+  const ragAuthRevoked =
+    ragSSE.error?.code === BUSINESS_ERROR_CODES.FORBIDDEN ||
+    ragSSE.error?.code === BUSINESS_ERROR_CODES.UNAUTHORIZED;
 
   const handleOpenOnboardModal = async () => {
     if (!activeTalent) return;
@@ -1365,6 +1468,14 @@ export function TalentsPage() {
                 aria-label="正在刷新列表"
               />
             )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setTagsDrawerOpen(true)}
+            >
+              <Tag className="h-3.5 w-3.5 text-accent" />
+              标签治理
+            </Button>
             {selectedIds.length > 0 && (
               <Badge tone="accent" className="font-mono tabular-nums">
                 已勾选 {selectedIds.length} 人
@@ -1640,6 +1751,14 @@ export function TalentsPage() {
                   <MessageSquareText className="h-3.5 w-3.5 text-accent" />
                   针对此人发起 AI 深度研判
                 </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setHistoryDrawerOpen(true)}
+                >
+                  <History className="h-3.5 w-3.5 text-accent" />
+                  画像历史与版本
+                </Button>
                 {canEdit && (
                   <Button
                     variant="secondary"
@@ -1867,6 +1986,108 @@ export function TalentsPage() {
           {uploadError && (
             <ErrorState title="上传校验未通过" message={uploadError} />
           )}
+
+          {/* 任务进度回查（支持切页、刷新后按任务编号复核解析状态） */}
+          <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-primary">
+                按任务编号回查解析进度
+              </span>
+              <span className="text-[11px] text-muted">
+                切页或刷新后可继续追踪当前解析批次
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="上传任务编号"
+                value={recoveryTaskInput}
+                onChange={(e) => setRecoveryTaskInput(e.target.value)}
+                placeholder="输入任务编号（例如 task-20261216-01）"
+                className="h-8 flex-1 font-mono text-xs"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={recoveringTask}
+                onClick={() => void handleRecoverUploadTask()}
+              >
+                <RefreshCw className="h-3 w-3" />
+                回查进度
+              </Button>
+            </div>
+
+            {recoveryAuthRevoked && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-border bg-status-danger-bg px-3 py-2 text-status-danger"
+              >
+                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{recoveryAuthRevoked}</span>
+              </div>
+            )}
+
+            {recoveryError && (
+              <ErrorState
+                message={recoveryError}
+                onRetry={() => void handleRecoverUploadTask()}
+              />
+            )}
+
+            {recoveredTask && !recoveryAuthRevoked && (
+              <div className="space-y-2 rounded-lg border border-border bg-elevated p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-semibold text-primary tabular-nums">
+                    任务 {recoveredTask.task_id}
+                  </span>
+                  <Badge
+                    tone={
+                      recoveredTask.status === 'completed'
+                        ? 'success'
+                        : 'accent'
+                    }
+                  >
+                    {recoveredTask.status === 'completed'
+                      ? '已处理完成'
+                      : '后台解析中'}
+                  </Badge>
+                </div>
+                <div className="font-mono text-[11px] text-secondary tabular-nums">
+                  共 {recoveredTask.total} 份 · 已完成 {recoveredTask.done} · 待审查重{' '}
+                  {recoveredTask.hitl_count} · 失败 {recoveredTask.failed}
+                </div>
+                {recoveredTask.hitl_count > 0 && (
+                  <p className="text-[11px] text-status-warning">
+                    存在疑似重复档案已转审批中心；审批通过不等于自动生效，须待版本化回执执行完成。
+                  </p>
+                )}
+                {recoveredTask.items.length > 0 && (
+                  <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
+                    {recoveredTask.items.map((item, idx) => (
+                      <div
+                        key={`rec-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[11.5px]"
+                      >
+                        <span className="truncate text-primary">
+                          {item.filename}
+                        </span>
+                        {item.result_status === 'awaiting_approval' ? (
+                          <Badge tone="warning">待审批确认合并</Badge>
+                        ) : item.result_status === 'completed' ? (
+                          <Badge tone="success">已建档入库</Badge>
+                        ) : item.result_status === 'failed' ? (
+                          <Badge tone="danger">
+                            {item.error_msg ?? '解析失败'}
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">解析中</Badge>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {uploadProgress &&
             (() => {
@@ -2126,34 +2347,63 @@ export function TalentsPage() {
             currentStep={ragSSE.currentStep}
             stepHistory={ragSSE.stepHistory}
             isStreaming={ragSSE.isStreaming}
-            onStop={ragSSE.stopStreaming}
+            onStop={handleStopRag}
           />
 
-          {ragSSE.error && (
-            <ErrorState
-              message={ragSSE.error.message}
-              onRetry={handleRunRag}
-            />
+          {ragStopped && !ragSSE.isStreaming && !ragAuthRevoked && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-status-warning-bg px-3.5 py-2.5 text-xs text-status-warning"
+            >
+              <span>已中断本次研判，当前结论未完整生成，可调整问题后重新发起。</span>
+              <Button variant="secondary" size="sm" onClick={handleRunRag}>
+                重新生成
+              </Button>
+            </div>
           )}
 
-          {ragSSE.streamedText ? (
-            <div className="rounded-xl border border-border bg-elevated p-5">
-              <FormattedMarkdownText text={ragSSE.streamedText} />
-              {ragSSE.doneStats && (
-                <div className="mt-4 flex items-center gap-4 border-t border-border pt-2.5 text-[11px] text-muted tabular-nums">
-                  <span>
-                    分析耗时 {(ragSSE.doneStats.latency_ms / 1000).toFixed(1)}s
-                  </span>
-                </div>
-              )}
+          {ragAuthRevoked ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-border bg-status-danger-bg px-4 py-3 text-xs text-status-danger"
+            >
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <div className="font-semibold">权限已变更 · 研判内容已隐藏</div>
+                <p className="mt-0.5 leading-relaxed">
+                  {ragSSE.error?.message || '当前账号无权继续查看所选人才研判内容，请重新核验权限。'}
+                </p>
+              </div>
             </div>
           ) : (
-            !ragSSE.isStreaming && !ragSSE.error && (
-              <EmptyState
-                title="点击上方「发起流式研判」生成结论"
-                description="系统将提取所选档案的工作项目经历与最新测评能力雷达，实时生成对比结论。"
-              />
-            )
+            <>
+              {ragSSE.error && (
+                <ErrorState
+                  message={ragSSE.error.message}
+                  onRetry={handleRunRag}
+                />
+              )}
+
+              {ragSSE.streamedText ? (
+                <div className="rounded-xl border border-border bg-elevated p-5">
+                  <FormattedMarkdownText text={ragSSE.streamedText} />
+                  {ragSSE.doneStats && (
+                    <div className="mt-4 flex items-center gap-4 border-t border-border pt-2.5 text-[11px] text-muted tabular-nums">
+                      <span>
+                        分析耗时 {(ragSSE.doneStats.latency_ms / 1000).toFixed(1)}s
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                !ragSSE.isStreaming && !ragSSE.error && (
+                  <EmptyState
+                    title="点击上方「发起流式研判」生成结论"
+                    description="系统将提取所选档案的工作项目经历与最新测评能力雷达，实时生成对比结论。"
+                  />
+                )
+              )}
+            </>
           )}
         </div>
         </TalentComparison>
@@ -2384,6 +2634,18 @@ export function TalentsPage() {
           </div>
         )}
       </ModalDialog>
+      <SkillTagsDrawer
+        open={tagsDrawerOpen}
+        canManage={canEdit}
+        onClose={() => setTagsDrawerOpen(false)}
+      />
+
+      <ProfileHistoryDrawer
+        open={historyDrawerOpen}
+        talentId={activeTalent?.id ?? null}
+        talentName={activeTalent?.full_name ?? ''}
+        onClose={() => setHistoryDrawerOpen(false)}
+      />
     </div>
   );
 }
