@@ -2,14 +2,18 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Award,
+  BookOpenCheck,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Eye,
+  FileLock2,
   FilePlus2,
   FileText,
   GraduationCap,
+  RefreshCw,
+  Save,
   Send,
   ShieldAlert,
   Sparkles,
@@ -20,7 +24,17 @@ import { useNavigate } from 'react-router-dom';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { AssessmentCard } from './AssessmentCard';
+import {
+  computeServerRemainingSeconds,
+  isResponseStillValid,
+  mergeAuthoritativeAnswers,
+  resolvePaperVersionId,
+  sanitizeQuestionsForExaminee,
+} from './m7Logic';
+import { PaperFreezePanel } from './PaperFreezePanel';
 import { displayPaper, readAnswers, scoreSummary, secondsLeft } from './progress';
+import { QuestionBankPanel } from './QuestionBankPanel';
+import { ScoreReviewSection } from './ScoreReviewSection';
 import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -36,6 +50,12 @@ import {
   cn,
 } from '@/components/ui';
 import { assessmentApi, matchingApi, talentApi } from '@/services/api';
+import {
+  assessmentM7Api,
+  classifyAssessmentError,
+  createAssessmentIdempotencyKey,
+  type QuestionOut,
+} from '@/services/assessments';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   AnswerSubmitItem,
@@ -71,6 +91,19 @@ const FILTER_TABS: Array<{ value: AssessmentStatus | ''; label: string }> = [
 
 function draftStorageKey(assessmentId: number): string {
   return `tc_exam_draft_${assessmentId}`;
+}
+
+function activeExamSessionKey(userId: number | undefined): string {
+  return `tc_exam_active_${userId ?? 'anon'}`;
+}
+
+type WorkspaceTab = 'tasks' | 'questions' | 'papers';
+type SyncState = 'idle' | 'saving' | 'synced' | 'conflict' | 'interrupted' | 'local_only';
+
+interface ServerClockAnchor {
+  serverNowIso: string;
+  deadlineAtIso: string | null;
+  capturedAtMs: number;
 }
 
 function formatCountdown(sec: number): string {
@@ -126,6 +159,8 @@ export function AssessmentsPage() {
 
   const [records, setAssessments] = useState<AssessmentOut[]>([]);
   const assessments = useMemo(() => records.map(displayPaper), [records]);
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('tasks');
+  const [bankQuestions, setBankQuestions] = useState<QuestionOut[]>([]);
   const [positions, setPositions] = useState<PositionOut[]>([]);
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
   const [statusFilter, setStatusFilter] = useState<AssessmentStatus | ''>('');
@@ -137,6 +172,7 @@ export function AssessmentsPage() {
   const [genCount, setGenCount] = useState('10');
   const [saved, setSaved] = useState(true);
   const deadline = useRef(0);
+  const serverClockRef = useRef<ServerClockAnchor | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -156,85 +192,398 @@ export function AssessmentsPage() {
   const [takingPaper, setTakingPaper] = useState<AssessmentOut | null>(null);
   const [answersMap, setAnswersMap] = useState<Record<number, string>>({});
   const [remainingSec, setRemainingSec] = useState<number>(1800);
+  const [sessionRowVersion, setSessionRowVersion] = useState<number | null>(null);
+  const [sessionPaperVersionId, setSessionPaperVersionId] = useState<number | null>(null);
+  const [syncState, setSyncState] = useState<SyncState>('idle');
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [tabSwitchWarning, setTabSwitchWarning] = useState<string | null>(null);
   const [tabSwitchCount, setTabSwitchCount] = useState<number>(0);
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const [restoredFromServer, setRestoredFromServer] = useState(false);
   const [confirmEarlySubmit, setConfirmEarlySubmit] = useState(false);
   const [submittingExam, setSubmittingExam] = useState(false);
   const [examError, setExamError] = useState<string | null>(null);
   const autoSubmittedRef = useRef(false);
+  const examSeqRef = useRef(0);
+  const activeExamIdRef = useRef<number | null>(null);
+  const revokedRef = useRef(false);
+  const saveTimerRef = useRef<number | null>(null);
+  const autoResumedRef = useRef(false);
+  const loadSeqRef = useRef(0);
 
   const loadData = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setErrorMsg(null);
     try {
       const listRes = await assessmentApi.list();
-      setAssessments(listRes);
+      if (!isResponseStillValid(seq, loadSeqRef.current, 'list', 'list', false)) {
+        return;
+      }
+      const sanitizedList = listRes.map((item) => ({
+        ...item,
+        questions_snapshot: sanitizeQuestionsForExaminee(
+          item.questions_snapshot,
+          user?.role_code,
+          item.status,
+        ),
+      }));
+      setAssessments(sanitizedList);
       if (isHrOrAdmin) {
         const [posRes, talRes] = await Promise.all([
           matchingApi.listPositions(),
           loadCandidates(),
         ]);
+        if (seq !== loadSeqRef.current) return;
         setPositions(posRes);
         setTalents(talRes);
         setGenJobId((prev) => prev || String(posRes[0]?.id ?? ''));
         setGenTalentId((prev) => prev || String(talRes[0]?.id ?? ''));
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '加载测评任务失败');
+      if (seq !== loadSeqRef.current) return;
+      const classified = classifyAssessmentError(err);
+      if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+        setAssessments([]);
+      }
+      setErrorMsg(classified.message);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [isHrOrAdmin]);
+  }, [isHrOrAdmin, user?.role_code]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
-  // Enter timed exam room (fetch authoritative server remaining_seconds + restore localStorage draft)
-  const handleStartExam = async (paperId: number) => {
+  useEffect(() => {
+    if (!isHrOrAdmin || workspaceTab !== 'papers' || bankQuestions.length > 0) {
+      return;
+    }
+    let cancelled = false;
+    void assessmentM7Api
+      .listQuestions({ page: 1, page_size: 100 })
+      .then((res) => {
+        if (!cancelled) setBankQuestions(res.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [bankQuestions.length, isHrOrAdmin, workspaceTab]);
+
+  const clearActiveExamSession = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(activeExamSessionKey(user?.id));
+    } catch {
+      // ignore
+    }
+  }, [user?.id]);
+
+  // Enter timed exam room (fetch authoritative server session: server_now, deadline_at, answers_json, row_version)
+  const handleStartExam = useCallback(async (paperId: number) => {
+    const seq = ++examSeqRef.current;
+    activeExamIdRef.current = paperId;
+    revokedRef.current = false;
     setOpening(true);
     setExamError(null);
+    setSyncMessage(null);
     setSaved(true);
     setTabSwitchWarning(null);
     setConfirmEarlySubmit(false);
     autoSubmittedRef.current = false;
     try {
-      const detail = await assessmentApi.getDetail(paperId);
+      const [detail, sessionResult] = await Promise.all([
+        assessmentApi.getDetail(paperId),
+        assessmentM7Api
+          .getSession(paperId)
+          .then((data) => ({ ok: true as const, data }))
+          .catch((err) => ({ ok: false as const, err })),
+      ]);
+
+      if (
+        !isResponseStillValid(
+          seq,
+          examSeqRef.current,
+          paperId,
+          activeExamIdRef.current,
+          revokedRef.current,
+        )
+      ) {
+        return;
+      }
+
+      if (!sessionResult.ok) {
+        const classified = classifyAssessmentError(sessionResult.err);
+        if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+          revokedRef.current = true;
+          clearActiveExamSession();
+          setStartPaper(null);
+          setTakingPaper(null);
+          setErrorMsg(classified.message);
+          return;
+        }
+      }
+
+      const sanitizedDetail: AssessmentOut = {
+        ...detail,
+        questions_snapshot: sanitizeQuestionsForExaminee(
+          detail.questions_snapshot,
+          user?.role_code,
+          detail.status,
+        ),
+      };
+
       setStartPaper(null);
-      if (detail.status !== 'assigned' || displayPaper(detail).status === 'expired') {
-        if (detail.status === 'completed') setReportPaper(detail);
+      if (
+        sanitizedDetail.status !== 'assigned' ||
+        displayPaper(sanitizedDetail).status === 'expired'
+      ) {
+        clearActiveExamSession();
+        if (sanitizedDetail.status === 'completed') setReportPaper(sanitizedDetail);
         void loadData();
         return;
       }
-      deadline.current = Date.now() + (detail.remaining_seconds ?? detail.time_limit_minutes * 60) * 1000;
-      setTakingPaper(detail);
-      setTabSwitchCount(detail.tab_switch_count ?? 0);
-      setRemainingSec(
-        detail.remaining_seconds ?? detail.time_limit_minutes * 60,
+
+      const capturedAt = Date.now();
+      const sessionData = sessionResult.ok ? sessionResult.data : null;
+      if (sessionData) {
+        serverClockRef.current = {
+          serverNowIso: sessionData.server_now,
+          deadlineAtIso: sessionData.deadline_at,
+          capturedAtMs: capturedAt,
+        };
+        const serverLeft = computeServerRemainingSeconds(
+          sessionData.deadline_at,
+          sessionData.server_now,
+          capturedAt,
+          capturedAt,
+        );
+        const fallbackLeft =
+          sanitizedDetail.remaining_seconds ??
+          sanitizedDetail.time_limit_minutes * 60;
+        const effectiveLeft = serverLeft ?? fallbackLeft;
+        deadline.current = capturedAt + effectiveLeft * 1000;
+        setRemainingSec(effectiveLeft);
+        setSessionRowVersion(sessionData.row_version);
+        setSessionPaperVersionId(sessionData.paper_version_id);
+        setSyncState('synced');
+      } else {
+        serverClockRef.current = null;
+        const fallbackLeft =
+          sanitizedDetail.remaining_seconds ??
+          sanitizedDetail.time_limit_minutes * 60;
+        deadline.current = capturedAt + fallbackLeft * 1000;
+        setRemainingSec(fallbackLeft);
+        setSessionRowVersion(null);
+        setSessionPaperVersionId(resolvePaperVersionId(sanitizedDetail));
+        setSyncState('local_only');
+      }
+
+      let rawLocal: string | null = null;
+      try {
+        rawLocal = window.localStorage.getItem(draftStorageKey(sanitizedDetail.id));
+      } catch {
+        rawLocal = null;
+      }
+
+      const merged = mergeAuthoritativeAnswers(
+        sanitizedDetail,
+        sessionData,
+        rawLocal,
+      );
+      setTakingPaper(sanitizedDetail);
+      setTabSwitchCount(sanitizedDetail.tab_switch_count ?? 0);
+      setAnswersMap(merged.answers);
+      setRestoredFromServer(
+        merged.source === 'server' && Object.keys(merged.answers).length > 0,
+      );
+      setRestoredFromDraft(
+        merged.source === 'local' && Object.keys(merged.answers).length > 0,
       );
 
-      const restored = localAnswers(detail);
-      setAnswersMap(restored);
-      setRestoredFromDraft(Object.keys(restored).length > 0);
+      try {
+        window.sessionStorage.setItem(
+          activeExamSessionKey(user?.id),
+          String(sanitizedDetail.id),
+        );
+      } catch {
+        // ignore
+      }
     } catch (err) {
+      if (seq !== examSeqRef.current) return;
+      const classified = classifyAssessmentError(err);
+      if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+        revokedRef.current = true;
+        clearActiveExamSession();
+      }
       setStartPaper(null);
-      setErrorMsg(err instanceof Error ? err.message : '打开试卷失败');
+      setErrorMsg(classified.message);
     } finally {
-      setOpening(false);
+      if (seq === examSeqRef.current) {
+        setOpening(false);
+      }
     }
-  };
+  }, [clearActiveExamSession, loadData, user?.id, user?.role_code]);
+
+  // Auto-resume active exam after page refresh (authoritative server session)
+  useEffect(() => {
+    if (!isEmployee || loading || takingPaper || autoResumedRef.current) return;
+    let storedId: string | null = null;
+    try {
+      storedId = window.sessionStorage.getItem(activeExamSessionKey(user?.id));
+    } catch {
+      storedId = null;
+    }
+    if (!storedId) return;
+    const parsedId = Number(storedId);
+    const matching = assessments.find(
+      (a) => a.id === parsedId && a.status === 'assigned',
+    );
+    autoResumedRef.current = true;
+    if (matching) {
+      void handleStartExam(matching.id);
+    } else {
+      clearActiveExamSession();
+    }
+  }, [assessments, clearActiveExamSession, handleStartExam, isEmployee, loading, takingPaper, user?.id]);
+
+  const persistAnswersToServer = useCallback(
+    async (
+      paper: AssessmentOut,
+      nextAnswers: Record<number, string>,
+      expectedVersion: number | null,
+    ) => {
+      if (expectedVersion === null || revokedRef.current) return;
+      const seq = ++examSeqRef.current;
+      const targetId = paper.id;
+      setSyncState('saving');
+      setSyncMessage(null);
+      try {
+        const payloadAnswers: AnswerSubmitItem[] = paper.questions_snapshot.map(
+          (q) => ({
+            question_idx: q.question_idx,
+            answer: nextAnswers[q.question_idx] ?? '',
+          }),
+        );
+        const updated = await assessmentM7Api.saveAnswers(
+          targetId,
+          {
+            expected_version: expectedVersion,
+            answers_json: payloadAnswers,
+          },
+          createAssessmentIdempotencyKey(`ans-${targetId}-v${expectedVersion}`),
+        );
+        if (
+          !isResponseStillValid(
+            seq,
+            examSeqRef.current,
+            targetId,
+            activeExamIdRef.current,
+            revokedRef.current,
+          )
+        ) {
+          return;
+        }
+        const capturedAt = Date.now();
+        serverClockRef.current = {
+          serverNowIso: updated.server_now,
+          deadlineAtIso: updated.deadline_at,
+          capturedAtMs: capturedAt,
+        };
+        const serverLeft = computeServerRemainingSeconds(
+          updated.deadline_at,
+          updated.server_now,
+          capturedAt,
+          capturedAt,
+        );
+        if (serverLeft !== null) {
+          deadline.current = capturedAt + serverLeft * 1000;
+          setRemainingSec(serverLeft);
+        }
+        setSessionRowVersion(updated.row_version);
+        setSessionPaperVersionId(updated.paper_version_id);
+        setSyncState('synced');
+        setSyncMessage(null);
+      } catch (err) {
+        if (
+          !isResponseStillValid(
+            seq,
+            examSeqRef.current,
+            targetId,
+            activeExamIdRef.current,
+            revokedRef.current,
+          )
+        ) {
+          return;
+        }
+        const classified = classifyAssessmentError(err);
+        if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+          revokedRef.current = true;
+          clearActiveExamSession();
+          setTakingPaper(null);
+          setAnswersMap({});
+          setErrorMsg(classified.message);
+          return;
+        }
+        if (classified.kind === 'conflict') {
+          setSyncState('conflict');
+          setSyncMessage(classified.message);
+          return;
+        }
+        if (classified.kind === 'not_found') {
+          setSyncState('local_only');
+          setSyncMessage(null);
+          return;
+        }
+        setSyncState('interrupted');
+        setSyncMessage(classified.message);
+      }
+    },
+    [clearActiveExamSession],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleAnswerChange = (qIdx: number, val: string) => {
-    if (!takingPaper || submittingExam || takingPaper.submitted_at || Date.now() >= deadline.current) return;
+    if (
+      !takingPaper ||
+      submittingExam ||
+      takingPaper.submitted_at ||
+      remainingSec <= 0
+    ) {
+      return;
+    }
     setConfirmEarlySubmit(false);
     const next = { ...answersMap, [qIdx]: val };
     setAnswersMap(next);
     try {
-      window.localStorage.setItem(draftStorageKey(takingPaper.id),JSON.stringify(next));
+      window.localStorage.setItem(
+        draftStorageKey(takingPaper.id),
+        JSON.stringify(next),
+      );
       setSaved(true);
     } catch {
       setSaved(false);
+    }
+
+    if (sessionRowVersion !== null) {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      const paperSnapshot = takingPaper;
+      const versionSnapshot = sessionRowVersion;
+      saveTimerRef.current = window.setTimeout(() => {
+        void persistAnswersToServer(paperSnapshot, next, versionSnapshot);
+      }, 450);
     }
   };
 
@@ -252,7 +601,12 @@ export function AssessmentsPage() {
 
   const submitExam = useCallback(
     async (autoByTimeout: boolean) => {
-      if (!takingPaper || submittingExam) return;
+      if (!takingPaper || submittingExam || revokedRef.current) return;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      const seq = ++examSeqRef.current;
+      const targetId = takingPaper.id;
       setSubmittingExam(true);
       setExamError(null);
       setConfirmEarlySubmit(false);
@@ -262,27 +616,60 @@ export function AssessmentsPage() {
             question_idx: q.question_idx,
             answer: answersMap[q.question_idx] ?? '',
           }));
-        const graded = await assessmentApi.submit(takingPaper.id, {
+        const graded = await assessmentApi.submit(targetId, {
           answers_json: answersList,
           auto_submitted_by_timeout: autoByTimeout,
         });
+        if (
+          !isResponseStillValid(
+            seq,
+            examSeqRef.current,
+            targetId,
+            activeExamIdRef.current,
+            revokedRef.current,
+          )
+        ) {
+          return;
+        }
         try {
-          window.localStorage.removeItem(draftStorageKey(takingPaper.id));
+          window.localStorage.removeItem(draftStorageKey(targetId));
         } catch {
           // ignore
         }
+        clearActiveExamSession();
+        activeExamIdRef.current = null;
         setTakingPaper(null);
         if (graded.status === 'completed') setReportPaper(graded);
         void loadData();
       } catch (err) {
-        setExamError(
-          err instanceof Error ? err.message : '提交试卷失败，请重试',
-        );
+        if (
+          !isResponseStillValid(
+            seq,
+            examSeqRef.current,
+            targetId,
+            activeExamIdRef.current,
+            revokedRef.current,
+          )
+        ) {
+          return;
+        }
+        const classified = classifyAssessmentError(err);
+        if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+          revokedRef.current = true;
+          clearActiveExamSession();
+          setTakingPaper(null);
+          setAnswersMap({});
+          setErrorMsg(classified.message);
+          return;
+        }
+        setExamError(classified.message);
       } finally {
-        setSubmittingExam(false);
+        if (seq === examSeqRef.current) {
+          setSubmittingExam(false);
+        }
       }
     },
-    [answersMap, loadData, submittingExam, takingPaper],
+    [answersMap, clearActiveExamSession, loadData, submittingExam, takingPaper],
   );
 
   useEffect(() => {
@@ -295,6 +682,19 @@ export function AssessmentsPage() {
   useEffect(() => {
     if (!takingPaper || !isEmployee || takingPaper.submitted_at) return;
     const tick = () => {
+      const anchor = serverClockRef.current;
+      if (anchor) {
+        const serverLeft = computeServerRemainingSeconds(
+          anchor.deadlineAtIso,
+          anchor.serverNowIso,
+          anchor.capturedAtMs,
+          Date.now(),
+        );
+        if (serverLeft !== null) {
+          setRemainingSec(serverLeft);
+          return;
+        }
+      }
       const left = secondsLeft(deadline.current, Date.now());
       setRemainingSec(left);
     };
@@ -462,6 +862,11 @@ export function AssessmentsPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="accent">限时在线测评中</Badge>
+                {sessionPaperVersionId !== null && (
+                  <Badge tone="neutral" className="font-mono tabular-nums">
+                    冻结卷 V{sessionPaperVersionId}
+                  </Badge>
+                )}
                 <h2 className="truncate text-[15px] font-semibold text-on-inverse">
                   {takingPaper.paper_title}
                 </h2>
@@ -475,8 +880,25 @@ export function AssessmentsPage() {
                   题（{progressPct}%）
                 </span>
                 <span>·</span>
-                <span>{!saved ? '本机暂存失败，请勿离开' : restoredFromDraft || answeredCount ? '已暂存在本机' : '作答后自动暂存'}</span>
-                {restoredFromDraft && (
+                <span>
+                  {syncState === 'saving'
+                    ? '正在同步服务端答卷…'
+                    : syncState === 'synced' && sessionRowVersion !== null
+                      ? `已同步服务端（版本 v${sessionRowVersion}）`
+                      : syncState === 'conflict'
+                        ? '检测到版本更新，请先同步最新答卷'
+                        : syncState === 'interrupted'
+                          ? '同步连接中断，尚未保存到服务端'
+                          : !saved
+                            ? '本机暂存失败，请勿离开'
+                            : restoredFromDraft || answeredCount
+                              ? '已暂存在本机'
+                              : '作答后自动暂存'}
+                </span>
+                {restoredFromServer && (
+                  <Badge tone="success">已从服务端续答恢复</Badge>
+                )}
+                {!restoredFromServer && restoredFromDraft && (
                   <Badge tone="success">已自动恢复上次未交卷草稿</Badge>
                 )}
               </div>
@@ -502,10 +924,33 @@ export function AssessmentsPage() {
                 切屏 {tabSwitchCount} 次
               </Badge>
 
+              {sessionRowVersion !== null && (
+                <button
+                  type="button"
+                  disabled={submittingExam || syncState === 'saving' || !remainingSec}
+                  onClick={() =>
+                    void persistAnswersToServer(
+                      takingPaper,
+                      answersMap,
+                      sessionRowVersion,
+                    )
+                  }
+                  className="sidebar-btn-subtle inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-strong px-3 py-1.5 text-xs font-medium transition-colors"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {syncState === 'saving' ? '保存中…' : '保存进度'}
+                </button>
+              )}
+
               <button
                 type="button"
                 disabled={submittingExam || !saved}
-                onClick={() => {setTakingPaper(null);void loadData();}}
+                onClick={() => {
+                  clearActiveExamSession();
+                  activeExamIdRef.current = null;
+                  setTakingPaper(null);
+                  void loadData();
+                }}
                 className="sidebar-btn-subtle cursor-pointer rounded-md border border-border-strong px-3 py-1.5 text-xs font-medium transition-colors"
               >
                 暂退（继续计时）
@@ -605,6 +1050,44 @@ export function AssessmentsPage() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {(syncState === 'conflict' || syncState === 'interrupted') && syncMessage && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning shadow-xs"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="font-medium">{syncMessage}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {syncState === 'conflict' ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleStartExam(takingPaper.id)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  同步最新服务端答卷
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    void persistAnswersToServer(
+                      takingPaper,
+                      answersMap,
+                      sessionRowVersion,
+                    )
+                  }
+                >
+                  重试保存
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {examError && <ErrorState message={examError} onRetry={() => void submitExam(!remainingSec)} />}
 
@@ -788,20 +1271,84 @@ export function AssessmentsPage() {
   // =========================================================================
   return (
     <div className="min-w-0 space-y-3.5">
-      <header className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-5 py-4 shadow-island">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-5 py-4 shadow-island">
         <div className="flex items-center gap-4">
           <LumiMascot state={loading || generating ? 'thinking' : 'idle'} size={52} />
           <div>
             <h1 className="text-xl font-semibold text-primary">{isEmployee ? '我的测评' : '智能测评'}</h1>
             <p className="mt-1 text-sm text-secondary">{isEmployee
-              ? '开始后持续计时，答案自动保存在当前浏览器。'
-              : '按岗位要求生成试卷，审批通过后下发。'}</p>
+              ? '开始后由服务端统一计时，刷新可自动续答，未交卷前不展示参考答案。'
+              : '统筹题库质量、冻结试卷版本、审批派发与评分复核全链路。'}</p>
           </div>
         </div>
-        {isHrOrAdmin && <Button variant="primary" disabled={loading} onClick={() => {setGenError('');setGenOpen(true);}}>
-          <FilePlus2 className="h-4 w-4"/>AI 按岗出卷
-        </Button>}
+        <div className="flex flex-wrap items-center gap-3">
+          {isHrOrAdmin && (
+            <LayoutGroup id="assessment-workspace-tabs">
+              <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
+                {(
+                  [
+                    { value: 'tasks', label: '测评任务', icon: ClipboardCheck },
+                    { value: 'questions', label: '题库与质量', icon: BookOpenCheck },
+                    { value: 'papers', label: '冻结试卷版本', icon: FileLock2 },
+                  ] as const
+                ).map((tab) => {
+                  const active = workspaceTab === tab.value;
+                  const TabIcon = tab.icon;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setWorkspaceTab(tab.value)}
+                      className={cn(
+                        'relative inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
+                        active
+                          ? 'text-on-accent'
+                          : 'text-secondary hover:text-primary',
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="assessment-workspace-pill"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 320,
+                            damping: 23,
+                            mass: 0.9,
+                          }}
+                          aria-hidden="true"
+                          className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
+                        />
+                      )}
+                      <TabIcon className="relative z-10 h-3.5 w-3.5" />
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
+          )}
+          {isHrOrAdmin && workspaceTab === 'tasks' && (
+            <Button variant="primary" disabled={loading} onClick={() => {setGenError('');setGenOpen(true);}}>
+              <FilePlus2 className="h-4 w-4"/>AI 按岗出卷
+            </Button>
+          )}
+        </div>
       </header>
+      {isHrOrAdmin && workspaceTab === 'questions' ? (
+        <QuestionBankPanel onQuestionsLoaded={setBankQuestions} />
+      ) : isHrOrAdmin && workspaceTab === 'papers' ? (
+        <PaperFreezePanel
+          questions={bankQuestions}
+          onRefreshQuestions={() => {
+            void assessmentM7Api
+              .listQuestions({ page: 1, page_size: 100 })
+              .then((res) => setBankQuestions(res.items))
+              .catch(() => undefined);
+          }}
+        />
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
@@ -1025,7 +1572,9 @@ export function AssessmentsPage() {
             const local = isEmployee && paper.status === 'assigned' ? localAnswers(paper) : {};
             const meta = STATUS_META[paper.status];
             return <AssessmentCard key={paper.id} paper={paper} person={resolveExaminee(paper)}
-              saved={Object.values(local).filter(a => a.trim()).length} employee={isEmployee}
+              saved={Object.values(local).filter(a => a.trim()).length}
+              paperVersionId={resolvePaperVersionId(paper)}
+              employee={isEmployee}
               status={<Badge tone={meta.tone}>{paper.status === 'assigned' && resume ? paper.submitted_at ? '已交卷' : '作答中' : meta.label}</Badge>}>
               {isHrOrAdmin && paper.status === 'draft' && <>
                 <Button variant="secondary" size="sm" onClick={() => setPreview(paper)}>预览试卷</Button>
@@ -1159,6 +1708,19 @@ export function AssessmentsPage() {
                 职级调整和培训计划须经人工审批后生效。请以审批记录为准。
               </span>
             </div>
+
+            <ScoreReviewSection
+              paper={reportPaper}
+              canReview={isHrOrAdmin}
+              bankQuestions={bankQuestions}
+              onReviewCreated={(review) => {
+                setReportPaper((prev) =>
+                  prev && prev.id === review.assessment_id
+                    ? { ...prev, total_score: review.new_score }
+                    : prev,
+                );
+              }}
+            />
           </div>
         )}
       </SlideOverDrawer>
@@ -1260,6 +1822,8 @@ export function AssessmentsPage() {
           {generating && <p role="status" className="text-sm text-accent">正在生成试题和参考答案，完成后将打开预览…</p>}
         </fieldset>
       </ModalDialog>
+      </>
+      )}
     </div>
   );
 }

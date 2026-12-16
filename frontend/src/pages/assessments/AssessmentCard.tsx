@@ -10,11 +10,12 @@ type Props = {
   person: {name:string;jobName:string|null;meta:string|null};
   employee: boolean;
   saved: number;
+  paperVersionId?: number | null;
   status: ReactNode;
   children: ReactNode;
 };
 
-export function AssessmentCard({paper, person, employee, saved, status, children}:Props) {
+export function AssessmentCard({paper, person, employee, saved, paperVersionId, status, children}:Props) {
   const done = paper.status === 'completed';
   const submitted = done || !!paper.submitted_at || paper.status === 'grading';
   const draft = paper.status === 'draft';
@@ -72,7 +73,7 @@ export function AssessmentCard({paper, person, employee, saved, status, children
       </div>}
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-      <span className="text-xs text-secondary">{paper.tab_switch_count > 0 && '切屏 ' + paper.tab_switch_count + ' 次 · '}
+      <span className="text-xs text-secondary tabular-nums">{paperVersionId != null && '卷版 #' + paperVersionId + ' · '}{paper.tab_switch_count > 0 && '切屏 ' + paper.tab_switch_count + ' 次 · '}
         {done ? '交卷 ' : draft ? '创建 ' : '下发 '}{(paper.submitted_at || paper.assigned_at || paper.created_at)?.slice(0,10)}
       </span>
       <div className="flex items-center gap-2">{children}</div>
