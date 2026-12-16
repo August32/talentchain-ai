@@ -6,6 +6,7 @@
 """
 
 import asyncio
+import hashlib
 import logging
 import os
 from dataclasses import asdict, dataclass
@@ -1372,7 +1373,7 @@ async def run_seed_if_needed(
                     "dept_id": p.dept_id,
                     "min_education": p.min_education,
                     "min_work_years": float(p.min_work_years),
-                    "jd_digest": f"{p.job_name} {' '.join(p.required_skills_json)} {p.jd_raw_text}",
+                    "jd_digest": hashlib.sha256(p.jd_raw_text.encode()).hexdigest(),
                     "embedding": deterministic_text_vector(
                         f"{p.job_name} {' '.join(p.required_skills_json)} {p.jd_raw_text}"
                     ),

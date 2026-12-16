@@ -22,6 +22,11 @@ async def embed_rows(gateway, vectors, collection, rows, text_field):
     for start in range(0, len(rows), 20):
         batch = rows[start : start + 20]
         embeddings = await gateway.embed([row[text_field] for row in batch])
+        if collection == "col_job_models":
+            batch = [
+                {**row, "jd_digest": hashlib.sha256(row[text_field].encode()).hexdigest()}
+                for row in batch
+            ]
         await vectors.upsert(
             collection,
             [{**row, "embedding": embedding} for row, embedding in zip(batch, embeddings, strict=True)],
@@ -34,7 +39,7 @@ async def bootstrap_ai():
     version = hashlib.sha256(
         json.dumps(
             [
-                "v2",
+                "v3-full-job-digest",
                 gateway.mock,
                 gateway.settings.embedding_model,
                 gateway.settings.resolved_openai_base_url,
@@ -92,7 +97,7 @@ async def bootstrap_ai():
                             "dept_id": j.dept_id,
                             "min_education": j.min_education,
                             "min_work_years": float(j.min_work_years),
-                            "jd_digest": j.jd_raw_text[:1300],
+                            "jd_digest": j.jd_raw_text,
                         }
                         for j in jobs
                     ],

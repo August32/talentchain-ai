@@ -446,6 +446,8 @@ async def test_policy_stream_falls_back_to_main_before_first_chunk(monkeypatch):
 
 
 async def test_bootstrap_indexes_corpus_and_is_idempotent(world, monkeypatch):
+    import hashlib
+
     from app.ai import bootstrap
     from app.core.database import get_mysql_db, get_pg_db
 
@@ -457,6 +459,13 @@ async def test_bootstrap_indexes_corpus_and_is_idempotent(world, monkeypatch):
     rows = await world.vectors.query("col_talent_resumes")
     assert len(rows) == 3 and len(rows[0]["embedding"]) == 1024
     first = len(await world.vectors.query("col_vanna_training"))
+    async with world.mysql() as db:
+        from app.models.mysql_models import Position
+
+        job = await db.get(Position, 1)
+        expected = hashlib.sha256(job.jd_raw_text.encode()).hexdigest()
+    jobs = await world.vectors.query("col_job_models")
+    assert jobs[0]["jd_digest"] == expected
     assert first >= 20
     await bootstrap.bootstrap_ai()
     assert len(await world.vectors.query("col_vanna_training")) == first

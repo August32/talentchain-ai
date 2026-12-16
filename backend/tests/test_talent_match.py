@@ -90,6 +90,7 @@ async def test_resume_same_name_phone_suspends_persisted_graph(world):
 
 
 async def test_matching_filters_hard_requirements_and_shortage(world):
+    await prepare_evidenced_matching(world)
     response = await world.request("POST", "/matching/job-to-talents", json={"job_id": 1})
     assert response.status_code == 200
     items = response.json()["data"]["items"]
@@ -103,6 +104,7 @@ async def test_matching_filters_hard_requirements_and_shortage(world):
 async def test_matching_shortlists_before_creating_reports(world):
     from app.models.pgsql_models import JobMatchResult
 
+    await prepare_evidenced_matching(world)
     response = await world.request("POST", "/matching/job-to-talents", json={"job_id": 1, "top_k": 1})
     assert response.status_code == 200
     async with world.pg() as db:
@@ -110,16 +112,71 @@ async def test_matching_shortlists_before_creating_reports(world):
 
 
 async def test_reverse_matching_uses_job_vector_corpus(world):
-    from app.ai.milvus_init import deterministic_text_vector
-    from app.services.talent_service import digest
+    import hashlib
+    import json
 
+    from app.ai.milvus_init import deterministic_text_vector
+
+    await prepare_evidenced_matching(world)
+    from app.models.mysql_models import Position
+
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        jd_digest = hashlib.sha256(job.jd_raw_text.encode()).hexdigest()
     async with world.pg() as db:
         talent = await db.get(TalentArchive, 1)
-        vector = deterministic_text_vector(digest(talent))
-    await world.vectors.upsert("col_job_models", [{"job_id": 1, "embedding": vector}])
+        vector = deterministic_text_vector(
+            json.dumps(
+                {
+                    "highest_education": talent.highest_education,
+                    "work_years": float(talent.work_years),
+                    "approved_skills": [],
+                },
+                ensure_ascii=False,
+            )
+        )
+    await world.vectors.upsert(
+        "col_job_models", [{"job_id": 1, "embedding": vector, "jd_digest": jd_digest}]
+    )
     result = await world.request("POST", "/matching/talent-to-jobs", json={"talent_id": 1, "top_k": 1})
     assert result.status_code == 200
     assert result.json()["data"]["items"][0]["vector_score"] >= 99.99
+
+
+async def prepare_evidenced_matching(world):
+    """M6 scores require completed source records and a current vector projection."""
+    from app.ai.milvus_init import deterministic_text_vector
+    from app.models.mysql_models import Position
+    from app.models.pgsql_models import AssessmentTask
+    from app.services.talent_service import digest
+
+    async with world.mysql() as db:
+        # These tests isolate education/year gates; reviewed skills have separate governance tests.
+        (await db.get(Position, 1)).required_skills_json = []
+        await db.commit()
+    async with world.pg() as db:
+        rows = (await db.scalars(select(TalentArchive))).all()
+        vectors = []
+        for row in rows:
+            db.add(
+                AssessmentTask(
+                    talent_id=row.id,
+                    job_id=1,
+                    paper_title="合成匹配测评证据",
+                    status="completed",
+                    dimension_scores={"专业技术": 70, "业务理解": 50},
+                    total_score=60,
+                )
+            )
+            vectors.append(
+                {
+                    "talent_id": row.id,
+                    "resume_digest": digest(row),
+                    "embedding": deterministic_text_vector(digest(row)),
+                }
+            )
+        await db.commit()
+    await world.vectors.upsert("col_talent_resumes", vectors)
 
 
 async def test_employee_remains_self_only_even_when_account_scope_is_all(world):
@@ -210,7 +267,8 @@ async def test_background_commit_failure_remains_recoverable_without_duplicate_a
 
     monkeypatch.setattr(AsyncSession, "commit", fail_after_pg)
     result = await world.request(
-        "POST", "/talents/upload",
+        "POST",
+        "/talents/upload",
         files=[("files", ("new.txt", "姓名：全新人\n本科 Python 3年经验".encode(), "text/plain"))],
     )
     assert result.status_code == 200 and interrupted
