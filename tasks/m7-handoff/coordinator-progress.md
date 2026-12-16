@@ -43,3 +43,10 @@ uv run alembic -x db=pgsql upgrade pgsql@head成功，0010→0011。standard.ps1
 `python -m app.workers.assessments --once`实际成功退出，该轮无本轮到期合成任务，不能替代上面的竞争验证。Core原轮双ready；整库完成后再次stop Core成功，卷保留。尚未放行S7-03/04：还在补生成卷客观+情景齐备、两职级/同task完整E03链、旧未冻结续答拒绝和预选卷岗位/难度/覆盖校验。仅合成、无付费外发/push/部署。
 
 第二组062676a共同协议已准备，36d63cb强制跨卷版本不可比较；契约/现有OpenAPI11通过（11.80秒），增量比较守卫又随16项联合通过。前端干净树从8e4335e同步到062676a，原交付保存在codex/m7-frontend-s702-delivered；frontend-M7-continuation.md仍明确待门禁，不能提前开工。
+
+## 2026-12-16 测试执行分工调整
+用户明确要求今后测试任务由Codex生成交接文档，用户转交Antigravity执行。后续不由Codex自行启动新测试；实现/静态代码审查/共享契约/集成继续负责，测试未回报前不宣称通过。完整交接testing-M7-antigravity.md已生成。
+
+S7-04前端1120d8d合入主仓a93ac3a。用户指令前已启动的一轮前端验证完成：lint/types通过，44/44单测通过；Playwright webServer构建通过（保留大chunk警告），S7-04受控响应浏览器2通过47.3秒，非真实API联合验收。没有新启动全量/后端测试或Standard服务。
+
+S7-03原后端会话最新轮启动失败：workspace out of credits（01a27df5-3c55-72f1-bc85-127ca4d74e90），尚无S7-03实现/提交，后端工作树干净。协调者接续实现，不将此误报为已开发或测试通过。当前M7整体未完成，真实E04/E06待实现稳定提交后由Antigravity执行测试；Core维持已停留卷。
