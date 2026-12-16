@@ -86,3 +86,19 @@ export type ReviewCalibrationRequest = {
   reason: string;
   evidence: Record<string, unknown>;
 };
+
+export type ReviewSuggestionsRequest = {
+  talent_ids: Array<number>;
+};
+
+export type ReviewSuggestion = {
+  talent_id: number;
+  calibration_version: number;
+  signal: "supplement_evidence" | "verify_performance" | "development_draft" | "succession_review";
+  explanation: string;
+  evidence: Record<string, unknown>;
+};
+
+export type ReviewSuggestions = {
+  items?: Array<ReviewSuggestion>;
+};

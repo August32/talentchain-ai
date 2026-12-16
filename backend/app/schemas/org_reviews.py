@@ -95,4 +95,23 @@ class ReviewCalibrationRequest(StrictSnakeModel):
     evidence: dict = Field(min_length=1)
 
 
-ORG_REVIEW_MODELS = (ReviewCycleCreate, ReviewCycleList, ReviewCycleDetail, ReviewCalibrationRequest)
+class ReviewSuggestionsRequest(StrictSnakeModel):
+    talent_ids: list[int] = Field(min_length=1, max_length=20)
+
+
+class ReviewSuggestion(StrictSnakeModel):
+    talent_id: int
+    calibration_version: int
+    signal: Literal["supplement_evidence", "verify_performance", "development_draft", "succession_review"]
+    explanation: str
+    evidence: dict
+
+
+class ReviewSuggestions(StrictSnakeModel):
+    items: list[ReviewSuggestion] = Field(default_factory=list)
+
+
+ORG_REVIEW_MODELS = (
+    ReviewCycleCreate, ReviewCycleList, ReviewCycleDetail, ReviewCalibrationRequest,
+    ReviewSuggestionsRequest, ReviewSuggestions,
+)
