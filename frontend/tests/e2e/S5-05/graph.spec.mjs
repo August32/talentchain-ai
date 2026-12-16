@@ -67,6 +67,7 @@ function makeVerifiedGraphView() {
     edges: [
       {
         key: 'rel:talent:101:worked_on:project:301',
+        relation_version: 3,
         start: 'talent:101',
         end: 'project:301',
         kind: 'worked_on',
@@ -173,9 +174,9 @@ test('S5-05-01：实体检索、1～3跳局部图、事实/推断分层、非制
       const body = req.postDataJSON();
       const headers = req.headers();
       correctionCalls.push({ body, headers });
-      expect(headers['if-match']).toBe('"2"');
+      expect(headers['if-match']).toBe('"3"');
       expect(headers['idempotency-key']).toBeTruthy();
-      expect(body.expected_version).toBe(2);
+      expect(body.expected_version).toBe(3);
       expect(body.evidence_ids).toEqual(['ev-proj-301-1']);
 
       if (correctionFailOnce) {
@@ -340,6 +341,11 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
 }, info) => {
   const errors = [];
   let revoked = false;
+  let delayEntities = false;
+  let releaseEntities;
+  const delayedEntities = new Promise(resolve => { releaseEntities = resolve; });
+  let markEntitiesStarted;
+  const entitiesStarted = new Promise(resolve => { markEntitiesStarted = resolve; });
   let rebuildFailOnce = true;
   const rebuildCalls = [];
 
@@ -374,7 +380,13 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
     if (path === '/chat/sessions' || path === '/kb/documents') {
       return ok({ items: [] });
     }
-    if (path === '/graph/entities') return ok({ items: makeEntities() });
+    if (path === '/graph/entities') {
+      if (delayEntities) {
+        markEntitiesStarted();
+        await delayedEntities;
+      }
+      return ok({ items: makeEntities() });
+    }
     if (path === '/graph/paths' && req.method() === 'POST') {
       if (revoked) {
         return route.fulfill({
@@ -473,9 +485,17 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
   await syncDrawer.getByRole('button', { name: '关闭抽屉' }).click();
 
   // 3. Revoke permission and re-verify -> ALL old nodes, edges, Q&A, and titles MUST be purged immediately
+  delayEntities = true;
+  await page.getByRole('button', {name:'搜索实体'}).click();
+  await entitiesStarted;
   revoked = true;
   await page.getByRole('button', { name: '探索局部图谱' }).click();
   await expect(page.getByText('受限图谱内容已清理')).toBeVisible();
+  const oldResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/graph/entities');
+  releaseEntities();
+  await oldResponse;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(page.getByRole('button', {name:/林岚/})).toHaveCount(0);
   await expect(page.getByText('政务云重构一期')).toHaveCount(0);
   await expect(
     page.getByText('依据项目履历，林岚曾担任政务云重构一期核心架构负责人。'),

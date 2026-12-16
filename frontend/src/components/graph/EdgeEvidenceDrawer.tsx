@@ -116,7 +116,7 @@ export function EdgeEvidenceDrawer({
       const res = await graphApi.submitCorrection(
         {
           relation_key: edge.key,
-          expected_version: edge.source_version,
+          expected_version: edge.relation_version ?? 1,
           reason: trimmedReason,
           evidence_ids: selectedEvidenceIds,
         },

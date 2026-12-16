@@ -16,6 +16,7 @@ import { ApprovalsPage } from '@/pages/approvals/ApprovalsPage';
 import { ReviewWorkspace } from '@/pages/approvals/ReviewWorkspace';
 import { AssessmentsPage } from '@/pages/assessments/AssessmentsPage';
 import { KnowledgePage } from '@/pages/knowledge/KnowledgePage';
+import { GraphPage } from '@/pages/graph/GraphPage';
 import { LoginPage } from '@/pages/login/LoginPage';
 import { MatchingPage } from '@/pages/matching/MatchingPage';
 import { OperationsPage } from '@/pages/operations/OperationsPage';
@@ -112,6 +113,7 @@ export function App() {
           <Route path="/training" element={<TrainingPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path="/graph" element={<GraphPage />} />
           <Route path="/approvals" element={<ApprovalEntry />} />
           <Route path="/skills" element={<SkillsPage />} />
           <Route path="/admin" element={<AdminPage />} />

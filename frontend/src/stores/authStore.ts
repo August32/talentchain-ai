@@ -114,6 +114,13 @@ export const APP_NAV_ITEMS: NavItemConfig[] = [
     badgeKey: 'approvals',
   },
   {
+    path: '/graph',
+    label: '关系图谱探索',
+    shortLabel: '图谱',
+    iconName: 'git-compare',
+    roles: ['employee', 'hr', 'executive', 'admin'],
+  },
+  {
     path: '/skills',
     label: 'AI 技能中心',
     shortLabel: '编排',
@@ -144,6 +151,7 @@ export const NAV_FEATURE_BY_PATH: Record<string, string> = {
   '/training': 'nav:training',
   '/analytics': 'nav:analytics',
   '/knowledge': 'nav:knowledge',
+  '/graph': 'nav:graph',
   '/approvals': 'nav:approvals',
   '/skills': 'nav:skills',
   '/operations': 'nav:operations',

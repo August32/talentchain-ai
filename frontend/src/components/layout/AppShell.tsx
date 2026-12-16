@@ -539,7 +539,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {
               key: 'insight',
               label: '智能决策',
-              paths: ['/analytics', '/knowledge'],
+              paths: ['/analytics', '/knowledge', '/graph'],
             },
             {
               key: 'govern',

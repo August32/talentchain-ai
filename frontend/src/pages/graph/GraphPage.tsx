@@ -111,14 +111,20 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   const [qaHistory, setQaHistory] = useState<GraphAnswerItem[]>([]);
   const lastQuestionRef = useRef('');
   const activeNonceRef = useRef(sessionNonce);
+  const stateEpochRef = useRef(0);
+  const entityRequestRef = useRef(0);
+  const pathRequestRef = useRef(0);
   const sse = useUnifiedSSE();
 
   // Immediately clear all graph nodes, edges, paths, titles, snippets, and counts
   const purgeAllGraphState = useCallback(
     (notice?: string) => {
+      stateEpochRef.current += 1;
       sse.stopStreaming();
       sse.resetStreamState();
       setEntities([]);
+      setLoadingEntities(false);
+      setLoadingGraph(false);
       setSelectedEntity(null);
       setGraphView(null);
       setSelectedEdgeKey(null);
@@ -137,14 +143,18 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   const loadEntities = useCallback(
     async (q = searchQuery, kind = kindFilter) => {
       const nonce = activeNonceRef.current;
+      const epoch = stateEpochRef.current;
+      const requestId = ++entityRequestRef.current;
+      const current = () => activeNonceRef.current === nonce && stateEpochRef.current === epoch
+        && entityRequestRef.current === requestId;
       setLoadingEntities(true);
       setEntitiesError(null);
       try {
         const list = await graphApi.searchEntities(q, kind);
-        if (activeNonceRef.current !== nonce) return;
+        if (!current()) return;
         setEntities(list);
       } catch (err) {
-        if (activeNonceRef.current !== nonce) return;
+        if (!current()) return;
         const classified = classifyGraphError(err);
         if (
           classified.kind === 'forbidden' ||
@@ -156,7 +166,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
           setEntitiesError(classified.message);
         }
       } finally {
-        if (activeNonceRef.current === nonce) {
+        if (current()) {
           setLoadingEntities(false);
         }
       }
@@ -182,6 +192,10 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
     async (targetEntity: GraphNode | null = selectedEntity) => {
       if (!targetEntity) return;
       const nonce = activeNonceRef.current;
+      const epoch = stateEpochRef.current;
+      const requestId = ++pathRequestRef.current;
+      const current = () => activeNonceRef.current === nonce && stateEpochRef.current === epoch
+        && pathRequestRef.current === requestId;
       setLoadingGraph(true);
       setGraphError(null);
       setRevokedNotice(null);
@@ -193,7 +207,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
           asOfDate: asOfDate || null,
         });
         const view = await graphApi.queryPaths(payload);
-        if (activeNonceRef.current !== nonce) return;
+        if (!current()) return;
         setGraphView(view);
         // If previously inspected edge is no longer authorized/present, close drawer immediately
         setSelectedEdgeKey((prevKey) => {
@@ -201,7 +215,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
           return view.edges.some((e) => e.key === prevKey) ? prevKey : null;
         });
       } catch (err) {
-        if (activeNonceRef.current !== nonce) return;
+        if (!current()) return;
         const classified = classifyGraphError(err);
         if (
           classified.kind === 'forbidden' ||
@@ -215,7 +229,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
           setGraphError(classified.message);
         }
       } finally {
-        if (activeNonceRef.current === nonce) {
+        if (current()) {
           setLoadingGraph(false);
         }
       }
@@ -224,6 +238,10 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   );
 
   const handleSelectEntity = (node: GraphNode) => {
+    stateEpochRef.current += 1;
+    setLoadingEntities(false);
+    setGraphView(null);
+    setSelectedEdgeKey(null);
     setSelectedEntity(node);
     setQaHistory([]);
     sse.resetStreamState();
@@ -239,6 +257,9 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   const handleAskGraph = async (overrideQ?: string) => {
     const q = (overrideQ ?? question).trim();
     if (!q || !selectedEntity || sse.isStreaming) return;
+    const epoch = stateEpochRef.current;
+    const nonce = activeNonceRef.current;
+    const current = () => stateEpochRef.current === epoch && activeNonceRef.current === nonce;
     lastQuestionRef.current = q;
     setQuestion('');
     setRevokedNotice(null);
@@ -254,9 +275,11 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
 
     await sse.startStreaming('/graph/stream', payload, {
       onCitations: (c) => {
+        if (!current()) return;
         streamCitations = c;
       },
       onDone: (finalState) => {
+        if (!current()) return;
         setQaHistory((prev) => [
           ...prev,
           {
@@ -269,6 +292,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
         sse.resetStreamState();
       },
       onAborted: (partial) => {
+        if (!current()) return;
         if (partial) {
           setQaHistory((prev) => [
             ...prev,
