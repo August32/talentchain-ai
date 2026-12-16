@@ -80,3 +80,48 @@
 
 - `S8-02`：已完成独占实现、单测、构建与 Edge 1920×1080 专项浏览器验收，待协调者审查合并与 S8-01/S8-02 联合验收。
 - `S8-04` / `S8-06`：**保持等待协调者放行，未提前开发或修改其独占目录。**
+
+
+---
+
+## 6. S8-04 交付与自检记录（2026-12-16）
+
+基线：`94187ca`（`git merge codex/standard` 快进合入协调共享基线）
+放行范围：仅 **S8-04**（`S8-06` 保持等待 S8-03/04 联合验收门禁，未提前开发或修改其目录）。
+
+### 6.1 S8-04 独占修改文件（零共享文件改动）
+
+| 文件 | 变更说明 |
+| --- | --- |
+| `frontend/src/components/assistant/assistantHelpers.ts` | 新增已登记业务页面白名单映射（`resolveRegisteredPageKey`，剥离私密 query/ID）、提醒按 `key` 去重（`deduplicateBriefings`）、安全站内 `action_path` 校验（`sanitizeBriefingActionPath`）、时间与依据去技术化格式化 |
+| `frontend/src/services/assistant.ts` | 在本 Task 专用服务中新增 `briefings(page, signal)`（对接 `GET /api/v1/assistant/briefings?page=...`）并为 `read`/`memory` 补充可选 `AbortSignal` |
+| `frontend/src/components/assistant/AssistantPanel.tsx` | 接入当前页主动提醒与摘要（标题/依据/数据时间/获授权 `action_path` 仅导航/未授权显示只读徽章/503 明确不可用不回退 mock）；强化切页旧请求取消与防晚到回填、切号全清空（摘要/会话/正文/对象标签/记忆）、移除对象标签与停止生成即时清理栅栏；复用 M4 运行/停止/恢复/记忆与青脉小呱状态；不新增开发者 MCP 控制台 |
+| `frontend/src/components/layout/AppShell.tsx` | 保留顶栏「向小呱问数」快捷入口，在其旁增加可收起「全局助手」顶栏切换按钮并传给 `AssistantPanel`（移除原右下角悬浮按钮，彻底消除对底部问数坞及主业务控件的遮挡），切号时同步收起 |
+| `frontend/tests/assistant-m8.test.mjs` | 新增 3 项 S8-04 单元测试（页面名脱敏白名单、按 `key` 去重与依据格式化、安全站内路径校验） |
+| `frontend/tests/e2e/S8-04/assistant.spec.mjs` | 新增 2 项 Edge 1920×1080（100% 缩放）Playwright 专项回归：可收起不遮挡快捷问数、503 不可用与恢复、按 `key` 去重、获授权与未授权入口隔离、切页取消旧请求禁晚到回填、仅传页面名、移除对象中断旧运行、切号清空上下文 |
+| `tasks/m8-handoff/frontend-progress.md` | 本文档追加 S8-04 进度与自检记录 |
+
+> 未修改 `api.ts`、`tokens.css`、`types/`、`router`、`stores/`、`package.json`、`pnpm-lock.yaml`、`docs/`、`backend/` 或 `pages/skills/`。
+
+### 6.2 S8-04 轻量快推自检命令与原始结果（显式 `frontend/` 目录）
+
+| 命令 | 结果 | 原始明细与失败/跳过记录 |
+| --- | --- | --- |
+| `pnpm lint` | **通过**（exit 0） | `eslint .` 0 errors, 0 warnings |
+| `pnpm tsc --noEmit` | **通过**（exit 0） | 0 类型错误 |
+| `pnpm test` | **通过**（exit 0） | `tests 52 \| pass 52 \| fail 0`（含新增 `assistant-m8.test.mjs` 3/3） |
+| `pnpm build` | **通过**（exit 0） | `tsc -b && vite build` 成功（14.41s，TEMP/TMP 指向本树 `.standard-local/build-temp`；保留既有 >500 kB chunk warning） |
+| `pnpm exec playwright test tests/e2e/S8-04/assistant.spec.mjs tests/workspace.spec.mjs`（首轮） | **4 通过 / 2 失败**（exit 1） | `workspace.spec.mjs` 4/4 全通过；`assistant.spec.mjs` 2 项因测试夹具将 `nav:*` 误放在 `capabilities.actions`（应为 `features`）失败，保留原始记录 |
+| `pnpm exec playwright test tests/e2e/S8-04/assistant.spec.mjs`（次轮） | **1 通过 / 1 失败**（exit 1） | 用例 2 通过；用例 1 捕获 `AssistantPanel.tsx` 展开时两处 `useEffect` 重复请求 `/assistant/briefings` 的真实缺陷（已拆分切页重置与单次拉取逻辑并用 ref 记录记忆加载态修复） |
+| `pnpm exec playwright test tests/e2e/S8-04/assistant.spec.mjs`（终轮） | **2 通过 / 0 失败**（exit 0） | 2/2 全部通过（5.0s / 5.1s），按用户轻量快推要求未重复全量 47 项 Playwright |
+
+### 6.3 视口、截图、边界与契约提案
+- **实际视口断言**：Edge `screen=[1920,1080]`、`inner=[1920,1080]`、`devicePixelRatio=1`、`visualViewport.scale=1`、`documentElement.scrollWidth=1920`。
+- **截图证据（工作树 `.standard-local/browser/`，不入库）**：
+  - `tests-e2e-S8-04-assistant--695c8--不可用恢复、按-key-去重与获授权-未授权入口隔离/assistant-503.png`
+  - `tests-e2e-S8-04-assistant--695c8--不可用恢复、按-key-去重与获授权-未授权入口隔离/assistant-briefings-ready.png`（已人工核查：顶栏保留「向小呱问数」、右侧抽屉清晰展示小呱状态、依据、数据时间、去重后单卡片、授权「前往查看」与未授权只读徽章，无遮挡）
+  - `tests-e2e-S8-04-assistant--49f6e-到回填、移除对象中断旧运行、切号清空上下文与仅传页面名/assistant-account-isolated.png`
+- **受控响应 vs 真实服务边界**：本轮为单测 + Edge **受控合成响应**浏览器验证；真实 FastAPI / S8-03 后端联调待协调者合并后联合验收，不混称真实服务通过。
+- **费用**：`0`。
+- **新增契约变更提案**：无（现有 `frontend/src/types/assistant.ts` 与 `GET /api/v1/assistant/briefings?page=...` 契约完全满足 S8-04 需求）。
+- **门禁状态**：S8-04 完成待协调者联合检查，**不进入 S8-06**。
