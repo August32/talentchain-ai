@@ -12,6 +12,7 @@ import { EChartBox } from '@/components/charts/EChartBox';
 import { Badge, ErrorState, SkeletonBlock, cn, readCssToken } from '@/components/ui';
 import { APP_NAV_ITEMS, useAuthStore } from '@/stores/authStore';
 import { loadOverview, type Overview } from './overview';
+import { TalentCockpitView } from './TalentCockpitView';
 
 const shortcuts = {
   hr: ['/talents', '/matching', '/assessments', '/approvals'],
@@ -61,6 +62,11 @@ export function DashboardPage() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(true);
+  const [activeView, setActiveView] = useState<'home' | 'cockpit'>('home');
+  const canOpenCockpit = role === 'executive' || role === 'hr' || role === 'admin';
+  useEffect(() => {
+    setActiveView('home');
+  }, [role]);
   useEffect(() => {
     let current = true;
     setBusy(true);
@@ -80,6 +86,14 @@ export function DashboardPage() {
   if (!data || !option) return <div className="space-y-4" aria-label="正在加载工作台">
     <SkeletonBlock className="h-28 rounded-xl" /><SkeletonBlock className="h-32 rounded-xl" />
     <SkeletonBlock className="h-80 rounded-xl" /></div>;
+  if (canOpenCockpit && activeView === 'cockpit') {
+    return (
+      <TalentCockpitView
+        departments={data.departments ?? []}
+        onBackHome={() => setActiveView('home')}
+      />
+    );
+  }
   const compactTasks = data.tasks.length <= 2;
   return (
     <div className="grid grid-cols-12 gap-4 pb-3">
@@ -92,6 +106,28 @@ export function DashboardPage() {
               className="cursor-pointer rounded-md p-1 text-muted hover:bg-surface hover:text-accent">
               <RefreshCw className={cn('h-3.5 w-3.5',busy && 'animate-spin')} />
             </button>
+            {canOpenCockpit && (
+              <div role="tablist" aria-label="工作台视图切换" className="ml-2 inline-flex rounded-lg border border-border bg-subtle p-0.5">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === 'home'}
+                  onClick={() => setActiveView('home')}
+                  className="cursor-pointer rounded-sm bg-surface px-2.5 py-0.5 text-xs font-medium text-accent shadow-xs"
+                >
+                  工作台首页
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === 'cockpit'}
+                  onClick={() => setActiveView('cockpit')}
+                  className="cursor-pointer rounded-sm px-2.5 py-0.5 text-xs font-medium text-secondary hover:text-primary"
+                >
+                  人才驾驶舱
+                </button>
+              </div>
+            )}
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-primary">{greeting}，{user.display_name.split('·').at(-1)}</h1>
           <p className="mt-1.5 text-sm text-secondary">{data.message}</p>
