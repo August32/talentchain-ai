@@ -1,0 +1,197 @@
+"""Short-lived authoritative ORM resolution with fixed source-specific safe views."""
+
+import json
+import re
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.graph import entity_key
+from app.core.exceptions import AppException, ErrorCode
+from app.models.governance import PolicyChunk, PolicyVersion, RoleRule
+from app.models.mysql_models import Department, KBDocument, Position, TrainingCourse
+from app.models.pgsql_models import TalentArchive
+from app.models.talent_history import Project, SkillTag
+from app.schemas.knowledge import GraphEvidence
+from app.services.access.engine import AccessService, ObjectRef
+
+
+def aware(value):
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def active(row, at):
+    return aware(row.valid_from) <= at and (row.valid_to is None or at < aware(row.valid_to))
+
+
+class GraphAuthority:
+    def __init__(self, ctx):
+        self.ctx = ctx
+
+    async def resolve(self, kind, object_id, version=None, as_of=None):
+        ctx = self.ctx
+        if ctx.access is None:
+            raise AppException(ErrorCode.FORBIDDEN)
+        at = aware(as_of or datetime.now(UTC))
+        async with (
+            AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as my,
+            AsyncSession(bind=ctx.pg.bind, expire_on_commit=False) as pg,
+        ):
+            access = await AccessService(my, pg, ctx.user, ctx.access.space).refresh()
+            models = {
+                "talent": (TalentArchive, pg, "talent_archive", "full_name"),
+                "position": (Position, my, "position_matching", "job_name"),
+                "department": (Department, my, "position_matching", "dept_name"),
+                "project": (Project, pg, "talent_archive", "name"),
+                "skill": (SkillTag, pg, "skills", "canonical_name"),
+                "course": (TrainingCourse, my, "training", "course_title"),
+            }
+            if kind in ("experience", "certificate", "assessment", "training", "level_history"):
+                from app.models.pgsql_models import AssessmentTask, TrainingPlan
+                from app.models.talent_history import CareerEvent, Certificate
+
+                model = {
+                    "experience": TalentArchive,
+                    "certificate": Certificate,
+                    "assessment": AssessmentTask,
+                    "training": TrainingPlan,
+                    "level_history": CareerEvent,
+                }[kind]
+                item = await pg.get(model, object_id)
+                if item is None or getattr(item, "deleted_at", None):
+                    return None
+                owner = item if kind == "experience" else await pg.get(TalentArchive, item.talent_id)
+                if owner is None or owner.deleted_at or access.admin:
+                    return None
+                ref = access.ref(owner)
+                await access.authorize("talent_archive", "read", ref)
+                current_version = getattr(item, "row_version", 1)
+                locator = {"table": model.__tablename__, "id": object_id}
+                if kind == "experience":
+                    projected = await access.mask_values(
+                        "talent_archive", "page", ref, {"work_experiences": owner.work_experiences}
+                    )
+                    if not projected.get("work_experiences"):
+                        return None
+                    label = "任职经历"
+                    snippet = json.dumps(projected["work_experiences"], ensure_ascii=False)
+                    locator["field"] = "work_experiences"
+                elif kind == "certificate":
+                    if item.valid_from > at.date() or (item.expires_on and at.date() >= item.expires_on):
+                        return None
+                    label = "证书记录"
+                    snippet = item.valid_from.isoformat() + (
+                        " / " + item.expires_on.isoformat() if item.expires_on else ""
+                    )
+                    locator["field"] = "valid_from,expires_on"
+                elif kind in ("assessment", "training"):
+                    await access.authorize(kind, "read", ref)
+                    label = "测评记录" if kind == "assessment" else "培训记录"
+                    snippet = str(item.status)
+                    locator["field"] = "status"
+                else:
+                    if item.event_type != "level_change" or aware(item.occurred_at) > at:
+                        return None
+                    before = item.before_snapshot.get("talent_level")
+                    after = item.after_snapshot.get("talent_level")
+                    if not all(
+                        isinstance(v, str) and re.fullmatch(r"L[1-9][0-9]*", v) for v in (before, after)
+                    ):
+                        return None
+                    label = "职级变更"
+                    snippet = before + " → " + after
+                    locator["field"] = "talent_level"
+            elif kind in ("policy_version", "policy_chunk"):
+                from app.services.kb_service import allowed_levels
+
+                chunk = await my.get(PolicyChunk, object_id) if kind == "policy_chunk" else None
+                item = await my.get(PolicyVersion, chunk.policy_version_id if chunk else object_id)
+                if kind == "policy_chunk" and chunk is None:
+                    return None
+                if not item or not active(item, at) or item.scope != {"type": "all"}:
+                    return None
+                if item.repealed_at and (as_of is None or at >= aware(item.repealed_at)):
+                    return None
+                doc = await my.get(KBDocument, item.document_id)
+                if doc is None or doc.deleted_at:
+                    return None
+                levels = allowed_levels(access.user.role_code)
+                if doc.visibility_level not in levels or item.visibility not in levels:
+                    return None
+                # Reuse the global policy authorization ceiling, including scoped denies.
+                from app.services.kb_service import authorize_policy
+
+                await authorize_policy(ctx, "read")
+                from app.services.kb_service import versioned_chunks
+
+                eligible = await versioned_chunks(ctx, as_of)
+                if not any(c["source"].policy_version_id == item.id for c in eligible):
+                    return None
+                if chunk and not any(
+                    item["source"].chunk_id == chunk.id
+                    for c in eligible
+                    for item in ([c, c["parent"]] if c.get("parent") else [c])
+                ):
+                    return None
+                current_version = chunk.rule_version if chunk else item.version_no
+                label = item.snapshot.get("doc_title", doc.doc_title)
+                snippet = chunk.body if chunk else label
+                locator = chunk.locator if chunk else {"policy_version_id": item.id}
+            elif kind in models:
+                model, db, resource, label_field = models[kind]
+                item = await db.get(model, object_id)
+                if item is None or getattr(item, "deleted_at", None):
+                    return None
+                # Unsupported project/org scopes are deliberately global-only here.
+                ref = access.ref(item) if kind in ("talent", "position") else ObjectRef()
+                if kind not in ("talent", "position"):
+                    rules = (
+                        await my.scalars(
+                            select(RoleRule).where(
+                                RoleRule.role_id.in_(access.roles),
+                                RoleRule.resource == resource,
+                                RoleRule.action == "read",
+                                RoleRule.deleted_at.is_(None),
+                            )
+                        )
+                    ).all()
+                    if any(
+                        r.scope_type != "all" or access.bindings[r.role_id].scope_type != "all"
+                        for r in rules
+                    ):
+                        raise AppException(ErrorCode.FORBIDDEN)
+                await access.authorize(resource, "read", ref)
+                if kind == "talent" and access.admin:
+                    # No safe name projection/temporary sensitive grant adapter yet.
+                    return None
+                current_version = item.row_version
+                label = getattr(item, label_field)
+                snippet, locator = (
+                    label,
+                    {"table": model.__tablename__, "id": object_id, "field": label_field},
+                )
+            else:
+                return None
+            if version is not None and version != current_version:
+                return None
+            return GraphEvidence(
+                evidence_id=f"{kind}:{object_id}:{current_version}",
+                source_type=kind,
+                source_id=object_id,
+                source_version=current_version,
+                label=label,
+                locator=locator,
+                snippet=snippet,
+            )
+
+    async def node(self, kind, object_id, as_of=None):
+        evidence = await self.resolve(kind, object_id, as_of=as_of)
+        if evidence is None:
+            return None
+        return dict(
+            key=entity_key(kind, object_id),
+            kind=kind,
+            label=evidence.label,
+            version=evidence.source_version,
+        )

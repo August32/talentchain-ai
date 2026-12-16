@@ -89,3 +89,15 @@
 S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests/test_m5_contracts.py tests/test_kb_access.py tests/test_employee_policy.py -q`：80 passed，94.36s。最终17项S5-03专项包含来源复验补丁，14.66s通过；两轮测试有重叠不相加。全量仍运行，先提交供协调者合并评审。
 
 开发对照用例收尾：明确direct问外派培训审批、absent问携带宠物（语料只有培训审批），避免仅凭低重排分给同一培训问题贴“无据”标签。计数与分母不变，单题对照专项1 passed，Ruff通过；不是新增质量评估。
+
+## S5-04 当前实现与交付（2026-12-16）
+
+- 已获94163ea检查点，merge协调基线85ecbd6；同步4a899e8/5650d67/20a0d10为b9fd41b/1f207a5/40605fb。无共享业务自行修改。S5-03长全量571通过/21跳过/2失败（577.24s）：停止基础设施probe；运行中切基线导致生成器进程旧Schema与新TS漂移。固定新进程生成器check与专项1通过已关闭后者，不改写原结果。
+- graph adapter固定操作/参数化Cypher，校验Standard marker，无请求路径建schema或启停服务。ORM重建每节点/每边/每原始source权限与版本；1～3跳整路径隐藏，不回隐藏标题/计数。关系版relation_version与原始source_version分开。
+- source覆盖talent/position/department/project/skill/course/policy_version/policy_chunk，以及experience/certificate/assessment/training/level_history。experience键为talent档案ID及其row_version；使用既有字段投影，隐藏则拒绝。证书只日期、测评/培训只状态，标题/姓名不作安全假设。职级历史仅level_change事件结构化L数字前后值，Record版1；不输出opaque快照。所有附属源复验父档案。管理员无安全人才标签投影时整源拒绝，临时敏感授予未接，保留限制。
+- GET entities支持q/query兼容与kind allowlist；新附属类型只用安全标签筛选。POST paths/corrections、GET sync、POST rebuilds、POST stream已按共享Schema接入，协调者注册路由。stream仅确定性已核验路径摘要，不冒称问题语义理解/通用图问答；内部关系码不进正文。
+- 纠错只保存pending建议，当前relation版锁定，已有pending仅同主体同payload幂等，不更改正式事实；evidence IDs必须当前可见且关联该边。
+- 独立graph Task/ControlEvent、queue:graph、worker消费与python -m app.workers.graph入口；固定actor/epoch复验、任务lease、重放幂等、失败净化与补偿。拒绝TTL抢活跃writer，恢复需server stopped证明及精确lease。mode rebuild先删本关系再重建。空范围服务端逐页枚举200并冻结全部计划，清理项优先；无源/过期/旧版关系可派生删除，TaskReceipt不回源信息，进度不按隐藏关系逐条增长。
+- 同步水位ops read（all范围）且逐源过滤；重建ops manage（all范围），scoped deny拒绝，不混用备份stream/handler。
+- 已完成23项S5-04专项通过（38.93s）：1～3跳及中间节点隐藏/逐源删除/关系替代、离线、纠错关系版2/源版7、失败补偿重试幂等、管理员安全投影、scoped deny、六API契约、q/kind接线、>200分页清理，以及新增五源父授权/删除/版本/安全字段。最新加M5共享契约联合执行中。Ruff全树通过，diff检查通过。
+- 本轮按协调指令不另启长全量。Neo4j真实适配/Worker进程实际队列/真实API浏览器尚待协调者联合验收；当前为隔离SQLite及受控传输专项，不能冒称实服务或生产性能通过。未启停迁移、未付费外发、未推送，不进入M6。
