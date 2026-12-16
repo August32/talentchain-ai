@@ -323,3 +323,6 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 持久正式匹配绑定本次随机run_key、position/profile/weights版本及hard_conditions/evidence；legacy_results仅ctx.match_result_ids查本次id，移除历史最新兜底。分项有缺只新接口返回null，不插旧NOTNULL假0。
 - 旧shortages前三候补从有据且硬通过内部候选映射，不再恒空；实际编制与qualified分列。
 - 6专项通过18.33s；随后字段拒绝/反向两岗位/legacy无假分合计8通过24.91s，逐字段策略补丁后8通过26.09s。反向改库后复测中。ruff全库现通过，完整pytest待最终补丁后执行。
+
+- 最新完整S605专项10 passed（28.38s）：新增反向仅col_job_models且job_vector证据、模型伪造人才ID越界503。全库ruff通过。root报告E02真实API受控SQLite1通过/首批15联合专项为独立证据，不同运行不合并计数。
+- 追加小修正qualified_pending_count不把明确failed且缺score者当待核实，避免“失败”混入pending统计。真实向量/供应商质量未测，不宣称验收。

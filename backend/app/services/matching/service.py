@@ -130,7 +130,10 @@ async def succession(ctx, job_id, top_k=3, *, rate=True):
     )
     pending = sum(
         scored_by_id[t.id]["hard_filter_status"] == "pending_verification"
-        or scored_by_id[t.id]["official_score"] is None
+        or (
+            scored_by_id[t.id]["hard_filter_status"] == "passed"
+            and scored_by_id[t.id]["official_score"] is None
+        )
         for t in incumbents
         if t.person_status == "in_service"
     )

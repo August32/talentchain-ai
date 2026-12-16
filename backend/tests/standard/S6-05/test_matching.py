@@ -282,3 +282,41 @@ async def test_reverse_two_jobs_and_legacy_has_no_fabricated_score(world):
     assert len(result.json()["data"]["items"]) == 2
     legacy = await world.request("POST", "/matching/job-to-talents", json={"job_id": 1})
     assert legacy.status_code == 200 and legacy.json()["data"]["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_reverse_uses_job_vector_corpus_and_source_binding(world, monkeypatch):
+    calls = []
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        raw = job.jd_raw_text[:1300]
+
+    async def search(collection, vector, **kwargs):
+        calls.append(collection)
+        if collection == "col_job_models":
+            return [{"job_id": 1, "score": 1.0, "jd_digest": raw}]
+        raise AssertionError("反向不能召回人才库")
+
+    monkeypatch.setattr(world.vectors, "search", search)
+    result = await world.request("POST", "/matching/m6/talent-to-jobs", json={"talent_id": 1})
+    assert result.status_code == 200, result.text
+    factor = next(
+        f for f in result.json()["data"]["items"][0]["candidate"]["factors"] if f["key"] == "vector_score"
+    )
+    assert calls == ["col_job_models"] and factor["score"] == 100
+    assert factor["evidence"][0]["source_type"] == "job_vector"
+
+
+@pytest.mark.asyncio
+async def test_model_cannot_change_fixed_matching_numbers(world, monkeypatch):
+    from app.ai.llm_gateway import LLMGateway
+    from app.services.matching.explanations import MatchFocus
+
+    async def invalid(self, scene, data, schema, **kwargs):
+        if scene == "matching_m6_explain":
+            return MatchFocus(items=[{"talent_id": 99999, "factor": "skill_fit"}])
+        return schema.model_validate(kwargs["mock_data"])
+
+    monkeypatch.setattr(LLMGateway, "structured", invalid)
+    result = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    assert result.status_code == 503, result.text
