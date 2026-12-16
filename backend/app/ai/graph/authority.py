@@ -169,10 +169,9 @@ class GraphAuthority:
                     return None
                 current_version = item.row_version
                 if kind == "talent":
-                    projected = await access.mask_values(
-                        "talent_archive", "page", ref, {"full_name": item.full_name}
-                    )
-                    label = projected.get("full_name")
+                    from app.services.access.graph_projection import talent_label
+
+                    label = await talent_label(access, item)
                     if not isinstance(label, str) or not label.strip():
                         return None
                 else:

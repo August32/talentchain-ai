@@ -111,3 +111,9 @@ S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests
 人才姓名包括非admin都必须通过mask_values(page)投影，full_name未返回则整源拒绝，不直接getattr输出；当前共享MASK_FIELDS不含full_name，真实投影将保守隐藏人才节点，已给协调者最小共享投影提案，Worker不改共享白名单。经历投影JSON超过8000字符整源拒绝，不截断事实。
 
 新增真正调用resolve的隔离ORM专项（成功内部身份、缺失任务、撤销epoch）、启动未ready拒绝、非admin姓名隐藏与超长经历拒绝。S5-04 26专项通过45.37s；将启动失败断言从泛Exception收紧RuntimeError后该专项1通过2.91s；最终全树Ruff及diff --check通过。未启动服务/迁移、未跑新长全量，真实队列进程和Neo4j仍待协调联合验证。
+
+## 姓名投影规则纠正与接线
+
+协调者核对owning source确认full_name为既有TalentListItemOut基础字段，不在敏感MASK_FIELDS；generic mask_values不返回full_name不能推断姓名应隐藏。已同步共享c200ab9→2313fde的talent_label，authority人才分支改调用此helper，不直接读取原始姓名、不扩M3敏感字段目录。明确source read、非admin沿用talent_out基本视图并叠加page字段投影，admin及显式None仍整节点隐藏。前段“白名单缺姓名故真实节点全部隐藏”的限制记录是修正前状态，不是最终行为。
+
+`uv run pytest tests/standard/S5-04 tests/test_graph_identity_projection.py -q`：27 passed，44.31s，包含既有显式None隐藏专项；全树Ruff通过。未另启长全量、未启停/迁移基础设施。此接线单独提交供协调者合并。
