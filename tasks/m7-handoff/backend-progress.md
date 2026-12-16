@@ -86,3 +86,16 @@ Actual contenders invoke real task+submit and process_due through independent My
 Model structured/embed/stream entry points are forbidden; Redis/vector use fails if attempted; only optional talent-index transport is suppressed (expected one invocation), not grading/locking/report/profile/event persistence. On completion or failure, contender tasks are cancelled/joined before cleanup; only successfully created exact random namespaces are dropped, absence checked, both cleanup paths attempted and failures reported as ExceptionGroup. No business records or shared counters are touched.
 
 Preparation verification: full backend Ruff passed; git diff --check passed. `TC_ASSESSMENT_LIVE=0 uv run pytest tests/standard/S7-01/test_live_databases.py -q`: **1 skipped**, 0.14s, intentional opt-out. **Real database race NOT RUN / NOT PASSED here**; worker did not start infrastructure, issue database DDL, invoke providers or rerun the full suite. Coordinator execution command after Core and sufficient namespace privileges: `TC_ASSESSMENT_LIVE=1 uv run pytest tests/standard/S7-01/test_live_databases.py -q`. S7-03 remains gated.
+
+## S3 history-read regression fix during coordinator full run
+
+Adjusted only owned assessment_service.py and assessment_analyst.py. `task(start=True)` now requires frozen paper only when actually starting the owner's assigned, unstarted employee assessment; old completed history and non-owner authorized assigned reads retain original S3 field filtering without starting a timer. Deadline backfill is limited to bound paper versions. `protected_assessment_out` still revalidates any existing paper_version_id, and submit/review/answer-save retain mandatory frozen validation. No old history paper versions fabricated and no S3 assertions edited.
+
+Subjective grading checks model-field reveal for answers_json and questions_snapshot before testing rubric completeness. Hidden legacy answers therefore produce 403 and no model call instead of leaking through a rubric-error 400.
+
+Frozen validation, no edits during process:
+- backend `uv run ruff check .`: passed.
+- backend `uv run pytest tests/standard/S3-01/test_access_services.py tests/standard/S7-01 -q --tb=short`: **48 passed / 1 skipped**, 1 upstream warning, 83.61s. Includes the unchanged original `test_assessment_fields_and_owner_actions_are_separate`; skip is coordinator-only live database test opt-in, not a removed assertion.
+- git diff --check: passed.
+
+Coordinator's main full suite remains separate; no full-suite or real-service repetition here. Coordinator reported live race success after isolated-namespace administrator setup; worker does not rebrand that as its own execution. No services started, no paid/external calls, no shared source or old tests modified. S7-03 remains gated pending coordinator failure closeout and joint acceptance.

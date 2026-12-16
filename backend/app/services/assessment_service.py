@@ -83,10 +83,6 @@ async def task(ctx, id, *, start=False):
         raise AppException(ErrorCode.NOT_FOUND)
     talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
     owner = talent.user_id == ctx.user.user_id
-    if start:
-        from app.services.assessments.reports import frozen
-
-        await frozen(ctx, row)
     if ctx.user.role_code == "employee" and row.status not in ("assigned", "completed"):
         raise AppException(ErrorCode.NOT_FOUND)
     if (
@@ -109,10 +105,20 @@ async def task(ctx, id, *, start=False):
         and owner
         and not row.started_at
     ):
+        from app.services.assessments.reports import frozen
+
+        await frozen(ctx, row)
         row.started_at = datetime.now(UTC)
         row.deadline_at = row.started_at + timedelta(minutes=row.time_limit_minutes)
         await ctx.pg.flush()
-    if start and owner and row.status == "assigned" and row.started_at and not row.deadline_at:
+    if (
+        start
+        and owner
+        and row.status == "assigned"
+        and row.started_at
+        and not row.deadline_at
+        and row.paper_version_id
+    ):
         row.deadline_at = utc(row.started_at) + timedelta(minutes=row.time_limit_minutes)
         await ctx.pg.flush()
     return row

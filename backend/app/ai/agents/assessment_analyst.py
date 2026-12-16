@@ -155,15 +155,16 @@ async def grade(ctx, questions, answers, *, model_fields=None):
         items = []
         for question in state["questions"]:
             answer = response.get(question["question_idx"], "")
+            if question["question_type"] == "scenario" and answer.strip() and model_fields is not None:
+                if any(
+                    model_fields.get(field) != "reveal" for field in ("answers_json", "questions_snapshot")
+                ):
+                    raise AppException(ErrorCode.FORBIDDEN, "模型没有阅卷字段许可")
             rubric = question.get("rubric")
             if not rubric:
                 raise AppException(ErrorCode.INVALID_PARAMS, "冻结试卷缺少原评分量规")
             criteria = []
             if question["question_type"] == "scenario" and answer.strip():
-                if model_fields is not None and any(
-                    model_fields.get(field) != "reveal" for field in ("answers_json", "questions_snapshot")
-                ):
-                    raise AppException(ErrorCode.FORBIDDEN, "模型没有阅卷字段许可")
                 if not gateway.mock and gateway.execution is None:
                     raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "需要M4受控模型执行器")
                 await ctx.recheck_access()
