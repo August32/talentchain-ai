@@ -68,7 +68,13 @@ async def ask(
 
     async def produce(history):
         if scope is not None:
-            value = await compute(ctx, scope)
+            clarification = getattr(ctx, "analytics_clarification", None)
+            if clarification:
+                from app.services.analytics import result
+
+                value = result(scope, "clarification_required", clarification=clarification)
+            else:
+                value = await compute(ctx, scope)
             data = value.model_dump(mode="json")
             ctx.analytics_source = {
                 "version": 1,

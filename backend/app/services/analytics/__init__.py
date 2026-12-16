@@ -48,7 +48,36 @@ async def resolve_scope(ctx, body):
     if body.scope:
         supplied = body.scope.model_dump(exclude_unset=True)
         return AnalyticsScope.model_validate({**(prior or {}), **supplied})
-    return AnalyticsScope.model_validate(prior) if prior else None
+    if prior:
+        text = body.question.strip()
+        changes = {}
+        for word, dimension in (
+            ("学历", "education"),
+            ("部门", "department"),
+            ("职级", "level"),
+            ("月份", "month"),
+        ):
+            if word in text:
+                if "dimension" in changes:
+                    ctx.analytics_clarification = "请明确选择一个分组维度"
+                    return AnalyticsScope.model_validate(prior)
+                changes["dimension"] = dimension
+        if "去年同期" in text:
+            if not prior.get("start_date") or not prior.get("end_date"):
+                ctx.analytics_clarification = "原查询没有时间区间，请明确去年同期的起止日期"
+            else:
+                from datetime import date
+
+                for name in ("start_date", "end_date"):
+                    old = date.fromisoformat(prior[name])
+                    try:
+                        changes[name] = old.replace(year=old.year - 1)
+                    except ValueError:
+                        ctx.analytics_clarification = "闰日同期存在歧义，请明确起止日期"
+        elif not changes:
+            ctx.analytics_clarification = "请明确要变更的时间、人口、指标或分组条件"
+        return AnalyticsScope.model_validate({**prior, **changes})
+    return None
 
 
 async def compute(ctx, scope, action="read"):

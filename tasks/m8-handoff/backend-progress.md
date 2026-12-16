@@ -23,3 +23,5 @@
 验证：TC_STANDARD=m0、UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime。backend uv run ruff check .初轮4行长失败，format后通过；新增report import排序失败已--fix，再次全backend ruff通过。uv run pytest tests/standard/S8-01 -q最终9 passed in 0.25s（本地受控依赖，非实库证据）；初轮6 passed。uv run pytest整库仍在执行，已出现失败，未称全绿。保留pytest_asyncio默认loop scope warning。不启动基础设施，不改skip/断言/锁/共享文件，费用0。
 
 最终头补充：联合契约+S8专项13 passed, 1 warning in 9.13s；撤权渲染/Word PDF图表回退2 passed, 1 warning in 10.25s；ruff最终All checks passed。保留get_storage_provider公共导入用于既有调用者/测试注入兼容，但同步导出不会保存无主文件。上述测试使用本地合成/受控替身，不是实库或模型质量验收。
+
+追问增量：支持不经模型的学历/部门/职级/月维度明确变更；多维度歧义、无时间基线的去年同期、未知追问先澄清，不默默沿用旧结果。S8专项最终13 passed in 0.26s，ruff通过。整库旧进程采集于该追问增量之前，仍在执行且至少3失败；不能用于声明最终头全绿。

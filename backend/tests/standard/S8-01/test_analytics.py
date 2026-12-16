@@ -114,3 +114,38 @@ async def test_scope_inherits_denominator_population_department(monkeypatch):
     msg.session_id = 999
     with pytest.raises(AppException):
         await analytics.resolve_scope(ctx, body)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "question,dimension,clarify",
+    [
+        ("改按学历", "education", False),
+        ("改按学历和部门", "department", True),
+        ("去年同期呢", "department", True),
+        ("再分析一下", "department", True),
+    ],
+)
+async def test_natural_followup_changes_only_unambiguous_conditions(
+    monkeypatch, question, dimension, clarify
+):
+    import app.services.analytics as analytics
+    from app.schemas.analytics_m8 import AnalyticsAskRequest
+
+    prior = AnalyticsScope(metric="structure", department_id=8, population="reserve")
+    msg = SimpleNamespace(
+        session_id=7,
+        sender_role="assistant",
+        generation_status="completed",
+        chart_payload={"analytics_result": {"scope": prior.model_dump(mode="json")}},
+    )
+    ctx = context()
+    ctx.pg.get = AsyncMock(return_value=msg)
+    monkeypatch.setattr(analytics, "owned_session", AsyncMock())
+    monkeypatch.setattr(analytics, "validate_message", AsyncMock())
+    value = await analytics.resolve_scope(
+        ctx, AnalyticsAskRequest(question=question, session_id=7, previous_message_id=9)
+    )
+    assert value.department_id == 8 and value.population == "reserve"
+    assert value.dimension == dimension
+    assert bool(getattr(ctx, "analytics_clarification", None)) == clarify
