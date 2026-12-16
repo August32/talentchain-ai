@@ -1,5 +1,8 @@
+import asyncio
+from contextlib import aclosing
 from typing import TypedDict
 
+import anyio
 from fastapi.encoders import jsonable_encoder
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
@@ -46,6 +49,7 @@ async def summarize_selected(ctx, talents):
 
 
 async def decide(ctx, gateway, readonly, question, history, preference=None):
+    active_tasks = set()
     async def sql(state):
         get_stream_writer()(("step_status", {"step": "generating_sql", "label": "正在生成安全统计查询..."}))
         return {
@@ -146,20 +150,41 @@ async def decide(ctx, gateway, readonly, question, history, preference=None):
             )
             return {}
         writer(("step_status", {"step": "analyzing", "label": "正在分析统计结果与人才结构..."}))
-        async for chunk in gateway.stream(
+        async with aclosing(gateway.stream(
             "analysis",
             {"question": question, "statistics": state["chart"], "history": history},
             mock_text=f"统计返回{len(state['chart']['rows'])}组结果。请结合岗位编制与能力标准核实人才分布，再制定培养与补位计划。",
-        ):
-            writer(("delta", {"content": chunk}))
+        )) as provider:
+            async for chunk in provider:
+                writer(("delta", {"content": chunk}))
         return {}
 
     graph = StateGraph(DecisionState)
     for name, node in [("sql", sql), ("query", query), ("analyze", analyze)]:
-        graph.add_node(name, node)
+        async def tracked(state, operation=node):
+            task = asyncio.current_task()
+            active_tasks.add(task)
+            try:
+                return await operation(state)
+            finally:
+                active_tasks.discard(task)
+
+        graph.add_node(name, tracked)
     graph.add_edge(START, "sql")
     graph.add_edge("sql", "query")
     graph.add_edge("query", "analyze")
     graph.add_edge("analyze", END)
-    async for item in graph.compile().astream({}, stream_mode="custom"):
-        yield item
+    run = graph.compile().astream({}, stream_mode="custom")
+    try:
+        async for item in run:
+            yield item
+    finally:
+        with anyio.CancelScope(shield=True):
+            pending = [
+                task for task in active_tasks if task is not asyncio.current_task() and not task.done()
+            ]
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
+            await run.aclose()

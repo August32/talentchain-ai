@@ -153,6 +153,7 @@ function makeInitialCycles() {
             status: 'scored',
             source_version: 2,
             evidence: {
+              source_type: 'performance', source_id: 901, source_version: 2, talent_id: 101,
               performance_source: '2026Q4 绩效考评 v2',
               potential_source: '2026Q4 综合测评 v2',
             },
@@ -314,6 +315,10 @@ test('S6-04-01：HR 组织树与历史快照不随改名变化、编制下钻、
       return ok(state.details[id]);
     }
     if (path === '/reviews/cycles/202/talents/101/calibrations' && method === 'POST') {
+      const proof = req.postDataJSON().evidence;
+      expect(proof.source_type).toBe('performance');
+      expect(proof.source_id).toBe(901);
+      expect(proof.talent_id).toBe(101);
       writeHeaders.push({
         type: 'calibrate',
         ifMatch: req.headers()['if-match'],

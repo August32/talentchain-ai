@@ -11,6 +11,7 @@ import type {
   ReviewCycleSummary,
   ReviewDepartment,
   ReviewTalent,
+  ReviewSuggestions,
 } from '@/types/orgReviews';
 import {
   NINE_BOX_CELL_META,
@@ -201,6 +202,10 @@ export function classifyOrgReviewError(err: unknown): ClassifiedOrgReviewError {
 }
 
 export const orgReviewsApi = {
+  suggest: (cycleId: number, talentIds: number[]) =>
+    apiRequest<ReviewSuggestions>(`/reviews/cycles/${cycleId}/suggestions`, {
+      method: 'POST', body: { talent_ids: talentIds },
+    }),
   listCycles: (signal?: AbortSignal) =>
     apiRequest<ReviewCycleList | ReviewCycleSummary[]>('/reviews/cycles', {
       signal,

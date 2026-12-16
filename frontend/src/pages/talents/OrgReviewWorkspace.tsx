@@ -14,7 +14,8 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReviewSuggestion } from '@/types/orgReviews';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import {
   Badge,
@@ -120,11 +121,46 @@ export function OrgReviewWorkspace({
   initialSubTab?: 'org_headcount' | 'nine_box';
 }) {
   const user = useAuthStore((s) => s.user);
-  const canCalibrate = user?.role_code === 'hr' || user?.role_code === 'admin';
+  const canCalibrate = user?.role_code === 'hr';
 
   const [cycles, setCycles] = useState<ReviewCycleSummary[]>([]);
   const [selectedCycleId, setSelectedCycleId] = useState<number | null>(null);
   const [detail, setDetail] = useState<ReviewCycleDetail | null>(null);
+  const [suggestions, setSuggestions] = useState<ReviewSuggestion[]>([]);
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const suggestionRequest = useRef(0);
+
+  useEffect(() => {
+    suggestionRequest.current += 1;
+    setSuggestions([]);
+    setSuggestionError(null);
+    setSuggesting(false);
+  }, [detail, user?.id]);
+
+  const requestSuggestion = async (talent: ReviewTalent) => {
+    if (!detail) return;
+    const request = ++suggestionRequest.current;
+    setSuggesting(true);
+    setSuggestions([]);
+    setSuggestionError(null);
+    try {
+      const result = await orgReviewsApi.suggest(detail.id, [talent.talent_id]);
+      if (request !== suggestionRequest.current) return;
+      setSuggestions((result.items ?? []).filter(item => item.talent_id === talent.talent_id
+        && item.calibration_version === talent.calibration_version));
+    } catch (err) {
+      if (request !== suggestionRequest.current) return;
+      const error = classifyOrgReviewError(err);
+      setSuggestionError(error.message);
+      if (error.kind === 'forbidden' || error.kind === 'unauthorized') {
+        setDetail(null);
+        setAuthRevokedMsg(error.message);
+      }
+    } finally {
+      if (request === suggestionRequest.current) setSuggesting(false);
+    }
+  };
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -430,8 +466,8 @@ export function OrgReviewWorkspace({
           potential: pot,
           reason: draftReason.trim(),
           evidence: {
+            ...activeTalent.evidence,
             note: draftEvidenceNote.trim(),
-            source: '人工盘点校准复核',
           },
         },
         activeTalent.calibration_version,
@@ -1028,6 +1064,14 @@ export function OrgReviewWorkspace({
       >
         {activeTalent && detail && (
           <div className="space-y-4 text-xs">
+            <section className="space-y-2 rounded-xl border border-border bg-surface p-3.5">
+              <Button variant="secondary" size="sm" loading={suggesting}
+                onClick={() => void requestSuggestion(activeTalent)}>AI盘点建议</Button>
+              <p className="text-muted">按本周期证据提供核验与草稿建议，由人员复核后决定，不自动校准或派发。</p>
+              {suggestionError && <p role="alert" className="text-status-danger">{suggestionError}</p>}
+              {suggestions.filter(item => item.talent_id === activeTalent.talent_id).map(item =>
+                <p key={item.signal} className="text-primary">{item.explanation}</p>)}
+            </section>
             {/* 当前盘点状态与来源依据 */}
             <section className="space-y-2.5 rounded-xl border border-border bg-elevated p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">

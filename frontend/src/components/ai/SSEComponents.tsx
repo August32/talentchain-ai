@@ -7,7 +7,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, cn } from '@/components/ui';
 import type { CitationItem, SSEStepStatusPayload } from '@/types';
 
@@ -343,12 +343,16 @@ export function SlideOverDrawer({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
   // Update Escape synchronously with the committed close guard. A passive
   // listener can still capture the previous "saving" state after success paints.
   useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        const dialogs = document.querySelectorAll('[role="dialog"]');
+        if (dialogs.item(dialogs.length - 1) === dialogRef.current) onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -367,6 +371,7 @@ export function SlideOverDrawer({
         className="fixed inset-0 backdrop-blur-[2px] transition-opacity duration-200"
       />
       <aside
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}

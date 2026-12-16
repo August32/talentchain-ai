@@ -1,3 +1,4 @@
+import anyio
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import delete, select
 
@@ -34,10 +35,15 @@ async def ask(
     gateway = ctx.gateway("skill_vanna_ask", "data_decision", request.state.request_id)
 
     async def produce(history):
-        async for item in decide(
+        source = decide(
             ctx, gateway, readonly, body.question, history, skill.custom_preference_rule
-        ):
-            yield item
+        )
+        try:
+            async for item in source:
+                yield item
+        finally:
+            with anyio.CancelScope(shield=True):
+                await source.aclose()
 
     return await streaming(ctx, request, "ask_data", body, gateway, produce)
 
