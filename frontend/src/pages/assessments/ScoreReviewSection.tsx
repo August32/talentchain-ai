@@ -70,11 +70,14 @@ export function ScoreReviewSection({
   const revokedRef = useRef(false);
 
   useEffect(() => {
+    setSubmitSuccess(null);
+  }, [paper.id]);
+
+  useEffect(() => {
     activeIdRef.current = paper.id;
     revokedRef.current = false;
     setRevoked(false);
     setSubmitError(null);
-    setSubmitSuccess(null);
     setConflictDetected(false);
     setSelectedQuestionIdx(
       String(paper.questions_snapshot.find(q => q.question_type === 'scenario')?.question_idx ?? 0),
@@ -155,7 +158,7 @@ export function ScoreReviewSection({
 
     const parsedScore = Number(newScore);
     const parsedIdx = Number(selectedQuestionIdx);
-    if (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 100) {
+    if (!newScore.trim() || !Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 100) {
       setSubmitError('复核后分数须在 0～100 之间。');
       return;
     }

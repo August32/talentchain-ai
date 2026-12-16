@@ -43,6 +43,28 @@ async def test_unversioned_dispatch_is_rejected():
         await validate_frozen_assessment(None, SimpleNamespace(paper_version_id=None), {})
 
 
+@pytest.mark.parametrize("version", [None, 1, 2])
+async def test_revised_report_blocks_stale_suggestions(version):
+    from app.services.approval_service import validate_source_report
+
+    async def get(*args, **kwargs):
+        return SimpleNamespace(talent_id=1, status="completed")
+
+    async def scalar(*args):
+        return 2
+
+    async def talent(*args, **kwargs):
+        return SimpleNamespace(id=1)
+
+    ctx = SimpleNamespace(pg=SimpleNamespace(get=get, scalar=scalar), talent=talent)
+    data = {"source_assessment_id": 7, "source_report_version": version}
+    if version == 2:
+        await validate_source_report(ctx, 1, data)
+    else:
+        with pytest.raises(AppException):
+            await validate_source_report(ctx, 1, data)
+
+
 @pytest.mark.parametrize("delete", [False, True])
 async def test_persisted_report_cannot_be_rewritten(world, delete):
     from datetime import UTC, datetime

@@ -729,7 +729,7 @@ test('S5-02-04：撤权后旧引用立即隐藏受限正文，且切账号清空
   await page.getByRole('button', { name: '进入数字化人才平台' }).click();
   await expect(page).toHaveURL('/dashboard');
 
-  await page.getByRole('link', { name: '制度知识库问答' }).click();
+  await page.getByRole('navigation', { name: '主业务导航' }).getByRole('link', { name: '制度知识库问答' }).click();
   await expect(page.getByText('HR薪酬职级评定内部执行细则')).toHaveCount(0);
   await expect(page.getByText('HR薪酬职级评定咨询记录')).toHaveCount(0);
 

@@ -58,6 +58,7 @@ class LevelPayload(BaseModel):
     talent_id: int
     new_level: TalentLevel
     source_assessment_id: int | None = None
+    source_report_version: int | None = Field(default=None, ge=1)
 
 
 class DispatchPayload(BaseModel):
@@ -65,6 +66,8 @@ class DispatchPayload(BaseModel):
     talent_id: int
     dispatch_kind: str
     assessment_id: int | None = None
+    source_assessment_id: int | None = None
+    source_report_version: int | None = Field(default=None, ge=1)
     paper_version_id: int | None = Field(default=None, ge=1)
     paper_content_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     plan_id: int | None = None
@@ -87,6 +90,7 @@ def validate_payload(row, modified, *, trusted=False):
         "plan_id",
         "dispatch_kind",
         "source_assessment_id",
+        "source_report_version",
         "paper_version_id",
         "paper_content_hash",
     ):
@@ -330,6 +334,7 @@ async def dispatch(ctx, row, data, replay=False):
 
 async def validate_effect(ctx, row, data, replay):
     talent = await ctx.talent(row.target_talent_id, resource="approval")
+    await validate_source_report(ctx, row.target_talent_id, data)
     if row.approval_type == "task_dispatch":
         if data["talent_id"] != talent.id:
             raise AppException(ErrorCode.INVALID_PARAMS)
@@ -392,6 +397,27 @@ async def validate_effect(ctx, row, data, replay):
         except ValidationError:
             raise AppException(ErrorCode.INVALID_PARAMS) from None
         await snapshots(ctx, changes)
+
+
+async def validate_source_report(ctx, talent_id, data):
+    source_id = data.get("source_assessment_id")
+    if source_id is None:
+        if data.get("source_report_version") is not None:
+            raise AppException(ErrorCode.INVALID_PARAMS, "报告版本缺少测评来源")
+        return
+    from app.models.talent_history import AssessmentReport
+
+    source = await ctx.pg.get(AssessmentTask, source_id, with_for_update=True, populate_existing=True)
+    if not source or source.talent_id != talent_id or source.status != "completed":
+        raise AppException(ErrorCode.VERSION_CONFLICT, "测评来源已失效")
+    await ctx.talent(source.talent_id, resource="assessment")
+    latest = await ctx.pg.scalar(
+        select(AssessmentReport.report_version)
+        .where(AssessmentReport.assessment_id == source_id)
+        .order_by(AssessmentReport.report_version.desc()).limit(1)
+    )
+    if latest is None or data.get("source_report_version") != latest:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "评分报告已变化，请重新生成建议并审批")
 
 
 def _enforce_manual_level_separation(ctx, row):
