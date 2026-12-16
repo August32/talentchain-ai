@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Award,
   Briefcase,
+  Building2,
   Check,
   CheckCircle2,
   FileUp,
@@ -43,6 +44,7 @@ import {
   ThinkingStepBar,
 } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
+import { OrgReviewDrawer } from './OrgReviewWorkspace';
 import { ProfileHistoryDrawer } from './ProfileHistoryDrawer';
 import { SkillTagsDrawer } from './SkillTagsDrawer';
 import { TalentComparison } from './TalentComparison';
@@ -209,9 +211,10 @@ export function TalentsPage() {
   >([]);
   const [loadingRecentTasks, setLoadingRecentTasks] = useState(false);
 
-  // Secondary drawers: skill tag governance & profile history
+  // Secondary drawers: skill tag governance, profile history & org/period review
   const [tagsDrawerOpen, setTagsDrawerOpen] = useState(false);
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+  const [orgReviewDrawerOpen, setOrgReviewDrawerOpen] = useState(false);
 
   const uploading = useResumeUploadStore((s) => s.uploading);
   const uploadTaskId = useResumeUploadStore((s) => s.taskId);
@@ -1512,6 +1515,14 @@ export function TalentsPage() {
             <Button
               variant="secondary"
               size="sm"
+              onClick={() => setOrgReviewDrawerOpen(true)}
+            >
+              <Building2 className="h-3.5 w-3.5 text-accent" />
+              组织编制与盘点
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setTagsDrawerOpen(true)}
             >
               <Tag className="h-3.5 w-3.5 text-accent" />
@@ -2741,6 +2752,11 @@ export function TalentsPage() {
         talentId={activeTalent?.id ?? null}
         talentName={activeTalent?.full_name ?? ''}
         onClose={() => setHistoryDrawerOpen(false)}
+      />
+
+      <OrgReviewDrawer
+        open={orgReviewDrawerOpen}
+        onClose={() => setOrgReviewDrawerOpen(false)}
       />
     </div>
   );

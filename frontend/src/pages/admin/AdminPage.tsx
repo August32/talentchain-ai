@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ModalDialog } from '@/components/ai/SSEComponents';
 import { ApprovalTemplatesPanel } from '@/pages/approvals/ReviewWorkspace';
+import { OrgReviewDrawer } from '@/pages/talents/OrgReviewWorkspace';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import {
   Badge,
@@ -175,6 +176,7 @@ export function AdminPage() {
   const [users, setUsers] = useState<UserOut[]>([]);
   const [orgLoading, setOrgLoading] = useState(true);
   const [orgNotice, setOrgNotice] = useState<string | null>(null);
+  const [orgReviewOpen, setOrgReviewOpen] = useState(false);
 
   // Dept modal
   const [deptModalOpen, setDeptModalOpen] = useState(false);
@@ -826,19 +828,28 @@ export function AdminPage() {
                   ）
                 </span>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  setEditingDept(null);
-                  setDeptCode('');
-                  setDeptName('');
-                  setDeptModalOpen(true);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                新增部门
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setOrgReviewOpen(true)}
+                >
+                  组织编制与盘点
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setEditingDept(null);
+                    setDeptCode('');
+                    setDeptName('');
+                    setDeptModalOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  新增部门
+                </Button>
+              </div>
             </div>
 
             {orgLoading ? (
@@ -1117,6 +1128,10 @@ export function AdminPage() {
           </div>
         </div>
       </ModalDialog>
+      <OrgReviewDrawer
+        open={orgReviewOpen}
+        onClose={() => setOrgReviewOpen(false)}
+      />
     </div>
   );
 }
