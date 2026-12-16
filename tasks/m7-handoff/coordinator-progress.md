@@ -32,3 +32,14 @@
 Core预检free RAM1.8GiB/Docker15.2GiB/disk38.8GiB通过。迁移前双库逻辑备份D:/TalentChain-Standard/backups/pre-m7-assessment-20261216T074418Z，mysql.sql63442字节与pgsql.dump142927字节，SHA256清单写入回读一致、MySQL建表文本/PG归档目录核验通过。未做恢复演练，不保证跨库同刻快照。
 uv run alembic -x db=pgsql upgrade pgsql@head成功，0010→0011。standard.ps1 check Core双库ready，Redis Streams交付/认领/确认及隔离检查通过。后端test_core/history/migrations联合8通过2 opt-in迁移演练跳过（15.19秒），真实四库探针已执行通过；不把两跳过说成已验收迁移双路径。
 浏览器验证前已standard.ps1 stop Core停止本轮服务保留卷。无付费/外发/部署/push，真实供应商及生产性能未测。
+
+## 整库原轮与后续修补（2026-12-16）
+主仓固定运行时源062676a原轮 `uv run pytest -q --junitxml=../.standard-local/m7-first-full.xml`：**703通过/30条件跳过/1失败，689.49秒，51 warnings**。唯一失败S3-01原权限测试旧completed无PaperVersion历史读被409误拒；定向复现1失败（m7-access-regression-first.xml）。Worker34c86e0合入2063dca，保留旧completed及非本人read字段授权，新本人开始/提交仍冻结；主观评分先验模型字段权限。主仓S3原失败+S7+训练契约重新联合16通过/1 opt-in跳过，28.54秒（m7-after-full-regression.xml）。原整库不改写为全绿，修补后未重跑整库。
+
+前端真实API第一次1失败（与41后端专项同轮），原因详情/session并发各自启动计时。20b2dae改为先会话后详情，会话失败停止进考场，真实FastAPI/SQLite/Edge复跑1通过14.26秒（m7-browser-retest.xml）；之后lint/types/build和2新受控浏览器再通过37.6秒。完整42通过是此竞态修补前一轮，不能冒称最新头全量42。
+
+真实并发ac2d8da合入efd77eb，主仓为隔离命名空间允许从临时环境注入同host/port/database管理员DSN（ce51077），不把管理员作为业务账号。原std_app CREATE SCHEMA权限失败（m7-live-race-first.xml），没有回退到业务表；管理员隔离运行后1通过11.02秒（m7-live-race-admin.xml），客观模型/Redis/vector调用均被禁止，只有可选向量索引传输受控替代；精确删除自身随机临时库/schema并核验不存在，共享业务表/技能计数未动。这是实际MySQL/PG锁/CAS及报告落库竞争，不是生产AccessService并发或真实模型质量。
+
+`python -m app.workers.assessments --once`实际成功退出，该轮无本轮到期合成任务，不能替代上面的竞争验证。Core原轮双ready；整库完成后再次stop Core成功，卷保留。尚未放行S7-03/04：还在补生成卷客观+情景齐备、两职级/同task完整E03链、旧未冻结续答拒绝和预选卷岗位/难度/覆盖校验。仅合成、无付费外发/push/部署。
+
+第二组062676a共同协议已准备，36d63cb强制跨卷版本不可比较；契约/现有OpenAPI11通过（11.80秒），增量比较守卫又随16项联合通过。前端干净树从8e4335e同步到062676a，原交付保存在codex/m7-frontend-s702-delivered；frontend-M7-continuation.md仍明确待门禁，不能提前开工。
