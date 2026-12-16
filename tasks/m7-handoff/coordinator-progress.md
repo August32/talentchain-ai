@@ -95,3 +95,8 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 协调者仅做基础设施操作：preflight Core通过（RAM2.8GiB），standard.ps1 up Core通过（RAM2.7GiB，Docker15.2GiB，disk39.3GiB），内置MySQL0007/PG0011 ready、Redis Streams及隔离检查通过。本次没有执行pytest/Ruff/前端/浏览器，未升级迁移/外发。Core现运行供Antigravity定向验证，测试结束后由协调者停止留卷；不是已停状态。
 
 新增testing-M7-routed-realdb-antigravity.md，要求真实MySQL+PG随机独立namespace、RoutedExecution+本地MockTransport核对外层事务保全与预算回执，原SQLite失败保留；匹配解释structured调用也必须有精确合成批准，不能用skill_code误选embedding批准。测试代码/报告归档，无生产源码修改，M7仍待未关闭门禁，不进入M8。
+
+## 受控执行实库首次运行权限阻断（2026-12-16）
+核对testing-M7-routed-realdb-results.md和XML：1失败0通过0跳过，std_app创建随机隔离数据库被1044拒绝，尚未执行到业务事务/预算链；测试没有回退业务表，MySQL/PG namespace均未创建。报告第4节所谓真实服务均只是测试设计组件，不能当作已实际运行成功的证据。Core docker ps确认5服务仍运行。
+
+新增scripts/m7_run_routed_realdb.py固定测试入口，沿用此前m7-run-live-race本地管理员注入方式，从Standard私密配置内读取root凭据到固定子进程环境，PG沿用std_owner，凭据不落盘/不输出/不上命令行；不增授std_app权限。脚本SHA锁定本次已审阅的隔离namespace测试，任意参数或测试内容变化拒绝。管理员作用范围由已审阅测试代码限制，不谎称数据库账号本身最小权限。新增testing-M7-routed-admin-antigravity.md交Antigravity重跑，输出新admin XML/log，旧权限失败保留。Codex未运行脚本或测试，尚不能宣称权限阻断已实测消除、受控链无锁。无源码业务行为修改、无迁移/发布，M7待收口。
