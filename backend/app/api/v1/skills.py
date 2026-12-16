@@ -1,12 +1,11 @@
 import json
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.ai.dify_bridge import execute_workflow
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import SkillComponent
 from app.schemas import responses as r
@@ -35,32 +34,53 @@ editor = global_resource("skills", "manage", "hr", "admin")
 
 @router.get("/workflows", response_model=ApiResponse[WorkflowList])
 async def workflows(request: Request, ctx=Depends(staff)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+    from app.services.workflows import service
+
+    return ok(request, await service.listing(ctx))
 
 
 @router.post("/workflows", response_model=ApiResponse[WorkflowView])
 async def create_workflow(request: Request, body: WorkflowCreate, ctx=Depends(manager)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+    from app.services.workflows import service
+
+    return ok(request, await service.create(ctx, body))
 
 
 @router.post("/workflows/{id}/actions", response_model=ApiResponse[WorkflowActionResult])
-async def workflow_action(id: int, request: Request, body: WorkflowAction, ctx=Depends(staff)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+async def workflow_action(
+    id: int,
+    request: Request,
+    body: WorkflowAction,
+    idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(staff),
+):
+    from app.services.workflows import service
+
+    return ok(request, await service.action(ctx, id, body, idempotency_key))
 
 
 @router.get("/workflows/runs/{task_id}", response_model=ApiResponse[WorkflowRunView])
 async def workflow_run(task_id: int, request: Request, ctx=Depends(staff)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+    from app.services.workflows import service
+
+    return ok(request, await service.run_view(ctx, task_id))
 
 
 def safe_skill(row):
     data = out(row, SkillComponentOut)
-    if data["config_json"]:
-        data["config_json"] = {
-            k: v
-            for k, v in data["config_json"].items()
-            if not any(s in k.lower() for s in ("key", "secret", "password", "token"))
-        }
+
+    def redact(value):
+        if isinstance(value, dict):
+            return {
+                k: redact(v)
+                for k, v in value.items()
+                if not any(s in k.lower() for s in ("key", "secret", "password", "token"))
+            }
+        if isinstance(value, list):
+            return [redact(v) for v in value]
+        return value
+
+    data["config_json"] = redact(data["config_json"])
     return data
 
 
@@ -128,11 +148,7 @@ async def register(request: Request, body: DifySkillRegisterRequest, ctx=Depends
 async def execute(skill_code: str, request: Request, body: SkillExecuteRequest, ctx=Depends(staff)):
     skill = await ctx.skill(skill_code, rate=True)
     if skill.provider_type == "dify":
-        if ctx.access is not None:
-            await ctx.access.authorize("skills", "manage")
-        result = await execute_workflow(skill.config_json or {}, body.inputs, ctx.user.user_id)
-        await ctx.save()
-        return ok(request, result)
+        raise AppException(ErrorCode.FORBIDDEN, "Dify技能须通过已测试发布的版本化流程调用")
     try:
         if skill_code == "skill_job_match":
             from app.schemas.modules import JobToTalentsMatchRequest

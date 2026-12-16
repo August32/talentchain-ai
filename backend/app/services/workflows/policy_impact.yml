@@ -1,0 +1,151 @@
+{
+  "version": "0.5.0",
+  "kind": "app",
+  "dependencies": [],
+  "app": {
+    "name": "TalentChain Standard M8 policy_impact",
+    "mode": "workflow",
+    "icon": "📄",
+    "icon_background": "#FFFFFF",
+    "description": "Local synthetic deterministic workflow; no providers",
+    "use_icon_as_answer_icon": false
+  },
+  "workflow": {
+    "environment_variables": [],
+    "conversation_variables": [],
+    "features": {
+      "file_upload": {
+        "enabled": false
+      },
+      "opening_statement": "",
+      "suggested_questions": [],
+      "suggested_questions_after_answer": {
+        "enabled": false
+      },
+      "speech_to_text": {
+        "enabled": false
+      },
+      "text_to_speech": {
+        "enabled": false
+      },
+      "retriever_resource": {
+        "enabled": false
+      },
+      "sensitive_word_avoidance": {
+        "enabled": false
+      }
+    },
+    "graph": {
+      "nodes": [
+        {
+          "id": "start",
+          "type": "custom",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "width": 244,
+          "height": 90,
+          "data": {
+            "type": "start",
+            "title": "授权最小输入",
+            "variables": [
+              {
+                "variable": "payload",
+                "label": "payload",
+                "type": "paragraph",
+                "required": true,
+                "max_length": 200000
+              }
+            ]
+          }
+        },
+        {
+          "id": "draft",
+          "type": "custom",
+          "position": {
+            "x": 300,
+            "y": 0
+          },
+          "width": 244,
+          "height": 90,
+          "data": {
+            "type": "code",
+            "title": "制度变更影响草稿",
+            "code_language": "python3",
+            "code": "import json\n\ndef main(payload: str) -> dict:\n    data = json.loads(payload)\n    if data['code'] != 'policy_impact':\n        raise ValueError('workflow code mismatch')\n    result = {'schema_version': 'm8:1', 'code': 'policy_impact', 'source_hash': data['source_hash'],\n              'status': 'draft', 'requires_hitl': True, 'summary': '制度变更影响草稿', 'items': data['items']}\n    return {'result': json.dumps(result, ensure_ascii=False, sort_keys=True)}\n",
+            "variables": [
+              {
+                "variable": "payload",
+                "value_selector": [
+                  "start",
+                  "payload"
+                ]
+              }
+            ],
+            "outputs": {
+              "result": {
+                "type": "string",
+                "children": null
+              }
+            }
+          }
+        },
+        {
+          "id": "end",
+          "type": "custom",
+          "position": {
+            "x": 600,
+            "y": 0
+          },
+          "width": 244,
+          "height": 90,
+          "data": {
+            "type": "end",
+            "title": "仅草稿",
+            "outputs": [
+              {
+                "variable": "result",
+                "value_selector": [
+                  "draft",
+                  "result"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "start-draft",
+          "source": "start",
+          "target": "draft",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "start",
+            "targetType": "code"
+          }
+        },
+        {
+          "id": "draft-end",
+          "source": "draft",
+          "target": "end",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "code",
+            "targetType": "end"
+          }
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  }
+}
