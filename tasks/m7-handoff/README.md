@@ -13,3 +13,14 @@ Python契约backend/app/schemas/assessment_m7.py；生成TS frontend/src/types/a
 
 ## 验收边界
 仅合成材料，无付费/外发授权。冻结660不调参；生产ACCESS_POLICY_ENABLED默认、Lite/Dify及M1快照不变。基础设施由协调者预检/备份/升级/启停；资源不足不绕过。真实供应商质量、生产性能另列，保留全部失败和跳过。本记录尚不表示M7验收通过。
+
+## 第二组共同协议准备（062676a，尚未放行业务实现）
+Python schemas/training_m7.py、生成TS types/trainingM7.ts及scripts/training_contracts.py --check；契约/现有OpenAPI专项11通过。第二组只有首组联合门禁后才放行。
+
+- POST /api/v1/training/plans/generate沿用TrainingPlanGenerateRequest，新增可选succession_candidate_id（M6已保存SuccessionCandidate.id）和baseline_assessment_id；应重验候选/岗位/人才/报告来源，不可直接信任客户端ID。返回既有approval_id+plan；必须保持draft，待独立HR审批生效。
+- GET /api/v1/training/plans/{id}/steps → items: TrainingStepOut[]；course_version_id冻结，baseline_id/retest_id是测评ID；learning_record_ids只含当前本人该步骤的真实记录；due_at/reminder由服务器生成。
+- POST /api/v1/training/plans/{id}/steps/{step_id}/complete，TrainingStepComplete(expected_version,learning_record_id)，Idempotency-Key；必须核对学习记录同人才/步骤/课程且计划已生效，不能填入自报能力分。
+- POST /api/v1/training/plans/{id}/retests，TrainingRetestCreate(step_id,expected_version,paper_version_id?,time_limit_minutes)，Idempotency-Key → TrainingRetestOut。只创建待审批测评草稿，复用S7-01冻结/独立HR审批/派发链，不能直接assigned。
+- GET /api/v1/training/plans/{id}/effects → TrainingEffectsOut。逐维携带基线/复测测评ID、报告版本、卷版和分数，delta程序复算。缺源/不同卷或量规不可比，delta=null，reason明确；正式职级不自动变化。
+- 既有checkin/quiz/growth-timeline契约保留，请求只给行为和答案，分数服务器复算。PlanStep、LearningRecord、CourseVersion已有模型优先复用；需要Models/迁移/审批payload课程冻结扩展先提案，主协调单写。
+- GET /positions/{job_id}/succession-drafts/{draft_id}重验读取已有草稿；前端桥接参数约定/training?succession_candidate_id={draft.id}&talent_id={draft.talent_id}&job_id={draft.job_id}。URL参数不代表授权/审批。
