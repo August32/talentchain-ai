@@ -152,7 +152,9 @@ async def test_duplicate_upload_preserves_employee_organization_after_approval(w
         "data"
     ]
     id = progress["items"][0]["approval_id"]
-    assert (await world.request("POST", f"/approvals/{id}/approve", json={})).status_code == 200
+    assert (await world.request("POST", f"/approvals/{id}/approve", json={})).status_code == 403
+    checked = await world.request("POST", f"/approvals/{id}/approve", role="dept_hr", json={})
+    assert checked.status_code == 200
     async with world.pg() as db:
         row = await db.get(TalentArchive, 1)
         assert (

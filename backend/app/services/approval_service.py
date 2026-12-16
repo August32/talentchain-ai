@@ -399,6 +399,11 @@ async def process(ctx, row, body, approved=True):
         if row.initiator_id is None or row.initiator_id == ctx.user.user_id:
             raise AppException(ErrorCode.FORBIDDEN, "经办人与审批人必须分离，请核对发起记录")
     _enforce_manual_level_separation(ctx, row)
+    if row.approval_type in ("archive_merge", "task_dispatch") and row.initiator_id is not None:
+        if row.initiator_id == ctx.user.user_id:
+            raise AppException(ErrorCode.FORBIDDEN, "经办人与复核人必须分离")
+        if row.approval_type == "archive_merge" and ctx.user.role_code != "hr":
+            raise AppException(ErrorCode.FORBIDDEN, "档案合并须由另一名HR复核")
     saved = await decision(row.thread_id)
     payload = (
         validate_payload(row, saved if saved else body.modified_payload, trusted=bool(saved))
