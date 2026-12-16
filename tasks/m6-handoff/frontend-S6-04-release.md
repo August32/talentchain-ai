@@ -19,3 +19,6 @@ S6-01/02项目内轻量联合门禁已通过，见acceptance-S6-01-02-20261216.m
 保留已确认风格，复用组织树/抽屉/现有卡片和Tokens；新增美化按DESIGN-HUB§3.5跨站选款，不私自换版。PC1920×1080/100%，覆盖加载/空/缺依据/失败/409/失权/恢复/成功。页面不要出现数据库/框架缩写。
 
 执行lint/tsc/test/build/Playwright，scope关键真实API由协调者完成，Mock与实测分列。截图记录viewport/DPR/scale。写frontend-progress.md：Task、文件、命令/失败修复/未测/提案/提交SHA。交付独占提交不push。基础设施/模型/迁移/生成types/共享文档归主协调，禁止改Lite/Dify/冻结集/生产默认开关。完成S6-04等待门禁，不先06。
+
+
+补充已硬化AI建议接口：POST /api/v1/reviews/cycles/{cycle_id}/suggestions body ReviewSuggestionsRequest（talent_ids最多20），返回ReviewSuggestions（items含talent_id/calibration_version/signal/explanation/evidence）。用户显式点“AI盘点建议”时发起，覆盖思考/错误/409源已变化/失权清空，建议仅展示不自动校准。signal中文：supplement_evidence补充依据、verify_performance人工核验绩效、development_draft培养草稿建议、succession_review继任初筛复核。建议不能自动任命、改级或实际派发；依据和当前calibration_version对齐。最新共享类型已在主仓4c069f9，请只合入共享生成types/orgReviews.ts，不手写类型。后端当前实现中，未接通时明确报错不转Mock。
