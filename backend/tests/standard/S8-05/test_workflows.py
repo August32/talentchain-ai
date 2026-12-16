@@ -2,12 +2,13 @@ import json
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 
 from app.ai.dify_bridge import UncertainRun
 from app.core.security import create_access_token, decode_access_token
-from app.models.governance import Task
+from app.models.governance import Task, WorkflowVersion
 from app.models.mysql_models import SkillComponent
 from app.models.talent_history import ExecutionReceipt
 from app.services.context import Context
@@ -45,8 +46,12 @@ async def workflows(world, monkeypatch):
 
     async def run(binding, payload, user, started):
         calls.append(binding["workflow_id"])
-        await started(str(uuid4()))
+        run_id = str(uuid4())
+        await started(run_id)
         return {
+            "id": run_id,
+            "workflow_id": binding["workflow_id"],
+            "total_tokens": 0,
             "status": "succeeded",
             "outputs": {"result": json.dumps(expected(payload), ensure_ascii=False)},
         }
@@ -161,7 +166,13 @@ async def test_timeout_only_reconciles_and_rejects_output_writes(workflows, monk
         async with world.mysql() as db:
             task = await db.get(Task, tid)
             payload = task.plan["payload"]
-        return {"status": "succeeded", "outputs": {"result": json.dumps(expected(payload))}}
+        return {
+            "id": run_id,
+            "workflow_id": task.plan["workflow_ref"],
+            "total_tokens": 0,
+            "status": "succeeded",
+            "outputs": {"result": json.dumps(expected(payload))},
+        }
 
     monkeypatch.setattr(service, "reconcile_remote", completed)
     reconciled = await action(row, "reconcile", task_id=tid, key="reconcile")
@@ -182,3 +193,193 @@ async def test_definitions_are_only_start_code_end_and_execute_locally():
         exec(nodes[1]["data"]["code"], namespace)
         payload = {"code": code, "source_hash": "synthetic", "items": []}
         assert json.loads(namespace["main"](json.dumps(payload))["result"]) == expected(payload)
+
+
+async def test_real_source_collection_training_policy_and_source_invalidation(workflows):
+    import runpy
+    from datetime import timedelta
+    from pathlib import Path
+
+    from app.models.governance import FileObject, PolicyChunk, PolicyVersion
+    from app.models.mysql_models import KBDocument
+    from app.models.pgsql_models import ChatMessage
+    from app.models.records import utc_now
+
+    world, context, create, action, calls, _, _ = workflows
+    chain = runpy.run_path(str(Path(__file__).parents[1] / "S7-03" / "test_training_chain.py"))
+    await chain["test_same_paper_retest_comparable_effects_without_succession_id"](world)
+    training = await create("department_training")
+    tested = await action(training, "test", talent_ids=[1])
+    assert tested.status_code == 200, tested.text
+    async with context() as ctx:
+        tid = tested.json()["data"]["task_id"]
+        await service.execute(ctx, tid)
+        output = (await service.run_view(ctx, tid)).output
+        assert output["requires_hitl"] and output["items"][0]["report_version"] >= 1
+        assert "assessment_id" in output["items"][0]
+    async with world.mysql() as db:
+        file = FileObject(
+            backend="local",
+            object_key="policies/synthetic.txt",
+            size_bytes=1,
+            checksum="a" * 64,
+            status="ready",
+        )
+        doc = KBDocument(
+            doc_title="合成有效制度",
+            file_path="policies/synthetic.txt",
+            file_ext="txt",
+            visibility_level="public",
+            uploaded_by=1,
+            index_status="ready",
+        )
+        db.add_all([file, doc])
+        await db.flush()
+        version = PolicyVersion(
+            document_id=doc.id,
+            version_no=1,
+            file_id=file.id,
+            scope={"type": "all"},
+            visibility="public",
+            status="active",
+            valid_from=utc_now() - timedelta(days=1),
+            operator_id=1,
+            reason="synthetic",
+            source="test",
+            changes={},
+            snapshot={},
+            content_hash="b" * 64,
+        )
+        db.add(version)
+        await db.flush()
+        db.add(
+            PolicyChunk(
+                policy_version_id=version.id,
+                depth=1,
+                ordinal=0,
+                title_path="培养",
+                clause="第一条",
+                locator={"page": 1},
+                body="培养计划须经独立HR批准",
+                content_hash="c" * 64,
+                rule_version=1,
+            )
+        )
+        await db.commit()
+        policy_id = version.id
+    policy = await create("policy_impact")
+    test = await action(policy, "test", policy_version_ids=[policy_id])
+    assert test.status_code == 200, test.text
+    tid = test.json()["data"]["task_id"]
+    async with context() as ctx:
+        await service.execute(ctx, tid)
+        output = (await service.run_view(ctx, tid)).output
+        assert output["items"][0]["policy_version_id"] == policy_id
+    async with world.mysql() as db:
+        version = await db.get(PolicyVersion, policy_id)
+        version.status, version.repealed_at = "retired", utc_now()
+        await db.commit()
+    response = await world.request("GET", f"/workflows/runs/{tid}", role="admin")
+    assert response.status_code == 403
+    async with world.pg() as pg:
+        receipt = await pg.scalar(select(ExecutionReceipt).where(ExecutionReceipt.task_id == tid))
+        message = await pg.get(ChatMessage, int(receipt.result_ref.split(":")[1]))
+        assert message.content == ""
+    assert len(calls) == 2
+
+
+async def test_malformed_output_no_receipt_and_unknown_without_id_never_reposts(workflows, monkeypatch):
+    world, context, create, action, calls, _, _ = workflows
+    from app.core.exceptions import AppException
+
+    row = await create()
+
+    async def malformed(binding, payload, user, started):
+        calls.append("bad")
+        run_id = str(uuid4())
+        await started(run_id)
+        return {
+            "id": run_id,
+            "workflow_id": binding["workflow_id"],
+            "total_tokens": 0,
+            "status": "succeeded",
+            "outputs": {"result": json.dumps({"status": "approved", "dispatch": True})},
+        }
+
+    monkeypatch.setattr(service, "run_pinned", malformed)
+    response = await action(row, "test", scope={"metric": "structure"})
+    tid = response.json()["data"]["task_id"]
+    async with context() as ctx:
+        with pytest.raises(AppException):
+            await service.execute(ctx, tid)
+    async with world.pg() as pg:
+        assert await pg.scalar(select(func.count()).select_from(ExecutionReceipt)) == 0
+    async with world.mysql() as db:
+        assert (await db.get(Task, tid)).stage == "output_rejected"
+        assert (await db.get(WorkflowVersion, row["id"])).test_status == "failed"
+
+    async def missing_id(binding, payload, user, started):
+        calls.append("uncertain")
+        raise UncertainRun()
+
+    monkeypatch.setattr(service, "run_pinned", missing_id)
+    response = await action(row, "test", scope={"metric": "structure"})
+    tid = response.json()["data"]["task_id"]
+    async with context() as ctx:
+        await service.execute(ctx, tid)
+        await service.execute(ctx, tid)
+        await service.reconcile(ctx, tid)
+        view = await service.run_view(ctx, tid)
+        assert view.status == "paused" and view.external_run_id is None
+    assert calls == ["bad", "uncertain"]
+
+
+async def test_bridge_pinned_stream_route_and_remote_id_capture(monkeypatch):
+    import httpx
+
+    from app.ai.dify_bridge import run_pinned
+
+    workflow_id, run_id = str(uuid4()), str(uuid4())
+    binding = {
+        "workflow_id": workflow_id,
+        "base_url": "http://127.0.0.1:28088/v1",
+        "api_key": "synthetic-only",
+        "deterministic": True,
+    }
+    seen = []
+
+    def transport(request):
+        assert str(request.url).endswith(f"/workflows/{workflow_id}/run")
+        body = json.loads(request.content)
+        assert body["response_mode"] == "streaming" and set(body["inputs"]) == {"payload"}
+        frames = [
+            {"event": "workflow_started", "workflow_run_id": run_id},
+            {
+                "event": "workflow_finished",
+                "data": {
+                    "id": run_id,
+                    "workflow_id": workflow_id,
+                    "status": "succeeded",
+                    "outputs": {"result": "{}"},
+                    "total_tokens": 0,
+                },
+            },
+        ]
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text="\n\n".join("data: " + json.dumps(f) for f in frames),
+        )
+
+    factory = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kwargs: factory(transport=httpx.MockTransport(transport), **kwargs)
+    )
+
+    async def started(value):
+        seen.append(value)
+
+    result = await run_pinned(
+        binding, {"code": "talent_monthly", "items": [], "source_hash": "synthetic"}, 1, started
+    )
+    assert seen == [run_id] and result["workflow_id"] == workflow_id

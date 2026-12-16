@@ -183,6 +183,7 @@ async def action(ctx, version_id, body, key):
     if body.action in ("test", "run"):
         if body.action == "run" and row.publish_status != "published":
             raise AppException(ErrorCode.VERSION_CONFLICT, "仅已发布流程允许新运行")
+        await ctx.skill(row.snapshot["skill_code"], rate=True)
         payload = await collect(ctx, row.code, body)
     elif body.action == "publish":
         if row.test_status != "passed":
@@ -269,10 +270,30 @@ async def owned_task(ctx, task_id):
     body = WorkflowAction.model_validate(task.plan["body"])
     if body.action == "test":
         await authorize(ctx, True)
-    payload = await collect(ctx, row.code, body)
-    if payload != task.plan["payload"]:
-        raise AppException(ErrorCode.VERSION_CONFLICT, "流程来源已变化，旧输出不可重放")
+    try:
+        payload = await collect(ctx, row.code, body)
+        if payload != task.plan["payload"]:
+            raise AppException(ErrorCode.VERSION_CONFLICT, "流程来源已变化，旧输出不可重放")
+    except AppException:
+        await invalidate(ctx, task)
+        raise
     return task, row, payload
+
+
+async def invalidate(ctx, task):
+    if task.actor_id != ctx.user.user_id:
+        return
+    receipt = await ctx.pg.scalar(
+        select(ExecutionReceipt).where(ExecutionReceipt.execution_key == task.task_key)
+    )
+    if receipt and receipt.result_ref.startswith("workflow_message:"):
+        message = await ctx.pg.get(ChatMessage, int(receipt.result_ref.split(":")[1]))
+        if message:
+            message.content = ""
+            await ctx.pg.commit()
+    task.status, task.stage = "failed", "source_invalid"
+    task.plan = {**task.plan, "refs": []}
+    await ctx.mysql.commit()
 
 
 async def finish(ctx, task, row, payload, remote):
@@ -283,6 +304,16 @@ async def finish(ctx, task, row, payload, remote):
                 row.test_status = "failed"
             await ctx.mysql.commit()
         return
+    if (
+        remote.get("workflow_id") != row.workflow_ref
+        or remote.get("id") != task.plan.get("external_run_id")
+        or remote.get("total_tokens", 0) != 0
+    ):
+        task.status, task.stage = "failed", "external_identity_rejected"
+        if task.plan["body"]["action"] == "test":
+            row.test_status = "failed"
+        await ctx.mysql.commit()
+        raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "外部运行版本/标识或无模型边界不一致")
     raw = remote.get("outputs", {}).get("result")
     try:
         output = json.loads(raw) if isinstance(raw, str) else raw
@@ -290,6 +321,8 @@ async def finish(ctx, task, row, payload, remote):
         output = None
     if output != expected(payload):
         task.status, task.stage = "failed", "output_rejected"
+        if task.plan["body"]["action"] == "test":
+            row.test_status = "failed"
         await ctx.mysql.commit()
         raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "流程输出未通过来源与草稿Schema核验")
     await owned_task(ctx, task.id)
