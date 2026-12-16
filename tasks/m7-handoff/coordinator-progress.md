@@ -50,3 +50,8 @@ uv run alembic -x db=pgsql upgrade pgsql@head成功，0010→0011。standard.ps1
 S7-04前端1120d8d合入主仓a93ac3a。用户指令前已启动的一轮前端验证完成：lint/types通过，44/44单测通过；Playwright webServer构建通过（保留大chunk警告），S7-04受控响应浏览器2通过47.3秒，非真实API联合验收。没有新启动全量/后端测试或Standard服务。
 
 S7-03原后端会话最新轮启动失败：workspace out of credits（01a27df5-3c55-72f1-bc85-127ca4d74e90），尚无S7-03实现/提交，后端工作树干净。协调者接续实现，不将此误报为已开发或测试通过。当前M7整体未完成，真实E04/E06待实现稳定提交后由Antigravity执行测试；Core维持已停留卷。
+
+## Antigravity首轮测试报告复核与后端接续（2026-12-16）
+已读取testing-M7-results.md，核对实际m7-antigravity-playwright.log、s606-retest.log与browser.xml。报告被测SHA96b92a2：lint/types/44单测/build通过；全44浏览器43通过1超时，S6-06定向复测1通过（用例5.9秒，含构建总36.8秒）；真实API/SQLite/Edge测评1通过15.88秒。单次定向通过不能证明一定非代码回归，偶发超时原因保持待观察；原43/1不改写为44全绿。未测S7-03/E04/E06、真实供应商/660/生产边界保持。报告原文归档不改写。
+
+协调者继续接续后端S7-03（独立后端会话额度失败后尚无尾包实现）。本次先修确定性诊断/配课缺失分项被当0的问题，新增training/gaps.py复用：只比较有限0～100有效分，真实0保留，缺失/非法待补测；未知维度不能触发“已全部达标”的进阶推荐。尚未运行任何新测试/检查，按用户要求将实际验证交testing-M7-next-antigravity.md。此增量不是S7-03完成；完整报告基线、课程冻结审批、步骤/学习记录、复测/效果及E04/E06仍待实现。

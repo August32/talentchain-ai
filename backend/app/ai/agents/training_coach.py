@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.models.enums import TalentLevel
 from app.models.mysql_models import TrainingCourse
+from app.services.training.gaps import capability_gaps
 
 
 class CourseSelection(BaseModel):
@@ -15,23 +16,17 @@ class CourseSelection(BaseModel):
 
 class TrainingState(TypedDict, total=False):
     weaknesses: list
+    missing_dimensions: list[str]
     course_items: list
     plan_title: str
 
 
 async def coach(ctx, talent, job, preference):
     async def diagnose(state):
+        weaknesses, missing = capability_gaps(talent.radar_scores, job.standard_radar_json)
         return {
-            "weaknesses": [
-                {
-                    "dimension": dim,
-                    "standard_score": float(standard),
-                    "actual_score": float(talent.radar_scores.get(dim, 0)),
-                    "gap": round(float(standard) - float(talent.radar_scores.get(dim, 0)), 2),
-                }
-                for dim, standard in job.standard_radar_json.items()
-                if float(talent.radar_scores.get(dim, 0)) < standard
-            ]
+            "weaknesses": weaknesses,
+            "missing_dimensions": missing,
         }
 
     async def courses(state):
@@ -40,6 +35,10 @@ async def coach(ctx, talent, job, preference):
         if dims:
             stmt = stmt.where(TrainingCourse.target_dimension.in_(dims))
         else:
+            if state.get("missing_dimensions"):
+                from app.core.exceptions import AppException, ErrorCode
+
+                raise AppException(ErrorCode.INVALID_PARAMS, "缺少有效能力分项，请先补充测评")
             levels = list(TalentLevel)
             higher = levels[levels.index(talent.talent_level) + 1 :]
             stmt = stmt.where(

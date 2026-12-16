@@ -14,20 +14,14 @@ from app.services.workflow_service import create_approval
 
 
 async def diagnosis(ctx, talent, job):
+    from app.services.training.gaps import capability_gaps
+
+    weaknesses, _ = capability_gaps(talent.radar_scores, job.standard_radar_json)
     return {
         "talent_id": talent.id,
         "full_name": talent.full_name,
         "job_name": talent.job_name,
-        "weaknesses": [
-            {
-                "dimension": d,
-                "standard_score": float(s),
-                "actual_score": float(talent.radar_scores.get(d, 0)),
-                "gap": round(float(s) - float(talent.radar_scores.get(d, 0)), 2),
-            }
-            for d, s in job.standard_radar_json.items()
-            if float(talent.radar_scores.get(d, 0)) < s
-        ],
+        "weaknesses": weaknesses,
     }
 
 
