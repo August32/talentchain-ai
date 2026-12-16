@@ -88,3 +88,10 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 核对f751817轮Antigravity报告和m7-succession-lock两份XML：联合56通过/0失败/1 opt-in跳过，真API/SQLite/Edge浏览器2通过，Ruff报告通过。E06继任来源生成与独立HR审批锁冲突关闭；外层MySQL/PG写事务保全、默认技能计数/限流/禁用检查和旧岗位409/重新冻结重建来源均通过。中间审批/学习/复测通过HTTP API驱动，浏览器实际覆盖继任保存/跳转/培养生成和本人最终效果，不能夸大为全流程UI点击。
 
 保存checkpoint-S7-03-04-20261216.md并归档测试增量。S7-03/04模拟模型隔离SQLite功能链通过，M7仍待RoutedExecution持久预算链和提醒Worker集中门禁；新交接testing-M7-final-offline-antigravity.md，先利用真实服务+本地传输/隔离数据库验证，不要求外发/付费。当前没有已知未关闭的该轮失败，真实Core训练链/Worker/全后端最终头/生产与660模型质量仍单列未测。Codex未执行测试、未启停服务、未迁移/推送，不进入M8。
+
+## 最终离线门禁结果与实库定向交接（2026-12-16）
+已读testing-M7-final-offline-results.md及m7-final-offline.xml：67项收集，65通过/1失败/1 opt-in跳过；Worker真实tick及run once隔离入口3通过，Ruff报告通过。受控执行未批准预算/来源零传输通过；批准路径在SQLite外层写事务+独立预算事务冲突失败。保留真实失败，不以SQLite限制直接宣布生产代码无缺陷，也不为过测提前提交外层事务或改变M4独立预算持久边界。
+
+协调者仅做基础设施操作：preflight Core通过（RAM2.8GiB），standard.ps1 up Core通过（RAM2.7GiB，Docker15.2GiB，disk39.3GiB），内置MySQL0007/PG0011 ready、Redis Streams及隔离检查通过。本次没有执行pytest/Ruff/前端/浏览器，未升级迁移/外发。Core现运行供Antigravity定向验证，测试结束后由协调者停止留卷；不是已停状态。
+
+新增testing-M7-routed-realdb-antigravity.md，要求真实MySQL+PG随机独立namespace、RoutedExecution+本地MockTransport核对外层事务保全与预算回执，原SQLite失败保留；匹配解释structured调用也必须有精确合成批准，不能用skill_code误选embedding批准。测试代码/报告归档，无生产源码修改，M7仍待未关闭门禁，不进入M8。
