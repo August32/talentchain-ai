@@ -123,3 +123,7 @@ S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests
 协调浏览器实际发现Position不能传AccessService.ref（人才专用，会读取user_id）。authority岗位分支现明确ObjectRef(dept_id=position.dept_id)，仅人才用access.ref，不将岗位ID当talent_id。
 
 新增真实Position ORM+实际AccessService/角色规则/epoch专项，不使用FakeAuthority；验证无user_id的岗位可正常解析，原始源类型/ID与row_version匹配，过期版本拒绝。专项1 passed（6.76s）；全树Ruff、diff --check通过。不以本修复声称真实浏览器链已通过，交协调者复验。
+
+## Graph SSE stateless meta协议修复
+
+真实联调发现streamGuard要求meta先于delta。已同步共享880f15e→d73c94d，在graph produce首条发mode=stateless、session_id/message_id=None、真实request.state.request_id；不伪造会话整数、不持久化制度会话、不新增迁移。新增真实ASGI流协议专项检查meta→delta→done及完整meta载荷。与M5契约联合16 passed（14.62s），Ruff修复import后通过、diff --check通过。真实浏览器链交协调者复验，未额外跑长全量。

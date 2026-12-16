@@ -65,6 +65,15 @@ async def stream(request: Request, body: GraphQuestion, ctx=Depends(get_context)
     result = await graph_paths(ctx, body)
 
     async def produce():
+        yield event(
+            "meta",
+            {
+                "mode": "stateless",
+                "session_id": None,
+                "message_id": None,
+                "request_id": request.state.request_id,
+            },
+        )
         # Recheck the full path immediately before emitting any source-derived text.
         fresh = await graph_paths(ctx, body)
         if fresh != result:

@@ -574,3 +574,43 @@ async def test_real_position_authority_uses_department_ref_without_talent_attrib
         assert evidence.source_type == "position" and evidence.source_id == row.id
         assert not hasattr(row, "user_id")
         assert await GraphAuthority(ctx).resolve("position", row.id, row.row_version + 1) is None
+
+
+@pytest.mark.asyncio
+async def test_graph_stream_stateless_meta_precedes_delta_and_done(monkeypatch):
+    import json
+
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from app.api.v1 import graph
+    from app.schemas.knowledge import GraphPathsView
+    from app.services.context import get_context
+
+    app = FastAPI()
+    app.include_router(graph.router)
+    app.dependency_overrides[get_context] = lambda: object()
+
+    @app.middleware("http")
+    async def request_id(request, call_next):
+        request.state.request_id = "actual-graph-request"
+        return await call_next(request)
+
+    monkeypatch.setattr(
+        graph,
+        "graph_paths",
+        AsyncMock(return_value=GraphPathsView(status="verified", nodes=[], edges=[], paths=[])),
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/graph/stream", json={"entity_key": "standard_m0:skill:1", "question": "查询关系"}
+        )
+    frames = [frame.splitlines() for frame in response.text.strip().split("\n\n")]
+    assert [frame[0] for frame in frames] == ["event: meta", "event: delta", "event: done"]
+    meta = json.loads(frames[0][1].removeprefix("data: "))
+    assert meta == {
+        "mode": "stateless",
+        "session_id": None,
+        "message_id": None,
+        "request_id": "actual-graph-request",
+    }
