@@ -16,6 +16,7 @@ from app.models.talent_history import (
     ArchiveVersion,
     AssessmentReport,
     ExecutionReceipt,
+    LearningRecord,
     Paper,
     PaperVersion,
     ProfileVersion,
@@ -46,7 +47,9 @@ def exclude_revoked(query):
 @event.listens_for(Session, "before_flush")
 def protect_history(session, flush_context, instances):
     for item in session.dirty | session.deleted:
-        if isinstance(item, (AuditLog, ExecutionReceipt, ArchiveMerge, AssessmentReport, ScoreReview)):
+        if isinstance(item, (
+            AuditLog, ExecutionReceipt, ArchiveMerge, AssessmentReport, ScoreReview, LearningRecord,
+        )):
             raise ValueError("Append-only record")
         if isinstance(item, Snapshot):
             changed = {a.key for a in inspect(item).attrs if a.history.has_changes()}

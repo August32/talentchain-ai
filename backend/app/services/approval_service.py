@@ -71,6 +71,7 @@ class DispatchPayload(BaseModel):
     paper_version_id: int | None = Field(default=None, ge=1)
     paper_content_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     plan_id: int | None = None
+    training_manifest_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     paper_title: str | None = Field(default=None, max_length=255)
     plan_title: str | None = Field(default=None, max_length=255)
     time_limit_minutes: int | None = Field(default=None, ge=5, le=120)
@@ -93,6 +94,7 @@ def validate_payload(row, modified, *, trusted=False):
         "source_report_version",
         "paper_version_id",
         "paper_content_hash",
+        "training_manifest_hash",
     ):
         if trusted and key == "plan_id" and not original.get(key):
             continue
@@ -284,6 +286,9 @@ async def dispatch(ctx, row, data, replay=False):
             task.paper_title = data.get("paper_title") or task.paper_title
         notify_type, title, link = "exam_assigned", task.paper_title, "/assessments"
     else:
+        from app.services.training.evidence import approved_plan
+
+        frozen_plan = await approved_plan(ctx, data)
         ids = list(dict.fromkeys(data["recommended_course_ids"]))
         courses = (
             await ctx.mysql.scalars(
@@ -294,7 +299,7 @@ async def dispatch(ctx, row, data, replay=False):
         ).all()
         if len(courses) != len(ids) or not ids:
             raise AppException(ErrorCode.INVALID_PARAMS, "请至少选择一门有效培训课程")
-        task = await ctx.pg.get(TrainingPlan, data["plan_id"]) if data.get("plan_id") else None
+        task = frozen_plan
         if task and (task.talent_id != talent.id or (task.status != "draft" and not replay)):
             raise AppException(ErrorCode.INVALID_PARAMS, "培训草稿已失效")
         if not task:
@@ -307,18 +312,10 @@ async def dispatch(ctx, row, data, replay=False):
             ctx.pg.add(task)
         if task.status in (None, "draft"):
             task.plan_title = data.get("plan_title") or task.plan_title
-            task.course_items_json = [
-                {
-                    "course_id": c.id,
-                    "course_title": c.course_title,
-                    "checked_in": False,
-                    "checked_in_at": None,
-                    "is_completed": False,
-                    "completed_at": None,
-                }
-                for c in courses
-            ]
             task.status, task.due_date = "active", datetime.now(UTC) + timedelta(days=data["due_days"])
+            from app.services.training.learning import ensure_steps
+
+            await ensure_steps(ctx, task)
         notify_type, title, link = "training_assigned", task.plan_title, "/training"
     if talent.user_id:
         ctx.mysql.add(
@@ -344,6 +341,9 @@ async def validate_effect(ctx, row, data, replay):
                 raise AppException(ErrorCode.INVALID_PARAMS, "试卷草稿无效")
             await validate_frozen_assessment(ctx, task, data)
         else:
+            from app.services.training.evidence import approved_plan
+
+            await approved_plan(ctx, data)
             ids = set(data["recommended_course_ids"])
             courses = (
                 await ctx.mysql.scalars(

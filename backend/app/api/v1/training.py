@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
@@ -15,13 +15,19 @@ from app.schemas.modules import (
     TrainingCourseOut,
     TrainingPlanGenerateRequest,
 )
+from app.schemas.training_m7 import (
+    TrainingEffectsOut,
+    TrainingRetestCreate,
+    TrainingRetestOut,
+    TrainingStepComplete,
+    TrainingStepOut,
+)
 from app.services.access.engine import ObjectRef
 from app.services.assessment_service import position_for_exam
 from app.services.context import employee_actor, get_context, global_resource, ok, out, page, roles
 from app.services.training_service import (
     checkin,
     diagnosis,
-    draft_plan,
     plan,
     plan_out,
     quiz_generate,
@@ -105,14 +111,16 @@ async def diagnose(talent_id: int, request: Request, ctx=Depends(training_reader
 
 
 @router.post("/training/plans/generate", responses=r.documented(r.PlanDraft))
-async def generate(request: Request, body: TrainingPlanGenerateRequest, ctx=Depends(training_staff)):
-    await ctx.skill("skill_training_plan", rate=True)
-    talent = await ctx.talent(body.talent_id, lock=True, resource="training")
-    if ctx.access is not None:
-        await ctx.access.authorize("training", "edit", ctx.access.ref(talent))
-    result = await draft_plan(ctx, talent, await position_for_exam(ctx, talent.job_id))
-    await ctx.save()
-    return ok(request, result)
+async def generate(
+    request: Request, body: TrainingPlanGenerateRequest,
+    key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(training_staff),
+):
+    from uuid import uuid4
+
+    from app.services.training.drafting import generate as generate_draft
+
+    return ok(request, await generate_draft(ctx, body, key or uuid4().hex))
 
 
 @router.get("/training/plans", responses=r.documented(r.Page[r.mod.TrainingPlanOut]))
@@ -133,7 +141,16 @@ async def plans(
         stmt = stmt.where(TrainingPlan.talent_id == talent_id)
     if ctx.user.role_code == "employee":
         stmt = stmt.where(TrainingPlan.status.in_(["active", "completed", "overdue"]))
-    return ok(request, await page(ctx.pg, stmt, page_no, page_size, lambda p: plan_out(p, ctx.user)))
+    result = await page(ctx.pg, stmt, page_no, page_size)
+    from app.services.training.evidence import validate
+
+    projected = []
+    for row in result["items"]:
+        if (row.comparable_dimensions or {}).get("schema") == "training_m7:1":
+            await validate(ctx, row)
+        projected.append(plan_out(row, ctx.user))
+    result["items"] = projected
+    return ok(request, result)
 
 
 @router.post("/training/plans/{id}/checkin", responses=r.documented(r.mod.TrainingPlanOut))
@@ -172,3 +189,39 @@ async def growth(id: int, request: Request, ctx=Depends(get_context)):
             "events": [out(r, GrowthEventOut) for r in rows],
         },
     )
+
+
+@router.get("/training/plans/{id}/steps", responses=r.documented(r.Items[TrainingStepOut]))
+async def steps_route(id: int, request: Request, ctx=Depends(get_context)):
+    from app.services.training.learning import steps
+
+    return ok(request, await steps(ctx, id))
+
+
+@router.post("/training/plans/{id}/steps/{step_id}/complete", responses=r.documented(TrainingStepOut))
+async def complete_route(
+    id: int, step_id: int, request: Request, body: TrainingStepComplete,
+    key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(employee_actor),
+):
+    from app.services.training.learning import complete
+
+    return ok(request, await complete(ctx, id, step_id, body, key))
+
+
+@router.post("/training/plans/{id}/retests", responses=r.documented(TrainingRetestOut))
+async def retest_route(
+    id: int, request: Request, body: TrainingRetestCreate,
+    key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(training_staff),
+):
+    from app.services.training.retests import create
+
+    return ok(request, await create(ctx, id, body, key))
+
+
+@router.get("/training/plans/{id}/effects", responses=r.documented(TrainingEffectsOut))
+async def effects_route(id: int, request: Request, ctx=Depends(get_context)):
+    from app.services.training.retests import effects
+
+    return ok(request, await effects(ctx, id))

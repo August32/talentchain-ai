@@ -60,3 +60,12 @@ S7-03原后端会话最新轮启动失败：workspace out of credits（01a27df5-
 已读取testing-M7-gap-results.md与实际.standard-local/m7-gap-results.xml，并审阅新增tests/standard/S7-03/test_gaps.py。被测f040ebb；原基线11通过，新增6项后联合17通过/0失败/0跳过，XML time33.474秒（报告控制台33.51秒），Ruff通过。新增测试覆盖0/60/80/90边界、缺失/非法actual和target、本人/他人权限、未知维度阻止假进阶、有据短板与未知并存时仅筛有据课程。期间两次误写JobPosition导致收集ImportError已由测试者修正，未改源码，历史失败保留。全程隔离SQLite/确定性函数，无Core启停、外发或费用。
 
 接受该计算修补专项结果，但不将其等同S7-03验收。报告/量规基线冻结、课程/计划版本审批、LearningRecord/步骤、复测二次派发与同口径effects及E04/E06仍待完整实现；已有S7-04受控UI不能代替真实后端。用户继续要求测试由Antigravity执行，Codex本次未启动任何测试或自检。后续按完整后端链路集中交接测试，避免仅一个小函数增量就再次派用户转测。报告与测试夹具归档提交，工作区原有未提交文件已保留内容纳入归档。
+
+## S7-03完整候选实现提交前记录（测试执行仍交Antigravity）
+主协调接续实现：training/evidence.py从同岗位最新有效AssessmentReport取基线，要求量规/逐题证据/主观独立复核，拒绝裸radar及缺维度。冻结岗位目标/课程版本/报告版本/继任投影，审批payload绑定training_manifest_hash，validate_effect和dispatch均复验，不让旧兼容派发绕过。drafting.py幂等生成与PG已提交/MySQL审批缺失时恢复；模型无受控执行器时拒绝真实调用，模型字段权限单独校验，plan/quiz Prompt独立。
+
+learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、成功quiz幂等，阶段proof必须本人同step，CAS+Idempotency-Key，所有阶段完成才completed；LearningRecord加入ORM禁止改写删除。retests.py只建冻结测评draft+独立HR审批，复用source_report_version和S7-01生效链，重放恢复缺失审批，不直接assigned。effects带原/新报告和卷版，核对题版/量规/权重/评分方式/模板/模型配置，不同口径不可比；保存效果与成长事件，不修改正式职级。画像更新沿S7-01复测评分/复核已有来源链。
+
+新增training提醒Worker入口，核对当前账号/epoch/范围并幂等提醒，未启动。前端继任保存草稿新增“转入个人培养计划”导航，URL仍经training重验。新增4端点加入OpenAPI漂移增量清单，原Lite64不改；无新增依赖、表或迁移，复用现有JSON manifest/PlanStep/LearningRecord/CourseVersion，主协调单写共享增量，无待批准契约提案。
+
+重要：本批仅源码实现与静态阅读审查，按用户要求没有运行Ruff/pytest/类型/构建/Playwright、没有启停Standard、没有付费外发。旧API测试此前仅有raw radar/直接active计划的夹具需升级为有效报告及冻结审批链，不能放宽生产基线来维持假通过。完整集中测试交testing-M7-training-chain-antigravity.md；S7-03/04和E04/E06均待测试与缺陷关闭，不能宣称M7完成。

@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import {
   Badge,
@@ -44,6 +45,7 @@ export function SuccessionPanel({
   jobName: string;
   canEdit: boolean;
 }) {
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const [plan, setPlan] = useState<SuccessionPlan | null>(null);
   const [loading, setLoading] = useState(true);
@@ -628,6 +630,11 @@ export function SuccessionPanel({
                 >
                   <RefreshCw className="h-3 w-3" />
                   重新鉴权回读草稿
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => navigate(
+                  `/training?succession_candidate_id=${savedDraft.id}&talent_id=${savedDraft.talent_id}&job_id=${savedDraft.job_id}`,
+                )}>
+                  转入个人培养计划
                 </Button>
               </div>
             )}

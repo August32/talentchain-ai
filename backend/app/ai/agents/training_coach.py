@@ -48,8 +48,13 @@ async def coach(ctx, talent, job, preference):
         courses = (await ctx.mysql.scalars(stmt)).all()
         if not courses:
             return {"course_items": [], "plan_title": talent.full_name + "岗位能力提升计划"}
-        result = await ctx.gateway("skill_training_plan", "training_coach").structured(
-            "structured",
+        gateway = ctx.gateway("skill_training_plan", "training_coach")
+        if not gateway.mock and gateway.execution is None:
+            from app.core.exceptions import AppException, ErrorCode
+
+            raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "培养建议需要受控模型执行器")
+        result = await gateway.structured(
+            "training_m7_plan",
             {
                 "scene": "training_plan",
                 "talent_level": talent.talent_level,
