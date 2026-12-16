@@ -11,7 +11,7 @@ from app.core.exceptions import AppException, ErrorCode
 from app.core.security import CurrentUser
 from app.models.governance import ApprovalStep, ControlEvent, Task
 from app.models.mysql_models import HITLApproval, Notification, User
-from app.models.pgsql_models import GrowthEvent
+from app.models.pgsql_models import GrowthEvent, TalentArchive
 from app.models.records import utc_now
 from app.models.talent_history import ExecutionReceipt
 from app.services.access.engine import AccessService
@@ -79,6 +79,16 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
             receipt.input_hash != task.plan["input_hash"] or receipt.approved_version != row.draft_version
         ):
             raise AppException(ErrorCode.VERSION_CONFLICT)
+        if (
+            receipt and row.approval_type == "archive_merge"
+            and row.draft_payload.get("duplicate_talent_id")
+        ):
+            source = await pg.get(TalentArchive, row.draft_payload["duplicate_talent_id"])
+            if source is None:
+                raise AppException(ErrorCode.NOT_FOUND)
+            # A committed receipt is not permission to acknowledge a now-hidden
+            # merge source. Soft deletion preserves the original authorization ref.
+            await ctx.access.authorize("approval", "read", ctx.access.ref(source))
         if not receipt:
             expected = (row.evidence_refs or {}).get("expected_version")
             if expected is not None and talent.row_version != expected:

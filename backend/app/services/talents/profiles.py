@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import AppException, ErrorCode
+from app.models.pgsql_models import AssessmentTask
 from app.models.talent_history import ProfileVersion, SkillTag, TagAlias, TalentMutationReceipt
 from app.schemas.talent_m6 import TalentProfileSnapshot
 
@@ -22,8 +23,35 @@ async def profile_history(ctx, talent_id):
     ).all()
     items = []
     for version in versions:
-        # Source-specific score evidence integration is not installed yet.
-        dimensions = [{"dimension": name, "score": None, "evidence": []} for name in DIMENSIONS]
+        records = (version.evidence or {}).get("dimensions", {})
+        dimensions = []
+        for name in dict.fromkeys([*DIMENSIONS, *records]):
+            dim = {"dimension": name, "score": None, "evidence": []}
+            record = records.get(name, {})
+            if record.get("source_type") == "assessment":
+                source = await ctx.pg.get(AssessmentTask, record.get("source_id"))
+                valid = bool(
+                    source and source.talent_id == row.id and source.status == "completed"
+                    and source.row_version == record.get("source_version")
+                    and (source.dimension_scores or {}).get(name) == record.get("score")
+                )
+                if valid and ctx.access is not None:
+                    effects, _ = await ctx.access.effects("assessment", "read", ctx.access.ref(row))
+                    valid = effects == {"allow"}
+                    if valid:
+                        methods = await ctx.access.field_methods("assessment", "page", ctx.access.ref(row))
+                        valid = methods.get("dimension_scores") == "reveal"
+                score = record.get("score")
+                if valid and type(score) in (int, float) and 0 <= score <= 100:
+                    dim = {
+                        "dimension": name, "score": score,
+                        "evidence": [{
+                            "talent_id": row.id, "source_type": "assessment", "source_id": source.id,
+                            "source_version": source.row_version, "label": source.paper_title,
+                            "excerpt": f"{name}：{score}分（已完成测评记录）",
+                        }],
+                    }
+            dimensions.append(dim)
         items.append(
             TalentProfileSnapshot(
                 id=version.id,
@@ -31,7 +59,7 @@ async def profile_history(ctx, talent_id):
                 version_no=version.version_no,
                 valid_from=version.valid_from,
                 valid_to=version.valid_to,
-                reason="评分证据读取尚未接入，维度未评分",
+                reason=version.reason,
                 dimensions=dimensions,
             ).model_dump(mode="json")
         )

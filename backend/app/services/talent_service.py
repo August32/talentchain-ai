@@ -89,6 +89,9 @@ def digest(row):
 
 
 async def index_talent(ctx, row, embedding=None):
+    from app.services.talents.profile_versions import capture_profile
+
+    await capture_profile(ctx, row)
     if ctx.access is not None:
         from app.services.versions import capture
 

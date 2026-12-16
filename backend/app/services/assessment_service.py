@@ -191,7 +191,9 @@ async def submit(ctx, row, body):
     )
     talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
     talent.radar_scores = {**talent.radar_scores, **result["dimension_scores"]}
-    row.dimension_scores = talent.radar_scores
+    from app.services.talents.profile_versions import capture_profile
+
+    await capture_profile(ctx, talent, row)
     next_level = (
         min(5, int(talent.talent_level[1:]) + 1) if row.total_score >= 80 else int(talent.talent_level[1:])
     )

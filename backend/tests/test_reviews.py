@@ -194,6 +194,64 @@ async def test_pg_commit_interruption_recovers_without_reapplying(rw):
         assert await db.scalar(select(func.count()).select_from(ExecutionReceipt)) == 1
 
 
+async def test_merge_pg_interruption_preserves_lineage_and_applies_once(rw):
+    from app.models.talent_history import ArchiveMerge, ArchiveVersion
+
+    async with rw.world.mysql() as db:
+        row = await db.get(HITLApproval, rw.id)
+        row.approval_type = "archive_merge"
+        row.draft_payload = {
+            "primary_talent_id": 1, "duplicate_talent_id": 3,
+            "after": {"ai_summary": "合成合并结果"},
+        }
+        template = await db.get(ApprovalTemplate, row.template_id)
+        template.code = "archive_merge"
+        await db.commit()
+    for uid in (2, 4, 5):
+        result = await rw.decide(uid)
+        assert result.status_code == 200, result.text
+    task_id = result.json()["data"]["task_id"]
+
+    async def crash(stage):
+        raise RuntimeError("synthetic merge interruption")
+
+    with pytest.raises(RuntimeError, match="synthetic merge interruption"):
+        await execute(rw.world.mysql, rw.world.pg, task_id, fault=crash)
+    from app.core.exceptions import AppException
+    from app.models.governance import RuleTarget
+    from app.models.records import utc_now
+
+    async with rw.world.pg() as db:
+        source = await db.get(TalentArchive, 3)
+        source.dept_id = 2
+        await db.commit()
+    async with rw.world.mysql() as db:
+        role = await db.scalar(select(Role).where(Role.code == "hr"))
+        deny = RoleRule(
+            role_id=role.id, resource="approval", action="read", effect="deny", scope_type="selected_depts",
+        )
+        db.add(deny)
+        await db.flush()
+        db.add(RuleTarget(rule_id=deny.id, object_type="department", object_id=2))
+        await db.commit()
+        deny_id = deny.id
+    with pytest.raises(AppException) as error:
+        await execute(rw.world.mysql, rw.world.pg, task_id)
+    assert int(error.value.code) == 40301
+    async with rw.world.mysql() as db:
+        deny = await db.get(RoleRule, deny_id)
+        deny.deleted_at = utc_now()
+        await db.commit()
+    await execute(rw.world.mysql, rw.world.pg, task_id)
+    await execute(rw.world.mysql, rw.world.pg, task_id)
+    async with rw.world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(ExecutionReceipt)) == 1
+        assert await db.scalar(select(func.count()).select_from(ArchiveMerge)) == 1
+        assert (await db.get(TalentArchive, 3)).deleted_at is not None
+        source = await db.scalar(select(ArchiveVersion).where(ArchiveVersion.talent_id == 3))
+        assert source.snapshot["full_name"] == "人才3"
+
+
 async def test_time_expiry_only_reminds_and_never_approves(rw):
     from datetime import timedelta
 

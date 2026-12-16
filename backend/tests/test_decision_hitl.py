@@ -77,6 +77,10 @@ async def test_hitl_modified_resume_and_double_approval_conflict(world):
 
 
 async def test_merge_transfers_all_historical_assets_and_removes_duplicate_vector(world):
+    from datetime import date
+
+    from app.models.talent_history import ArchiveMerge, ArchiveVersion, Certificate
+
     async with world.pg() as db:
         db.add_all(
             [
@@ -84,6 +88,7 @@ async def test_merge_transfers_all_historical_assets_and_removes_duplicate_vecto
                 TrainingPlan(talent_id=3, plan_title="历史培训"),
                 JobMatchResult(talent_id=3, job_id=1, job_name="AI工程师", vector_score=80, total_score=85),
                 GrowthEvent(talent_id=3, event_type="archive_created", event_title="历史事件"),
+                Certificate(talent_id=3, name="来源资质", valid_from=date(2026, 1, 1)),
             ]
         )
         await db.commit()
@@ -101,9 +106,16 @@ async def test_merge_transfers_all_historical_assets_and_removes_duplicate_vecto
     assert response.status_code == 200
     async with world.pg() as db:
         assert (await db.get(TalentArchive, 3)).deleted_at is not None
+        mapping = await db.scalar(select(ArchiveMerge).where(ArchiveMerge.source_id == 3))
+        assert mapping.retained_id == 1 and mapping.approval_id == id
+        source_version = await db.scalar(select(ArchiveVersion).where(ArchiveVersion.talent_id == 3))
+        assert source_version.snapshot["full_name"] == "人才3"
+        assert (await db.scalar(select(Certificate))).talent_id == 3
         for model in (AssessmentTask, TrainingPlan, JobMatchResult, GrowthEvent):
             assert not (await db.scalars(select(model).where(model.talent_id == 3))).all()
     assert not await world.vectors.query("col_talent_resumes", "talent_id == 3")
+    again = await world.request("POST", f"/approvals/{id}/approve", json={})
+    assert again.status_code == 409
 
 
 async def test_approval_cannot_swap_target_or_modify_unapproved_fields(world):

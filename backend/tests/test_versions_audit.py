@@ -132,6 +132,66 @@ async def test_versions_and_diffs_apply_current_masks_and_source_ownership(vw):
     ).status_code == 400
 
 
+async def test_profile_history_revalidates_source_version_and_field_permission(vw):
+    from types import SimpleNamespace
+
+    from app.models.governance import MaskRule
+    from app.models.pgsql_models import AssessmentTask
+    from app.models.talent_history import ProfileVersion
+    from app.services.talents.profile_versions import capture_profile
+
+    async with vw.world.mysql() as db:
+        role = await db.scalar(select(Role).where(Role.code == "hr"))
+        permission = RoleRule(
+            role_id=role.id, resource="assessment", action="read", effect="allow", scope_type="all",
+        )
+        mask = MaskRule(
+            role_id=role.id, entity="assessment", field_name="dimension_scores",
+            scenario="page", method="reveal",
+        )
+        db.add_all([permission, mask])
+        await db.commit()
+        mask_id = mask.id
+    async with vw.world.pg() as db:
+        talent = await db.get(TalentArchive, 1)
+        source = AssessmentTask(
+            talent_id=1, job_id=1, paper_title="合成评分证据", status="completed",
+            dimension_scores={"技术能力": 0},
+        )
+        db.add(source)
+        ctx = SimpleNamespace(pg=db, user=SimpleNamespace(user_id=2))
+        original = await capture_profile(ctx, talent, source)
+        assert await capture_profile(ctx, talent, source) is original
+        await db.commit()
+        source_id = source.id
+    response = await vw.request(2, "GET", "/talents/1/profile-history")
+    assert response.status_code == 200, response.text
+    dimension = response.json()["data"]["items"][0]["dimensions"][-1]
+    assert dimension["score"] == 0 and dimension["evidence"][0]["source_id"] == source_id
+    async with vw.world.pg() as db:
+        source = await db.get(AssessmentTask, source_id)
+        source.dimension_scores = {"技术能力": 70}
+        await db.commit()
+    stale = await vw.request(2, "GET", "/talents/1/profile-history")
+    assert stale.json()["data"]["items"][0]["dimensions"][-1]["score"] is None
+    async with vw.world.pg() as db:
+        source = await db.get(AssessmentTask, source_id)
+        talent = await db.get(TalentArchive, 1)
+        ctx = SimpleNamespace(pg=db, user=SimpleNamespace(user_id=2))
+        await capture_profile(ctx, talent, source)
+        await db.commit()
+        assert await db.scalar(select(func.count()).select_from(ProfileVersion)) == 2
+    current = await vw.request(2, "GET", "/talents/1/profile-history")
+    assert current.json()["data"]["items"][0]["dimensions"][-1]["score"] == 70
+    async with vw.world.mysql() as db:
+        mask = await db.get(MaskRule, mask_id)
+        mask.method = "hide"
+        await db.commit()
+    hidden = await vw.request(2, "GET", "/talents/1/profile-history")
+    assert hidden.status_code == 200 and "合成评分证据" not in hidden.text
+    assert all(d["score"] is None for v in hidden.json()["data"]["items"] for d in v["dimensions"])
+
+
 async def test_archive_restore_creates_approval_without_overwriting_source(vw):
     data = (await vw.request(2, "GET", "/versions?object_type=archive&object_id=1")).json()["data"]
     response = await vw.request(

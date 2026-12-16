@@ -8,6 +8,7 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, PotentialGrade, TalentLevel
 from app.models.mysql_models import HITLApproval, Notification, TrainingCourse
 from app.models.pgsql_models import AssessmentTask, GrowthEvent, JobMatchResult, TalentArchive, TrainingPlan
+from app.models.talent_history import ArchiveMerge
 from app.schemas.talent import ProjectExperienceItem, TalentUpdateRequest, WorkExperienceItem
 from app.services.context import out
 from app.services.talent_service import index_talent, snapshots
@@ -174,21 +175,26 @@ async def approval(ctx, id, *, allow_missing_talent=False):
 
 async def merge_archives(ctx, row, data):
     primary = await ctx.talent(row.target_talent_id, lock=True, resource="approval")
-    if ctx.access is not None:
-        from app.services.versions import capture
+    from app.services.versions import capture
 
-        await capture(ctx.pg, "archive", primary, ctx.user.user_id, "审批应用前基线")
+    await capture(ctx.pg, "archive", primary, ctx.user.user_id, "审批应用前基线")
     duplicate_id = data.get("duplicate_talent_id")
     if duplicate_id == primary.id:
         raise AppException(ErrorCode.INVALID_PARAMS, "不能合并同一档案")
     if duplicate_id:
-        try:
-            duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
-        except AppException as exc:
-            if exc.code != ErrorCode.NOT_FOUND:
-                raise
-            duplicate = None
+        previous = await ctx.pg.scalar(
+            select(ArchiveMerge).where(ArchiveMerge.source_id == duplicate_id).with_for_update()
+        )
+        if previous:
+            if previous.retained_id != primary.id or previous.approval_id != row.id:
+                raise AppException(ErrorCode.VERSION_CONFLICT, "来源档案已被其他合并使用，请重新核对")
+            return
+        duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
         if duplicate is not None:
+            # Keep source versions under their original IDs. Moving version numbers
+            # would collide with the retained archive and destroy provenance.
+            await capture(ctx.pg, "archive", duplicate, ctx.user.user_id, "合并来源基线")
+            ctx.pg.add(ArchiveMerge(source_id=duplicate.id, retained_id=primary.id, approval_id=row.id))
             if primary.user_id and duplicate.user_id and primary.user_id != duplicate.user_id:
                 raise AppException(ErrorCode.INVALID_PARAMS, "两个档案绑定不同账号，请先核实绑定关系")
             if duplicate.user_id and not primary.user_id:
@@ -225,12 +231,16 @@ async def merge_archives(ctx, row, data):
         setattr(primary, key, value)
     await ctx.pg.flush()
     await index_talent(ctx, primary)
+    await capture(ctx.pg, "archive", primary, ctx.user.user_id, "档案合并生效", source="approval")
     ctx.pg.add(
         GrowthEvent(
             talent_id=primary.id,
             event_type="archive_created",
             event_title="HR确认档案合并更新",
-            snapshot_json={"approval_id": row.id, "talent_level": primary.talent_level},
+            snapshot_json={
+                "approval_id": row.id, "talent_level": primary.talent_level,
+                "merged_source_id": duplicate_id,
+            },
         )
     )
 
@@ -338,12 +348,7 @@ async def validate_effect(ctx, row, data, replay):
             raise AppException(ErrorCode.INVALID_PARAMS)
         duplicate = None
         if duplicate_id:
-            try:
-                duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
-            except AppException as exc:
-                if exc.code != ErrorCode.NOT_FOUND:
-                    raise
-                duplicate = None
+            duplicate = await ctx.talent(duplicate_id, lock=True, resource="approval")
             if (
                 duplicate is not None
                 and talent.user_id
