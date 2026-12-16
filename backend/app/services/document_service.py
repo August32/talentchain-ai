@@ -32,6 +32,7 @@ async def extract_text(path, gateway):
     raw = await asyncio.to_thread(storage.read_bytes, path)
     ext = Path(path).suffix.lower()
     images = []
+    page_text = {}
 
     def read():
         if ext == ".txt" or ext == ".md":
@@ -65,23 +66,23 @@ async def extract_text(path, gateway):
                     text = page.get_text()
                     if _page_needs_ocr(text, bool(page.get_images())):
                         images.append(
-                            "data:image/png;base64,"
-                            + base64.b64encode(page.get_pixmap(dpi=180).tobytes("png")).decode()
+                            (i + 1, "data:image/png;base64,"
+                             + base64.b64encode(page.get_pixmap(dpi=180).tobytes("png")).decode())
                         )
                     else:
-                        pages.append(f"\n第{i + 1}页\n{text}")
+                        page_text[i + 1] = text
                 return "\n".join(pages)
         images.append(
-            "data:image/"
+            (1, "data:image/"
             + ("jpeg" if ext in (".jpg", ".jpeg") else "png")
             + ";base64,"
-            + base64.b64encode(raw).decode()
+            + base64.b64encode(raw).decode())
         )
         return ""
 
     try:
         text = await asyncio.to_thread(read)
-        for image in images:
+        for page_no, image in images:
             result = await gateway.structured(
                 "ocr",
                 {},
@@ -90,7 +91,11 @@ async def extract_text(path, gateway):
                 images=[image],
                 model=gateway.settings.llm_vision_model,
             )
-            text += "\n" + result.text
+            if not result.text.strip() or result.text.strip() == "图像文档待核实":
+                raise AppException(ErrorCode.INVALID_PARAMS, "扫描件尚未识别，请核对原件后重试")
+            page_text[page_no] = result.text
+        if page_text:
+            text = "\n".join(f"第{number}页\n{value}" for number, value in sorted(page_text.items()))
         if not text.strip():
             raise ValueError("empty document")
         return text[:100000]

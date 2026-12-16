@@ -24,3 +24,11 @@
 ## 验证记录
 
 2026-12-16：backend ruff check .通过；pytest tests/test_m6_contracts.py -q 5通过；生成/漂移检查通过。首次生成误在backend工作目录以scripts路径执行导致文件不存在，改根目录后成功。这里只验证首批契约，不是M6全量验收。全后端pytest及前端lint/types/test/build/Playwright待各Task交付；M5原有失败/跳过/真实服务边界保持。E01/E02/E05最终需逐项留证。
+
+## 会话与基线
+
+共同基线5c99083；两树已git worktree add并attach。后端独立Codex线程01a27ca0-0c08-7650-9df6-e90a905a8ce7已启动，默认模型，命令须显式后端树workdir。前端Antigravity尚需用户复制完整提示词，未声称已通知。前端tsc --noEmit通过。
+
+共享审批检查发现merge_archives当前仅转移AssessmentTask/JobMatchResult/TrainingPlan/GrowthEvent，尚需核验ArchiveMerge溯源及新增履历/证书/画像等历史的保留访问方案；不能直接重写版本人才ID造成唯一键冲突。此项为协调者共享修补范围，Worker只提供提案。
+
+2026-12-16协调者共享修补：document_service保持混合PDF原始页序并为OCR结果附页码；空结果和mock占位识别结果拒绝解析成功。新增2项受控测试，与5项契约测试合计7通过。首次Ruff有两条测试行长问题，修正后全backend Ruff通过。真实OCR未测。全后端pytest另在运行，XML目标.standard-local/m6-baseline.xml，不能将未结束运行记为通过；运行开始后增加的OCR测试已单独执行，不能计入该次初始收集。
