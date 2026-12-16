@@ -123,3 +123,46 @@
 ### 7.3 Mock 与真实部分边界及提案
 - **真实 API 与 Mock 边界**：`GET/POST /talents/{id}/skills`、`POST /talents/{id}/skills/{skill_id}/review`、`GET/PUT /talents/tags/{tag_id}/graph-mapping`、`POST /talents/tags/{tag_id}/graph-mapping/{mapping_id}/review`、`GET /talents/tasks` 均已按已生成 `types/talentM6.ts` 完成前端适配，后端端点尚在 S6-01 完善与联调中，**不以 Mock 宣称真实端点已接通或完整 M6 完成**。
 - **新增契约提案**：本批无新增字段缺失，全部使用已生成共享类型，无新的契约变更提案。
+
+
+---
+
+## 8. S6-04 组织树、编制下钻、周期盘点九宫格与校准交付记录（2026-12-16，基于主仓合入 `29a0b42` / `137720a`）
+
+- **当前 Task**：`S6-04`（组织树、部门岗位编制下钻、周期盘点九宫格与人工校准）
+- **后续 Task 状态**：`S6-06` 严格等待 `S6-03/04` 联合验收通过及主协调明确放行，未提前启动。
+- **独占代码与测试提交 SHA**：`f588f5b`（分支 `codex/m6-frontend`，未推送）
+
+### 8.1 修改与新增文件（仅限独占范围）
+- 新增 `frontend/src/pages/talents/orgReviewLogic.ts`：纯逻辑模块（供业务与 `node --test` 复用），实现：
+  - `buildOrgTree`：按 `parent_id` 构建层级组织树（含循环引用防护），严格独立汇总 `target / in_service / candidate_pool / vacant / overstaffed`，不将外部储备计入在职编制；
+  - `computeNineBoxPosition` & `partitionNineBoxTalents`：按后端返回 `low_threshold / high_threshold`（默认 40/70）执行 `>=high` 高、`>=low` 中、否则低与 `position=(潜力档-1)*3+绩效档`（1～9）；`status === 'missing_evidence'` 或 `position === null` 归入「待补充依据区」，不补 0、不从 AI 潜力评级推分；
+  - `buildCalibrationPreview`：校准前差异预览与可核验规则解释（不伪造 AI 建议，明确标注不改变正式职级）。
+- 新增 `frontend/src/services/orgReviews.ts`：复用 `apiClient.ts`（`apiRequest` 自动拆信封），严格导入已生成 `types/orgReviews.ts`，对接：
+  - `GET /api/v1/reviews/cycles` -> `ReviewCycleList`
+  - `POST /api/v1/reviews/cycles`（`ReviewCycleCreate` + `Idempotency-Key`） -> `ReviewCycleDetail`
+  - `GET /api/v1/reviews/cycles/{cycle_id}` -> `ReviewCycleDetail`
+  - `POST /api/v1/reviews/cycles/{cycle_id}/talents/{talent_id}/calibrations`（`ReviewCalibrationRequest` + `If-Match` 绑定 `calibration_version` + `Idempotency-Key`） -> `ReviewCycleDetail`
+- 新增 `frontend/src/pages/talents/OrgReviewWorkspace.tsx`（含 `OrgReviewDrawer`）：
+  - 周期与历史版本切换、HR/管理员新建周期新版本（旧快照不覆盖）、`executive` 只读态；
+  - 顶部显式展示 `scope_note`（当前授权可见口径），不展示隐藏数据人数或标题；
+  - 「组织树与编制下钻」子页签：展示历史固化组织树（不随当前部门改名回填）、独立指标卡（目标编制/在职占编/外部储备不计入在职/空缺/超编/单列 `unassigned_in_service` 无岗位在职）及岗位编制明细表；
+  - 「周期盘点九宫格与校准」子页签：3×3 九宫格（7-8-9 / 4-5-6 / 1-2-3）、待补充依据区、人员下钻抽屉（展示来源版本、依据明细、校准历史只追加、HR 人工校准前差异预览）；409 冲突刷新最新快照并保留待提交草稿，401/403 失权与切号立即清空受限内容。
+- 修改 `frontend/src/pages/talents/TalentsPage.tsx` 与 `frontend/src/pages/admin/AdminPage.tsx`：在人才台账工具栏及系统管理「组织部门」页签增加「组织编制与盘点」二级入口，复用既有抽屉、卡片与 Tokens，无数据库/框架术语裸露。
+- 专项测试：
+  - 新增 `frontend/tests/org-reviews.test.mjs`：3 项单元测试（组织树构树与储备独立统计/防环、九宫格阈值边界与缺项不补零、待补充区与校准差异预览）。
+  - 新增 `frontend/tests/e2e/S6-04/org-reviews.spec.mjs`：2 组 1920×1080（DPR=1、scale=1、scrollWidth=1920）Playwright 用例（覆盖 HR 历史快照防改名污染、编制下钻、九宫格缺依据、409 冲突刷新保留草稿、校准历史追加与 403 失权清理；以及 `executive` 只读视角）。
+
+### 8.2 执行命令与结果
+| 命令 | 结果 | 说明 |
+| --- | --- | --- |
+| `cd frontend; pnpm lint` | **通过** | 0 errors, 0 warnings（全量 Tokens 校验通过） |
+| `cd frontend; pnpm tsc --noEmit` | **通过** | 0 errors |
+| `cd frontend; pnpm exec tsc -b` | **通过** | 0 errors |
+| `cd frontend; pnpm test` | **通过** | **29/29 通过**（含新增 `org-reviews.test.mjs` 3 项） |
+| `cd frontend; pnpm build` | **本机环境阻塞失败** | 与 S6-02 同源：本机 Worker 终端环境下 `esbuild@0.25.12` 删除临时文件报 `Access is denied`；未关闭压缩、未改动锁文件或共享配置 |
+| `cd frontend; pnpm exec playwright test` | **因构建阻塞未执行** | `playwright.config.mjs` 的 `webServer` 依赖 `pnpm build`，1920×1080 实测视口与截图（含 `tests/e2e/S6-04/org-reviews.spec.mjs`）待主协调在宿主机无阻塞环境复跑验收 |
+
+### 8.3 Mock 与真实部分边界及提案
+- **真实 API 与 Mock 边界**：4 个 `/api/v1/reviews/cycles*` 端点均已按 `types/orgReviews.ts` 完成前端适配，后端 S6-03 尚在同步实现与联调，**不以 Mock 冒充后端已接通**；关键真实 API 联调由主协调完成后与 Mock 测试分列记录。
+- **新增契约提案**：本批全部字段均直接来自 `types/orgReviews.ts`，无新增字段缺失或共享契约变更提案。
