@@ -9,6 +9,7 @@ import { operations, type Command, type Schedule, type Snapshot } from '@/servic
 import { pollDelay } from '@/services/contracts';
 import { useAuthStore } from '@/stores/authStore';
 import type { TaskDetails, TaskStatus } from '@/types';
+import { EvaluationPanel } from './EvaluationPanel';
 
 const states: Record<TaskStatus, string> = {
   queued: '排队中',
@@ -703,5 +704,7 @@ function Session() {
 
 export function OperationsPage() {
   const token = useAuthStore((s) => s.token);
-  return <Session key={token} />;
+  const [params, setParams] = useSearchParams();
+  const active = params.get('view') === 'evaluation';
+  return <div className="space-y-4"><div role="tablist" aria-label="运维工作区" className="flex gap-2"><Button role="tab" aria-selected={!active} variant={active ? 'secondary' : 'primary'} onClick={() => setParams({})}>任务与备份</Button><Button role="tab" aria-selected={active} variant={active ? 'primary' : 'secondary'} onClick={() => setParams({ view: 'evaluation' })}>AI评测管理</Button></div>{active ? <EvaluationPanel key={token} /> : <Session key={token} />}</div>;
 }
