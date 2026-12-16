@@ -33,8 +33,9 @@ import { MODELS_CAPABILITY_FEATURE } from '@/services/models';
 import { hasCapabilityFeature, useAuthStore } from '@/stores/authStore';
 import type { SkillComponentOut } from '@/types';
 import { ModelGovernancePanel } from './ModelGovernancePanel';
+import { WorkflowPanel } from './WorkflowPanel';
 
-type SkillsWorkspaceSection = 'skills' | 'models';
+type SkillsWorkspaceSection = 'skills' | 'models' | 'workflows';
 type SkillFilter = 'all' | 'enabled' | 'disabled' | 'dify';
 
 const WORKSPACE_SECTIONS: ReadonlyArray<{
@@ -43,6 +44,7 @@ const WORKSPACE_SECTIONS: ReadonlyArray<{
 }> = [
   { value: 'skills', label: '技能组件管理' },
   { value: 'models', label: '模型路由与复核' },
+  { value: 'workflows', label: '流程版本与运行' },
 ];
 
 const SKILL_TABS: Array<{ value: SkillFilter; label: string }> = [
@@ -64,7 +66,7 @@ export function SkillsPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const activeSection: SkillsWorkspaceSection =
-    searchParams.get('tab') === 'models' ? 'models' : 'skills';
+    searchParams.get('tab') === 'workflows' ? 'workflows' : searchParams.get('tab') === 'models' ? 'models' : 'skills';
 
   const switchSection = (next: SkillsWorkspaceSection) => {
     const updated = new URLSearchParams(searchParams);
@@ -323,7 +325,7 @@ export function SkillsPage() {
         </span>
       </div>
 
-      {activeSection === 'models' ? (
+      {activeSection === 'workflows' ? <WorkflowPanel skills={skills} /> : activeSection === 'models' ? (
         <ModelGovernancePanel />
       ) : (
         <>

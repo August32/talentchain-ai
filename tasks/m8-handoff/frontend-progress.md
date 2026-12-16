@@ -125,3 +125,12 @@
 - **费用**：`0`。
 - **新增契约变更提案**：无（现有 `frontend/src/types/assistant.ts` 与 `GET /api/v1/assistant/briefings?page=...` 契约完全满足 S8-04 需求）。
 - **门禁状态**：S8-04 完成待协调者联合检查，**不进入 S8-06**。
+
+## 7. S8-06 Codex接替交付（2026-12-16）
+原Antigravity S8-04结束后，本Task实际实现者为Codex前端Worker。根据用户夜间自动收尾授权接替；启动核对本树干净并merge codex/standard至3b8236e，没有发现其他写入。只修改pages/skills/、services/skills.ts、tests/e2e/S8-06及本文，未动共享类型/Tokens/锁/router/backend/docs。
+
+新增WorkflowPanel并在原技能中心增加“流程版本与运行”Tab。保留技能/模型管理，流程列表按原版本显示；登记从已注册Dify技能选择，无密钥输入；test/publish/disable/rollback/run/reconcile对接workflowsM8共享协议，动作各有Idempotency-Key。发布测试状态未成功不能提交；发布/停用/回退显式复选确认，管理操作只向管理角色/能力显示；服务端始终最终鉴权。运行读原workflow_version_id、version_no、external_run_id和limitations。未知结果提示先对账，不自动重发run。支持以运行编号恢复查询；503明确不可用不切mock；切号清结果/输入并拒晚到响应。失权/加载失败清旧结果。全部复用既有组件/Tokens，未新增美化方案。
+
+轻量验证：pnpm lint、pnpm tsc --noEmit均退出0；node --test tests/assistant-m8.test.mjs 3通过（既有隔离Helper回归）；pnpm exec playwright test tests/e2e/S8-06/workflows.spec.mjs 2通过（1.0m，含真实Vite构建）。用例覆盖发布确认、版本固定、run/reconcile唯一动作序列/幂等头、离线及普通业务用户无发布/登记入口。Edge1920x1080、DPR1、100%缩放，截图位于.standard-local/browser内workflows-original-version.png。保留>500kB分包和NO_COLOR警告；初始TEMP路径不存在提示，构建仍成功，无锁或环境修改。末轮小补丁补齐切号表单清理和发布测试前置，lint/tsc再通过，浏览器结果不重复计为新轮。
+
+本轮浏览器均受控合成响应，未在此树运行真实Dify、FastAPI或模型，不冒充三流程真实验收；费用0。后端接口联调由协调完成。无新增契约提案，等待05/06联合验收后再按实际评测契约推进S9-02。
