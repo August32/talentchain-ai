@@ -409,6 +409,7 @@ export interface PositionUpdateRequest {
   jd_raw_text?: string;
   standard_radar_json?: Record<string, number>;
   required_skills_json?: string[];
+  required_qualifications_json?: string[];
 }
 
 export interface PositionOut {
@@ -425,6 +426,7 @@ export interface PositionOut {
   jd_raw_text: string;
   standard_radar_json: Record<string, number>;
   required_skills_json: string[];
+  required_qualifications_json?: string[];
   created_at: string;
 }
 

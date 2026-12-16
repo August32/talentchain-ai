@@ -252,8 +252,8 @@ class SuccessionCandidate(Record, PgSQLBase):
     job_id: Mapped[int] = mapped_column(KEY)
     talent_id: Mapped[int] = reference("talent_archives")
     tier: Mapped[str] = mapped_column(String(64))
-    expected_months: Mapped[int] = mapped_column(Integer)
-    total_score: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    expected_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_score: Mapped[Decimal | None] = mapped_column(Numeric(6, 3), nullable=True)
     evidence: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
 
 

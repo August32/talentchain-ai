@@ -78,6 +78,7 @@ class Position(Versioned, MySQLBase):
     jd_raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     standard_radar_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     required_skills_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    required_qualifications_json: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(_mysql_dt3(), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         _mysql_dt3(), nullable=False, server_default=func.now(), onupdate=func.now()

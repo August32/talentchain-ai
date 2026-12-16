@@ -69,6 +69,7 @@ FIELDS = {
         "jd_raw_text",
         "standard_radar_json",
         "required_skills_json",
+        "required_qualifications_json",
     ),
     "course": (
         "course_title",
@@ -145,6 +146,7 @@ async def capture(db, kind, row, actor, reason="业务更新", *, weights=None, 
                 "min_education": row.min_education,
                 "min_work_years": float(row.min_work_years),
                 "skills": row.required_skills_json,
+                "qualifications": row.required_qualifications_json,
             },
             capability_template=row.standard_radar_json,
         )

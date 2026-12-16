@@ -106,6 +106,7 @@ class PositionUpdateRequest(StrictSnakeModel):
     jd_raw_text: str | None = None
     standard_radar_json: dict[str, float] | None = None
     required_skills_json: list[str] | None = None
+    required_qualifications_json: list[str] | None = None
 
 
 class PositionOut(StrictSnakeModel):
@@ -122,6 +123,7 @@ class PositionOut(StrictSnakeModel):
     jd_raw_text: str
     standard_radar_json: dict[str, float] = Field(default_factory=dict)
     required_skills_json: list[str] = Field(default_factory=list)
+    required_qualifications_json: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
