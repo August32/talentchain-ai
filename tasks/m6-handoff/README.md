@@ -4,9 +4,9 @@
 
 | 任务 | 状态 | 放行条件 |
 | --- | --- | --- |
-| S6-01 / S6-02 | 项目内轻量检查点通过 | 见acceptance-S6-01-02-20261216.md；后端全量仍在运行 |
-| S6-03 / S6-04 | 已放行，共享契约准备中 | 01/02轻量联合通过 |
-| S6-05 / S6-06 | 未放行 | 03/04合并联调通过 |
+| S6-01 / S6-02 | 项目内轻量检查点通过 | 见acceptance-S6-01-02-20261216.md；全量原始失败保留 |
+| S6-03 / S6-04 | 项目内轻量联合检查点通过 | 见acceptance-S6-03-04-20261216.md |
+| S6-05 / S6-06 | 已放行，实现中 | 共同契约5ec08d1；前端frontend-S6-06-release.md |
 
 差距：已有上传轮询、查重审批、档案版本、语义搜人、RAG与匹配基础；已有ProfileVersion、SkillTag/TagAlias/TalentSkill、ExecutionReceipt等模型。画像历史、证据维度与标签治理前端契约缺失，先添加talent_m6.py及生成类型；模型不重复建表。现有上传进度只可按task_id取回，任务发现/授权恢复与持久化需专项核验。审批执行已有回执与outbox，复用并补历史合并回归。九宫格与模拟尚未验收。
 
@@ -79,3 +79,9 @@ Standard再次预检RAM1.0GiB，未达到门槛，启动前被拒；未升级PG0
 E01串行真实API/SQLite受控链路及上传回归13通过（40.75秒，m6-e01.xml）：导入→重复→禁经办自审→另一HR核对合并→重复审批409→再次导入仍唯一主档/3个逐文件回执/唯一合并GrowthEvent/唯一人才向量。已补legacy导入审批经办复核分离，生产ACCESS_POLICY_ENABLED默认仍不动。
 
 PG0009已在逻辑备份pre-m6-review-20261216T040733Z（双库、清单校验与PG目录读取）后实库升级，Core检查两库ready、Redis/隔离通过。Standard暂保持本轮运行以供M6后续联调，结束时停止留卷。所有备份未做恢复演练，不宣称跨库同一时点快照。
+
+## 尾包共同基线与实库记录
+
+共享5ec08d1，前端树合入为8f8c98b，三项同源add/add冲突保留主仓已验证的真实证据/AI建议/角色修复；未覆盖前端其他改动。后端树自行合入后继续S6-05，原线程因usage limit中断一次，协调者已恢复投递，不称已完成。
+
+MySQL0007必备资质JSON、岗位版本requirements同步；PG0010继任周期与总分可空，避免无据草稿伪造0。备份D:/TalentChain-Standard/backups/pre-m6-matching-20261216T043027Z双库逻辑导出，checksums.json回读、MySQL建表文本、PG归档目录校验通过，无恢复演练/跨库同刻保证。初次alembic命令漏UV_PROJECT_ENVIRONMENT而存储探针拒绝，未执行DDL；修正环境后两库upgrade成功，standard.ps1 check Core显示双ready及Redis Streams/隔离通过。契约/版本回归10通过26.20秒(m6-matching-versions.xml)，最初误用不存在test_versions.py收集0项，后使用test_versions_audit.py，原记录保留。
