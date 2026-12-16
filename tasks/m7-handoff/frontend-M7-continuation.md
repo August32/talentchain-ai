@@ -1,8 +1,8 @@
-# M7 前端尾包 S7-04（待协调门禁放行）
+# M7 前端尾包 S7-04（已放行）
 
-当前状态：仅预备派单，S7-01/02联合检查点尚未记录放行前不要启动S7-04。正式放行后本文件会更新为“已放行”。
+当前状态：已放行。S7-01/02联合检查点主仓54通过/1 opt-in跳过、真API浏览器和独立实库竞争通过，立即推进S7-04。完整证据及原整库703/30/1的修补边界见acceptance-S7-01-02-20261216.md。
 
-工作树C:/Users/Windows/.codex/worktrees/m7-frontend/TalentChain_AI_2026，codex/m7-frontend。已保留原S7-02交付分支codex/m7-frontend-s702-delivered，干净工作树同步到062676a。不要reset到旧交付，先看git log和tasks/m7-handoff/coordinator-progress.md。每条命令显式workdir该树或frontend。原backend-M7/front-M7完整包、AGENTS、00/06/01/07、DESIGN-HUB/DESIGN/Tokens红线持续适用。
+工作树C:/Users/Windows/.codex/worktrees/m7-frontend/TalentChain_AI_2026，codex/m7-frontend。已保留原S7-02交付分支codex/m7-frontend-s702-delivered，干净工作树已同步到de6bdc0（先fast-forward主仓最新协调派单提交）。不要reset到旧交付，先看git log和tasks/m7-handoff/coordinator-progress.md。每条命令显式workdir该树或frontend。原backend-M7/front-M7完整包、AGENTS、00/06/01/07、DESIGN-HUB/DESIGN/Tokens红线持续适用。
 
 放行后只做S7-04：frontend/src/pages/training/、frontend/src/services/training.ts、frontend/tests/m7-training*.test.mjs、frontend/e2e/m7-training*.spec.ts及frontend-progress.md。共享Schema/生成TS/Tokens/Context/router/依赖锁/docs只读；遇到缺口写提案，协调者改。后端API仍在S7-03时，UI可接入协议但受控Mock不是联合验收。
 
@@ -15,3 +15,4 @@
 服务端步骤row_version与学习记录ID为准，完成/复测用Idempotency-Key与expected_version，409保留输入后重载。所有旧响应绑定身份/对象/授权版本，撤权与切号清空敏感数据。效果显示逐维基线/复测测评、报告、卷版/证据与差值，不从均分推断个人提升。
 
 验证frontend下pnpm lint、pnpm tsc --noEmit、pnpm test、pnpm build、pnpm exec playwright test。已修Playwright discovery可发现e2e/*.spec.ts；构建设TEMP/TMP为存在的本树.standard-local/build-temp（不要改压缩/依赖规避）。1920×1080/100%缩放，记录DPR1/scale1和截图。真API浏览器与Standard仅协调者管理；仅合成材料、零付费外发，不push。测试运行期间不要编辑。交付提交SHA、完整文件/命令/断言/证据、失败跳过未测及真实/受控Mock边界。只提交独占文件，不把S7-04或第一组当全部M7完成，不自动M8。
+
