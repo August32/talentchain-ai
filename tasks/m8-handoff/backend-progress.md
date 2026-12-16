@@ -50,3 +50,27 @@
 本轮原失败保留：新增快照测试首次headers重复TypeError已修；继任调用后访问过期ORM对象MissingGreenlet已修，最终隔离验证事务。S8专项修复后19 passed, 1 warning in19.16s；联合第一轮28 passed,1 warning in31.32s；后续隔离事务/无commit处理器回归24 passed,1 warning in31.12s。最终summary空值补丁正进行最后联合回归，待追加结果。所有为合成数据、本地SQLite ORM+真实FastAPI、模型/向量受控替身，不是Standard实库验收；费用0。未启动新整库后台，原整库8失败完整保留如上。03/05未进入。
 
 最终补记（源码7ccddb8）：backend uv run ruff check . -> All checks passed。最终联合命令（TC_STANDARD=m0，UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime）：uv run --project backend pytest backend/tests/standard/S8-01 backend/tests/test_analytics_m8_contracts.py backend/tests/test_decision_hitl.py::test_ask_data_event_order_and_chart_history_and_dept_scope backend/tests/standard/S3-01/test_access_services.py::test_export_recalculates_from_server_source_under_export_scope backend/tests/test_access_streams.py::test_export_revoked_during_render_is_not_stored_or_returned backend/tests/test_decision_hitl.py::test_report_exports_embed_png_and_support_table_fallback -q --tb=short -> exit0，29 passed,1 warning in32.86s。原整库中的两个导入缺失及旧SQL历史兼容三项已定向通过；其余五项未宣称解决。所有命令进程已退出回收，无后台遗留。下一步协调审查合并7ccddb8并接公共任务/下载链，S8-01仍需联合门禁；03/05未放行。
+
+## S8-03 已放行并推进（基线d2b7263）
+协调依据用户轻量快推授权放行03，05保持门禁。工作树起初干净，已fast-forward codex/standard到d2b7263，读取首组acceptance。未cherry-pick共享改动。
+
+当前实现两个占位接口：ai/mcp四只读工具显式注册，search_talent按可见字段搜索并mask投影、search_job复用岗位授权、search_policy复用有效版本/文件/条款重验、query_metrics严格AnalyticsScope JSON（未知权限/SQL字段拒绝）并调用S8统计。身份/epoch/技能启停/速率与可选运行取消栅栏在执行前后重验；无模型调用，故不新增外发或绕预算调用；允许/拒绝以call_id写审计，不记录原query/结果。
+
+ai/supervisor/briefings按“本人已完成且有checks/evidence、当前来源有效、memory_generation一致、对应技能启用且资源获准”规则触发确定性摘要，稳定key按身份/epoch/page/source版本去重；只给已授权模块入口，不执行写或复活删除对象。复用M4 owned/运行/记忆/取消机制，未改助手业务图与HITL。
+
+测试首轮3失败为测试预期与现行响应契约不符：未知tool全局验证错误为400非422；无角色绑定employee由AccessService直接403，非空列表200。按实际安全契约修订新测试（未修改既有测试/断言/skip）。专项/必要真API正在回归。无共享Schema/Models/router/Tokens/锁/docs修改，费用0。
+
+### S8-03 轻量交付
+实现文件：backend/app/ai/mcp/__init__.py、backend/app/ai/supervisor/briefings.py、backend/app/api/v1/assistant.py；专项backend/tests/standard/S8-03/test_tools_briefings.py。本Task未改assistant_service.py/共享资产，无新增契约提案。
+
+MCP仅四工具，Talent列表基本字段按原授权列表规则开放，phone/radar等不输出，不从任意query解析角色/SQL。空授权直接拒绝；本人范围搜索他人为空；trace_graph/写工具在Schema即拒。query_metrics的limit不截断同一统计结果的行与分母，外层仅一个统计对象。无模型/外发，所以没有独立Prompt或新增模型预算路径；以后若引入模型必须走M4，不可使用本工具链绕开其预算/来源网关。
+
+摘要触发范围：目前仅本人已有completed检查点且有checks/results的待人工核对提醒；无历史检查点返回空，不制造主动业务推断。复用owned验证来源和身份，memory_generation变化/删除对象不复活；稳定key去重，入口只按对应资源授权产生；没有自动写/调级/审批/派发。专项不等于所有页面业务规则或真实模型摘要质量验收。
+
+原失败：首轮3项测试错误预期（400/403与实际契约不一致）；第二轮1项停用技能HTTP预期错误（既有42301/HTTP423，已按精确契约验证）。实查修复人才投影只含MASK_FIELDS导致基本姓名/部门丢失，按既有talent list基础字段重建，并新增命中数量/不输出敏感字段及本人范围真实API断言。未修改任何既有测试。
+
+最终命令（在backend目录等价执行；TC_STANDARD=m0, UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime）：
+- uv run ruff check . -> All checks passed。
+- uv run pytest tests/standard/S8-03 tests/standard/S4-03/test_assistant.py::test_run_graph_checkpoint_owner_and_checks tests/standard/S4-03/test_assistant.py::test_repeat_stops_without_false_done_and_tags_removed tests/standard/S4-03/test_assistant.py::test_memory_delete_fence_and_disable tests/standard/S4-03/test_assistant.py::test_removed_tag_during_delayed_step_never_writes_old_result -q --tb=short -> exit0，8 passed,1 warning in19.48s（vanna/Pydantic弃用警告保留）。
+- git diff --check -> exit0。
+全部本地合成、真实FastAPI/SQLite ORM，既有M4模型链为受控替身；新工具/摘要没有模型调用。Standard真实服务/外部MCP客户端/真实模型质量未测；按协调最新轻量要求未再跑整库，原8失败/34skip不改写。费用0，未启停服务/迁移/push/部署，无遗留进程。S8-03提交后等待协调与S8-04联合门禁，未进入05。

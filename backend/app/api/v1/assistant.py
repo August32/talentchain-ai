@@ -26,12 +26,16 @@ router = APIRouter()
 
 @router.get("/assistant/briefings", response_model=ApiResponse[AssistantBriefings])
 async def briefings(request: Request, page: str = "dashboard", ctx=Depends(get_context)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "页面摘要尚未接入")
+    from app.ai.supervisor.briefings import briefings as build
+
+    return ok(request, await build(ctx, page))
 
 
 @router.post("/mcp/call", response_model=ApiResponse[ReadToolResult])
 async def read_tool(request: Request, body: ReadToolCall, ctx=Depends(get_context)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "只读工具尚未接入")
+    from app.ai.mcp import call
+
+    return ok(request, await call(ctx, body))
 
 
 @router.post("/assistant/runs", response_model=ApiResponse[AssistantRunView])
