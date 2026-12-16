@@ -127,6 +127,12 @@ def test_lite_operations():
     for key, old in baseline.items():
         now = current[key]
         body = deepcopy(now["body"])
+        if key == "POST /api/v1/training/plans/generate":
+            shape = body["application/json"]
+            for field in ("succession_candidate_id", "baseline_assessment_id"):
+                assert field not in shape[1]
+                assert field in shape[2]
+                shape[2].remove(field)
         if key == "POST /api/v1/assessments/generate":
             shape = body["application/json"]
             assert "paper_version_id" not in shape[1]

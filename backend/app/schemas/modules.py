@@ -226,6 +226,8 @@ class CapabilityDiagnosisData(StrictSnakeModel):
 
 class TrainingPlanGenerateRequest(StrictSnakeModel):
     talent_id: int
+    succession_candidate_id: int | None = Field(default=None, ge=1)
+    baseline_assessment_id: int | None = Field(default=None, ge=1)
 
 
 class TrainingPlanOut(StrictSnakeModel):
