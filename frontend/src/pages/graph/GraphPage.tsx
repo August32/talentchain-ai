@@ -216,7 +216,9 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
         const view = await graphApi.queryPaths(payload);
         if (!current()) return;
         setGraphView(view);
-        if (!view.nodes.some(n => n.key === targetEntity.key)) setSelectedEntity(null);
+        if (view.status !== 'unavailable' && !view.nodes.some(n => n.key === targetEntity.key)) {
+          setSelectedEntity(null);
+        }
         void loadEntities(searchQuery, kindFilter);
         // If previously inspected edge is no longer authorized/present, close drawer immediately
         setSelectedEdgeKey((prevKey) => {

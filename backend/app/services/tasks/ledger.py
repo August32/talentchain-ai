@@ -130,6 +130,15 @@ async def enqueue(db, actor, key, kind, items):
 
 
 def view(task):
+    if task.task_type == "graph_sync":
+        # The internal plan includes cleanup of invisible sources. Its size and
+        # identifiers are never a public graph count, including to the actor.
+        return TaskDetails(
+            task_id=task.id, status=task.status, progress=task.progress,
+            row_version=task.row_version, stage=task.stage, actions=[],
+            succeeded=0, failed=0, unexecuted=0, result_refs=[],
+            error_code=int(task.error_code) if task.error_code else None,
+        )
     refs = task.plan.get("refs", [])
     failed = int(task.status == "failed")
     actions = {"failed": ["retry"], "paused": ["resume", "cancel"]}.get(

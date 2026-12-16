@@ -157,3 +157,15 @@ def test_stateless_meta_has_no_fabricated_conversation_ids():
     for mode, session in (("conversation", None), ("stateless", 1)):
         with pytest.raises(ValidationError):
             SSEMetaPayload(mode=mode, session_id=session, message_id=session, request_id="synthetic")
+
+
+def test_graph_task_view_never_exposes_hidden_cleanup_counts():
+    from types import SimpleNamespace
+
+    from app.services.tasks.ledger import view
+
+    data = view(SimpleNamespace(task_type="graph_sync", id=1, status="running", progress=0,
+                                row_version=1, stage="syncing", error_code=None,
+                                plan={"items": [{"id": i} for i in range(12)], "refs": ["hidden:1"]}))
+    assert data.succeeded == data.failed == data.unexecuted == 0
+    assert data.result_refs == [] and data.actions == []
