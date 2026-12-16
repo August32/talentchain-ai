@@ -36,6 +36,16 @@ class AnalyticsEvent(Outbox, PgSQLBase):
     __table_args__ = (Index("i_outbox_events_0", "status", "next_retry_at"),)
 
 
+class TalentMutationReceipt(Record, PgSQLBase):
+    """Commit only with the PG mutation; replay returns a freshly authorized view."""
+
+    __tablename__ = "talent_mutation_receipts"
+    intent_hash: Mapped[str] = mapped_column(CHAR(64), unique=True)
+    request_digest: Mapped[str] = mapped_column(CHAR(64))
+    result_id: Mapped[int] = mapped_column(KEY)
+    result_version: Mapped[int] = mapped_column(Integer)
+
+
 class ExecutionReceipt(Record, PgSQLBase):
     __tablename__ = "execution_receipts"
     __table_args__ = (

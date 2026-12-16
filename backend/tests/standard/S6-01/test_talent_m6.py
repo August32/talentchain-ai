@@ -19,10 +19,8 @@ async def test_tag_vocabulary_and_static_route(world):
 
 
 @pytest.mark.asyncio
-async def test_tag_write_fails_without_atomic_receipt(world):
-    response = await world.client.post(
-        "/api/v1/talents/tags",
-        headers={
+async def test_tag_write_and_replay_commit_one_atomic_receipt(world):
+    headers = {
             "Authorization": "Bearer "
             + create_access_token(
                 user_id=2,
@@ -34,14 +32,41 @@ async def test_tag_write_fails_without_atomic_receipt(world):
                 auth_epoch=1,
             )[0],
             "Idempotency-Key": "tag-1",
-        },
-        json={"category": "技术", "canonical_name": "Python", "aliases": []},
+        }
+    body = {"category": "技术", "canonical_name": "Python", "aliases": ["派森"]}
+    response = await world.client.post("/api/v1/talents/tags", headers=headers, json=body)
+    assert response.status_code == 200, response.text
+    replay = await world.client.post("/api/v1/talents/tags", headers=headers, json=body)
+    assert replay.status_code == 200 and replay.json()["data"] == response.json()["data"]
+    conflict = await world.client.post(
+        "/api/v1/talents/tags", headers=headers, json={**body, "canonical_name": "Java"},
     )
-    assert response.status_code == 503
+    assert conflict.status_code == 409
+    tag = response.json()["data"]
+    update_headers = {**headers, "If-Match": f'"{tag["row_version"]}"', "Idempotency-Key": "update-tag"}
+    updated = await world.client.put(
+        f'/api/v1/talents/tags/{tag["id"]}', headers=update_headers,
+        json={**body, "aliases": ["Python语言"]},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["data"]["aliases"] == ["Python语言"]
+    again = await world.client.put(
+        f'/api/v1/talents/tags/{tag["id"]}', headers=update_headers,
+        json={**body, "aliases": ["Python语言"]},
+    )
+    assert again.status_code == 200
+    stale = await world.client.put(
+        f'/api/v1/talents/tags/{tag["id"]}',
+        headers={**update_headers, "Idempotency-Key": "stale-tag"}, json=body,
+    )
+    assert stale.status_code == 409
     async with world.pg() as db:
-        from sqlalchemy import select
+        from sqlalchemy import func, select
 
-        assert await db.scalar(select(SkillTag)) is None
+        from app.models.talent_history import TalentMutationReceipt
+
+        assert await db.scalar(select(func.count()).select_from(SkillTag)) == 1
+        assert await db.scalar(select(func.count()).select_from(TalentMutationReceipt)) == 2
 
 
 @pytest.mark.asyncio

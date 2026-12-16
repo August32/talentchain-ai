@@ -10,6 +10,17 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (/[/\\](echarts|zrender)[/\\]/.test(id)) return 'charts';
+          if (/[/\\](three|three-stdlib|@react-three)[/\\]/.test(id)) return 'graph-3d';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

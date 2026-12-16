@@ -150,7 +150,8 @@ async function pollTaskLoop(
     }
 
     if (activePollToken !== token) return;
-    savePersistedTask(null);
+    // Retain only the task reference so a reload reauthorizes and reads completion.
+    // Removing it here loses the result when completion races with navigation.
 
     if (finalProg && finalProg.status === 'completed') {
       const banner = buildCompletionBanner(finalProg);
@@ -309,7 +310,10 @@ export const useResumeUploadStore = create<ResumeUploadStoreState>(
     },
 
     setError: (msg) => set({ error: msg }),
-    dismissBanner: () => set({ banner: null }),
+    dismissBanner: () => {
+      savePersistedTask(null);
+      set({ banner: null });
+    },
     requestOpenDrawer: () => set({ drawerRequested: true }),
     consumeDrawerRequest: () => set({ drawerRequested: false }),
 

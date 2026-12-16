@@ -851,7 +851,7 @@ test('S6-02-02：标签治理二级入口新增、编辑并发冲突刷新与画
   expect(tagWriteHeaders.some((h) => h.method === 'POST' && Boolean(h.idempotencyKey))).toBe(true);
   expect(tagWriteHeaders.some((h) => h.method === 'PUT' && h.ifMatch === '"2"' && Boolean(h.idempotencyKey))).toBe(true);
   await capture(page, info, 's602-skill-tags-drawer');
-  await page.getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
 
   // 2. 人才画像详情 -> 画像历史（同人证据过滤 + 档案版本差异）+ 局部关系图 + 失权重验
   await page.getByRole('button', { name: '全景画像' }).first().click();
@@ -862,13 +862,13 @@ test('S6-02-02：标签治理二级入口新增、编辑并发冲突刷新与画
   await expect(page.getByText('他人串用证据-不应展示')).toHaveCount(0);
   // 核对档案版本差异
   await page.getByRole('button', { name: '核对版本差异' }).click();
-  await expect(page.getByText('高级系统架构师')).toBeVisible();
+  await expect(page.getByRole('cell', { name: '高级系统架构师', exact: true })).toBeVisible();
   await capture(page, info, 's602-profile-history');
 
   // 局部关系图
   await page.getByRole('tab', { name: '局部关系图' }).click();
   await expect(page.getByText('政务云高可用改造一期')).toBeVisible();
-  await expect(page.getByText('AI 推断参考')).toBeVisible();
+  await expect(page.getByText('AI 推断参考', { exact: true })).toBeVisible();
 
   // 权限收回后点击重新鉴权刷新画像历史，受限快照清空
   await page.getByRole('tab', { name: '画像历史' }).click();
@@ -895,13 +895,13 @@ test('S6-02-02：标签治理二级入口新增、编辑并发冲突刷新与画
   // 切换到未评分维度（创新能力）：周明轩显示未评分
   await page.getByRole('rowheader', { name: '创新能力' }).click();
   await expect(page.getByText('「创新能力」分数来源逐人核验')).toBeVisible();
-  await expect(page.getByText('未评分')).toBeVisible();
+  await expect(page.getByText('未评分', { exact: true }).first()).toBeVisible();
   await capture(page, info, 's602-radar-comparison');
 
   // 对比抽屉内切换局部关系图并切换候选人
   await page.getByRole('tab', { name: '局部关系图' }).click();
   await expect(page.getByText('政务云高可用改造一期')).toBeVisible();
-  await page.getByRole('button', { name: '周明轩' }).click();
+  await page.getByRole('button', { name: '周明轩', exact: true }).click();
   await expect(page.getByText('政务数据治理一期')).toBeVisible();
 
   // AI 对比研判：流式成功 + 失权隐藏

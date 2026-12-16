@@ -1,7 +1,8 @@
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import AppException, ErrorCode
-from app.models.talent_history import ProfileVersion, SkillTag, TagAlias
+from app.models.talent_history import ProfileVersion, SkillTag, TagAlias, TalentMutationReceipt
 from app.schemas.talent_m6 import TalentProfileSnapshot
 
 DIMENSIONS = ("专业技能", "项目经验", "能力层级", "适配岗位", "潜力评级")
@@ -67,13 +68,64 @@ async def tag_list(ctx):
 
 
 async def write_tag(ctx, body, key, version=None, tag_id=None):
-    from app.core.contracts import Intent
+    from app.core.contracts import Intent, check_version
 
-    Intent(
+    if ctx.access is not None:
+        await ctx.access.refresh(write=True)
+        if ctx.access.admin or not await ctx.access.authorized_talent_ids("talent_archive", "edit"):
+            raise AppException(ErrorCode.FORBIDDEN)
+    intent = Intent(
         ctx.access.space if ctx.access else "legacy",
         ctx.user.user_id,
         "PUT" if tag_id else "POST",
         f"/talents/tags/{tag_id or ''}",
         key or "",
     )
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "标签写入等待同库幂等回执契约接入")
+    token, stamp = intent.fingerprint({"body": body.model_dump(mode="json"), "if_match": version})
+    receipt = await ctx.pg.scalar(
+        select(TalentMutationReceipt).where(TalentMutationReceipt.intent_hash == token).with_for_update()
+    )
+    if receipt:
+        if receipt.request_digest != stamp:
+            raise AppException(ErrorCode.VERSION_CONFLICT)
+        tag_id = receipt.result_id
+    tag = await ctx.pg.get(SkillTag, tag_id, with_for_update=True) if tag_id else None
+    if tag_id and (not tag or tag.deleted_at):
+        raise AppException(ErrorCode.NOT_FOUND)
+    if not receipt:
+        if tag:
+            check_version(version, tag.row_version)
+            tag.row_version += 1
+        else:
+            tag = SkillTag(category=body.category, canonical_name=body.canonical_name)
+            ctx.pg.add(tag)
+        try:
+            tag.category, tag.canonical_name = body.category, body.canonical_name
+            await ctx.pg.flush()
+            aliases = (await ctx.pg.scalars(select(TagAlias).where(TagAlias.tag_id == tag.id))).all()
+            from app.models.records import utc_now
+
+            for alias in aliases:
+                alias.deleted_at = utc_now()
+            for value in body.aliases:
+                alias = await ctx.pg.scalar(select(TagAlias).where(
+                    TagAlias.category == body.category, TagAlias.alias == value,
+                ).with_for_update())
+                if alias and alias.tag_id != tag.id:
+                    raise AppException(ErrorCode.VERSION_CONFLICT, "别名已映射到其他标签")
+                if alias:
+                    alias.deleted_at = None
+                else:
+                    ctx.pg.add(TagAlias(tag_id=tag.id, category=body.category, alias=value))
+            await ctx.pg.flush()
+            ctx.pg.add(TalentMutationReceipt(
+                intent_hash=token, request_digest=stamp,
+                result_id=tag.id, result_version=tag.row_version,
+            ))
+            await ctx.save()
+        except IntegrityError as exc:
+            await ctx.pg.rollback()
+            raise AppException(ErrorCode.VERSION_CONFLICT) from exc
+    await ctx.recheck_access()
+    result = await tag_list(ctx)
+    return next(item for item in result["items"] if item["id"] == tag.id)
