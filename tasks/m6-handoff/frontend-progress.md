@@ -166,3 +166,52 @@
 ### 8.3 Mock 与真实部分边界及提案
 - **真实 API 与 Mock 边界**：4 个 `/api/v1/reviews/cycles*` 端点均已按 `types/orgReviews.ts` 完成前端适配，后端 S6-03 尚在同步实现与联调，**不以 Mock 冒充后端已接通**；关键真实 API 联调由主协调完成后与 Mock 测试分列记录。
 - **新增契约提案**：本批全部字段均直接来自 `types/orgReviews.ts`，无新增字段缺失或共享契约变更提案。
+
+
+---
+
+## 9. S6-06 双向匹配证据、两版权重试算对照、继任差距与培养草稿交付记录（2026-12-16，基于合入 `codex/standard` `80098a2`）
+
+- **当前 Task**：`S6-06`（保留旧圆环排名、四维证据与硬条件核验、两版权重试算对照、AI 权重建议草稿、继任差距与准备周期依据、局部图与培养草稿）
+- **后续状态**：已完成 M6 前端全部三项任务（S6-02 / S6-04 / S6-06）独占交付，严格等待主协调整 M6 联合验收，不提前进入 M7。
+- **独占代码与测试提交 SHA**：`27e3a11`（分支 `codex/m6-frontend`，未推送）
+
+### 9.1 修改与新增文件（仅限独占范围）
+- 新增 `frontend/src/pages/matching/m6Logic.ts`：纯逻辑模块（供业务与 `node --test` 复用），实现：
+  - `partitionMatchPairs`：严格分流 `passed` 且有有效分者进入旧圆环排名，`pending_verification` 或缺分者单列「待核实」（不画假 0 分、不进正式名次），`failed` 归入明确排除区；
+  - `validateWeights`：校验四项权重 `0..1` 且总和等于 `1`；
+  - `computeRankDelta`：计算正式名次与试算名次变化；
+  - `filterCandidateEvidence`：按本人 `talent_id` 过滤证据，剔除跨人证据；
+  - `formatExpectedMonths`：`null/undefined` 展示「待核实」，不编造 0 个月，真实 0 保留展示。
+- 新增 `frontend/src/services/matching.ts`：复用 `apiClient.ts`（`apiRequest` 自动拆信封）与 `services/versions.ts`，严格导入生成类型 `types/matchingM6.ts`，对接：
+  - `POST /matching/m6/job-to-talents`、`POST /matching/m6/talent-to-jobs` -> `MatchingResults`
+  - `POST /matching/weight-simulations` -> `WeightComparison`
+  - `POST /positions/{id}/weight-suggestions`（无 body）-> `WeightSuggestion`
+  - `POST /positions/{id}/succession` -> `SuccessionPlan`
+  - `POST /positions/{id}/succession-drafts`（`If-Match` 绑定 `job_version` + `Idempotency-Key`）-> `SuccessionDraftOut`
+  - `GET /positions/{id}/succession-drafts/{draft_id}` -> `SuccessionDraftOut`
+  - 复用 `GET /versions?object_type=weights&object_id={job_id}`
+- 新增 `frontend/src/pages/matching/WeightSimulationPanel.tsx`：四项权重试算输入、显式触发 AI 权重建议（Thinking/Error/Empty/恢复，显式「采纳为试算草稿」不自动保存）、显式试算对照表（`snapshot_hash`、`scope_note`、`official_weights` vs `simulated_weights`、同一候选人正式/试算分与名次变化、硬条件失败者调高权重仍不排名）、正式权重历史展开及换岗/切号/失权中止与清空。
+- 新增 `frontend/src/pages/matching/SuccessionPanel.tsx`：展示岗位编制（`target/in_service/candidate_pool` 不占编制、`vacant/overstaffed`、单列 `qualified_count` 与 `qualification_pending_count`）、继任候选 `tier / expected_months / preparation_basis / gaps / evidence / uncertainty`、2 人能力对比复用 `TalentComparison`、局部图复用 `TalentLocalGraphPanel`（受控 `graphApi`）、以及培养草稿起草（绑定 `snapshot_hash` 与 `If-Match: job_version`，重试保持 `Idempotency-Key`，409 保留草稿说明要求刷新证据重新确认，返回 `status=draft / dispatched=false`，支持 `GET` 重新鉴权回读；不创建/派发培训计划、不任命、不改职级）。
+- 修改 `frontend/src/pages/matching/MatchEvidence.tsx` 与 `frontend/src/pages/matching/MatchingPage.tsx`：
+  - 保留已批准旧圆环排名（`ScoreRing`）、青脉小呱（`LumiMascot`）、预警条带与当前 4:8 决策画布风格；左侧锚点卡补充展示 `PositionOut.required_qualifications_json`；
+  - 双向匹配切至 `/matching/m6/*`，内置 `AbortController` + 序号防旧响应覆盖 + 401/403 失权清空，API 失败直显错误不切 Mock；
+  - 匹配依据抽屉展示 4 项 `factors`（真实 0 按实显示，`null` 标「暂无依据」）与逐项证据、`hard_conditions` 核验表（不假定无证书即未持证）、复用 `AbilityComparison` 与受控局部图 `TalentLocalGraphPanel`。
+- 专项测试：
+  - 新增 `frontend/tests/matching-m6.test.mjs`：3 项单元测试（分流不画假零分、权重校验与名次变化/周期格式化、跨人证据过滤）。
+  - 新增 `frontend/tests/e2e/S6-06/matching.spec.mjs`：1920×1080（DPR=1、scale=1、scrollWidth=1920）Playwright 用例（覆盖旧圆环排名保留、待核实/硬条件排除、真实 0 分与 `null` 暂无依据、AI 权重建议显式采纳草稿、两版权重名次变化与硬条件失败仍不排名、继任编制与 `null` 周期待核实、培养草稿 409 保留草稿刷新重提与唯一 `Idempotency-Key`、`status=draft / dispatched=false` 回读及 403 失权清空）。
+
+### 9.2 执行命令与结果
+| 命令 | 结果 | 说明 |
+| --- | --- | --- |
+| `git merge codex/standard --no-edit` | **通过** | 无冲突合入 `80098a2` 共同基线，保留主仓 S6-04 修复 |
+| `cd frontend; pnpm lint` | **通过** | 0 errors, 0 warnings（全量 Tokens 校验通过） |
+| `cd frontend; pnpm tsc --noEmit` | **通过** | 0 errors |
+| `cd frontend; pnpm exec tsc -b` | **通过** | 0 errors |
+| `cd frontend; pnpm test` | **通过** | **32/32 通过**（含新增 `matching-m6.test.mjs` 3 项） |
+| `cd frontend; pnpm build` | **本机环境阻塞失败** | 同源：本机 Worker 终端环境下 `esbuild@0.25.12` 删除临时文件报 `Access is denied`；未关闭压缩或改动锁文件/配置 |
+| `cd frontend; pnpm exec playwright test` | **因构建阻塞未执行** | `playwright.config.mjs` 的 `webServer` 依赖 `pnpm build`，1920×1080 实测视口与截图（含 `tests/e2e/S6-06/matching.spec.mjs`）待主协调在宿主机环境复跑并与真实后端 API 联调验收 |
+
+### 9.3 Mock 与真实部分边界及提案
+- **真实 API 与 Mock 边界**：7 个新增 M6 匹配/试算/建议/继任/草稿端点均已按 `types/matchingM6.ts` 完整对接，`matching-m6.test.mjs` 与 `e2e/S6-06/matching.spec.mjs` 使用显式受控替身，**不以 Mock 替代真实 API 联调，也不宣称整 M6 已联合验收**。
+- **新增契约提案**：本批全部字段均直接来自 `types/matchingM6.ts` 与既有 `PositionOut`，无新增共享契约变更提案。
