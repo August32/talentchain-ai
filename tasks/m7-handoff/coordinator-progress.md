@@ -83,3 +83,8 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 主协调修补Context.skill的显式record=False能力，succession/get_draft透传，仅training隔离来源会话禁计数，仍保留技能开关/身份/范围/撤权/投影验证；默认计数与限流保持。另对未冻结当前PositionVersion的继任来源明确409，要求先按既有流程保存岗位版本再重新生成草稿，避免在培养入口capture后来源立即过期，不放宽历史签名。正常完整链测试夹具须在保存继任草稿前模拟岗位版本保存，并增旧岗位明确拒绝/恢复回归。
 
 用户要求测试统一交Antigravity，本次未运行Ruff/pytest/前端/浏览器/服务检查。新交接testing-M7-succession-lock-antigravity.md同时要求覆盖外层MySQL+PG未提交写入保全、技能禁用与默认计数、完整E06/E04及浏览器桥接。受控模型预算持久写入尚不能由禁计数推断无锁，需独立证据；Core/Worker/实库并发和生产质量仍未测。无新迁移/API Schema或依赖改动，无待批准契约提案，不进入M8。
+
+## S7-03/04功能链联合检查点（2026-12-16）
+核对f751817轮Antigravity报告和m7-succession-lock两份XML：联合56通过/0失败/1 opt-in跳过，真API/SQLite/Edge浏览器2通过，Ruff报告通过。E06继任来源生成与独立HR审批锁冲突关闭；外层MySQL/PG写事务保全、默认技能计数/限流/禁用检查和旧岗位409/重新冻结重建来源均通过。中间审批/学习/复测通过HTTP API驱动，浏览器实际覆盖继任保存/跳转/培养生成和本人最终效果，不能夸大为全流程UI点击。
+
+保存checkpoint-S7-03-04-20261216.md并归档测试增量。S7-03/04模拟模型隔离SQLite功能链通过，M7仍待RoutedExecution持久预算链和提醒Worker集中门禁；新交接testing-M7-final-offline-antigravity.md，先利用真实服务+本地传输/隔离数据库验证，不要求外发/付费。当前没有已知未关闭的该轮失败，真实Core训练链/Worker/全后端最终头/生产与660模型质量仍单列未测。Codex未执行测试、未启停服务、未迁移/推送，不进入M8。

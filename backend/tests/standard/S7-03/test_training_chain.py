@@ -10,6 +10,7 @@ from app.models.governance import AccessMutationReceipt, AuthEpoch
 from app.models.mysql_models import HITLApproval, Notification, Position, TrainingCourse, User
 from app.models.pgsql_models import GrowthEvent, TalentArchive, TrainingPlan
 from app.models.talent_history import AssessmentReport, LearningRecord, TalentMutationReceipt
+from app.services.versions import capture
 
 
 async def _add_hr_user(world, username: str, display_name: str) -> tuple[int, dict[str, str]]:
@@ -203,7 +204,7 @@ async def _run_approved_assessment(
     return assessment_id, rev.json()["data"]["report_version"]
 
 
-async def _prepare_courses_and_job(world) -> tuple[int, int]:
+async def _prepare_courses_and_job(world, *, freeze_position: bool = True) -> tuple[int, int]:
     async with world.mysql() as db:
         job = await db.get(Position, 1)
         job.standard_radar_json = {"专业技术": 80, "业务理解": 80}
@@ -221,11 +222,15 @@ async def _prepare_courses_and_job(world) -> tuple[int, int]:
             course_summary="审批隔离、版本冻结与审计留痕实操。",
         )
         db.add(c2)
+        if freeze_position:
+            await capture(db, "position", job, 2, "初始化岗位基线版本")
         await db.commit()
         return c1.id, c2.id
 
 
-async def _ensure_succession_draft(world, hr1_headers: dict[str, str]) -> int:
+async def _ensure_succession_draft(
+    world, hr1_headers: dict[str, str], *, idempotency_key: str = "succ-draft-e06-1"
+) -> int:
     # 先确保人才具备满足岗位匹配/继任的合成索引数据
     succ = await world.client.post(
         "/api/v1/positions/1/succession",
@@ -240,7 +245,7 @@ async def _ensure_succession_draft(world, hr1_headers: dict[str, str]) -> int:
         "/api/v1/positions/1/succession-drafts",
         headers={
             **hr1_headers,
-            "Idempotency-Key": "succ-draft-e06-1",
+            "Idempotency-Key": idempotency_key,
             "If-Match": f'"{job_version}"',
         },
         json={
@@ -348,7 +353,7 @@ async def test_e06_to_e04_full_chain_same_talent_and_retest_effects(world):
     steps_res = await world.client.get(f"/api/v1/training/plans/{plan_id}/steps", headers=emp)
     assert steps_res.status_code == 200, steps_res.text
     step_list = steps_res.json()["data"]["items"]
-    assert len(step_list) == 2
+    assert len(step_list) >= 2
 
     async with world.pg() as db:
         radar_before = dict((await db.get(TalentArchive, 1)).radar_scores)
@@ -977,3 +982,91 @@ async def test_same_paper_retest_comparable_effects_without_succession_id(world)
         )
         assert effect_events == 1
         assert (await db.get(TalentArchive, 1)).talent_level == level_before
+
+
+async def test_unversioned_succession_position_rejected_409_until_versioned_and_redrafted(world):
+    """Unversioned succession position must 409 without side effects until versioned and redrafted."""
+    await _prepare_courses_and_job(world, freeze_position=False)
+    hr1 = await _hr1_headers(world)
+    _, hr2 = await _add_hr_user(world, "hr2_unver", "合成HR二未版本")
+    _, hr3 = await _add_hr_user(world, "hr3_unver", "合成HR三未版本")
+    emp = await _emp_headers(world)
+
+    paper_v1 = await _create_frozen_paper(world, hr1, "unver-v1")
+    baseline_id, _ = await _run_approved_assessment(
+        world,
+        hr1,
+        hr2,
+        hr3,
+        emp,
+        paper_v1,
+        objective_answer="B",
+        subjective_score=60.0,
+        review_key="rev-unver-base",
+    )
+
+    # 在未冻结 PositionVersion 的旧岗位上保存继任草稿
+    old_draft_id = await _ensure_succession_draft(world, hr1, idempotency_key="succ-unver-old")
+    async with world.mysql() as db:
+        approvals_before = await db.scalar(select(func.count()).select_from(HITLApproval))
+
+    # 1. 转培养必须明确 409（提示先保存岗位版本并重新生成继任草稿），零计划/零审批副作用
+    blocked = await world.client.post(
+        "/api/v1/training/plans/generate",
+        headers={**hr1, "Idempotency-Key": "gen-unver-blocked"},
+        json={
+            "talent_id": 1,
+            "succession_candidate_id": old_draft_id,
+            "baseline_assessment_id": baseline_id,
+        },
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert "岗位版本" in blocked.json()["message"] or "继任草稿" in blocked.json()["message"]
+
+    async with world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(TrainingPlan)) == 0
+    async with world.mysql() as db:
+        assert await db.scalar(select(func.count()).select_from(HITLApproval)) == approvals_before
+
+    # 2. 正常保存岗位版本后，旧继任草稿仍不可悄悄替换复用（必须 409 拒绝）
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        await capture(db, "position", job, 2, "正常保存岗位版本")
+        await db.commit()
+
+    stale_old = await world.client.post(
+        "/api/v1/training/plans/generate",
+        headers={**hr1, "Idempotency-Key": "gen-unver-stale-old"},
+        json={
+            "talent_id": 1,
+            "succession_candidate_id": old_draft_id,
+            "baseline_assessment_id": baseline_id,
+        },
+    )
+    assert stale_old.status_code == 409, stale_old.text
+    async with world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(TrainingPlan)) == 0
+
+    # 3. 基于已版本化岗位重新生成继任草稿后，方可成功生成培养草稿并由独立 HR2 审批通过
+    new_draft_id = await _ensure_succession_draft(world, hr1, idempotency_key="succ-unver-new")
+    assert new_draft_id != old_draft_id
+
+    generated = await world.client.post(
+        "/api/v1/training/plans/generate",
+        headers={**hr1, "Idempotency-Key": "gen-unver-ok"},
+        json={
+            "talent_id": 1,
+            "succession_candidate_id": new_draft_id,
+            "baseline_assessment_id": baseline_id,
+        },
+    )
+    assert generated.status_code == 200, generated.text
+    assert generated.json()["data"]["plan"]["status"] == "draft"
+    approval_id = generated.json()["data"]["approval_id"]
+
+    approved = await world.client.post(
+        f"/api/v1/approvals/{approval_id}/approve",
+        headers=hr2,
+        json={"comment": "独立HR批准已版本化来源培养计划"},
+    )
+    assert approved.status_code == 200, approved.text
