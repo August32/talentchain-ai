@@ -50,3 +50,12 @@
 本轮原失败保留：新增快照测试首次headers重复TypeError已修；继任调用后访问过期ORM对象MissingGreenlet已修，最终隔离验证事务。S8专项修复后19 passed, 1 warning in19.16s；联合第一轮28 passed,1 warning in31.32s；后续隔离事务/无commit处理器回归24 passed,1 warning in31.12s。最终summary空值补丁正进行最后联合回归，待追加结果。所有为合成数据、本地SQLite ORM+真实FastAPI、模型/向量受控替身，不是Standard实库验收；费用0。未启动新整库后台，原整库8失败完整保留如上。03/05未进入。
 
 最终补记（源码7ccddb8）：backend uv run ruff check . -> All checks passed。最终联合命令（TC_STANDARD=m0，UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime）：uv run --project backend pytest backend/tests/standard/S8-01 backend/tests/test_analytics_m8_contracts.py backend/tests/test_decision_hitl.py::test_ask_data_event_order_and_chart_history_and_dept_scope backend/tests/standard/S3-01/test_access_services.py::test_export_recalculates_from_server_source_under_export_scope backend/tests/test_access_streams.py::test_export_revoked_during_render_is_not_stored_or_returned backend/tests/test_decision_hitl.py::test_report_exports_embed_png_and_support_table_fallback -q --tb=short -> exit0，29 passed,1 warning in32.86s。原整库中的两个导入缺失及旧SQL历史兼容三项已定向通过；其余五项未宣称解决。所有命令进程已退出回收，无后台遗留。下一步协调审查合并7ccddb8并接公共任务/下载链，S8-01仍需联合门禁；03/05未放行。
+
+## S8-03 已放行并推进（基线d2b7263）
+协调依据用户轻量快推授权放行03，05保持门禁。工作树起初干净，已fast-forward codex/standard到d2b7263，读取首组acceptance。未cherry-pick共享改动。
+
+当前实现两个占位接口：ai/mcp四只读工具显式注册，search_talent按可见字段搜索并mask投影、search_job复用岗位授权、search_policy复用有效版本/文件/条款重验、query_metrics严格AnalyticsScope JSON（未知权限/SQL字段拒绝）并调用S8统计。身份/epoch/技能启停/速率与可选运行取消栅栏在执行前后重验；无模型调用，故不新增外发或绕预算调用；允许/拒绝以call_id写审计，不记录原query/结果。
+
+ai/supervisor/briefings按“本人已完成且有checks/evidence、当前来源有效、memory_generation一致、对应技能启用且资源获准”规则触发确定性摘要，稳定key按身份/epoch/page/source版本去重；只给已授权模块入口，不执行写或复活删除对象。复用M4 owned/运行/记忆/取消机制，未改助手业务图与HITL。
+
+测试首轮3失败为测试预期与现行响应契约不符：未知tool全局验证错误为400非422；无角色绑定employee由AccessService直接403，非空列表200。按实际安全契约修订新测试（未修改既有测试/断言/skip）。专项/必要真API正在回归。无共享Schema/Models/router/Tokens/锁/docs修改，费用0。
