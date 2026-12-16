@@ -89,6 +89,11 @@ async def begin(ctx, type, question, session_id=None, meta=None):
 
         for previous in history_rows:
             await validate_talent_message(ctx, previous)
+    if type == "ask_data":
+        from app.services.analytics import validate_message
+
+        for previous in history_rows:
+            await validate_message(ctx, previous)
     history = [{"role": m.sender_role, "content": m.content[:600]} for m in reversed(history_rows)]
     ctx.pg.add(ChatMessage(session_id=session.id, sender_role="user", content=question))
     message = ChatMessage(
@@ -121,7 +126,7 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                         if type == "talent_rag":
                             stored.talent_result = getattr(ctx, "talent_result", None)
                         stored.generated_sql = chart.get("generated_sql") if chart else None
-                        if type == "ask_data" and ctx.access is not None and chart:
+                        if type == "ask_data" and chart:
                             stored.source_query = getattr(ctx, "analytics_source", None)
                             stored.generated_sql = getattr(ctx, "analytics_executed_sql", None)
                         await db.commit()

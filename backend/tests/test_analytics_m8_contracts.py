@@ -41,3 +41,20 @@ def test_openapi_declares_first_gate_contracts():
     operation = paths["/api/v1/ask-data/exports"]["post"]
     assert any(p["name"] == "Idempotency-Key" and p["required"] for p in operation["parameters"])
     assert "/api/v1/ask-data/exports/{task_id}/download" in paths
+
+
+def test_statistics_sse_keeps_scope_but_never_emits_internal_source():
+    import json
+
+    from app.services.chat_service import event
+
+    payload = dict(query_id="q1", scope={"metric": "structure"},
+                   data_as_of="2026-12-16T00:00:00Z", status="unavailable")
+    frame = event("chart_data", {
+        "generated_sql": "", "recommended_chart": "table", "columns": [], "rows": [],
+        "analytics_result": payload, "analytics_source": {"auth_epoch": 999},
+    })
+    data = json.loads(frame.split("data: ", 1)[1])
+    assert data["analytics_result"]["query_id"] == "q1"
+    assert data["analytics_result"]["total"] is None
+    assert "analytics_source" not in data

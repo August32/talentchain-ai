@@ -72,6 +72,17 @@ class SSEChartDataPayload(StrictSnakeModel):
     recommended_chart: Literal["bar", "pie", "line", "radar", "table"]
     columns: list[str]
     rows: list[dict[str, Any]]
+    analytics_result: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def validate_analytics_result(self):
+        if self.analytics_result is not None:
+            from app.schemas.analytics_m8 import AnalyticsResult
+
+            self.analytics_result = AnalyticsResult.model_validate(self.analytics_result).model_dump(
+                mode="json"
+            )
+        return self
 
 
 class SSEDeltaPayload(StrictSnakeModel):

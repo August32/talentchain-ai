@@ -64,6 +64,7 @@ export interface SSECitationsPayload {
 }
 
 export interface SSEChartDataPayload {
+  analytics_result?: import('./analyticsM8').AnalyticsResult | null;
   generated_sql: string;
   recommended_chart: RecommendedChartType;
   columns: string[];
