@@ -3,10 +3,13 @@ from sqlalchemy import select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import HITLApproval
+from app.schemas import org_reviews as org_schemas
+from app.schemas import responses as responses
 from app.schemas.reviews import TemplateCreate
 from app.schemas.standard import ReviewDecision
 from app.services import review_service as service
 from app.services.context import get_context, ok
+from app.services.reviews import cycles
 
 router = APIRouter()
 
@@ -74,3 +77,53 @@ async def decide(
 @router.get("/inbox")
 async def inbox(request: Request, ctx=Depends(context)):
     return ok(request, await service.inbox(ctx))
+
+
+# Organization review cycles use separate permissions from approval templates.
+
+
+@router.get("/reviews/cycles", responses=responses.documented(org_schemas.ReviewCycleList))
+async def review_cycles(request: Request, ctx=Depends(get_context)):
+    return ok(request, await cycles.listing(ctx))
+
+
+@router.post("/reviews/cycles", responses=responses.documented(org_schemas.ReviewCycleDetail))
+async def create_cycle(
+    request: Request,
+    body: org_schemas.ReviewCycleCreate,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    ctx=Depends(get_context),
+):
+    return ok(request, await cycles.create(ctx, body, key))
+
+
+@router.get("/reviews/cycles/{cycle_id}", responses=responses.documented(org_schemas.ReviewCycleDetail))
+async def cycle_detail(cycle_id: int, request: Request, ctx=Depends(get_context)):
+    return ok(request, await cycles.detail(ctx, cycle_id))
+
+
+@router.post(
+    "/reviews/cycles/{cycle_id}/talents/{talent_id}/calibrations",
+    responses=responses.documented(org_schemas.ReviewCycleDetail),
+)
+async def calibration(
+    cycle_id: int,
+    talent_id: int,
+    request: Request,
+    body: org_schemas.ReviewCalibrationRequest,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    version: str | None = Header(None, alias="If-Match"),
+    ctx=Depends(get_context),
+):
+    return ok(request, await cycles.calibrate(ctx, cycle_id, talent_id, body, version, key))
+
+
+@router.post(
+    "/reviews/cycles/{cycle_id}/suggestions", responses=responses.documented(org_schemas.ReviewSuggestions)
+)
+async def suggestions(
+    cycle_id: int, request: Request, body: org_schemas.ReviewSuggestionsRequest, ctx=Depends(get_context)
+):
+    from app.services.reviews.suggestions import suggest
+
+    return ok(request, await suggest(ctx, cycle_id, body))

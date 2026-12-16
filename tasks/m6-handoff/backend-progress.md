@@ -261,3 +261,20 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - skill/mapping审核同PG事务写talent_skill_graph事件，JSON payload仅actor_id/space/auth_epoch；legacy无access不排事件。skill键按技能id+新版本；mapping键按mapping.id+skill.id，仅给approved技能排队；重放不重复。
 - 首批治理5项通过17.91s，完整专项含outbox重放测试执行中；ruff全库通过。真实worker与图投影由协调者独占实测。
 - 本轮完整S6-01专项18 passed（47.97s，含目标删除回放/PUT意图/年份拒绝/0分/培训自由文本拒绝/图事件幂等），ruff全库通过；未运行真实模型或外发。全量集成回归由主协调当前流水线负责；本轮仅独占修正，不宣称M6验收。
+
+## S6-03 开始（137720a基线）
+- 主协调明确放行S6-03，05仍等待联合门禁。独占services/reviews/cycles.py及reviews路由；不改共享契约。
+- 实作约定：ReviewCalibrationRequest.evidence只接{"source_type":"performance","source_id":PerformanceRecord.id,"source_version":version_no,"talent_id":id}，同周期同人才源存在且evidence非空；手工校准分数可以不同于源，但保留来源与理由，不自动修改PerformanceRecord或正式职级。
+- 周期冻结snapshot保存space/组织/岗位/可见人才归属/period最新评分；snapshot不随校准修改。current+frozen scope均重验，隐藏源不计数，parent隐藏时置null。
+- 分数读取沿talent_archive.read_sensitive_detail，写需HR +talent_archive.edit；组织/岗位需position_matching.read。缺项只missing_evidence/null，不用AI评级或雷达默认填充。
+- 暂不调用模型；现有契约未包含AI解释字段，先完成确定性核验与证据。若必须新增建议，提案主协调增加独立org_m6.yaml及suggestions字段，仅依据本次可见核验分数。
+
+### S6-03首轮验证
+- 首轮5专项：2通过/3失败，时间戳naive/aware重放差异两项已统一UTC修复；一项测试误认为INVALID_PARAMS映射422，实际契约400，改为正确断言。
+- 次轮4通过/1失败为测试假设正式等级L1，真实fixture L2；改为比较更新前后同一等级，未降低不自动调级断言。
+- 随后8专项全部通过（29.33s），新增隐藏parent/岗位迁到隐藏部门及并发校准测试正在运行。
+- 受限AI建议及org_m6_suggestions.yaml已按协调批准加入；只传可见且有分数者ID/分数/allowed_signals，缺项程序返回supplement_evidence不发模型，explanation与来源由程序重建。模型越界503、调用中来源失效409已测，不写正式分数或等级。
+- 契约检查首轮因只同步新Schema而本树TS旧版失败；已从codex/standard同步生成orgReviews.ts（不运行生成器改写共享资产），不纳入独占提交。
+- 最新S603专项10 passed（35.49s），并发同周期创建只允许200/409；并发同calibration_version恰好一200一409，数据库仅一校准。隐藏父级/岗位迁移后历史不泄露；缺源后仍待补充，后来有同周期真实来源可人工校准。
+- 准确端点：GET/POST /reviews/cycles；GET /reviews/cycles/{cycle_id}；POST /reviews/cycles/{cycle_id}/talents/{talent_id}/calibrations；POST /reviews/cycles/{cycle_id}/suggestions。全使用responses.documented，原审批路由不改；只同步主协调Schema/生成TS，未编辑共享设计。
+- 全库ruff与org_review_contracts.py --check已通过。现在执行完整pytest，相关失败逐项保留；S603待协调者03/04联合验收，S605未启动。
