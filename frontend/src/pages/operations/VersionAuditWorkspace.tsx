@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, EmptyState, ErrorState, Input, Select, SkeletonBlock, Textarea, cn } from '@/components/ui';
 import { apiRequest, buildApiPath, sessionSignal } from '@/services/apiClient';
 import { versions, type RestoreReceipt, type VersionList } from '@/services/versions';
@@ -22,12 +22,15 @@ export function VersionAuditWorkspace({ legacy }: { legacy: ReactNode }) {
 }
 function Session({ legacy, caps }: { legacy: ReactNode; caps: ReturnType<typeof useAuthStore.getState>['capabilities'] }) {
   const options = Object.keys(kinds).filter(k => caps?.features.includes('versions:' + k));
-  const [tab, setTab] = useState(options.length ? 'versions' : 'audit');
+  const [params, setParams] = useSearchParams();
+  const [localTab, setTab] = useState(options.length ? 'versions' : 'audit');
+  const tab = params.get('view') === 'evaluation' ? 'tasks' : localTab;
   return <div className="space-y-4"><div className={cn(card, 'flex items-center justify-between gap-4')}>
     <div><h1 className="text-xl font-semibold text-primary">版本追溯与审计</h1><p className="mt-1 text-sm text-secondary">按当前权限核对历史；恢复保留原版并生成新版本。</p></div>
-    <div className="flex gap-2">{options.length > 0 && <Button variant={tab === 'versions' ? 'primary' : 'secondary'} onClick={() => setTab('versions')}>版本比较</Button>}
-      {caps?.features.includes('audit:v1') && <Button variant={tab === 'audit' ? 'primary' : 'secondary'} onClick={() => setTab('audit')}>审计与报告</Button>}
-      {caps?.features.includes('tasks') && <Button variant={tab === 'tasks' ? 'primary' : 'secondary'} onClick={() => setTab('tasks')}>运行任务</Button>}</div></div>
+    <div className="flex gap-2">{options.length > 0 && <Button variant={tab === 'versions' ? 'primary' : 'secondary'} onClick={() => { setParams({}); setTab('versions'); }}>版本比较</Button>}
+      {caps?.features.includes('audit:v1') && <Button variant={tab === 'audit' ? 'primary' : 'secondary'} onClick={() => { setParams({}); setTab('audit'); }}>审计与报告</Button>}
+      {caps?.features.includes('tasks') && <Button variant={tab === 'tasks' ? 'primary' : 'secondary'} onClick={() => { setParams({}); setTab('tasks'); }}>运行任务</Button>}
+      {caps?.features.includes('tasks') && <Button variant={params.get('view') === 'evaluation' ? 'primary' : 'secondary'} onClick={() => setParams({ view: 'evaluation' })}>AI评测管理</Button>}</div></div>
     {tab === 'tasks' ? legacy : tab === 'audit' ? <Audit /> : <History options={options} />}
   </div>;
 }

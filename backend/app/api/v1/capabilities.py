@@ -72,6 +72,8 @@ async def access_permissions(service):
         features.update(("tasks", "backups", "simulations", "quality", "nav:admin", "admin:operations"))
         actions.update(("health:probe", "backups:manage", "simulations:manage", "quality:scan"))
         actions.add("graph:rebuild")
+    if await allows("skills", "manage", ObjectRef()):
+        actions.add("skills:manage")
     for kind, resource in (
         ("archive", "talent_archive"),
         ("position", "position_matching"),

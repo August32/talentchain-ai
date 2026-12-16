@@ -1,0 +1,76 @@
+# Local interview launcher. Production defaults and user processes are not modified.
+param([ValidateSet('start','stop','status','restart')][string]$Action='start',
+      [ValidateSet('Core','Graph','Workflow')][string]$Mode='Core')
+$ErrorActionPreference='Stop'
+$repo=Split-Path -Parent $PSScriptRoot
+$stateDir=Join-Path $repo '.standard-local/interview'
+$stateFile=Join-Path $stateDir 'processes.json'
+$python='D:/TalentChain-Standard/runtime/Scripts/python.exe'
+New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+$records=@()
+if (Test-Path -LiteralPath $stateFile) {
+    $loaded=Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
+    $records=@($loaded) # Windows PowerShell 5.1 otherwise wraps the JSON array.
+}
+function Owned($record) {
+    $process=Get-CimInstance Win32_Process -Filter "ProcessId=$($record.pid)" -ErrorAction SilentlyContinue
+    return $process -and $process.CommandLine -and $process.CommandLine.Contains($record.encoded)
+}
+if ($Action -eq 'status') {
+    $records | ForEach-Object { [pscustomobject]@{name=$_.name;pid=$_.pid;ownedRunning=[bool](Owned $_)} }
+    exit 0
+}
+if ($Action -in @('stop','restart')) {
+    foreach ($record in $records) {
+        if (Owned $record) { & taskkill.exe /PID $record.pid /T /F | Out-Null }
+    }
+    '[]' | Set-Content -LiteralPath $stateFile
+    if ($Action -eq 'stop') {
+        & (Join-Path $PSScriptRoot 'standard.ps1') stop $Mode
+        exit $LASTEXITCODE
+    }
+    $records=@()
+    $Action='start'
+}
+if (-not (Test-Path -LiteralPath $python)) { throw 'Standard Python is not installed.' }
+if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { throw 'pnpm is not installed.' }
+if (-not (Test-Path (Join-Path $repo 'frontend/node_modules'))) { throw 'Install frozen frontend dependencies first.' }
+& (Join-Path $PSScriptRoot 'standard.ps1') up $Mode
+if ($LASTEXITCODE) { throw 'Standard infrastructure did not pass admission.' }
+$env:TC_STANDARD='m0'
+$env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'
+$env:ACCESS_POLICY_ENABLED='true'
+# Do not run migrations/seed implicitly. Coordinator provisions and verifies once.
+$ready=& $python -c "import asyncio,sys; sys.path.insert(0,r'$repo/backend'); from app.core.config import get_settings; from app.core.readiness import migration_status; print(asyncio.run(migration_status(get_settings())))"
+Write-Output $ready
+if ($LASTEXITCODE -or $ready -match "'ready': False") { throw 'Migration readiness failed; no automatic migration attempted.' }
+function Launch($name,$directory,$command) {
+    $old=$records | Where-Object {$_.name -eq $name} | Select-Object -First 1
+    if ($old -and (Owned $old)) { return }
+    $marker=[guid]::NewGuid().ToString('N')
+    $script="`$env:TC_STANDARD='m0'; `$env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'; `$env:ACCESS_POLICY_ENABLED='true'; Set-Location -LiteralPath '$directory'; # $marker`n$command"
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+    $launched=Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$encoded) -RedirectStandardOutput (Join-Path $stateDir "$name.out.log") -RedirectStandardError (Join-Path $stateDir "$name.err.log")
+    $script:records=@($script:records | Where-Object {$_.name -ne $name}) + [pscustomobject]@{name=$name;pid=$launched.Id;encoded=$encoded}
+    ConvertTo-Json -InputObject @($script:records) | Set-Content -LiteralPath $stateFile
+}
+# Fail on unrelated listeners; never kill whatever owns a port.
+foreach ($entry in @(@('backend',8000),@('frontend',5173))) {
+    $own=$records | Where-Object {$_.name -eq $entry[0]} | Select-Object -First 1
+    if ((Get-NetTCPConnection -LocalPort $entry[1] -State Listen -ErrorAction SilentlyContinue) -and -not ($own -and (Owned $own))) { throw "Port $($entry[1]) belongs to an unmanaged process." }
+}
+Launch 'backend' (Join-Path $repo 'backend') "& '$python' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+Launch 'frontend' (Join-Path $repo 'frontend') '& pnpm dev --host 127.0.0.1 --port 5173 --strictPort'
+foreach ($module in @('tasks','reviews','analytics')) {
+    Launch "worker-$module" (Join-Path $repo 'backend') "& '$python' -m app.workers.$module"
+}
+if ($Mode -eq 'Workflow') { Launch 'worker-workflows' (Join-Path $repo 'backend') "& '$python' -m app.workers.workflows" }
+if ($Mode -eq 'Graph') { Launch 'worker-graph' (Join-Path $repo 'backend') "& '$python' -m app.workers.graph" }
+$deadline=(Get-Date).AddSeconds(60)
+do {
+    try {
+        $response=Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/health' -TimeoutSec 3
+        if ($response.code -eq 0) { Write-Output 'Open http://127.0.0.1:5173 (local mock AI demo)'; exit 0 }
+    } catch { Start-Sleep -Seconds 1 }
+} while ((Get-Date) -lt $deadline)
+throw "Backend did not become healthy. Inspect $stateDir"

@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.contracts import Intent
 from app.core.exceptions import AppException, ErrorCode
 from app.models.governance import AccessMutationReceipt
-from app.models.mysql_models import HITLApproval, Notification, User
+from app.models.mysql_models import HITLApproval, Notification, SkillComponent, User
 
 
 class ApprovalState(TypedDict, total=False):
@@ -145,8 +145,17 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason, *, idemp
         token, stamp = intent.fingerprint({
             "kind": kind, "talent_id": talent_id, "payload": payload, "title": title, "reason": reason,
         })
-        # Serialize absent keys on the actor, with the receipt in the approval transaction.
-        await ctx.mysql.get(User, ctx.user.user_id, with_for_update=True)
+        # Training keeps a pending approval until Context.save rechecks the actor
+        # through an independent read connection. Do not exclusively lock that
+        # same user here; the skill row provides a stronger serial mutex instead.
+        if kind == "task_dispatch" and payload.get("dispatch_kind") == "training_plan":
+            mutex = await ctx.mysql.scalar(select(SkillComponent).where(
+                SkillComponent.skill_code == "skill_training_plan"
+            ).with_for_update())
+            if mutex is None:
+                raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE)
+        else:
+            await ctx.mysql.get(User, ctx.user.user_id, with_for_update=True)
         receipt = await ctx.mysql.scalar(select(AccessMutationReceipt).where(
             AccessMutationReceipt.intent_hash == token,
         ).with_for_update())

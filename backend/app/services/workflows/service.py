@@ -153,7 +153,11 @@ async def action(ctx, version_id, body, key):
         raise AppException(ErrorCode.INVALID_PARAMS, "流程发布、停用与回退须显式确认")
     fingerprint = digest([version_id, body.model_dump(mode="json")])
     task_key = "workflow-" + digest([ctx.user.user_id, version_id, key])
-    await ctx.mysql.scalar(select(AuthEpoch).where(AuthEpoch.user_id == ctx.user.user_id).with_for_update())
+    # Hold a shared epoch barrier; recheck_access uses a fresh connection with the
+    # same shared lock. An exclusive lock here would deadlock against ourselves.
+    await ctx.mysql.scalar(
+        select(AuthEpoch).where(AuthEpoch.user_id == ctx.user.user_id).with_for_update(read=True)
+    )
     old = await ctx.mysql.scalar(select(Task).where(Task.task_key == task_key).with_for_update())
     if old:
         if (
@@ -376,6 +380,11 @@ async def execute(ctx, task_id):
         pass
     task.status, task.stage = "running", "dispatching"
     task.attempts += 1
+    # Source collection may lock a baseline assessment in PG. Release those
+    # read locks before the external run; finish re-collects and compares the
+    # source. Otherwise a polling reader can hold the task lock while waiting
+    # for that PG row, and finish would wait on its task lock in reverse order.
+    await ctx.pg.rollback()
     await ctx.mysql.commit()
 
     async def started(run_id):

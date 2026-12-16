@@ -579,6 +579,8 @@ async def run_seed_if_needed(
     mysql_dsn: str | None = None,
     pg_dsn: str | None = None,
     storage_root: str | Path | None = None,
+    *,
+    interview: bool = False,
 ) -> dict[str, Any]:
     """幂等执行全链路四库（MySQL + PgSQL + Milvus）政企演示种子数据初始化."""
     from app.core.config import get_settings
@@ -587,7 +589,11 @@ async def run_seed_if_needed(
     settings = get_settings()
     await check(settings)
     require(not any((mysql_dsn, pg_dsn, storage_root)), "seed overrides disabled")
-    if not settings.seed_demo_data or os.getenv("SEED_DEMO_DATA", "false").lower() not in ("true", "1", "yes"):
+    if interview:
+        from app.core.readiness import migration_status
+
+        require(all(v["ready"] for v in (await migration_status(settings)).values()), "migrations required")
+    elif not settings.seed_demo_data or os.getenv("SEED_DEMO_DATA", "false").lower() not in ("true", "1", "yes"):
         return {"seeded": False, "reason": "SEED_DEMO_DATA disabled"}
 
     m_dsn = settings.mysql_dsn
@@ -930,6 +936,8 @@ async def run_seed_if_needed(
                 ("dify_workflow_runner", "Dify 低代码扩展工作流桥接器", "dify", None),
             ]
             for s_code, s_name, p_type, pref in skills_defs:
+                if await m_db.scalar(select(SkillComponent.id).where(SkillComponent.skill_code == s_code)):
+                    continue  # Standard migrations already provision built-ins; preserve their configuration.
                 m_db.add(
                     SkillComponent(
                         skill_code=s_code,

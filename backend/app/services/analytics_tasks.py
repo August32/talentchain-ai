@@ -49,7 +49,7 @@ async def enqueue(ctx, body, key, readonly=None):
     # Validate ownership/query/source and the read/export intersection even on replay.
     await render_export(ctx, body, readonly)
     await ctx.mysql.scalar(
-        select(AuthEpoch).where(AuthEpoch.user_id == ctx.user.user_id).with_for_update()
+        select(AuthEpoch).where(AuthEpoch.user_id == ctx.user.user_id).with_for_update(read=True)
     )
     await authorize(ctx)
     task_key = "analytics-" + digest([ctx.user.user_id, key])

@@ -103,6 +103,8 @@ export function TrainingPage() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
+  const caps = useAuthStore((s) => s.capabilities);
+  const canReadTimeline = !caps?.features.includes('access:v1') || caps.features.includes('nav:talents');
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
   const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
@@ -318,6 +320,7 @@ export function TrainingPage() {
     bridgeParams.jobId,
     bridgeParams.successionCandidateId,
     clearSensitiveState,
+    canReadTimeline,
     currentUserId,
     isHrOrAdmin,
   ]);
@@ -343,7 +346,7 @@ export function TrainingPage() {
       const [diagRes, plansRes, timelineRes, coursesRes] = await Promise.all([
         trainingApi.getDiagnosis(targetTalentId),
         trainingApi.listPlans(isHrOrAdmin ? targetTalentId : undefined),
-        talentApi.getGrowthTimeline(targetTalentId),
+        canReadTimeline ? talentApi.getGrowthTimeline(targetTalentId) : Promise.resolve(null),
         trainingApi.listCourses(),
       ]);
       if (
@@ -382,6 +385,7 @@ export function TrainingPage() {
     }
   }, [
     clearSensitiveState,
+    canReadTimeline,
     currentUserId,
     isHrOrAdmin,
     selectedTalentId,
@@ -1305,8 +1309,8 @@ export function TrainingPage() {
               <div className="col-span-12 min-w-0 lg:col-span-7">
                 {!timeline || timeline.events.length === 0 ? (
                   <EmptyState
-                    title="暂无历史成长事件记录"
-                    description="完成首次测评或培训打卡后将自动记录个人能力跃迁轨迹。"
+                    title={canReadTimeline ? "暂无历史成长事件记录" : "当前账号无权查看档案成长时间轴"}
+                    description={canReadTimeline ? "完成首次测评或培训打卡后将自动记录个人能力跃迁轨迹。" : "已授权的培养计划与学习步骤仍可使用。"}
                   />
                 ) : (
                   <ol className="space-y-0">

@@ -73,7 +73,7 @@ export function SkillsPage() {
     if (next === 'skills') {
       updated.delete('tab');
     } else {
-      updated.set('tab', 'models');
+      updated.set('tab', next);
     }
     setSearchParams(updated, { replace: true });
   };
