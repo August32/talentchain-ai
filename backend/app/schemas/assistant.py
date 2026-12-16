@@ -59,3 +59,31 @@ class MemoryView(Wire):
     preferences: dict
     items: list[MemoryEntry]
     row_version: int
+
+
+class AssistantBriefing(Wire):
+    key: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=255)
+    summary: str = Field(min_length=1, max_length=2000)
+    evidence: list[dict] = Field(max_length=20)
+    data_as_of: str
+    action_path: str | None = None
+    talent_ids: list[Id] = Field(default_factory=list, max_length=5)
+
+
+class AssistantBriefings(Wire):
+    items: list[AssistantBriefing] = Field(default_factory=list, max_length=20)
+
+
+class ReadToolCall(Wire):
+    tool: Literal["search_talent", "search_job", "search_policy", "query_metrics"]
+    query: str = Field(min_length=1, max_length=1000)
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+class ReadToolResult(Wire):
+    call_id: str
+    tool: Literal["search_talent", "search_job", "search_policy", "query_metrics"]
+    items: list[dict]
+    evidence: list[dict] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)

@@ -55,3 +55,31 @@ export type MemoryView = {
   items: Array<MemoryEntry>;
   row_version: number;
 };
+
+export type AssistantBriefing = {
+  key: string;
+  title: string;
+  summary: string;
+  evidence: Array<Record<string, unknown>>;
+  data_as_of: string;
+  action_path?: string | null;
+  talent_ids?: Array<number>;
+};
+
+export type AssistantBriefings = {
+  items?: Array<AssistantBriefing>;
+};
+
+export type ReadToolCall = {
+  tool: "search_talent" | "search_job" | "search_policy" | "query_metrics";
+  query: string;
+  limit?: number;
+};
+
+export type ReadToolResult = {
+  call_id: string;
+  tool: "search_talent" | "search_job" | "search_policy" | "query_metrics";
+  items: Array<Record<string, unknown>>;
+  evidence?: Array<Record<string, unknown>>;
+  limitations?: Array<string>;
+};

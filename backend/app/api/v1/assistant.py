@@ -7,10 +7,13 @@ from app.core.contracts import check_version
 from app.core.exceptions import AppException, ErrorCode
 from app.schemas.assistant import (
     AssistantAction,
+    AssistantBriefings,
     AssistantRunView,
     AssistantStart,
     MemorySettings,
     MemoryView,
+    ReadToolCall,
+    ReadToolResult,
 )
 from app.schemas.common import ApiResponse
 from app.schemas.model_routes import RunChecksView
@@ -19,6 +22,16 @@ from app.services.chat_service import event
 from app.services.context import get_context, ok
 
 router = APIRouter()
+
+
+@router.get("/assistant/briefings", response_model=ApiResponse[AssistantBriefings])
+async def briefings(request: Request, page: str = "dashboard", ctx=Depends(get_context)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "页面摘要尚未接入")
+
+
+@router.post("/mcp/call", response_model=ApiResponse[ReadToolResult])
+async def read_tool(request: Request, body: ReadToolCall, ctx=Depends(get_context)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "只读工具尚未接入")
 
 
 @router.post("/assistant/runs", response_model=ApiResponse[AssistantRunView])

@@ -44,16 +44,29 @@ async def dashboard_metrics(request: Request, scope: AnalyticsScope = Depends(),
 
 @router.post("/ask-data/exports", response_model=ApiResponse[TaskReceipt])
 async def create_export(
+    request: Request,
     body: AnalyticsExportCreate,
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
     ctx=Depends(reader),
+    readonly=Depends(get_pg_readonly_db),
 ):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "异步报告尚未接入")
+    from app.services.analytics_tasks import enqueue
+
+    task = await enqueue(ctx, body, idempotency_key, readonly)
+    return ok(request, TaskReceipt(task_id=task.id, status=task.status, progress=task.progress))
 
 
 @router.get("/ask-data/exports/{task_id}/download", response_class=r.Response, responses=r.EXPORT)
-async def download_export(task_id: int, ctx=Depends(reader)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "异步报告尚未接入")
+async def download_export(task_id: int, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)):
+    from app.services.analytics_tasks import download
+
+    raw, extension = await download(ctx, task_id, readonly)
+    return Response(raw, media_type={
+        "pdf": "application/pdf",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }[extension], headers={
+        "Content-Disposition": f'attachment; filename="talent_report.{extension}"',
+    })
 
 
 @router.post("/ask-data/stream", response_class=r.StreamingResponse, responses=r.STREAM)
@@ -110,7 +123,7 @@ async def ask(
             with anyio.CancelScope(shield=True):
                 await source.aclose()
 
-    return await streaming(ctx, request, "ask_data", body, gateway, produce)
+    return await streaming(ctx, request, "ask_data", body, gateway, produce, readonly=readonly)
 
 
 @router.post("/ask-data/export", response_class=r.Response, responses=r.EXPORT)

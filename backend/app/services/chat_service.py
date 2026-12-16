@@ -56,7 +56,7 @@ async def owned_session(ctx, id, type=None):
     return row
 
 
-async def begin(ctx, type, question, session_id=None, meta=None):
+async def begin(ctx, type, question, session_id=None, meta=None, readonly=None):
     if ctx.access is not None:
         await ctx.recheck_access()
         meta = {**(meta or {}), "auth_epoch": ctx.user.auth_epoch}
@@ -93,7 +93,7 @@ async def begin(ctx, type, question, session_id=None, meta=None):
         from app.services.analytics import validate_message
 
         for previous in history_rows:
-            await validate_message(ctx, previous)
+            await validate_message(ctx, previous, readonly)
     history = [{"role": m.sender_role, "content": m.content[:600]} for m in reversed(history_rows)]
     ctx.pg.add(ChatMessage(session_id=session.id, sender_role="user", content=question))
     message = ChatMessage(
@@ -104,8 +104,8 @@ async def begin(ctx, type, question, session_id=None, meta=None):
     return session, message, history
 
 
-async def streaming(ctx, request, type, body, gateway, produce, meta=None):
-    session, message, history = await begin(ctx, type, body.question, body.session_id, meta)
+async def streaming(ctx, request, type, body, gateway, produce, meta=None, readonly=None):
+    session, message, history = await begin(ctx, type, body.question, body.session_id, meta, readonly)
 
     async def generate():
         started = time.monotonic()
@@ -128,7 +128,9 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                         stored.generated_sql = chart.get("generated_sql") if chart else None
                         if type == "ask_data" and chart:
                             stored.source_query = getattr(ctx, "analytics_source", None)
-                            stored.generated_sql = getattr(ctx, "analytics_executed_sql", None)
+                            stored.generated_sql = getattr(
+                                ctx, "analytics_executed_sql", chart.get("generated_sql")
+                            )
                         await db.commit()
                     rows = (
                         await db.scalars(

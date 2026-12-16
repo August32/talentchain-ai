@@ -5,11 +5,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from access_contracts import ts_type
 from app.schemas.assistant import AssistantStart, AssistantAction, MemorySettings, AssistantRunView, MemoryView
+from app.schemas.assistant import AssistantBriefings, ReadToolCall, ReadToolResult
 
 
 def output():
     definitions = {}
-    for model in (AssistantStart, AssistantAction, MemorySettings, AssistantRunView, MemoryView):
+    for model in (AssistantStart, AssistantAction, MemorySettings, AssistantRunView, MemoryView,
+                  AssistantBriefings, ReadToolCall, ReadToolResult):
         schema = model.model_json_schema()
         definitions.update(schema.pop("$defs", {}))
         definitions[model.__name__] = schema
