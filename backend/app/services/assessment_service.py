@@ -85,6 +85,10 @@ async def task(ctx, id, *, start=False):
     owner = talent.user_id == ctx.user.user_id
     if ctx.user.role_code == "employee" and row.status not in ("assigned", "completed"):
         raise AppException(ErrorCode.NOT_FOUND)
+    if start and owner and row.status == "assigned":
+        from app.services.assessments.reports import frozen
+
+        await frozen(ctx, row)
     if (
         row.status == "assigned"
         and not row.started_at
@@ -105,9 +109,6 @@ async def task(ctx, id, *, start=False):
         and owner
         and not row.started_at
     ):
-        from app.services.assessments.reports import frozen
-
-        await frozen(ctx, row)
         row.started_at = datetime.now(UTC)
         row.deadline_at = row.started_at + timedelta(minutes=row.time_limit_minutes)
         await ctx.pg.flush()
@@ -146,6 +147,20 @@ async def generate(ctx, body):
             version = await ctx.pg.get(PaperVersion, body.paper_version_id)
             if version is None:
                 raise AppException(ErrorCode.NOT_FOUND)
+            selected = version.snapshot.get("questions")
+            if (
+                not isinstance(selected, list)
+                or not selected
+                or any(
+                    not isinstance(question, dict)
+                    or not question.get("capability_dim")
+                    or question.get("job_category") != job.job_category
+                    or question.get("difficulty_level") != body.difficulty_level
+                    for question in selected
+                )
+                or set(job.standard_radar_json) - {question.get("capability_dim") for question in selected}
+            ):
+                raise AppException(ErrorCode.INVALID_PARAMS, "预选卷岗位、职级或维度来源不匹配，请重新组卷")
         else:
             generated = await generate_paper(ctx, job, talent, body, skill.custom_preference_rule)
             question_ids = []

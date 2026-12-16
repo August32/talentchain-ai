@@ -624,3 +624,121 @@ async def test_generated_output_missing_required_type_is_rejected(world, monkeyp
     assert response.status_code == 502, response.text
     async with world.pg() as pg:
         assert await pg.scalar(select(func.count()).select_from(AssessmentTask)) == 0
+
+
+async def test_legacy_started_unfrozen_session_cannot_resume(world):
+    async with world.pg() as db:
+        row = AssessmentTask(
+            talent_id=1,
+            job_id=1,
+            paper_title="Legacy unfrozen started exam",
+            status="assigned",
+            assigned_at=datetime.now(UTC),
+            started_at=datetime.now(UTC),
+            questions_snapshot=[],
+            answers_json=[],
+        )
+        db.add(row)
+        await db.commit()
+        task_id = row.id
+    path = f"/assessments/{task_id}"
+    resumed = await world.request("GET", path + "/session", role="employee")
+    assert resumed.status_code == 409, resumed.text
+    detail = await world.request("GET", path, role="employee")
+    assert detail.status_code == 409, detail.text
+    submitted = await world.request("POST", path + "/submit", role="employee", json={"answers_json": []})
+    assert submitted.status_code == 409, submitted.text
+    saved = await world.client.put(
+        "/api/v1" + path + "/answers",
+        json={
+            "expected_version": 1,
+            "answers_json": [],
+        },
+        headers={
+            "Authorization": resumed.request.headers["Authorization"],
+            "Idempotency-Key": "legacy-unfrozen-cannot-save",
+        },
+    )
+    assert saved.status_code == 409, saved.text
+    async with world.pg() as db:
+        row = await db.get(AssessmentTask, task_id)
+        assert row.paper_version_id is None and row.deadline_at is None and row.submitted_at is None
+
+
+@pytest.mark.parametrize("mismatch", ["job", "level", "coverage", "metadata", None])
+async def test_preselected_paper_requires_matching_job_level_and_coverage(world, mismatch):
+    from uuid import uuid4
+
+    from sqlalchemy import func, select
+
+    from app.models.mysql_models import Position
+    from app.models.talent_history import Paper, PaperVersion
+    from app.services.assessments.bank import digest
+
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        category, dimensions = job.job_category, list(job.standard_radar_json)
+    questions = [
+        {
+            "question_idx": index,
+            "question_type": "single",
+            "stem": f"Synthetic selection {index}",
+            "options_json": ["A", "B"],
+            "reference_answer": "A",
+            "rubric": {"correctness": "A is correct"},
+            "capability_dim": dimension,
+            "job_category": category,
+            "difficulty_level": "L2",
+            "score_weight": 10,
+        }
+        for index, dimension in enumerate(dimensions)
+    ]
+    if mismatch == "job":
+        questions[0]["job_category"] = category + "_wrong"
+    elif mismatch == "level":
+        questions[0]["difficulty_level"] = "L4"
+    elif mismatch == "coverage":
+        questions = questions[:1]
+        assert len(dimensions) > 1
+    elif mismatch == "metadata":
+        questions[0].pop("difficulty_level")
+    snapshot = {"questions": questions, "question_version_ids": []}
+    async with world.pg() as pg:
+        paper = Paper(code=uuid4().hex, title="Synthetic preselected paper")
+        pg.add(paper)
+        await pg.flush()
+        version = PaperVersion(
+            paper_id=paper.id,
+            version_no=1,
+            operator_id=2,
+            source="synthetic-preselection",
+            reason="validate frozen import compatibility",
+            changes={},
+            snapshot=snapshot,
+            content_hash=digest(snapshot),
+            valid_from=datetime.now(UTC),
+        )
+        pg.add(version)
+        await pg.flush()
+        paper.current_version_id = version.id
+        await pg.commit()
+        version_id = version.id
+    response = await world.request(
+        "POST",
+        "/assessments/generate",
+        json={
+            "talent_ids": [1],
+            "job_id": 1,
+            "difficulty_level": "L2",
+            "paper_version_id": version_id,
+        },
+    )
+    if mismatch:
+        assert response.status_code == 400, response.text
+        async with world.pg() as pg:
+            assert await pg.scalar(select(func.count()).select_from(AssessmentTask)) == 0
+    else:
+        assert response.status_code == 200, response.text
+        preview = response.json()["data"]["preview_papers"][0]
+        assert preview["paper_version_id"] == version_id
+        assert {question["question_type"] for question in preview["questions_snapshot"]} == {"single"}
