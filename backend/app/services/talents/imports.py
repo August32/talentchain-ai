@@ -1,5 +1,7 @@
 """Durable per-file resume imports; Redis is never the source of truth."""
 
+import asyncio
+import hashlib
 import json
 
 from sqlalchemy import select
@@ -35,6 +37,12 @@ async def authorize_import(ctx, defaults):
 
 async def create_import(ctx, task_key, files, defaults, preference, explicit_fields=()):
     await authorize_import(ctx, defaults)
+    from app.services.storage_service import get_storage_provider
+
+    sources = []
+    for name, path in files:
+        raw = await asyncio.to_thread(get_storage_provider().read_bytes, path)
+        sources.append({"filename": name, "path": path, "sha256": hashlib.sha256(raw).hexdigest()})
     task = Task(
         task_key=task_key,
         task_type="talent_import",
@@ -47,7 +55,7 @@ async def create_import(ctx, task_key, files, defaults, preference, explicit_fie
         lease_no=0,
         plan={
             "space": ctx.access.space if ctx.access else "legacy",
-            "files": [{"filename": name, "path": path} for name, path in files],
+            "files": sources,
             "defaults": defaults,
             "preference": preference,
             "explicit_fields": sorted(explicit_fields),
@@ -84,6 +92,9 @@ async def get_import(ctx, task_key, *, lock=False):
     if task.plan["space"] != (ctx.access.space if ctx.access else "legacy"):
         raise AppException(ErrorCode.FORBIDDEN)
     await authorize_import(ctx, task.plan["defaults"])
+    for item in task.plan.get("items", []):
+        if item.get("talent_id"):
+            await ctx.talent(item["talent_id"])
     return task
 
 
@@ -116,6 +127,11 @@ async def _file(ctx, task, index):
 
     file = task.plan["files"][index]
     key = f"talent-import:{task.id}:{index}"
+    from app.services.storage_service import get_storage_provider
+
+    raw = await asyncio.to_thread(get_storage_provider().read_bytes, file["path"])
+    if hashlib.sha256(raw).hexdigest() != file["sha256"]:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "导入原件已改变，拒绝复用旧任务")
     stamp = digest({"file": file, "defaults": task.plan["defaults"]})
     receipt = await ctx.pg.scalar(select(ExecutionReceipt).where(ExecutionReceipt.execution_key == key))
     if receipt:
@@ -128,14 +144,21 @@ async def _file(ctx, task, index):
     if ctx.access is not None:
         await ctx.access.refresh(write=True)
         await ctx.access.authorize("talent_archive", "edit", ObjectRef(dept_id=defaults.get("dept_id")))
-    text = await extract_text(file["path"], ctx.gateway("skill_resume_parse", "archive_parser"))
-    state = await parse_archive(ctx, text, task.plan["preference"])
-    await ctx.recheck_access()
+    prepared = task.plan.get("prepared", {}).get(str(index))
+    if prepared is None:
+        text = await extract_text(file["path"], ctx.gateway("skill_resume_parse", "archive_parser"))
+        state = await parse_archive(ctx, text, task.plan["preference"])
+        await ctx.recheck_access()
+        prepared = {"state": state, "provenance": getattr(text, "provenance", {})}
+        task.plan = {**task.plan, "prepared": {**task.plan.get("prepared", {}), str(index): prepared}}
+        await ctx.mysql.commit()
+        task = await get_import(ctx, task.task_key, lock=True)
+    state = prepared["state"]
     extracted = state["extracted"]
     data = {
         **extracted["basic_info"],
         **defaults,
-        "profile_tags": {**extracted["profile_tags"], "import_source": getattr(text, "provenance", {})},
+        "profile_tags": {**extracted["profile_tags"], "import_source": prepared["provenance"]},
         "work_experiences": extracted["work_experiences"],
         "project_experiences": extracted["project_experiences"],
         "ai_summary": extracted["ai_summary"],
@@ -154,21 +177,31 @@ async def _file(ctx, task, index):
         data = {k: v for k, v in data.items() if v is not None}
         from app.services import workflow_service
 
-        ensure = getattr(workflow_service, "ensure_import_approval", None)
-        if ensure is None:
-            raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "持久导入审批恢复接线待就绪")
-        approval = await ensure(
+        frozen = prepared.get("approval")
+        if frozen is None:
+            frozen = {
+                "talent_id": existing.id,
+                "payload": {
+                    "primary_talent_id": existing.id,
+                    "duplicate_talent_id": None,
+                    "before": archive_before_snapshot(existing, data),
+                    "after": data,
+                },
+                "title": f"疑似重复人才档案合并确认：{existing.full_name}",
+                "reason": "持久导入检测到疑似重复，须HR核对后审批",
+            }
+            prepared = {**prepared, "approval": frozen}
+            task.plan = {**task.plan, "prepared": {**task.plan.get("prepared", {}), str(index): prepared}}
+            await ctx.mysql.commit()
+            task = await get_import(ctx, task.task_key, lock=True)
+        approval = await workflow_service.create_approval(
             ctx,
-            key,
-            existing.id,
-            {
-                "primary_talent_id": existing.id,
-                "duplicate_talent_id": None,
-                "before": archive_before_snapshot(existing, data),
-                "after": data,
-            },
-            f"疑似重复人才档案合并确认：{existing.full_name}",
-            "持久导入检测到疑似重复，须HR核对后审批",
+            "archive_merge",
+            frozen["talent_id"],
+            frozen["payload"],
+            frozen["title"],
+            frozen["reason"],
+            idempotency_key=key,
         )
         # The deterministic approval key lets recovery find the same committed approval.
         await ctx.mysql.commit()
@@ -190,10 +223,16 @@ async def _file(ctx, task, index):
 
         await capture(ctx.pg, "archive", row, ctx.user.user_id, "持久导入")
         await capture_profile(ctx, row)
-        ctx.pg.add(AnalyticsEvent(
-            event_key=key + ":index", action="talent_index", object_type="archive", object_id=row.id,
-            source_version=row.row_version, payload_ref=f"archive:{row.id}",
-        ))
+        ctx.pg.add(
+            AnalyticsEvent(
+                event_key=key + ":index",
+                action="talent_index",
+                object_type="archive",
+                object_id=row.id,
+                source_version=row.row_version,
+                payload_ref=f"archive:{row.id}",
+            )
+        )
         item = {"result_status": "completed", "talent_id": row.id}
     await ctx.recheck_access()
     ctx.pg.add(
@@ -225,14 +264,20 @@ async def run_import(ctx, task_key):
         try:
             item = await _file(ctx, task, index)
         except AppException as error:
-            if error.code not in (ErrorCode.INVALID_PARAMS, ErrorCode.FILE_LIMIT_EXCEEDED,
-                                  ErrorCode.UNSUPPORTED_FILE_TYPE):
+            if error.code not in (
+                ErrorCode.INVALID_PARAMS,
+                ErrorCode.FILE_LIMIT_EXCEEDED,
+                ErrorCode.UNSUPPORTED_FILE_TYPE,
+            ):
                 raise
             await ctx.pg.rollback()
             await ctx.mysql.rollback()
             task = await get_import(ctx, task_key, lock=True)
-            item = {"filename": task.plan["files"][index]["filename"],
-                    "result_status": "failed", "error_msg": "材料无法解析，请核验原件后重新上传"}
+            item = {
+                "filename": task.plan["files"][index]["filename"],
+                "result_status": "failed",
+                "error_msg": "材料无法解析，请核验原件后重新上传",
+            }
         task = await get_import(ctx, task_key, lock=True)
         task.plan = {**task.plan, "items": [*task.plan.get("items", [])[:index], item]}
         task.progress = int((index + 1) * 100 / len(task.plan["files"]))

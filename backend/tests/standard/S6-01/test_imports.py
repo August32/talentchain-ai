@@ -11,6 +11,12 @@ from app.services.context import Context
 from app.services.talents import imports
 
 
+def source_file():
+    from app.services.storage_service import get_storage_provider
+
+    return get_storage_provider().save_bytes("resumes", "one.txt", b"synthetic resume")
+
+
 @asynccontextmanager
 async def context(world, actor=2):
     token, _ = create_access_token(
@@ -29,9 +35,7 @@ async def context(world, actor=2):
 @pytest.mark.asyncio
 async def test_durable_progress_without_redis_and_owner_boundary(world):
     async with context(world) as ctx:
-        await imports.create_import(
-            ctx, "tsk_persist", [("one.txt", "resumes/one.txt")], {"dept_id": 1}, None
-        )
+        await imports.create_import(ctx, "tsk_persist", [("one.txt", source_file())], {"dept_id": 1}, None)
     world.redis.data.clear()
     async with context(world) as ctx:
         result = await imports.import_progress(ctx, "tsk_persist")
@@ -74,16 +78,16 @@ async def test_receipt_recovers_crash_after_pg_commit_once(world, monkeypatch):
     monkeypatch.setattr(talent_service, "parse_archive", parse)
     monkeypatch.setattr(talent_service, "index_talent", index)
     async with context(world) as ctx:
-        await imports.create_import(
-            ctx, "tsk_crash", [("one.txt", "resumes/one.txt")], {"dept_id": 1}, None
-        )
+        await imports.create_import(ctx, "tsk_crash", [("one.txt", source_file())], {"dept_id": 1}, None)
     original = imports.get_import
     count = 0
 
     async def crash(*args, **kwargs):
         nonlocal count
         count += 1
-        if count == 3:
+        ctx = args[0]
+        receipt = await ctx.pg.scalar(select(ExecutionReceipt))
+        if receipt is not None and count < 20:
             raise RuntimeError("crash after PG receipt before MySQL checkpoint")
         return await original(*args, **kwargs)
 
@@ -142,7 +146,8 @@ async def test_duplicate_approval_commit_before_pg_receipt_recovers_same_approva
             "embedding": [0.1],
         }
 
-    async def ensure(ctx, key, talent_id, payload, title, reason):
+    async def ensure(ctx, kind, talent_id, payload, title, reason, *, idempotency_key):
+        key = idempotency_key
         old = await ctx.mysql.scalar(select(HITLApproval).where(HITLApproval.thread_id == key))
         if old:
             return old
@@ -161,10 +166,10 @@ async def test_duplicate_approval_commit_before_pg_receipt_recovers_same_approva
 
     monkeypatch.setattr(talent_service, "extract_text", text)
     monkeypatch.setattr(talent_service, "parse_archive", parse)
-    monkeypatch.setattr(workflow_service, "ensure_import_approval", ensure, raising=False)
+    monkeypatch.setattr(workflow_service, "create_approval", ensure)
     async with context(world) as ctx:
         await imports.create_import(
-            ctx, "tsk_duplicate", [("one.txt", "resumes/one.txt")], {"dept_id": 1}, None
+            ctx, "tsk_duplicate", [("one.txt", source_file())], {"dept_id": 1}, None
         )
     async with context(world) as ctx:
 
@@ -180,3 +185,75 @@ async def test_duplicate_approval_commit_before_pg_receipt_recovers_same_approva
         assert await ctx.pg.scalar(select(func.count()).select_from(TalentArchive)) == 3
         result = await imports.import_progress(ctx, "tsk_duplicate")
         assert result["hitl_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_original_replacement_refuses_old_receipt(world, monkeypatch):
+    from app.core.exceptions import AppException, ErrorCode
+    from app.services.storage_service import get_storage_provider
+
+    path = source_file()
+    async with context(world) as ctx:
+        task = await imports.create_import(ctx, "tsk_tamper", [("one.txt", path)], {"dept_id": 1}, None)
+        original_reader = get_storage_provider().read_bytes
+        from app.services.talents import imports as service
+
+        provider = get_storage_provider()
+        monkeypatch.setattr(provider, "read_bytes", lambda _: b"replacement")
+        monkeypatch.setattr("app.services.storage_service.get_storage_provider", lambda: provider)
+        with pytest.raises(AppException) as error:
+            await service._file(ctx, task, 0)
+        assert error.value.code == ErrorCode.VERSION_CONFLICT
+        monkeypatch.setattr(provider, "read_bytes", original_reader)
+
+
+@pytest.mark.asyncio
+async def test_same_task_concurrent_consumers_leave_one_business_result(world, monkeypatch):
+    import asyncio
+
+    from app.services import talent_service
+
+    async def text(*args):
+        return "synthetic resume"
+
+    async def parse(*args):
+        return {
+            "extracted": {
+                "basic_info": {"full_name": "Concurrent Synthetic"},
+                "profile_tags": {},
+                "work_experiences": [],
+                "project_experiences": [],
+                "ai_summary": "facts",
+            },
+            "duplicate_id": None,
+            "embedding": [0.1],
+        }
+
+    monkeypatch.setattr(talent_service, "extract_text", text)
+    monkeypatch.setattr(talent_service, "parse_archive", parse)
+    async with context(world) as ctx:
+        await imports.create_import(ctx, "tsk_parallel", [("one.txt", source_file())], {"dept_id": 1}, None)
+
+    async def consume():
+        async with context(world) as ctx:
+            await imports.run_import(ctx, "tsk_parallel")
+
+    await asyncio.gather(consume(), consume(), return_exceptions=True)
+    await consume()
+    async with context(world) as ctx:
+        assert await ctx.pg.scalar(select(func.count()).select_from(TalentArchive)) == 4
+        assert await ctx.pg.scalar(select(func.count()).select_from(ExecutionReceipt)) == 1
+        assert (await imports.import_progress(ctx, "tsk_parallel"))["done"] == 1
+        row = await ctx.talent(4)
+        from app.models.records import utc_now
+
+        row.deleted_at = utc_now()
+        await ctx.pg.commit()
+    async with context(world) as ctx:
+        from app.core.exceptions import AppException, ErrorCode
+
+        with pytest.raises(AppException) as error:
+            await imports.run_import(ctx, "tsk_parallel")
+        assert error.value.code == ErrorCode.NOT_FOUND
+        with pytest.raises(AppException):
+            await imports.import_progress(ctx, "tsk_parallel")

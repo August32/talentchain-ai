@@ -220,3 +220,24 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 重复档案仅调用提案2的ensure_import_approval，未接线时明确依赖异常，保留队列任务等待恢复，不创建新主档。共享ensure必须先从执行键命中同一审批后再返回，支持审批已终审/拒绝也返回同一引用。
 - 初步2项持久导入测试通过：Redis丢失仍可取进度/隔离owner；PG提交后、MySQL进度前模拟进程崩溃，换全新sessions恢复两次只新增一档案一回执。
 - 当前FR108只有分类/别名词表契约，新增独立resolve_labels服务保留original_label、未知不编分、歧义拒绝；审核/熟练度/graph mapping仍等待本轮精确契约增量，不写共享文件。
+
+## 协调增量同步与第二轮记录
+- 独占持久导入检查点提交bd14261，随后已merge codex/standard的0007/治理Schema及幂等create_approval；共享资产未直接编辑。
+- 已改用`create_approval(..., idempotency_key=execution_key)`，不再要求ensure_import_approval新函数。
+- Graph mapping PUT版本规则：首版If-Match绑定SkillTag.row_version；已有历史时绑定最新TagGraphMapping.row_version。每次PUT追加version_no，旧版不覆盖；review绑定被审核mapping.row_version且禁自审。GET返回完整版本历史，消费侧只采用approved。
+- 新发现共享唯一约束缺口：TalentSkill当前唯一(talent_id,tag_id,source_version)会让不同assessment_id但同版本号1互相冲突。建议协调者迁移改为(talent_id,tag_id,source_type,source_id,source_version)，否则正常同技能新增测评证据被409拒绝。Worker保留现有约束不修改。
+- 联合首轮51通过/3失败/1 deselected（118.96s）；前两失败为幂等审批hook未接，当时已明确依赖失败，现已接create_approval待复测；第三test_failed_background_commit_counts_each_file_once注入Context.save，已不覆盖新PG原子提交点，旧期望“提交失败即档案失败”不再对应持久恢复语义。请协调者更新该共享测试为PG提交前失败可重试/PG提交后MySQL进度失败可恢复，禁止把生效档案标failed。
+- 本轮增加治理实现governance.py及批准路由，仍在测试，不宣称完整FR108通过。
+
+## 最新实作进度
+- 共享治理已合并，新治理专项2项通过；S6-01合计11项通过（当时27.18s），禁自审/跨人证据拒绝/同键重放只一审核/映射历史不覆盖均有断言。
+- imports创建时读取原件SHA256入Task.files，恢复前重新读取原件比对，回执input_hash含SHA；成功任务及跳过已有文件的路径也通过get_import重验所有talent_id当前可见性，已删除源不输出旧文件和结果。
+- 联合首轮完整输出已在工具控制台，3失败已记录；新审批接口替换后前两待联合重跑。协调者正接独立worker和更新旧注入点测试。
+- aliases检索展开只采用当前可见人才approved TalentSkill所用标签；pending不参与。effective_graph_mapping只返回最新approved映射，待审版本不覆盖既有已审映射。图投影消费者由协调者调用并重验源。
+
+### 治理与恢复联合检查点
+- S6-01最新14专项通过（31.79s）：包含同task并发重复消费后仅一主档一回执、成功后删源读取/恢复拒绝、原件替换拒绝、审批MySQL提交后PG回执前crash恢复同一审批；审批测试hook为受控替代，真实共享幂等审批专项单列。
+- 前轮联合24通过/1失败（56.88s），仅旧Context.save注入点测试仍失败，由协调者更新；两个真实上传疑似重复回归在接上幂等create_approval后通过。
+- 最新新增冻结解析结果/审批payload到Task.plan.prepared，防止恢复时模型输出漂移或来源快照变化造成不同幂等请求；不在进度响应中返回prepared。
+- 代码改动文件：talents.py、services/talents/imports.py/tags.py/governance.py、tests/standard/S6-01；talent_service.py沿bd14261的durable派发。所有共享Schema/Models/迁移变更均来自协调者merge。
+- 余接线：独立talent worker、PG talent_index消费者、图谱消费者使用approved映射/skills；均由协调者独占。任务列表GET /talents/tasks已加按本人/当前权限过滤的100条上限。

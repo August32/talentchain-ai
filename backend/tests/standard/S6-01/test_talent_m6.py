@@ -21,43 +21,48 @@ async def test_tag_vocabulary_and_static_route(world):
 @pytest.mark.asyncio
 async def test_tag_write_and_replay_commit_one_atomic_receipt(world):
     headers = {
-            "Authorization": "Bearer "
-            + create_access_token(
-                user_id=2,
-                username="hr2",
-                display_name="hr",
-                role_code="hr",
-                dept_id=1,
-                data_scope="all",
-                auth_epoch=1,
-            )[0],
-            "Idempotency-Key": "tag-1",
-        }
+        "Authorization": "Bearer "
+        + create_access_token(
+            user_id=2,
+            username="hr2",
+            display_name="hr",
+            role_code="hr",
+            dept_id=1,
+            data_scope="all",
+            auth_epoch=1,
+        )[0],
+        "Idempotency-Key": "tag-1",
+    }
     body = {"category": "技术", "canonical_name": "Python", "aliases": ["派森"]}
     response = await world.client.post("/api/v1/talents/tags", headers=headers, json=body)
     assert response.status_code == 200, response.text
     replay = await world.client.post("/api/v1/talents/tags", headers=headers, json=body)
     assert replay.status_code == 200 and replay.json()["data"] == response.json()["data"]
     conflict = await world.client.post(
-        "/api/v1/talents/tags", headers=headers, json={**body, "canonical_name": "Java"},
+        "/api/v1/talents/tags",
+        headers=headers,
+        json={**body, "canonical_name": "Java"},
     )
     assert conflict.status_code == 409
     tag = response.json()["data"]
     update_headers = {**headers, "If-Match": f'"{tag["row_version"]}"', "Idempotency-Key": "update-tag"}
     updated = await world.client.put(
-        f'/api/v1/talents/tags/{tag["id"]}', headers=update_headers,
+        f"/api/v1/talents/tags/{tag['id']}",
+        headers=update_headers,
         json={**body, "aliases": ["Python语言"]},
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["data"]["aliases"] == ["Python语言"]
     again = await world.client.put(
-        f'/api/v1/talents/tags/{tag["id"]}', headers=update_headers,
+        f"/api/v1/talents/tags/{tag['id']}",
+        headers=update_headers,
         json={**body, "aliases": ["Python语言"]},
     )
     assert again.status_code == 200
     stale = await world.client.put(
-        f'/api/v1/talents/tags/{tag["id"]}',
-        headers={**update_headers, "Idempotency-Key": "stale-tag"}, json=body,
+        f"/api/v1/talents/tags/{tag['id']}",
+        headers={**update_headers, "Idempotency-Key": "stale-tag"},
+        json=body,
     )
     assert stale.status_code == 409
     async with world.pg() as db:

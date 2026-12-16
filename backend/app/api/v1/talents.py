@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Query, Request, UploadFile
 from sqlalchemy import func, select
 
+from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, TalentLevel
 from app.models.pgsql_models import TalentArchive
 from app.schemas import responses as r
@@ -16,6 +17,7 @@ from app.services.document_service import save_upload
 from app.services.privacy_service import redact_private
 from app.services.storage_service import validate_batch_count
 from app.services.talent_service import delete_talent, process_upload, snapshots, talent_out, update_talent
+from app.services.talents import governance
 from app.services.talents.profiles import profile_history, tag_list, write_tag
 
 router = APIRouter()
@@ -47,6 +49,32 @@ async def upload(
         process_upload, ctx, task_id, saved, defaults, skill.custom_preference_rule, explicit_fields
     )
     return ok(request, {"task_id": task_id, "file_count": len(files), "status": "pending"})
+
+
+@router.get("/talents/tasks", responses=r.documented(r.Items[r.talent.UploadTaskProgressData]))
+async def import_tasks(request: Request, ctx=Depends(writer)):
+    from app.models.governance import Task
+    from app.services.talents.imports import import_progress
+
+    keys = (
+        await ctx.mysql.scalars(
+            select(Task.task_key)
+            .where(
+                Task.task_type == "talent_import",
+                Task.actor_id == ctx.user.user_id,
+            )
+            .order_by(Task.id.desc())
+            .limit(100)
+        )
+    ).all()
+    items = []
+    for key in keys:
+        try:
+            items.append(await import_progress(ctx, key))
+        except AppException as error:
+            if error.code not in (ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND):
+                raise
+    return ok(request, {"items": items})
 
 
 @router.get("/talents/tasks/{task_id}", responses=r.documented(r.talent.UploadTaskProgressData))
@@ -171,7 +199,10 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(ar
         filter.append(f"dept_id in [{dept}]")
     if body.person_status:
         filter.append("person_status in " + json.dumps([body.person_status]))
-    vector = (await ctx.gateway("skill_semantic_search", "archive_parser").embed([body.query]))[0]
+    from app.services.talents.tags import expand_approved_query
+
+    expanded_query = await expand_approved_query(ctx, body.query)
+    vector = (await ctx.gateway("skill_semantic_search", "archive_parser").embed([expanded_query]))[0]
     hits = await ctx.vectors.search(
         "col_talent_resumes", vector, filter=" and ".join(filter), limit=body.top_k
     )
@@ -241,6 +272,68 @@ async def edit_tag(
 @router.get("/talents/{id}/profile-history", responses=r.documented(m6.TalentProfileHistory))
 async def history(id: int, request: Request, ctx=Depends(archive_reader)):
     return ok(request, await profile_history(ctx, id))
+
+
+@router.get("/talents/{id}/skills", responses=r.documented(m6.TalentSkillList))
+async def skills(id: int, request: Request, ctx=Depends(archive_reader)):
+    return ok(request, await governance.list_skills(ctx, id))
+
+
+@router.post("/talents/{id}/skills", responses=r.documented(m6.TalentSkillOut))
+async def add_skill(
+    id: int,
+    request: Request,
+    body: m6.TalentSkillWrite,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    ctx=Depends(writer),
+):
+    return ok(request, await governance.submit_skill(ctx, id, body, key))
+
+
+@router.post("/talents/{id}/skills/{skill_id}/review", responses=r.documented(m6.TalentSkillOut))
+async def approve_skill(
+    id: int,
+    skill_id: int,
+    request: Request,
+    body: m6.TalentSkillReviewRequest,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    version: str | None = Header(None, alias="If-Match"),
+    ctx=Depends(writer),
+):
+    return ok(request, await governance.review_skill(ctx, id, skill_id, body, version, key))
+
+
+@router.get("/talents/tags/{tag_id}/graph-mapping", responses=r.documented(m6.TagGraphMappingList))
+async def mappings(tag_id: int, request: Request, ctx=Depends(writer)):
+    return ok(request, await governance.list_mappings(ctx, tag_id))
+
+
+@router.put("/talents/tags/{tag_id}/graph-mapping", responses=r.documented(m6.TagGraphMappingOut))
+async def add_mapping(
+    tag_id: int,
+    request: Request,
+    body: m6.TagGraphMappingWrite,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    version: str | None = Header(None, alias="If-Match"),
+    ctx=Depends(writer),
+):
+    return ok(request, await governance.submit_mapping(ctx, tag_id, body, version, key))
+
+
+@router.post(
+    "/talents/tags/{tag_id}/graph-mapping/{mapping_id}/review",
+    responses=r.documented(m6.TagGraphMappingOut),
+)
+async def approve_mapping(
+    tag_id: int,
+    mapping_id: int,
+    request: Request,
+    body: m6.TalentSkillReviewRequest,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    version: str | None = Header(None, alias="If-Match"),
+    ctx=Depends(writer),
+):
+    return ok(request, await governance.review_mapping(ctx, tag_id, mapping_id, body, version, key))
 
 
 @router.get("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))
