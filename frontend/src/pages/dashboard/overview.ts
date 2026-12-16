@@ -1,6 +1,13 @@
 import { displayPaper } from '../assessments/progress';
 import { employeeTasks, matchingApi, skillsHitlAdminApi as operations, talentApi } from '@/services/api';
 import type { AssessmentOut, TrainingPlanOut, UserRole } from '@/types';
+import { useAuthStore } from '@/stores/authStore';
+import { scopedInFlight } from './inFlight';
+
+const shortages = scopedInFlight<Awaited<ReturnType<typeof matchingApi.getShortageAlerts>>>();
+useAuthStore.subscribe((next, previous) => {
+  if (next.token !== previous.token || next.sessionNonce !== previous.sessionNonce) shortages.clear();
+});
 
 type Metric = [name: string, value: number | string, unit: string, detail: string, path: string];
 export type Action = { title: string; hint: string; path: string; tag: string };
@@ -16,6 +23,21 @@ export type Overview = {
   message: string;
   departments?: AuthorizedDepartment[];
 };
+
+export async function loadOverviewShortages(base: Overview, role: UserRole): Promise<Overview> {
+  if (role !== 'hr' && role !== 'executive') return base;
+  const session = useAuthStore.getState();
+  const key = `${session.token}:${session.sessionNonce}`;
+  try {
+    const alerts = await shortages.get(key, matchingApi.getShortageAlerts);
+    if (useAuthStore.getState().token !== session.token || useAuthStore.getState().sessionNonce !== session.sessionNonce) return base;
+    const gaps = alerts.filter(g => g.shortage_gap > 0).sort((a,b) => b.shortage_gap-a.shortage_gap);
+    const needs = gaps.map(g => ({ title: g.job_name, hint: g.dept_name + ' · 达标 ' + g.current_qualified_count + ' / ' + g.target_headcount + ' 人', path: '/matching?job=' + g.job_id, tag: '缺 ' + g.shortage_gap + ' 人' }));
+    return { ...base, metrics: base.metrics.map(m => m[0] === '岗位缺口' ? ['岗位缺口', gaps.reduce((sum,g) => sum+g.shortage_gap,0), '人', '涉及 ' + gaps.length + ' 个岗位', '/matching'] : m), tasks: role === 'hr' ? [...base.tasks, ...needs] : [...needs, ...base.tasks], message: base.message.split('，岗位缺口')[0] + (gaps.length ? `，${gaps.length} 个岗位需要补充人员。` : '，暂无岗位缺口。') };
+  } catch {
+    return { ...base, metrics: base.metrics.map(m => m[0] === '岗位缺口' ? ['岗位缺口', '未知', '', '核算暂不可用，可进入匹配页重试', '/matching'] : m), message: base.message.split('，岗位缺口')[0] + '，岗位缺口暂未知。' };
+  }
+}
 
 export async function loadOverview(role: UserRole): Promise<Overview> {
   if (role === 'employee') {
@@ -75,28 +97,23 @@ export async function loadOverview(role: UserRole): Promise<Overview> {
       ],
     };
   }
-  const [people, alerts, approvals] = await Promise.all([
-    talentApi.summary(), matchingApi.getShortageAlerts(), operations.listApprovals({status: 'pending'}),
+  const [people, approvals] = await Promise.all([
+    talentApi.summary(), operations.listApprovals({status: 'pending'}),
   ]);
   const departments = people.departments.filter(d => d.dept_id !== null)
     .sort((a, b) => b.in_service - a.in_service);
   const unassigned = people.departments.filter(d => d.dept_id === null)
     .reduce((sum,d) => sum + d.candidate_pool + d.in_service, 0);
-  const gaps = alerts.filter(a => a.shortage_gap > 0).sort((a,b) => b.shortage_gap - a.shortage_gap);
-  const vacancies = gaps.reduce((sum, a) => sum + a.shortage_gap, 0);
+
   const reviews = approvals.items.map(a => ({
     title: a.title, hint: '提交于 ' + a.created_at.slice(0,10), path: '/approvals', tag: '审批',
-  }));
-  const needs = gaps.map(g => ({
-    title: g.job_name, hint: g.dept_name + ' · 达标 ' + g.current_qualified_count + ' / ' + g.target_headcount + ' 人',
-    path: '/matching?job=' + g.job_id, tag: '缺 ' + g.shortage_gap + ' 人',
   }));
   return {
     metrics: [
       ['在库人才', people.total, '人', '其中 L3 及以上 ' + people.core + ' 人', '/talents'],
       ['内部在职', people.in_service, '人', '覆盖 ' + departments.filter(d => d.in_service).length + ' 个部门', '/talents?status=in_service'],
       ['外部储备', people.candidate_pool, '人', '占人才总量 ' + (people.total ? (people.candidate_pool * 100 / people.total).toFixed(1) + '%' : '—'), '/talents?status=candidate_pool'],
-      ['岗位缺口', vacancies, '人', '涉及 ' + gaps.length + ' 个岗位', '/matching'],
+      ['岗位缺口', '核算中', '', '核心指标已就绪，岗位匹配正在后台核算', '/matching'],
     ],
     title: '各部门人才分布',
     note: unassigned ? '另有 ' + unassigned + ' 人尚未分配部门，已计入在库总量。' : '按档案所属部门统计',
@@ -106,11 +123,11 @@ export async function loadOverview(role: UserRole): Promise<Overview> {
       { name: '外部储备', data: departments.map(d => d.candidate_pool) },
     ],
     moreApprovals: approvals.total - approvals.items.length,
-    tasks: role === 'hr' ? [...reviews, ...needs] : [...needs, ...reviews],
+    tasks: reviews,
     departments: departments
       .filter((d): d is typeof d & { dept_id: number } => typeof d.dept_id === 'number')
       .map((d) => ({ dept_id: d.dept_id, dept_name: d.dept_name || '未命名部门' })),
     message: (approvals.total ? '有 ' + approvals.total + ' 项审批待核准' : '待审批事项已清空') +
-      (gaps.length ? '，' + gaps.length + ' 个岗位需要补充人员。' : '，暂无岗位缺口。'),
+      '，岗位缺口正在核算，未取得结果前不代表没有缺口。',
   };
 }
