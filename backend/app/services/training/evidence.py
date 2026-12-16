@@ -37,8 +37,8 @@ async def succession_source(ctx, job_id, succession_id, *, owner=False):
             isolated.access = AccessService(mysql, pg, ctx.user, ctx.access.space)
             await isolated.access.refresh()
         if owner:
-            return await get_draft(isolated, job_id, succession_id)
-        return await succession(isolated, job_id, top_k=10**9, rate=False)
+            return await get_draft(isolated, job_id, succession_id, record=False)
+        return await succession(isolated, job_id, top_k=10**9, rate=False, record=False)
 
 
 async def baseline(ctx, talent_id, job_id, assessment_id=None):
@@ -73,6 +73,16 @@ async def prepare(ctx, talent, job, assessment_id=None, succession_id=None):
         candidate_job_id = candidate.job_id
         succession = await succession_source(ctx, candidate_job_id, succession_id, owner=True)
         job = await ctx.mysql.get(Position, candidate_job_id, populate_existing=True)
+        # A legacy source must be versioned before its succession projection is saved.
+        # Capturing it here would invalidate that exact projection after returning a draft.
+        from fastapi.encoders import jsonable_encoder
+
+        version = await ctx.mysql.get(PositionVersion, job.current_version_id) if (
+            job.current_version_id is not None
+        ) else None
+        content = jsonable_encoder({key: getattr(job, key) for key in FIELDS["position"]})
+        if not version or version.content_hash != digest(content):
+            fail("继任来源岗位尚未冻结当前版本，请先保存岗位版本并重新生成继任草稿")
     row, report = await baseline(ctx, talent.id, job.id, assessment_id)
     version = await capture(ctx.mysql, "position", job, ctx.user.user_id, "培养目标冻结")
     proxy = SimpleNamespace(full_name=talent.full_name, talent_level=talent.talent_level,

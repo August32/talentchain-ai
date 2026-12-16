@@ -1,46 +1,94 @@
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.models.mysql_models import HITLApproval, TrainingCourse
+from app.core.security import create_access_token
+from app.models.governance import AuthEpoch
+from app.models.mysql_models import AuditLog, HITLApproval, Position, TrainingCourse, User
 from app.models.pgsql_models import AssessmentTask, GrowthEvent, TalentArchive, TrainingPlan
+from app.models.talent_history import AssessmentReport, Paper, PaperVersion
+from app.services.assessments.bank import digest
 
 
-async def assigned(world):
+async def _add_independent_hr(world, username: str) -> dict[str, str]:
+    async with world.mysql() as db:
+        user = User(
+            username=username,
+            password_hash="synthetic-hash",
+            display_name="独立审批HR",
+            role_code="hr",
+            dept_id=1,
+            data_scope="all",
+            is_active=1,
+        )
+        db.add(user)
+        await db.flush()
+        db.add(AuthEpoch(user_id=user.id, epoch=1))
+        await db.commit()
+        user_id = user.id
+    token = create_access_token(
+        user_id=user_id,
+        username=username,
+        display_name="独立审批HR",
+        role_code="hr",
+        dept_id=1,
+        data_scope="all",
+        auth_epoch=1,
+    )[0]
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def assigned(world, *, two_dimensions: bool = False):
+    questions = [
+        {
+            "question_idx": 0,
+            "capability_dim": "专业技术",
+            "question_type": "single",
+            "stem": "哪个方案遵守审批要求？",
+            "options_json": ["A.等待确认", "B.直接执行"],
+            "reference_answer": "A",
+            "score_weight": 80 if two_dimensions else 10,
+            "rubric": {"correctness": "A is correct"},
+        }
+    ]
+    if two_dimensions:
+        questions.append(
+            {
+                "question_idx": 1,
+                "capability_dim": "业务理解",
+                "question_type": "single",
+                "stem": "政务业务变更前应优先确认什么？",
+                "options_json": ["A.合规审批与留痕", "B.跳过审批直接上线"],
+                "reference_answer": "A",
+                "score_weight": 20,
+                "rubric": {"correctness": "A is correct"},
+            }
+        )
     async with world.pg() as db:
         row = AssessmentTask(
             talent_id=1,
             job_id=1,
             paper_title="岗位能力测评",
-            questions_snapshot=[
-                {
-                    "question_idx": 0,
-                    "capability_dim": "专业技术",
-                    "question_type": "single",
-                    "stem": "哪个方案遵守审批要求？",
-                    "options_json": ["A.等待确认", "B.直接执行"],
-                    "reference_answer": "A",
-                    "score_weight": 10,
-                    "rubric": {"correctness": "A is correct"},
-                }
-            ],
+            questions_snapshot=questions,
             status="assigned",
             assigned_at=datetime.now(UTC),
         )
         db.add(row)
-        from uuid import uuid4
-
-        from app.models.talent_history import Paper, PaperVersion
-        from app.services.assessments.bank import digest
-
         paper = Paper(code=uuid4().hex, title=row.paper_title)
         db.add(paper)
         await db.flush()
         snapshot = {"questions": row.questions_snapshot, "question_version_ids": []}
         version = PaperVersion(
-            paper_id=paper.id, version_no=1, operator_id=2, source="synthetic",
-            reason="Frozen exam regression fixture", changes={}, snapshot=snapshot,
-            content_hash=digest(snapshot), valid_from=datetime.now(UTC),
+            paper_id=paper.id,
+            version_no=1,
+            operator_id=2,
+            source="synthetic",
+            reason="Frozen exam regression fixture",
+            changes={},
+            snapshot=snapshot,
+            content_hash=digest(snapshot),
+            valid_from=datetime.now(UTC),
         )
         db.add(version)
         await db.flush()
@@ -79,6 +127,19 @@ async def test_submit_relays_two_approval_drafts_and_supersedes_old(world):
 
     await suspend("old-thread", {"new_level": "L3", "talent_id": 1})
     async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.standard_radar_json = {"专业技术": 80, "业务理解": 80}
+        db.add(
+            TrainingCourse(
+                course_title="业务理解专项课",
+                target_dimension="业务理解",
+                target_level="L2",
+                content_type="doc",
+                resource_url="https://learn.talentchain.local/biz-relay",
+                duration_hours=2.0,
+                course_summary="双接力场景下的业务理解短板课程。",
+            )
+        )
         db.add(
             HITLApproval(
                 approval_type="level_change",
@@ -90,15 +151,22 @@ async def test_submit_relays_two_approval_drafts_and_supersedes_old(world):
             )
         )
         await db.commit()
-    id = await assigned(world)
+    # 补齐岗位双维度：专业技术 80 权答对得 100，业务理解 20 权答错得 0
+    # 总分 80 触发 level_change，且业务理解缺口触发培养草稿
+    id = await assigned(world, two_dimensions=True)
     await world.request("GET", f"/assessments/{id}", role="employee")
     result = await world.request(
         "POST",
         f"/assessments/{id}/submit",
         role="employee",
-        json={"answers_json": [{"question_idx": 0, "answer": "A"}]},
+        json={
+            "answers_json": [
+                {"question_idx": 0, "answer": "A"},
+                {"question_idx": 1, "answer": "B"},
+            ]
+        },
     )
-    assert result.status_code == 200
+    assert result.status_code == 200, result.text
     assert result.json()["data"]["status"] == "completed"
     async with world.mysql() as db:
         approvals = (await db.scalars(select(HITLApproval).order_by(HITLApproval.id))).all()
@@ -115,14 +183,93 @@ async def test_submit_relays_two_approval_drafts_and_supersedes_old(world):
         "POST",
         f"/assessments/{id}/submit",
         role="employee",
+        json={
+            "answers_json": [
+                {"question_idx": 0, "answer": "A"},
+                {"question_idx": 1, "answer": "B"},
+            ]
+        },
+    )
+    assert repeated.status_code == 200
+    async with world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(AssessmentReport)) == 1
+        assert await db.scalar(select(func.count()).select_from(GrowthEvent)) == 1
+
+
+async def test_submit_relay_isolates_incomplete_training_baseline_from_level_and_index(
+    world, monkeypatch
+):
+    """Single-dimension paper fails training relay (409) without reverting level_change."""
+    from app.services import talent_service
+    from app.services.workflow_service import suspend
+
+    index_calls = []
+    original_index = talent_service.index_talent
+
+    async def spy_index_talent(ctx, talent):
+        index_calls.append(talent.id)
+        return await original_index(ctx, talent)
+
+    monkeypatch.setattr(talent_service, "index_talent", spy_index_talent)
+
+    await suspend("old-level-iso", {"new_level": "L3", "talent_id": 1})
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.standard_radar_json = {"专业技术": 80, "业务理解": 80}
+        db.add(
+            HITLApproval(
+                approval_type="level_change",
+                target_talent_id=1,
+                title="旧等级建议",
+                ai_reason="旧测评",
+                thread_id="old-level-iso",
+                draft_payload={"new_level": "L3", "talent_id": 1},
+            )
+        )
+        await db.commit()
+
+    # 仅含“专业技术”单维题（缺“业务理解”），答对得 100 分 -> level_change 应保留，draft_plan 409 隔离
+    id = await assigned(world, two_dimensions=False)
+    await world.request("GET", f"/assessments/{id}", role="employee")
+    result = await world.request(
+        "POST",
+        f"/assessments/{id}/submit",
+        role="employee",
+        json={"answers_json": [{"question_idx": 0, "answer": "A"}]},
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["data"]["status"] == "completed"
+
+    # level_change 保留 pending，旧建议 superseded，无 task_dispatch 残留，审计携带 stage=training
+    async with world.mysql() as db:
+        approvals = (await db.scalars(select(HITLApproval).order_by(HITLApproval.id))).all()
+        assert approvals[0].status == "superseded"
+        pending_types = [a.approval_type for a in approvals if a.status == "pending"]
+        assert pending_types == ["level_change"]
+        relay_audits = (
+            await db.scalars(
+                select(AuditLog).where(AuditLog.action == "assessment_relay_failed")
+            )
+        ).all()
+        assert any((a.detail_json or {}).get("stage") == "training" for a in relay_audits)
+
+    # 正式等级不变、报告唯一、无培养计划残留、索引接力独立执行
+    async with world.pg() as db:
+        assert (await db.get(TalentArchive, 1)).talent_level == "L2"
+        assert await db.scalar(select(func.count()).select_from(TrainingPlan)) == 0
+        assert await db.scalar(select(func.count()).select_from(AssessmentReport)) == 1
+        assert await db.scalar(select(func.count()).select_from(GrowthEvent)) == 1
+    assert index_calls == [1]
+
+    # 重复交卷不能重复报告或成长事件
+    repeated = await world.request(
+        "POST",
+        f"/assessments/{id}/submit",
+        role="employee",
         json={"answers_json": [{"question_idx": 0, "answer": "A"}]},
     )
     assert repeated.status_code == 200
     async with world.pg() as db:
-        from sqlalchemy import func
-
-        from app.models.talent_history import AssessmentReport
-
         assert await db.scalar(select(func.count()).select_from(AssessmentReport)) == 1
         assert await db.scalar(select(func.count()).select_from(GrowthEvent)) == 1
 
@@ -177,39 +324,119 @@ async def test_submission_preserves_unobserved_scores_when_training_skill_is_dis
 
 
 async def test_training_checkin_quiz_and_growth_are_owned_and_idempotent(world):
-    async with world.pg() as db:
-        row = TrainingPlan(
-            talent_id=1,
-            plan_title="岗位培训",
-            status="active",
-            weakness_diagnosis=[{"dimension": "业务理解", "gap": 20}],
-            course_items_json=[{"course_id": 1, "course_title": "技术进阶", "is_completed": False}],
-        )
-        db.add(row)
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.standard_radar_json = {"专业技术": 80, "业务理解": 80}
+        c1 = await db.get(TrainingCourse, 1)
+        c1.target_dimension = "专业技术"
+        c1.target_level = "L2"
         await db.commit()
-        id = row.id
+
+    hr2_headers = await _add_independent_hr(world, "hr2_checkin_test")
+
+    # 1. 通过真实出卷/作答建立有效双维报告（专业技术 0 分短板，业务理解 100 分达标）
+    exam_id = await assigned(world, two_dimensions=True)
+    await world.request("GET", f"/assessments/{exam_id}", role="employee")
+    sub = await world.request(
+        "POST",
+        f"/assessments/{exam_id}/submit",
+        role="employee",
+        json={
+            "answers_json": [
+                {"question_idx": 0, "answer": "B"},
+                {"question_idx": 1, "answer": "A"},
+            ]
+        },
+    )
+    assert sub.status_code == 200, sub.text
+
+    # 2. HR 生成培养草稿并由独立 HR2 审批生效
+    gen = await world.request(
+        "POST",
+        "/training/plans/generate",
+        role="hr",
+        json={"talent_id": 1, "baseline_assessment_id": exam_id},
+    )
+    assert gen.status_code == 200, gen.text
+    plan_id = gen.json()["data"]["plan"]["id"]
+    approval_id = gen.json()["data"]["approval_id"]
+    approved = await world.client.post(
+        f"/api/v1/approvals/{approval_id}/approve",
+        headers=hr2_headers,
+        json={"comment": "独立HR批准生效"},
+    )
+    assert approved.status_code == 200, approved.text
+
+    async with world.pg() as db:
+        talent_before = await db.get(TalentArchive, 1)
+        radar_before = dict(talent_before.radar_scores)
+        level_before = talent_before.talent_level
+
+    # 3. 打卡前不可生成测验；HR 不可代员工打卡；本人打卡幂等 100%
     assert (
-        await world.request("POST", f"/training/plans/{id}/quiz/generate", role="employee")
+        await world.request("POST", f"/training/plans/{plan_id}/quiz/generate", role="employee")
     ).status_code == 400
+    assert (
+        await world.request(
+            "POST", f"/training/plans/{plan_id}/checkin", role="hr", json={"course_id": 1}
+        )
+    ).status_code == 403
     for _ in range(2):
         result = await world.request(
-            "POST", f"/training/plans/{id}/checkin", role="employee", json={"course_id": 1}
+            "POST", f"/training/plans/{plan_id}/checkin", role="employee", json={"course_id": 1}
         )
+        assert result.status_code == 200, result.text
         assert result.json()["data"]["progress_pct"] == 100
-    quiz = await world.request("POST", f"/training/plans/{id}/quiz/generate", role="employee")
+
+    # 4. 随堂测验不泄露参考答案、提交通过，并凭真实学习记录完成阶段
+    quiz = await world.request("POST", f"/training/plans/{plan_id}/quiz/generate", role="employee")
     assert quiz.status_code == 200
     assert "reference_answer" not in quiz.text
     count = len(quiz.json()["data"]["questions"])
     result = await world.request(
         "POST",
-        f"/training/plans/{id}/quiz/submit",
+        f"/training/plans/{plan_id}/quiz/submit",
         role="employee",
         json={"answers": [{"question_idx": i, "answer": "A"} for i in range(count)]},
     )
+    assert result.status_code == 200, result.text
     assert result.json()["data"]["quiz_passed"] is True
+
+    steps = (await world.request("GET", f"/training/plans/{plan_id}/steps", role="employee")).json()[
+        "data"
+    ]["items"]
+    assert len(steps) == 1
+    emp_token = create_access_token(
+        user_id=3,
+        username="employee3",
+        display_name="合成员工",
+        role_code="employee",
+        dept_id=1,
+        data_scope="self",
+        auth_epoch=1,
+    )[0]
+    comp = await world.client.post(
+        f"/api/v1/training/plans/{plan_id}/steps/{steps[0]['id']}/complete",
+        headers={
+            "Authorization": f"Bearer {emp_token}",
+            "Idempotency-Key": "checkin-step-complete-1",
+        },
+        json={
+            "expected_version": steps[0]["row_version"],
+            "learning_record_id": steps[0]["learning_record_ids"][0],
+        },
+    )
+    assert comp.status_code == 200, comp.text
+    assert comp.json()["data"]["status"] == "completed"
+
+    # 5. 成长台账可读，且正式等级与能力分均不因打卡/测验/阶段完成而增加
     assert (await world.request("GET", "/talents/1/growth-timeline", role="employee")).json()["data"][
         "events"
     ]
+    async with world.pg() as db:
+        talent_after = await db.get(TalentArchive, 1)
+        assert talent_after.talent_level == level_before
+        assert dict(talent_after.radar_scores) == radar_before
 
 
 async def test_training_course_create_and_soft_delete(world):
@@ -247,23 +474,54 @@ async def test_training_course_create_and_soft_delete(world):
 
 
 async def test_qualified_talent_needs_advanced_course_before_creating_draft(world):
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.standard_radar_json = {"专业技术": 80, "业务理解": 80}
+        await db.commit()
     async with world.pg() as db:
         talent = await db.get(TalentArchive, 1)
-        talent.radar_scores = {"专业技术": 90, "业务理解": 90}
         talent.talent_level = "L3"
         await db.commit()
+
+    # 通过真实完整双维测评取得全维度达标有效报告（100/100）
+    exam_id = await assigned(world, two_dimensions=True)
+    await world.request("GET", f"/assessments/{exam_id}", role="employee")
+    sub = await world.request(
+        "POST",
+        f"/assessments/{exam_id}/submit",
+        role="employee",
+        json={
+            "answers_json": [
+                {"question_idx": 0, "answer": "A"},
+                {"question_idx": 1, "answer": "A"},
+            ]
+        },
+    )
+    assert sub.status_code == 200, sub.text
+
     path = "/training/plans/generate"
-    blocked = await world.request("POST", path, json={"talent_id": 1})
-    assert blocked.status_code == 400
+    blocked = await world.request(
+        "POST", path, role="hr", json={"talent_id": 1, "baseline_assessment_id": exam_id}
+    )
+    assert blocked.status_code == 400, blocked.text
     async with world.pg() as db:
         assert await db.scalar(select(TrainingPlan)) is None
     async with world.mysql() as db:
-        assert await db.scalar(select(HITLApproval)) is None
+        assert (
+            await db.scalar(
+                select(HITLApproval).where(HITLApproval.approval_type == "task_dispatch")
+            )
+            is None
+        )
         course = await db.get(TrainingCourse, 1)
         course.target_level = "L4"
         await db.commit()
-    generated = await world.request("POST", path, json={"talent_id": 1})
-    assert generated.status_code == 200
+
+    generated = await world.request(
+        "POST", path, role="hr", json={"talent_id": 1, "baseline_assessment_id": exam_id}
+    )
+    assert generated.status_code == 200, generated.text
+    assert generated.json()["data"]["plan"]["status"] == "draft"
     async with world.mysql() as db:
         approval = await db.get(HITLApproval, generated.json()["data"]["approval_id"])
         assert approval.status == "pending"

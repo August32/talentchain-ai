@@ -116,9 +116,9 @@ async def compare(ctx, body):
     }
 
 
-async def succession(ctx, job_id, top_k=3, *, rate=True):
+async def succession(ctx, job_id, top_k=3, *, rate=True, record=True):
     await e.authorize(ctx)
-    await ctx.skill("skill_job_match", rate=rate)
+    await ctx.skill("skill_job_match", rate=rate, record=record)
     job = await e.job(ctx, job_id)
     all_visible = await e.people(ctx)
     internals = [t for t in all_visible if t.person_status == "in_service"]
@@ -306,7 +306,7 @@ async def save_draft(ctx, job_id, body, version, key):
     return response
 
 
-async def get_draft(ctx, job_id, draft_id):
+async def get_draft(ctx, job_id, draft_id, *, record=True):
     await e.authorize(ctx)
     await e.job(ctx, job_id)
     row = await ctx.pg.get(SuccessionCandidate, draft_id, populate_existing=True)
@@ -319,7 +319,7 @@ async def get_draft(ctx, job_id, draft_id):
         e.fail("草稿不存在或当前不可见", ErrorCode.NOT_FOUND)
     stored = copy.deepcopy(row.evidence)
     talent_id = row.talent_id
-    plan = await succession(ctx, job_id, top_k=10**9, rate=False)
+    plan = await succession(ctx, job_id, top_k=10**9, rate=False, record=record)
     if stored.get("snapshot_hash") != plan["snapshot_hash"]:
         e.fail("草稿来源已过时，请重新生成")
     current = next((c for c in plan["candidates"] if c["candidate"]["talent_id"] == talent_id), None)

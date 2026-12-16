@@ -106,7 +106,7 @@ class Context:
         if self.user.data_scope != "all" and dept_id != self.user.dept_id:
             raise AppException(ErrorCode.FORBIDDEN)
 
-    async def skill(self, code, *, rate=False):
+    async def skill(self, code, *, rate=False, record=True):
         skill = await self.mysql.scalar(select(SkillComponent).where(SkillComponent.skill_code == code))
         if not skill:
             raise AppException(ErrorCode.NOT_FOUND, "技能不存在")
@@ -120,7 +120,7 @@ class Context:
             if count > get_settings().ai_rate_limit_per_minute:
                 raise AppException(ErrorCode.RATE_LIMITED)
             self.ai_rate_checked = True
-        if code not in self.skills_seen:
+        if record and code not in self.skills_seen:
             skill.call_count += 1
             self.skills_seen.add(code)
         return skill

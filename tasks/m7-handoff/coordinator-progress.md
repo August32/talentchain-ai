@@ -76,3 +76,10 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 修复：继任来源调用matching会经freeze rollback，因此将来源重验整体隔离到独立AsyncSession/Context；当前身份/范围和受控适配沿用，避免只缓存标量后外层待提交计划仍被rollback。取candidate_job_id/saved_snapshot_hash标量作为额外防护。拆开assessment的level/training/index可选接力事务，训练失败不撤销已形成的level待审建议、旧superseded或完成报告，索引独立尝试；失败审计区分stage。两处行长拆行。以上均未由Codex执行测试/检查，复测交testing-M7-training-fixes-antigravity.md。
 
 严格口径确定：完整API培养基线必须覆盖岗位有效维度，缺维度409补测；前期小函数允许已知/未知分离不等于允许API以不完整报告正式制订计划。旧API用例升级有效报告/冻结课程/独立审批夹具，保留函数边界、权限/零分/幂等/副作用断言，不降低源码门禁。正常双接力用例补齐维度；另加缺失培养基线不连带撤销level建议回归。无服务启停/迁移/外发/push，本轮费用0。
+
+## 继任来源写锁复测结果与下一补丁（2026-12-16）
+核对Antigravity在ed8fd2f的testing-M7-training-fixes-results.md及四份m7-chain-fixes XML：Ruff通过，联合53通过/1失败/1 opt-in跳过，隔离PG事务1通过，E04真FastAPI/SQLite/Edge浏览器1通过。唯一E06失败为独立来源会话仍增加skill_job_match.call_count，外层已有MySQL写事务时触发SQLite database is locked。前次隔离仅证明PG事务保全，不证明完整HTTP闭环成功；原失败记录保留。
+
+主协调修补Context.skill的显式record=False能力，succession/get_draft透传，仅training隔离来源会话禁计数，仍保留技能开关/身份/范围/撤权/投影验证；默认计数与限流保持。另对未冻结当前PositionVersion的继任来源明确409，要求先按既有流程保存岗位版本再重新生成草稿，避免在培养入口capture后来源立即过期，不放宽历史签名。正常完整链测试夹具须在保存继任草稿前模拟岗位版本保存，并增旧岗位明确拒绝/恢复回归。
+
+用户要求测试统一交Antigravity，本次未运行Ruff/pytest/前端/浏览器/服务检查。新交接testing-M7-succession-lock-antigravity.md同时要求覆盖外层MySQL+PG未提交写入保全、技能禁用与默认计数、完整E06/E04及浏览器桥接。受控模型预算持久写入尚不能由禁计数推断无锁，需独立证据；Core/Worker/实库并发和生产质量仍未测。无新迁移/API Schema或依赖改动，无待批准契约提案，不进入M8。
