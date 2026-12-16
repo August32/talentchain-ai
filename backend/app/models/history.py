@@ -14,11 +14,13 @@ from app.models.records import Revocable, Snapshot
 from app.models.talent_history import (
     ArchiveMerge,
     ArchiveVersion,
+    AssessmentReport,
     ExecutionReceipt,
     Paper,
     PaperVersion,
     ProfileVersion,
     QuestionVersion,
+    ScoreReview,
 )
 
 VERSIONS = {
@@ -44,7 +46,7 @@ def exclude_revoked(query):
 @event.listens_for(Session, "before_flush")
 def protect_history(session, flush_context, instances):
     for item in session.dirty | session.deleted:
-        if isinstance(item, (AuditLog, ExecutionReceipt, ArchiveMerge)):
+        if isinstance(item, (AuditLog, ExecutionReceipt, ArchiveMerge, AssessmentReport, ScoreReview)):
             raise ValueError("Append-only record")
         if isinstance(item, Snapshot):
             changed = {a.key for a in inspect(item).attrs if a.history.has_changes()}

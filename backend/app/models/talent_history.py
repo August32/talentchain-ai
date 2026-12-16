@@ -306,6 +306,25 @@ class PaperItem(Record, PgSQLBase):
     question_version_id: Mapped[int] = reference("question_versions")
 
 
+class AssessmentReport(Record, PgSQLBase):
+    """Append-only complete scoring evidence, including the original frozen rubric."""
+
+    __tablename__ = "assessment_reports"
+    __table_args__ = (
+        UniqueConstraint("assessment_id", "report_version", name="uq_assessment_report_version"),
+        CheckConstraint("report_version > 0", name="ck_assessment_report_version"),
+        CheckConstraint("total_score BETWEEN 0 AND 100", name="ck_assessment_report_score"),
+    )
+    assessment_id: Mapped[int] = reference("assessment_tasks")
+    paper_version_id: Mapped[int] = reference("paper_versions")
+    report_version: Mapped[int] = mapped_column(Integer)
+    total_score: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    dimension_scores: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+    payload: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+    reviewer_id: Mapped[int | None] = mapped_column(KEY)
+    basis: Mapped[str] = mapped_column(Text)
+
+
 class ScoreReview(Record, PgSQLBase):
     __tablename__ = "score_reviews"
     __table_args__ = (

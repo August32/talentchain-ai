@@ -35,6 +35,7 @@ class ExamQuestionItem(StrictSnakeModel):
 
 
 class AssessmentGenerateRequest(StrictSnakeModel):
+    paper_version_id: int | None = Field(default=None, ge=1)
     talent_ids: list[int] = Field(min_length=1, max_length=20)
     job_id: int
     difficulty_level: TalentLevel = TalentLevel.L3
@@ -43,6 +44,9 @@ class AssessmentGenerateRequest(StrictSnakeModel):
 
 
 class AssessmentOut(StrictSnakeModel):
+    paper_version_id: int | None = None
+    row_version: int = 1
+    deadline_at: datetime | None = None
     id: int
     talent_id: int
     talent_name: str | None = None

@@ -2,8 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 const baseURL = 'http://127.0.0.1:29319';
 export default defineConfig({
-  testDir: './tests',
-  testMatch: '**/*.spec.mjs',
+  testDir: '.',
+  testMatch: ['tests/**/*.spec.mjs', 'e2e/**/*.spec.ts'],
   outputDir: '../.standard-local/browser',
   workers: 1,
   retries: 0,

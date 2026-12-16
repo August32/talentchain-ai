@@ -65,6 +65,8 @@ class DispatchPayload(BaseModel):
     talent_id: int
     dispatch_kind: str
     assessment_id: int | None = None
+    paper_version_id: int | None = Field(default=None, ge=1)
+    paper_content_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     plan_id: int | None = None
     paper_title: str | None = Field(default=None, max_length=255)
     plan_title: str | None = Field(default=None, max_length=255)
@@ -85,6 +87,8 @@ def validate_payload(row, modified, *, trusted=False):
         "plan_id",
         "dispatch_kind",
         "source_assessment_id",
+        "paper_version_id",
+        "paper_content_hash",
     ):
         if trusted and key == "plan_id" and not original.get(key):
             continue
@@ -245,6 +249,22 @@ async def merge_archives(ctx, row, data):
     )
 
 
+async def validate_frozen_assessment(ctx, task, data):
+    from app.models.talent_history import Paper, PaperVersion
+
+    if not task.paper_version_id or data.get("paper_version_id") != task.paper_version_id:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "请重新生成并审批已冻结的试卷")
+    version = await ctx.pg.get(PaperVersion, task.paper_version_id)
+    paper = await ctx.pg.get(Paper, version.paper_id) if version else None
+    if (
+        not version or not paper or paper.deleted_at is not None
+        or data.get("paper_content_hash") != version.content_hash
+        or data.get("time_limit_minutes") != task.time_limit_minutes
+        or version.snapshot.get("questions") != task.questions_snapshot
+    ):
+        raise AppException(ErrorCode.VERSION_CONFLICT, "试卷版本或限时已变化，请重新审批")
+
+
 async def dispatch(ctx, row, data, replay=False):
     talent = await ctx.talent(row.target_talent_id, resource="approval")
     if data["talent_id"] != talent.id:
@@ -253,6 +273,7 @@ async def dispatch(ctx, row, data, replay=False):
         task = await ctx.pg.get(AssessmentTask, data.get("assessment_id"))
         if not task or task.talent_id != talent.id or (task.status != "draft" and not replay):
             raise AppException(ErrorCode.INVALID_PARAMS, "试卷草稿已失效")
+        await validate_frozen_assessment(ctx, task, data)
         if task.status == "draft":
             task.status, task.assigned_at = "assigned", datetime.now(UTC)
             task.time_limit_minutes = data.get("time_limit_minutes") or task.time_limit_minutes
@@ -316,6 +337,7 @@ async def validate_effect(ctx, row, data, replay):
             task = await ctx.pg.get(AssessmentTask, data.get("assessment_id"))
             if not task or task.talent_id != talent.id or (task.status != "draft" and not replay):
                 raise AppException(ErrorCode.INVALID_PARAMS, "试卷草稿无效")
+            await validate_frozen_assessment(ctx, task, data)
         else:
             ids = set(data["recommended_course_ids"])
             courses = (

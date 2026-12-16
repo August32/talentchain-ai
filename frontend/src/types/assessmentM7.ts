@@ -78,6 +78,10 @@ export type ScoreReviewCreate = {
 };
 
 export type ScoreReportOut = {
+  question_idx?: number | null;
+  evidence_quote?: string | null;
+  dimension_scores?: Record<string, number>;
+  items?: Array<Record<string, unknown>>;
   assessment_id: number;
   report_version: number;
   paper_version_id: number;

@@ -53,6 +53,13 @@ def test_lite_operations():
         f"{m} /api/v1{p}" for m, p in M3_ENDPOINTS
     } | {
         "GET /api/v1/capabilities",
+        "GET /api/v1/questions",
+        "POST /api/v1/questions",
+        "PUT /api/v1/questions/{id}",
+        "POST /api/v1/papers",
+        "GET /api/v1/papers/{id}",
+        "GET /api/v1/assessments/{id}/session",
+        "PUT /api/v1/assessments/{id}/answers",
         "GET /api/v1/talents/tags",
         "POST /api/v1/talents/tags",
         "PUT /api/v1/talents/tags/{tag_id}",
@@ -118,6 +125,11 @@ def test_lite_operations():
     for key, old in baseline.items():
         now = current[key]
         body = deepcopy(now["body"])
+        if key == "POST /api/v1/assessments/generate":
+            shape = body["application/json"]
+            assert "paper_version_id" not in shape[1]
+            assert "paper_version_id" in shape[2]
+            shape[2].remove("paper_version_id")
         if key == "PUT /api/v1/positions/{id}":
             # M6 approved additive optional field; keep the 64-operation Lite fixture frozen.
             shape = body["application/json"]

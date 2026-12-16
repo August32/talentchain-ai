@@ -1,7 +1,7 @@
 """M7 initial wire contracts; route implementation is gated independently."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -83,6 +83,10 @@ class ScoreReviewCreate(StrictSnakeModel):
 
 
 class ScoreReportOut(StrictSnakeModel):
+    question_idx: int | None = None
+    evidence_quote: str | None = None
+    dimension_scores: dict[str, float] = Field(default_factory=dict)
+    items: list[dict[str, Any]] = Field(default_factory=list)
     assessment_id: int
     report_version: int
     paper_version_id: int

@@ -339,6 +339,7 @@ export interface ExamQuestionItem {
 }
 
 export interface AssessmentGenerateRequest {
+  paper_version_id?: number | null;
   talent_ids: number[];
   job_id: number;
   difficulty_level: TalentLevel;
@@ -352,6 +353,9 @@ export interface AnswerSubmitItem {
 }
 
 export interface AssessmentOut {
+  paper_version_id?: number | null;
+  row_version?: number;
+  deadline_at?: string | null;
   id: number;
   talent_id: number;
   talent_name?: string | null;
