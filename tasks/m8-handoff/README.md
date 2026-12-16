@@ -4,11 +4,13 @@
 
 ## 状态与共同契约
 
-仅放行 S8-01 / S8-02。首组联合检查通过后协调者明确放行03/04；再次联合通过后明确放行05/06。每会话一次一个Task，无需用户重复派完整包。M8未验收，不进入M9。
+S8-01/02按用户轻量快推要求通过本地合成数据检查点，当前放行S8-03/04；再次联合通过后才放行05/06。M8未整体验收，不进入M9。证据和未测范围见acceptance-S8-01-02-20261216.md。
 
 微观真理源：backend/app/schemas/analytics_m8.py、现有 Models/Alembic/OpenAPI 与 frontend/src/types/analyticsM8.ts；生成/漂移检查 scripts/analytics_contracts.py --check。不改M1快照。
 
-| 接口 | 首批协议 | 当前状态 |
+下表保留最初准备状态；当前驾驶舱、结构化stream和异步报告创建/下载已实现，报告专用Worker为python -m app.workers.analytics（仅协调者可启停）。Redis独立报告Worker本轮未实测。第二组共享类型已准备，见frontend-S8-04-antigravity.md。
+
+| 接口 | 首批协议 | 最初准备状态 |
 | --- | --- | --- |
 | POST /api/v1/ask-data/stream | AnalyticsAskRequest，兼容question/session_id，新增scope/previous_message_id；SSE仍meta/step_status/citations/chart_data/delta/done/error | 旧请求可用，新口径明确拒绝，待后端实现 |
 | GET /api/v1/dashboard/metrics | AnalyticsScope查询参数 → ApiResponse[AnalyticsResult] | 已声明OpenAPI，50302占位，不是完成 |
