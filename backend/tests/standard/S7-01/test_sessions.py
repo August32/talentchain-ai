@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+
 from app.models.pgsql_models import AssessmentTask
 from app.services.assessments.bank import quality
 
@@ -359,7 +361,8 @@ async def test_late_manual_submit_ignores_unsaved_answers(world):
     assert result.json()["data"]["total_score"] == 100
 
 
-async def test_generate_freezes_approval_inputs_and_requires_independent_hr(world):
+@pytest.mark.parametrize("level", ["L2", "L4"])
+async def test_generate_freezes_approval_inputs_and_requires_independent_hr(world, level):
     from app.models.mysql_models import HITLApproval
     from app.models.talent_history import PaperVersion
 
@@ -370,11 +373,17 @@ async def test_generate_freezes_approval_inputs_and_requires_independent_hr(worl
             "talent_ids": [1],
             "job_id": 1,
             "question_count": 3,
+            "difficulty_level": level,
         },
     )
     assert generated.status_code == 200, generated.text
     data = generated.json()["data"]
-    task_id, approval_id = data["preview_papers"][0]["id"], data["approval_ids"][0]
+    preview = data["preview_papers"][0]
+    task_id, approval_id = preview["id"], data["approval_ids"][0]
+    questions = preview["questions_snapshot"]
+    types = {q["question_type"] for q in questions}
+    assert "scenario" in types and types & {"single", "multi"}
+    assert {q["difficulty_level"] for q in questions} == {level}
     assert (await world.request("GET", f"/assessments/{task_id}", role="employee")).status_code == 404
     async with world.mysql() as db:
         approval = await db.get(HITLApproval, approval_id)
@@ -382,11 +391,136 @@ async def test_generate_freezes_approval_inputs_and_requires_independent_hr(worl
         async with world.pg() as pg:
             version = await pg.get(PaperVersion, approval.draft_payload["paper_version_id"])
             assert approval.draft_payload["paper_content_hash"] == version.content_hash
+            from sqlalchemy import select
+
+            from app.models.talent_history import QuestionVersion
+
+            question_versions = (
+                await pg.scalars(
+                    select(QuestionVersion).where(
+                        QuestionVersion.id.in_(version.snapshot["question_version_ids"]),
+                    )
+                )
+            ).all()
+            assert len(question_versions) == 3
+            assert {q.difficulty for q in question_versions} == {int(level[1:])}
+            assert {q.snapshot["difficulty_level"] for q in question_versions} == {level}
+    if level == "L4":
+        return  # Both grades prove frozen mixed-type drafts; L2 continues one complete E03 chain.
     assert (await world.request("POST", f"/approvals/{approval_id}/approve", json={})).status_code == 403
     approved = await world.request("POST", f"/approvals/{approval_id}/approve", role="dept_hr", json={})
     assert approved.status_code == 200, approved.text
-    started = await world.request("GET", f"/assessments/{task_id}", role="employee")
+    path = f"/assessments/{task_id}"
+    started = await world.request("GET", path + "/session", role="employee")
     assert started.status_code == 200, started.text
+    session = started.json()["data"]
+    scenario_answer = "核实证据与适用范围，提交独立HR审批，获批后执行并保留审计。"
+    answers = [
+        {
+            "question_idx": q["question_idx"],
+            "answer": scenario_answer if q["question_type"] == "scenario" else q["reference_answer"],
+        }
+        for q in questions
+    ]
+    saved = await world.client.put(
+        "/api/v1" + path + "/answers",
+        json={
+            "expected_version": session["row_version"],
+            "answers_json": answers,
+        },
+        headers={"Authorization": started.request.headers["Authorization"], "Idempotency-Key": "e03-save"},
+    )
+    assert saved.status_code == 200, saved.text
+    resumed = await world.request("GET", path + "/session", role="employee")
+    assert resumed.json()["data"]["answers_json"] == answers
+    assert resumed.json()["data"]["deadline_at"] == session["deadline_at"]
+    submitted = await world.request(
+        "POST", path + "/submit", role="employee", json={"answers_json": answers}
+    )
+    assert submitted.status_code == 200, submitted.text
+    first_history = await world.request("GET", path + "/reviews", role="employee")
+    assert first_history.status_code == 200, first_history.text
+    original = first_history.json()["data"]["items"]
+    assert len(original) == 1 and original[0]["assessment_id"] == task_id
+    for item in original[0]["items"]:
+        question = next(q for q in questions if q["question_idx"] == item["question_idx"])
+        assert item["rubric"] == question["rubric"]
+        assert item["reference_answer"] == question["reference_answer"]
+        if item["question_type"] == "scenario":
+            assert item["review_required"]
+            assert all("受控模拟" in criterion["reason"] for criterion in item["criteria"])
+    scenario = next(q for q in questions if q["question_type"] == "scenario")
+    review_body = {
+        "expected_report_version": 1,
+        "question_idx": scenario["question_idx"],
+        "new_score": 80,
+        "basis": "按原量规人工逐项核验，合成受控材料",
+        "evidence_quote": "提交独立HR审批",
+    }
+    creator_auth = generated.request.headers["Authorization"]
+    denied = await world.client.post(
+        "/api/v1" + path + "/reviews",
+        json=review_body,
+        headers={
+            "Authorization": creator_auth,
+            "Idempotency-Key": "e03-creator-cannot-review",
+        },
+    )
+    assert denied.status_code == 403
+    from app.core.security import create_access_token
+    from app.models.governance import AuthEpoch
+    from app.models.mysql_models import User
+    from app.models.pgsql_models import TalentArchive
+
+    async with world.mysql() as db:
+        reviewer = User(
+            username="e03-reviewer",
+            display_name="独立评分复核HR",
+            password_hash="disabled-synthetic",
+            role_code="hr",
+            dept_id=1,
+            data_scope="all",
+        )
+        db.add(reviewer)
+        await db.flush()
+        db.add(AuthEpoch(user_id=reviewer.id, epoch=1))
+        await db.commit()
+        reviewer_id = reviewer.id
+    token, _ = create_access_token(
+        user_id=reviewer_id,
+        username="e03-reviewer",
+        display_name="独立评分复核HR",
+        role_code="hr",
+        dept_id=1,
+        data_scope="all",
+        auth_epoch=1,
+    )
+    reviewed = await world.client.post(
+        "/api/v1" + path + "/reviews",
+        json=review_body,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Idempotency-Key": "e03-review",
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    history = await world.request("GET", path + "/reviews", role="employee")
+    assert history.status_code == 200, history.text
+    reports = history.json()["data"]["items"]
+    assert [r["report_version"] for r in reports] == [1, 2]
+    assert reports[0] == original[0]
+    assert all(
+        r["assessment_id"] == task_id and r["paper_version_id"] == preview["paper_version_id"]
+        for r in reports
+    )
+    assert reports[1]["reviewer_id"] == reviewer_id
+    old_item = next(q for q in reports[0]["items"] if q["question_idx"] == scenario["question_idx"])
+    new_item = next(q for q in reports[1]["items"] if q["question_idx"] == scenario["question_idx"])
+    assert old_item["score"] == 0 and new_item["score"] == 80
+    assert new_item["rubric"] == old_item["rubric"] == scenario["rubric"]
+    assert new_item["answer"] == scenario_answer
+    async with world.pg() as pg:
+        assert (await pg.get(TalentArchive, 1)).talent_level == "L2"
 
 
 async def test_timeout_failure_retains_claim_and_retries_without_duplicate(world, monkeypatch):
@@ -452,3 +586,41 @@ async def test_report_append_only_and_source_revocation(world):
         await db.commit()
     history = await world.request("GET", f"/assessments/{task_id}/reviews", role="employee")
     assert history.status_code == 409
+
+
+@pytest.mark.parametrize("only_type", ["single", "scenario"])
+async def test_generated_output_missing_required_type_is_rejected(world, monkeypatch, only_type):
+    from sqlalchemy import func, select
+
+    from app.ai.llm_gateway import LLMGateway
+
+    original = LLMGateway.structured
+
+    async def single_type(self, scene, data, schema, **kwargs):
+        assert self.mock, "this test permits only controlled model output"
+        result = await original(self, scene, data, schema, **kwargs)
+        if scene == "assessment_m7_generate":
+            return schema.model_validate(
+                {
+                    "questions": [
+                        {**question.model_dump(), "question_type": only_type}
+                        for question in result.questions
+                    ]
+                }
+            )
+        return result
+
+    monkeypatch.setattr(LLMGateway, "structured", single_type)
+    response = await world.request(
+        "POST",
+        "/assessments/generate",
+        json={
+            "talent_ids": [1],
+            "job_id": 1,
+            "question_count": 3,
+            "difficulty_level": "L2",
+        },
+    )
+    assert response.status_code == 502, response.text
+    async with world.pg() as pg:
+        assert await pg.scalar(select(func.count()).select_from(AssessmentTask)) == 0

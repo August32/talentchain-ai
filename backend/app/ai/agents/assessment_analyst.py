@@ -109,6 +109,23 @@ async def generate_paper(ctx, job, talent, body, preference):
                     "rubric": {"correctness": "按参考答案程序核验"},
                 }
             )
+    if body.question_count >= 3:
+        if not any(q["question_type"] in ("single", "multi") for q in mock_questions):
+            mock_questions[0].update(
+                question_type="single",
+                stem=f"{job.job_name}：请选择遵守审批要求的处理方式。",
+                options_json=["A.核实后提交审批", "B.直接执行"],
+                reference_answer="A",
+                rubric={"correctness": "选择A得满分，其他选项不得分"},
+            )
+        if not any(q["question_type"] == "scenario" for q in mock_questions):
+            mock_questions[-1].update(
+                question_type="scenario",
+                stem=f"{job.job_name}：AI建议涉及人事变更时，说明核实与审批步骤。",
+                options_json=None,
+                reference_answer="核实证据和适用范围，提交HR审批，获批后执行并保留审计。",
+                rubric={"evidence": "说明核实证据及适用范围", "approval": "说明独立HR审批及获批后执行留痕"},
+            )
     data = await gateway.structured(
         "assessment_m7_generate",
         {
@@ -133,6 +150,9 @@ async def generate_paper(ctx, job, talent, body, preference):
     )
     if len(data.questions) != body.question_count or any(not q.reference_answer for q in data.questions):
         raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "试卷题量或答案结构无效")
+    types = {question.question_type for question in data.questions}
+    if body.question_count >= 3 and ("scenario" not in types or not types & {"single", "multi"}):
+        raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "按岗生成试卷必须同时包含客观题和情景题")
     return [{**q.model_dump(), "question_idx": i} for i, q in enumerate(data.questions)]
 
 

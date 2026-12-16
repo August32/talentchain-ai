@@ -99,3 +99,11 @@ Frozen validation, no edits during process:
 - git diff --check: passed.
 
 Coordinator's main full suite remains separate; no full-suite or real-service repetition here. Coordinator reported live race success after isolated-namespace administrator setup; worker does not rebrand that as its own execution. No services started, no paid/external calls, no shared source or old tests modified. S7-03 remains gated pending coordinator failure closeout and joint acceptance.
+
+## TC201 mixed generation and same-task E03 API chain
+
+Generated papers with count >=3 now require both objective(single/multi) and scenario types after model output validation; missing either is AI_UPSTREAM_ERROR before freezing/dispatch. Controlled mock generation also includes both; preselected PaperVersion and pure-objective concurrency fixtures are unchanged. Generation prompt explicitly requests mixed coverage.
+
+Extended original generation/frozen-approval test across L2 and L4: both assert mixed types, no employee access before approval, and each frozen QuestionVersion difficulty/snapshot matches the requested level. L2 continues the SAME task_id through initiator self-approval denial -> independent HR approval -> employee session -> versioned answer save -> refresh recovery with unchanged deadline -> submission -> first report -> initiator review denial -> third independent HR reviewer -> two report versions with identical original rubric/reference/answer, preserved original report and unchanged formal L2. Subjective mock criteria explicitly say controlled simulation pending manual review. Added two controlled output corruption tests rejecting all-single and all-scenario generation with no AssessmentTask persisted.
+
+Stable verification (no edits during test process): backend Ruff passed; `uv run pytest tests/standard/S7-01 tests/standard/S3-01/test_access_services.py::test_assessment_fields_and_owner_actions_are_separate -q --tb=short`: **17 passed / 1 skipped**, 1 upstream warning, 36.23s. Skip remains real DB coordinator-only opt-in. No S3 assertion changes, no services, real provider calls, 660-set evaluation or full-suite duplication. Earlier history regression repair is separate commit 34c86e0; main should integrate it along with this mixed-generation/E03 increment after its stable full run. S7-03 remains gated.
