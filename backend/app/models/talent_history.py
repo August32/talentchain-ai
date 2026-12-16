@@ -156,7 +156,9 @@ class TagAlias(Revocable, PgSQLBase):
 class TalentSkill(Mutable, PgSQLBase):
     __tablename__ = "talent_skills"
     __table_args__ = (
-        UniqueConstraint("talent_id", "tag_id", "source_version", name="u_talent_skills_0"),
+        UniqueConstraint(
+            "talent_id", "tag_id", "source_type", "source_id", "source_version", name="u_talent_skills_0",
+        ),
         CheckConstraint("proficiency BETWEEN 0 AND 100", name="ck_talent_skills_0"),
     )
     talent_id: Mapped[int] = reference("talent_archives")
