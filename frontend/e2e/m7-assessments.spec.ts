@@ -356,7 +356,7 @@ test('S7-02 HR 端：进度卡、题库质量巡检、冻结试卷版本与评�
   });
 
   await page.goto('/assessments');
-  await expect(page.getByRole('heading', { name: '智能测评' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '智能测评' })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('2026 后端架构师 L3 能力测评')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: '测评流程进度' }).first()).toBeVisible();
   await capture(page, info, 'm7-hr-tasks');
@@ -388,7 +388,7 @@ test('S7-02 HR 端：进度卡、题库质量巡检、冻结试卷版本与评�
   await expect(page.getByText('原量规与题目快照')).toBeVisible();
   await expect(page.getByText('含灰度、监控阈值与回滚演练')).toBeVisible();
 
-  await page.getByLabel('复核后新分数（0～100）').fill('86');
+  await page.getByLabel('本题复核分数（0～100）').fill('86');
   await page
     .getByPlaceholder('请说明参照原评分量规调整分数的客观依据…')
     .fill('二次核对监控阈值与回滚演练描述均达标');

@@ -53,10 +53,10 @@ export function ScoreReviewSection({
 
   // Review submission form
   const [selectedQuestionIdx, setSelectedQuestionIdx] = useState<string>(
-    String(paper.questions_snapshot[0]?.question_idx ?? 0),
+    String(paper.questions_snapshot.find(q => q.question_type === 'scenario')?.question_idx ?? 0),
   );
   const [newScore, setNewScore] = useState<string>(
-    paper.total_score !== null ? String(paper.total_score) : '80',
+    '',
   );
   const [basis, setBasis] = useState('');
   const [evidenceQuote, setEvidenceQuote] = useState('');
@@ -77,9 +77,9 @@ export function ScoreReviewSection({
     setSubmitSuccess(null);
     setConflictDetected(false);
     setSelectedQuestionIdx(
-      String(paper.questions_snapshot[0]?.question_idx ?? 0),
+      String(paper.questions_snapshot.find(q => q.question_type === 'scenario')?.question_idx ?? 0),
     );
-    setNewScore(paper.total_score !== null ? String(paper.total_score) : '80');
+    setNewScore('');
   }, [paper.id, paper.questions_snapshot, paper.total_score]);
 
   const loadReviews = useCallback(async () => {
@@ -334,7 +334,7 @@ export function ScoreReviewSection({
         </div>
 
         {/* 获授权 HR / 管理员复核提交表单 */}
-        {canReview && !revoked && paper.status === 'completed' && (
+        {canReview && !revoked && paper.status === 'completed' && paper.questions_snapshot.some(q => q.question_type === 'scenario') && (
           <div className="mt-4 space-y-3 rounded-xl border border-border-accent bg-elevated p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-primary">
@@ -382,15 +382,15 @@ export function ScoreReviewSection({
                   value={selectedQuestionIdx}
                   onChange={(e) => setSelectedQuestionIdx(e.target.value)}
                 >
-                  {paper.questions_snapshot.map((q, idx) => (
+                  {paper.questions_snapshot.filter(q => q.question_type === 'scenario').map((q) => (
                     <option key={q.question_idx} value={q.question_idx}>
-                      第 {idx + 1} 题 · {q.capability_dim}（{q.score_weight} 分）
+                      第 {q.question_idx + 1} 题 · {q.capability_dim}（权重 {q.score_weight}）
                     </option>
                   ))}
                 </Select>
               </label>
               <label className="text-xs font-medium text-secondary">
-                复核后新分数（0～100）
+                本题复核分数（0～100）
                 <Input
                   className="mt-1 tabular-nums"
                   type="number"

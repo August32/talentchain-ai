@@ -182,6 +182,7 @@ export function AssessmentsPage() {
   const [genJobId, setGenJobId] = useState('');
   const [genLevel, setGenLevel] = useState<TalentLevel>('L3');
   const [genLimit, setGenLimit] = useState('30');
+  const [genPaperVersionId, setGenPaperVersionId] = useState('');
   const [generating, setGenerating] = useState(false);
   const [genNotice, setGenNotice] = useState<string | null>(null);
 
@@ -748,6 +749,10 @@ export function AssessmentsPage() {
   const handleGeneratePaper = async () => {
     if (!genTalentId || !genJobId || generating) return;
     setGenError('');
+    if (genPaperVersionId.trim() && (!Number.isSafeInteger(Number(genPaperVersionId)) || Number(genPaperVersionId) <= 0)) {
+      setGenError('请输入有效的冻结试卷版本编号。');
+      return;
+    }
     if (![genCount,genLimit].every(n => Number.isInteger(Number(n))) ||
       +genCount < 3 || +genCount > 20 || +genLimit < 5 || +genLimit > 120) {
       setGenError('题量须为 3～20 道，限时须为 5～120 分钟，请输入整数。');
@@ -757,6 +762,7 @@ export function AssessmentsPage() {
     setGenNotice(null);
     try {
       const result = await assessmentApi.generate({
+        ...(genPaperVersionId.trim() ? { paper_version_id: Number(genPaperVersionId) } : {}),
         talent_ids: [Number(genTalentId)],
         job_id: Number(genJobId),
         difficulty_level: genLevel,
@@ -1785,6 +1791,11 @@ export function AssessmentsPage() {
             </Select>
           </div>
 
+          <label className="block text-xs font-medium text-secondary">
+            使用冻结试卷版本（选填）
+            <Input className="mt-1" type="number" min={1} value={genPaperVersionId}
+              onChange={e => setGenPaperVersionId(e.target.value)} placeholder="留空则按岗生成并冻结新卷" />
+          </label>
           <div className="grid grid-cols-3 gap-3">
             <label className="text-xs font-medium text-secondary">题量（3～20）
               <Input type="number" min={3} max={20} value={genCount} onChange={e=>setGenCount(e.target.value)} className="mt-1"/>
