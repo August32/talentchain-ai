@@ -47,7 +47,41 @@ class GraphAuthority:
                 "skill": (SkillTag, pg, "skills", "canonical_name"),
                 "course": (TrainingCourse, my, "training", "course_title"),
             }
-            if kind in ("experience", "certificate", "assessment", "training", "level_history"):
+            if kind == "talent_skill":
+                from types import SimpleNamespace
+
+                from app.models.talent_history import TagGraphMapping, TalentSkill
+                from app.schemas.talent_m6 import TalentEvidence
+                from app.services.talents.governance import evidence as validate_evidence
+
+                item = await pg.get(TalentSkill, object_id)
+                if item is None or item.review_status != "approved" or access.admin:
+                    return None
+                owner = await pg.get(TalentArchive, item.talent_id)
+                tag = await pg.get(SkillTag, item.tag_id)
+                mapping = await pg.scalar(select(TagGraphMapping).where(
+                    TagGraphMapping.tag_id == item.tag_id, TagGraphMapping.review_status == "approved",
+                ).order_by(TagGraphMapping.version_no.desc()).limit(1))
+                if not owner or owner.deleted_at or not tag or tag.deleted_at or mapping is None:
+                    return None
+                target_id = int(mapping.node_key.removeprefix("skill:"))
+                target = await pg.get(SkillTag, target_id)
+                if target is None or target.deleted_at:
+                    return None
+                await access.authorize("talent_archive", "read", access.ref(owner))
+                await access.authorize("skills", "read", ObjectRef())
+                source_ctx = SimpleNamespace(pg=pg, mysql=my, access=access)
+                await validate_evidence(
+                    source_ctx, owner, TalentEvidence.model_validate(item.source_locator),
+                )
+                current_version = item.row_version
+                label = "已复核技能"
+                snippet = f"{tag.canonical_name}；映射版本{mapping.version_no}"
+                locator = {
+                    "table": "talent_skills", "id": item.id, "talent_id": owner.id,
+                    "target_tag_id": target_id, "mapping_id": mapping.id,
+                }
+            elif kind in ("experience", "certificate", "assessment", "training", "level_history"):
                 from app.models.pgsql_models import AssessmentTask, TrainingPlan
                 from app.models.talent_history import CareerEvent, Certificate
 

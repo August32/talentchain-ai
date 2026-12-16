@@ -1169,7 +1169,7 @@ test('S6-02-03：技能熟练度与异人复核、标签图谱映射版本与只
   await expect(page.getByText('task-m6-list-09')).toBeVisible();
   await page.getByRole('button', { name: '查看进度' }).click();
   await expect(page.getByText('林致远_复测补充.pdf')).toBeVisible();
-  await page.getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
 
   // 2. 标签治理二级入口：图谱映射版本绑定 If-Match、skill: 前缀校验、异人复核与只采已批准版本
   await page.getByRole('button', { name: '标签治理' }).click();
@@ -1183,33 +1183,33 @@ test('S6-02-03：技能熟练度与异人复核、标签图谱映射版本与只
   await expect(page.getByText(/必须以 skill: 开头/)).toBeVisible();
 
   // 首版提交应绑定 tag.row_version ("3")
-  await page.getByLabel('图谱技能节点标识').fill('skill:distributed_arch');
+  await page.getByLabel('图谱技能节点标识').fill('skill:11');
   await page.getByLabel('映射依据说明').fill('对齐图谱标准架构节点');
   await page.getByRole('button', { name: '提交新映射版本' }).click();
   await expect(page.getByText(/已提交图谱映射新版本 v1/)).toBeVisible();
   expect(mappingHeaders[0].ifMatch).toBe('"3"');
   expect(Boolean(mappingHeaders[0].idempotencyKey)).toBe(true);
 
-  // 批准 v1（If-Match 绑定 v1.row_version "1"）后，当前采用显示 skill:distributed_arch
+  // 批准 v1（If-Match 绑定 v1.row_version "1"）后，当前采用显示 skill:11
   await page.getByLabel('映射 v1 复核意见').fill('核对图谱节点一致，同意采用');
   await page.getByRole('button', { name: '批准采用' }).click();
   await expect(
-    page.getByText('当前采用：skill:distributed_arch（v1）'),
+    page.getByText('当前采用：skill:11（v1）'),
   ).toBeVisible();
   expect(mappingHeaders[1].ifMatch).toBe('"1"');
 
   // 提交二版映射：应绑定最新 mapping.row_version ("2")，且二版未批准前仍只采用 v1，并禁止自审
-  await page.getByLabel('图谱技能节点标识').fill('skill:cloud_distributed');
+  await page.getByLabel('图谱技能节点标识').fill('skill:12');
   await page.getByLabel('映射依据说明').fill('尝试细化云架构节点');
   await page.getByRole('button', { name: '提交新映射版本' }).click();
   await expect(page.getByText(/已提交图谱映射新版本 v2/)).toBeVisible();
   expect(mappingHeaders[2].ifMatch).toBe('"2"');
   await expect(
-    page.getByText('当前采用：skill:distributed_arch（v1）'),
+    page.getByText('当前采用：skill:11（v1）'),
   ).toBeVisible();
   await expect(page.getByText('禁止自审')).toBeVisible();
   await capture(page, info, 's602-tag-graph-mapping');
-  await page.getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
 
   // 3. 人才画像 -> 技能与审核：真实 0 分、未评分、禁止自审、异人复核与 403 失权清空
   await page.getByRole('button', { name: '全景画像' }).first().click();

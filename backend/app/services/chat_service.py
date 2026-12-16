@@ -21,8 +21,6 @@ from app.schemas.common import (
     SSEMetaPayload,
     SSEStepStatusPayload,
 )
-from app.services.privacy_service import redact_private
-from app.services.talent_service import digest
 
 EVENT_MODELS = {
     "meta": SSEMetaPayload,
@@ -86,6 +84,11 @@ async def begin(ctx, type, question, session_id=None, meta=None):
 
         for previous in history_rows:
             await validate_policy_message(ctx, previous)
+    if type == "talent_rag":
+        from app.services.talent_rag import validate_talent_message
+
+        for previous in history_rows:
+            await validate_talent_message(ctx, previous)
     history = [{"role": m.sender_role, "content": m.content[:600]} for m in reversed(history_rows)]
     ctx.pg.add(ChatMessage(session_id=session.id, sender_role="user", content=question))
     message = ChatMessage(
@@ -115,6 +118,8 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
                         stored.citations, stored.chart_payload = citations, chart
                         if type == "policy_rag":
                             stored.policy_result = getattr(ctx, "policy_result", None)
+                        if type == "talent_rag":
+                            stored.talent_result = getattr(ctx, "talent_result", None)
                         stored.generated_sql = chart.get("generated_sql") if chart else None
                         if type == "ask_data" and ctx.access is not None and chart:
                             stored.source_query = getattr(ctx, "analytics_source", None)
@@ -190,49 +195,30 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None):
 
 
 async def talent_stream(ctx, request, body):
+    from app.services.talent_rag import TalentAnswerDraft, render, sources, verify
+
     skill = await ctx.skill("skill_semantic_search", rate=True)
-    talents = [await ctx.talent(id) for id in dict.fromkeys(body.talent_ids)]
-
-    projected = {}
-    if ctx.access is not None:
-        for talent in talents:
-            obj = ctx.access.ref(talent)
-            safe = await ctx.access.mask_values("talent_archive", "model", obj, vars(talent))
-            projected[talent.id] = json.dumps(safe, ensure_ascii=False, default=str)
-
-    def authorized_digest(t):
-        if ctx.access is not None:
-            return projected[t.id]
-        return digest(t) if ctx.user.role_code in ("hr", "admin") else redact_private(digest(t))
-
-    mock_answer = "；".join(
-        t.full_name + "：" + (t.ai_summary or json.dumps(t.profile_tags, ensure_ascii=False))
-        for t in talents
-    )
-    if ctx.user.role_code not in ("hr", "admin"):
-        mock_answer = redact_private(mock_answer)
-
-    if ctx.access is not None:
-        mock_answer = "；".join(projected.values())
+    ids = sorted(set(body.talent_ids))
+    evidence = await sources(ctx, ids)
     gateway = ctx.gateway("skill_semantic_search", "archive_parser", request.state.request_id)
 
     async def produce(history):
-        yield "step_status", {"step": "retrieving", "label": "正在读取授权人才档案..."}
-        async for chunk in gateway.stream(
-            "analysis",
-            {
-                "question": body.question,
-                "chat_history": history,
-                "archives": [
-                    {"talent_id": t.id, "digest": authorized_digest(t), "radar_scores": t.radar_scores}
-                    for t in talents
-                ],
-            },
-            mock_text=mock_answer,
+        yield "step_status", {"step": "retrieving", "label": "正在核对逐人档案证据与版本..."}
+        draft = await gateway.structured(
+            "talent_evidence_answer", {"question": body.question, "evidence": evidence},
+            TalentAnswerDraft,
+            mock_data={"quotes": [{"evidence_id": e["evidence_id"], "quote": e["text"]}
+                                  for e in evidence[:30]]},
             preference=skill.custom_preference_rule,
-        ):
-            yield "delta", {"content": chunk}
+        )
+        quotes = verify(draft, evidence)
+        ctx.talent_result = {"talent_ids": ids, "quotes": quotes}
+        # Verify immediately before output, including changes during model execution.
+        live = {e["digest"] for e in await sources(ctx, ids)}
+        if any(q["source"]["digest"] not in live for q in quotes):
+            raise AppException(ErrorCode.FORBIDDEN, "档案来源或授权已变化，请重新查询")
+        yield "delta", {"content": render(quotes)}
 
     return await streaming(
-        ctx, request, "talent_rag", body, gateway, produce, {"talent_ids": sorted(set(body.talent_ids))}
+        ctx, request, "talent_rag", body, gateway, produce, {"talent_ids": ids}
     )

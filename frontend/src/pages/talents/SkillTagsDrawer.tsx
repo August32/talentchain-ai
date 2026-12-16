@@ -829,7 +829,7 @@ export function SkillTagsDrawer({
                                 setMappingNodeKey(e.target.value);
                                 setMappingKey(null);
                               }}
-                              placeholder="必须以 skill: 开头，例如 skill:distributed_arch"
+                              placeholder="必须以 skill: 开头，例如 skill:11"
                               className="h-8 font-mono text-xs"
                             />
                             <Input

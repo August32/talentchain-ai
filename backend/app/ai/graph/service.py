@@ -53,6 +53,11 @@ async def edge_view(ctx, row, authority, as_of=None):
     evidence = await authority.resolve(row.source_type, row.source_id, row.source_version, as_of)
     if start is None or end is None or evidence is None:
         return None
+    if row.source_type == "talent_skill" and (
+        row.start_type != "talent" or row.start_id != evidence.locator.get("talent_id")
+        or row.end_type != "skill" or row.end_id != evidence.locator.get("target_tag_id")
+    ):
+        return None
     edge = GraphEdge(
         key=row.relation_key,
         start=start["key"],

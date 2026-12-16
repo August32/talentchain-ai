@@ -272,8 +272,8 @@ export function normalizeProficiency(value: number | null | undefined): number |
 
 export function isValidSkillNodeKey(nodeKey: string): boolean {
   const trimmed = nodeKey.trim();
-  if (!trimmed.startsWith('skill:')) return false;
-  return trimmed.slice('skill:'.length).trim().length > 0;
+  if (!/^skill:[1-9][0-9]{0,15}$/.test(trimmed)) return false;
+  return Number.isSafeInteger(Number(trimmed.slice('skill:'.length)));
 }
 
 export function resolveMappingIfMatchVersion(

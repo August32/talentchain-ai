@@ -204,7 +204,7 @@ test('技能审核校验同人证据、真实零分/未评分及审核前不当�
 });
 
 test('图谱映射前缀校验、If-Match 版本绑定、仅采用已批准版本与禁止自审', () => {
-  assert.equal(isValidSkillNodeKey('skill:distributed_arch'), true);
+  assert.equal(isValidSkillNodeKey('skill:11'), true);
   assert.equal(isValidSkillNodeKey('skill:'), false);
   assert.equal(isValidSkillNodeKey('talent:101'), false);
 
@@ -213,7 +213,7 @@ test('图谱映射前缀校验、If-Match 版本绑定、仅采用已批准版�
     {
       id: 11,
       tag_id: 1,
-      node_key: 'skill:v1',
+      node_key: 'skill:11',
       reason: '首版',
       version_no: 1,
       row_version: 2,
@@ -223,7 +223,7 @@ test('图谱映射前缀校验、If-Match 版本绑定、仅采用已批准版�
     {
       id: 12,
       tag_id: 1,
-      node_key: 'skill:v2',
+      node_key: 'skill:12',
       reason: '二版待审',
       version_no: 2,
       row_version: 5,
@@ -232,7 +232,7 @@ test('图谱映射前缀校验、If-Match 版本绑定、仅采用已批准版�
     },
   ];
   assert.equal(resolveMappingIfMatchVersion(3, mappings), 5);
-  assert.equal(pickApprovedGraphMapping(mappings)?.node_key, 'skill:v1');
+  assert.equal(pickApprovedGraphMapping(mappings)?.node_key, 'skill:11');
   assert.equal(pickApprovedGraphMapping([mappings[1]]), null);
 
   assert.equal(canReviewSubmittedRecord(2, 2, true).allowed, false);

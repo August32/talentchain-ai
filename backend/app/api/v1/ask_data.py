@@ -105,6 +105,11 @@ async def messages(id: int, request: Request, ctx=Depends(get_context)):
 
         for row in rows:
             await validate_policy_message(ctx, row)
+    if session.session_type == "talent_rag":
+        from app.services.talent_rag import validate_talent_message
+
+        for row in rows:
+            await validate_talent_message(ctx, row)
     items = [out(row, ChatMessageOut) for row in rows]
     if ctx.access is not None:
         for item, row in zip(items, rows, strict=True):

@@ -186,23 +186,39 @@ async def test_binding_user_also_converts_candidate_identity(world):
     assert result.json()["data"]["person_status"] == "in_service"
 
 
-async def test_failed_background_commit_counts_each_file_once(world, monkeypatch):
-    from app.services.context import Context
+async def test_background_commit_failure_remains_recoverable_without_duplicate_archive(world, monkeypatch):
+    from sqlalchemy import func
+    from sqlalchemy.ext.asyncio import AsyncSession
 
-    save = Context.save
-    calls = []
+    from app.models.talent_history import ExecutionReceipt
+    from app.workers.talents import run_once
 
-    async def fail_background(ctx):
-        calls.append(True)
-        if len(calls) > 1:
-            raise RuntimeError("commit unavailable")
-        await save(ctx)
+    original = AsyncSession.commit
+    pg_committed = False
+    interrupted = False
 
-    monkeypatch.setattr(Context, "save", fail_background)
+    async def fail_after_pg(session):
+        nonlocal pg_committed, interrupted
+        if session.bind is world.mysql.kw["bind"] and pg_committed and not interrupted:
+            interrupted = True
+            raise RuntimeError("synthetic interruption after PG commit")
+        await original(session)
+        if session.bind is world.pg.kw["bind"]:
+            pg_committed = True
+
+    monkeypatch.setattr(AsyncSession, "commit", fail_after_pg)
     result = await world.request(
-        "POST",
-        "/talents/upload",
+        "POST", "/talents/upload",
         files=[("files", ("new.txt", "姓名：全新人\n本科 Python 3年经验".encode(), "text/plain"))],
     )
-    data = (await world.request("GET", "/talents/tasks/" + result.json()["data"]["task_id"])).json()["data"]
-    assert len(data["items"]) == 1 and data["failed"] == 1 and data["done"] == 0 and data["hitl_count"] == 0
+    assert result.status_code == 200 and interrupted
+    task_id = result.json()["data"]["task_id"]
+    monkeypatch.setattr(AsyncSession, "commit", original)
+    pending = (await world.request("GET", "/talents/tasks/" + task_id)).json()["data"]
+    assert pending["status"] == "processing" and pending["failed"] == 0
+    await run_once(world.mysql, world.pg)
+    done = (await world.request("GET", "/talents/tasks/" + task_id)).json()["data"]
+    assert done["status"] == "completed" and done["done"] == 1 and done["failed"] == 0
+    async with world.pg() as db:
+        assert await db.scalar(select(func.count()).select_from(TalentArchive)) == 4
+        assert await db.scalar(select(func.count()).select_from(ExecutionReceipt)) == 1
