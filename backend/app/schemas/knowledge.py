@@ -124,6 +124,7 @@ class GraphEvidence(Wire):
 
 class GraphEdge(Wire):
     key: str
+    relation_version: Version = 1
     start: str
     end: str
     kind: str

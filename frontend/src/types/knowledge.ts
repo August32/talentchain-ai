@@ -88,6 +88,7 @@ export type GraphPathsRequest = {
 
 export type GraphEdge = {
   key: string;
+  relation_version?: number;
   start: string;
   end: string;
   kind: string;
