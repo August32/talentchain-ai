@@ -100,7 +100,7 @@ class TalentSkillList(StrictSnakeModel):
 
 
 class TagGraphMappingWrite(StrictSnakeModel):
-    node_key: str = Field(min_length=1, max_length=255, pattern=r"^skill:[^\s]+$")
+    node_key: str = Field(min_length=1, max_length=255, pattern=r"^skill:[1-9][0-9]{0,15}$")
     reason: str = Field(min_length=1, max_length=1000)
 
 
