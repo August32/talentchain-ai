@@ -336,6 +336,7 @@ async def view(ctx, cycle):
                     and source.talent_id == item["talent_id"]
                     and source.version_no == proof.get("source_version")
                 ):
+                    valid = False
                     continue
                 item.update(calibration.after_snapshot)
                 item["calibrations"].append(

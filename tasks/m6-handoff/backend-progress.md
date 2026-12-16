@@ -278,3 +278,6 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 最新S603专项10 passed（35.49s），并发同周期创建只允许200/409；并发同calibration_version恰好一200一409，数据库仅一校准。隐藏父级/岗位迁移后历史不泄露；缺源后仍待补充，后来有同周期真实来源可人工校准。
 - 准确端点：GET/POST /reviews/cycles；GET /reviews/cycles/{cycle_id}；POST /reviews/cycles/{cycle_id}/talents/{talent_id}/calibrations；POST /reviews/cycles/{cycle_id}/suggestions。全使用responses.documented，原审批路由不改；只同步主协调Schema/生成TS，未编辑共享设计。
 - 全库ruff与org_review_contracts.py --check已通过。现在执行完整pytest，相关失败逐项保留；S603待协调者03/04联合验收，S605未启动。
+
+- 完整回归运行中复核发现：若中间校准的来源删除、后一校准来源仍有效，后一条before_snapshot不应透出已失效前分数。已把中间失效标志传给后续before投影，保留有效after，新增专项验证。全量进程加载的是4b502af，此补丁单独新进程专项复测分列。
+- 中间校准删源补丁后11项S603专项通过（41.27s）；完整回归已过四成暂无失败输出，仍运行。独占首交SHA4b502af，主协调已合入为8e6dbc2；本次补丁独立提交便于cherry-pick。

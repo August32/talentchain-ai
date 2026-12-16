@@ -412,3 +412,28 @@ async def test_concurrent_period_creates_and_calibration_compare_and_swap(world)
     assert sorted(r.status_code for r in replies) == [200, 409], [r.text for r in replies]
     async with world.pg() as db:
         assert len((await db.scalars(select(ReviewSnapshot))).all()) == 1
+
+
+@pytest.mark.asyncio
+async def test_removed_intermediate_calibration_source_hides_before_score(world):
+    await setup(world)
+    cycle = (await create(world)).json()["data"]
+    async with world.pg() as db:
+        source = PerformanceRecord(
+            talent_id=1, period="2026Q1", version_no=3, performance=50, potential=50, evidence={"new": True}
+        )
+        db.add(source)
+        await db.commit()
+        sid = source.id
+    proof = {"source_type": "performance", "source_id": sid, "source_version": 3, "talent_id": 1}
+    assert (await calibrate(world, cycle["id"], key="middle", evidence=proof)).status_code == 200
+    assert (
+        await calibrate(world, cycle["id"], key="last", version='"2"', performance=90)
+    ).status_code == 200
+    async with world.pg() as db:
+        await db.delete(await db.get(PerformanceRecord, sid))
+        await db.commit()
+    item = (await world.request("GET", f"/reviews/cycles/{cycle['id']}")).json()["data"]["talents"][0]
+    assert item["performance"] == 90
+    assert len(item["calibrations"]) == 1
+    assert item["calibrations"][0]["before"]["performance"] is None
