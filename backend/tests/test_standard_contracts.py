@@ -53,6 +53,9 @@ def test_lite_operations():
         f"{m} /api/v1{p}" for m, p in M3_ENDPOINTS
     } | {
         "GET /api/v1/capabilities",
+        "GET /api/v1/dashboard/metrics",
+        "POST /api/v1/ask-data/exports",
+        "GET /api/v1/ask-data/exports/{task_id}/download",
         "GET /api/v1/questions",
         "POST /api/v1/questions",
         "PUT /api/v1/questions/{id}",
@@ -131,6 +134,14 @@ def test_lite_operations():
     for key, old in baseline.items():
         now = current[key]
         body = deepcopy(now["body"])
+        if key == "POST /api/v1/ask-data/stream":
+            shape = body["application/json"]
+            assert shape[0] == "AnalyticsAskRequest"
+            shape[0] = "AskDataStreamRequest"
+            for field in ("scope", "previous_message_id"):
+                assert field not in shape[1]
+                assert field in shape[2]
+                shape[2].remove(field)
         if key == "POST /api/v1/training/plans/generate":
             shape = body["application/json"]
             for field in ("succession_candidate_id", "baseline_assessment_id"):

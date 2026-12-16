@@ -1,5 +1,5 @@
 import anyio
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import delete, select
 
 from app.ai.agents.data_decision import decide
@@ -8,8 +8,16 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import SessionType
 from app.models.pgsql_models import ChatMessage, ChatSession
 from app.schemas import responses as r
+from app.schemas.analytics_m8 import (
+    AnalyticsAskRequest,
+    AnalyticsExportCreate,
+    AnalyticsResult,
+    AnalyticsScope,
+)
+from app.schemas.common import ApiResponse
 from app.schemas.knowledge import PolicyResult
-from app.schemas.modules import AskDataExportRequest, AskDataStreamRequest, ChatMessageOut, ChatSessionOut
+from app.schemas.modules import AskDataExportRequest, ChatMessageOut, ChatSessionOut
+from app.schemas.standard import TaskReceipt
 from app.services.chat_service import owned_session, streaming
 from app.services.context import get_context, ok, out, page, roles
 from app.services.report_service import export_report
@@ -27,10 +35,31 @@ async def reader(ctx=Depends(get_context)):
     return ctx
 
 
+@router.get("/dashboard/metrics", response_model=ApiResponse[AnalyticsResult])
+async def dashboard_metrics(scope: AnalyticsScope = Depends(), ctx=Depends(reader)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "驾驶舱统计尚未接入")
+
+
+@router.post("/ask-data/exports", response_model=ApiResponse[TaskReceipt])
+async def create_export(
+    body: AnalyticsExportCreate,
+    idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(reader),
+):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "异步报告尚未接入")
+
+
+@router.get("/ask-data/exports/{task_id}/download", response_class=r.Response, responses=r.EXPORT)
+async def download_export(task_id: int, ctx=Depends(reader)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "异步报告尚未接入")
+
+
 @router.post("/ask-data/stream", response_class=r.StreamingResponse, responses=r.STREAM)
 async def ask(
-    request: Request, body: AskDataStreamRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
+    request: Request, body: AnalyticsAskRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
 ):
+    if body.scope is not None or body.previous_message_id is not None:
+        raise AppException(ErrorCode.INVALID_PARAMS, "连续统计口径尚未接入，请使用已有问数入口")
     skill = await ctx.skill("skill_vanna_ask", rate=True)
     gateway = ctx.gateway("skill_vanna_ask", "data_decision", request.state.request_id)
 
