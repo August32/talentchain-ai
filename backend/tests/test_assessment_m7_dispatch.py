@@ -41,3 +41,42 @@ async def test_dispatch_checks_frozen_inputs(change):
 async def test_unversioned_dispatch_is_rejected():
     with pytest.raises(AppException):
         await validate_frozen_assessment(None, SimpleNamespace(paper_version_id=None), {})
+
+
+@pytest.mark.parametrize("delete", [False, True])
+async def test_persisted_report_cannot_be_rewritten(world, delete):
+    from datetime import UTC, datetime
+
+    from app.models.pgsql_models import AssessmentTask
+    from app.models.talent_history import AssessmentReport
+
+    async with world.pg() as db:
+        paper = Paper(code="immutable-report-test", title="合成试卷")
+        db.add(paper)
+        await db.flush()
+        version = PaperVersion(
+            paper_id=paper.id, version_no=1, operator_id=2, reason="合成证据",
+            source="test", changes={}, snapshot={"questions": []}, content_hash="a" * 64,
+            valid_from=datetime.now(UTC),
+        )
+        db.add(version)
+        await db.flush()
+        task = AssessmentTask(talent_id=1, job_id=1, paper_title="合成卷",
+                              paper_version_id=version.id)
+        db.add(task)
+        await db.flush()
+        report = AssessmentReport(
+            assessment_id=task.id, paper_version_id=version.id, report_version=1,
+            total_score=60, dimension_scores={"技术": 60},
+            payload={"items": [{"rubric": "原量规", "evidence_quote": "原作答"}]},
+            basis="原始报告",
+        )
+        db.add(report)
+        await db.commit()
+        if delete:
+            await db.delete(report)
+        else:
+            report.basis = "改写"
+        with pytest.raises(ValueError, match="Append-only"):
+            await db.flush()
+        await db.rollback()

@@ -193,14 +193,10 @@ async function seedAuth(page: Page, user: typeof HR_USER | typeof EMP_USER) {
   await page.addInitScript(
     (payload) => {
       window.localStorage.setItem(
-        'tc-auth-storage',
+        'tc_auth_session_v1',
         JSON.stringify({
-          state: {
-            token: `synthetic-${payload.username}`,
-            user: payload,
-            backendMode: 'live',
-          },
-          version: 0,
+          token: `synthetic-${payload.username}`,
+          user: payload,
         }),
       );
     },
@@ -369,7 +365,7 @@ test('S7-02 HR 端：进度卡、题库质量巡检、冻结试卷版本与评�
   await page.getByRole('button', { name: '题库与质量' }).click();
   await expect(page.getByText('题库版本与质量巡检')).toBeVisible();
   await expect(page.getByText('重复题干').first()).toBeVisible();
-  await expect(page.getByText('缺口：业务理解')).toBeVisible();
+  await expect(page.getByText('缺口：业务理解', { exact: true })).toBeVisible();
   await capture(page, info, 'm7-hr-questions');
 
   // 2. 冻结试卷版本
