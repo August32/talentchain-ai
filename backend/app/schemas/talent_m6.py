@@ -74,4 +74,54 @@ class SkillTagList(StrictSnakeModel):
     items: list[SkillTagOut] = Field(default_factory=list)
 
 
-M6_MODELS = (TalentProfileHistory, SkillTagWrite, SkillTagOut, SkillTagList)
+class TalentSkillWrite(StrictSnakeModel):
+    tag_id: int
+    original_label: str = Field(min_length=1, max_length=255)
+    proficiency: float | None = Field(default=None, ge=0, le=100)
+    evidence: TalentEvidence
+
+
+class TalentSkillReviewRequest(StrictSnakeModel):
+    status: Literal["approved", "rejected"]
+    note: str = Field(min_length=1, max_length=1000)
+
+
+class TalentSkillOut(TalentSkillWrite):
+    id: int
+    talent_id: int
+    row_version: int
+    submitted_by: int
+    review_status: Literal["pending", "approved", "rejected"]
+    reviews: list[dict] = Field(default_factory=list)
+
+
+class TalentSkillList(StrictSnakeModel):
+    items: list[TalentSkillOut] = Field(default_factory=list)
+
+
+class TagGraphMappingWrite(StrictSnakeModel):
+    node_key: str = Field(min_length=1, max_length=255, pattern=r"^skill:[^\s]+$")
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class TagGraphMappingOut(TagGraphMappingWrite):
+    id: int
+    tag_id: int
+    version_no: int
+    row_version: int
+    submitted_by: int
+    review_status: Literal["pending", "approved", "rejected"]
+    reviewer_id: int | None = None
+    reviewed_at: datetime | None = None
+    review_note: str | None = None
+
+
+class TagGraphMappingList(StrictSnakeModel):
+    items: list[TagGraphMappingOut] = Field(default_factory=list)
+
+
+M6_MODELS = (
+    TalentProfileHistory, SkillTagWrite, SkillTagOut, SkillTagList, TalentSkillWrite,
+    TalentSkillReviewRequest, TalentSkillOut, TalentSkillList,
+    TagGraphMappingWrite, TagGraphMappingOut, TagGraphMappingList,
+)

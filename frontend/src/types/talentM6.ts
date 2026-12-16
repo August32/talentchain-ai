@@ -47,3 +47,55 @@ export type SkillTagOut = {
 export type SkillTagList = {
   items?: Array<SkillTagOut>;
 };
+
+export type TalentSkillWrite = {
+  tag_id: number;
+  original_label: string;
+  proficiency?: number | null;
+  evidence: TalentEvidence;
+};
+
+export type TalentSkillReviewRequest = {
+  status: "approved" | "rejected";
+  note: string;
+};
+
+export type TalentSkillOut = {
+  tag_id: number;
+  original_label: string;
+  proficiency?: number | null;
+  evidence: TalentEvidence;
+  id: number;
+  talent_id: number;
+  row_version: number;
+  submitted_by: number;
+  review_status: "pending" | "approved" | "rejected";
+  reviews?: Array<Record<string, unknown>>;
+};
+
+export type TalentSkillList = {
+  items?: Array<TalentSkillOut>;
+};
+
+export type TagGraphMappingWrite = {
+  node_key: string;
+  reason: string;
+};
+
+export type TagGraphMappingOut = {
+  node_key: string;
+  reason: string;
+  id: number;
+  tag_id: number;
+  version_no: number;
+  row_version: number;
+  submitted_by: number;
+  review_status: "pending" | "approved" | "rejected";
+  reviewer_id?: number | null;
+  reviewed_at?: string | null;
+  review_note?: string | null;
+};
+
+export type TagGraphMappingList = {
+  items?: Array<TagGraphMappingOut>;
+};

@@ -161,11 +161,38 @@ class TalentSkill(Mutable, PgSQLBase):
     )
     talent_id: Mapped[int] = reference("talent_archives")
     tag_id: Mapped[int] = reference("skill_tags")
-    proficiency: Mapped[Decimal] = mapped_column(Numeric(6, 3))
+    proficiency: Mapped[Decimal | None] = mapped_column(Numeric(6, 3))
+    original_label: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    source_locator: Mapped[dict[str, Any]] = mapped_column(PAYLOAD, default=dict, server_default="{}")
+    submitted_by: Mapped[int] = mapped_column(KEY, default=0, server_default="0")
     review_status: Mapped[str] = mapped_column(String(64))
     source_type: Mapped[str] = mapped_column(String(64))
     source_id: Mapped[int] = mapped_column(KEY)
     source_version: Mapped[int] = mapped_column(Integer)
+
+
+class TalentSkillReview(Record, PgSQLBase):
+    __tablename__ = "talent_skill_reviews"
+    skill_id: Mapped[int] = reference("talent_skills")
+    reviewer_id: Mapped[int] = mapped_column(KEY)
+    status: Mapped[str] = mapped_column(String(32))
+    note: Mapped[str] = mapped_column(Text)
+    before_snapshot: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+    after_snapshot: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+
+
+class TagGraphMapping(Mutable, PgSQLBase):
+    __tablename__ = "tag_graph_mappings"
+    __table_args__ = (UniqueConstraint("tag_id", "version_no", name="u_tag_graph_mapping_version"),)
+    tag_id: Mapped[int] = reference("skill_tags")
+    version_no: Mapped[int] = mapped_column(Integer)
+    node_key: Mapped[str] = mapped_column(String(255))
+    reason: Mapped[str] = mapped_column(Text)
+    review_status: Mapped[str] = mapped_column(String(32), default="pending")
+    submitted_by: Mapped[int] = mapped_column(KEY)
+    reviewer_id: Mapped[int | None] = mapped_column(KEY)
+    reviewed_at: Mapped[datetime | None] = mapped_column(STAMP)
+    review_note: Mapped[str | None] = mapped_column(Text)
 
 
 class PerformanceRecord(Record, PgSQLBase):

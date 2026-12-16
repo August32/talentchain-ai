@@ -13,6 +13,9 @@ from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
+from app.core.contracts import Intent
+from app.core.exceptions import AppException, ErrorCode
+from app.models.governance import AccessMutationReceipt
 from app.models.mysql_models import HITLApproval, Notification, User
 
 
@@ -122,7 +125,7 @@ async def initialize():
     await _run(setup)
 
 
-async def create_approval(ctx, kind, talent_id, payload, title, reason):
+async def create_approval(ctx, kind, talent_id, payload, title, reason, *, idempotency_key=None):
     # Lock the same talent before callers draft, so concurrent drafts serialize across both DBs.
     if ctx.access is not None:
         source = (
@@ -133,6 +136,30 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
         await ctx.talent(talent_id, lock=True, resource=source)
     else:
         await ctx.talent(talent_id, lock=True)
+    token = stamp = None
+    if idempotency_key is not None:
+        intent = Intent(
+            ctx.access.space if ctx.access else "legacy", ctx.user.user_id,
+            "POST", "/internal/import-approvals", idempotency_key,
+        )
+        token, stamp = intent.fingerprint({
+            "kind": kind, "talent_id": talent_id, "payload": payload, "title": title, "reason": reason,
+        })
+        # Serialize absent keys on the actor, with the receipt in the approval transaction.
+        await ctx.mysql.get(User, ctx.user.user_id, with_for_update=True)
+        receipt = await ctx.mysql.scalar(select(AccessMutationReceipt).where(
+            AccessMutationReceipt.intent_hash == token,
+        ).with_for_update())
+        if receipt:
+            if receipt.request_digest != stamp or receipt.result_type != "import_approval":
+                raise AppException(ErrorCode.VERSION_CONFLICT)
+            existing = await ctx.mysql.get(HITLApproval, receipt.result_id)
+            if (
+                not existing or existing.target_talent_id != talent_id
+                or existing.initiator_id != ctx.user.user_id
+            ):
+                raise AppException(ErrorCode.VERSION_CONFLICT)
+            return existing
     if kind in ("level_change", "task_dispatch"):
         stale_rows = (
             await ctx.mysql.scalars(
@@ -166,8 +193,22 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
                 sn.is_read = 1
                 if not (sn.content or "").startswith("[已"):
                     sn.content = f"[已被新申请替代] {sn.content}"
-    thread_id = "tc_" + uuid.uuid4().hex
-    await suspend(thread_id, payload)
+    thread_id = "tc_import_" + token if token else "tc_" + uuid.uuid4().hex
+    if token:
+        async def suspend_once():
+            async with checkpointer() as saver:
+                graph = approval_graph(saver)
+                config = {"configurable": {"thread_id": thread_id}}
+                state = await graph.aget_state(config)
+                if state.values:
+                    if state.values.get("payload") != payload:
+                        raise AppException(ErrorCode.VERSION_CONFLICT)
+                    return
+                await graph.ainvoke({"payload": payload}, config)
+
+        await _run(suspend_once)
+    else:
+        await suspend(thread_id, payload)
     row = HITLApproval(
         initiator_id=ctx.user.user_id,
         approval_type=kind,
@@ -179,6 +220,12 @@ async def create_approval(ctx, kind, talent_id, payload, title, reason):
     )
     ctx.mysql.add(row)
     await ctx.mysql.flush()
+    if token:
+        ctx.mysql.add(AccessMutationReceipt(
+            intent_hash=token, request_digest=stamp, space_key=intent.space, actor_id=ctx.user.user_id,
+            method="POST", canonical_path=intent.path, result_type="import_approval",
+            result_id=row.id, result_version=row.draft_version,
+        ))
     if ctx.access is not None:
         from app.services.review_service import install
 

@@ -17,6 +17,7 @@ from app.models import MySQLBase, PgSQLBase
         ("mysql", MySQLBase, "mysql/0006_mysql_model_scope.py", 2),
         ("postgresql", PgSQLBase, "pgsql/0004_pgsql_assistant.py", 2),
         ("postgresql", PgSQLBase, "pgsql/0006_pgsql_talent_receipts.py", 1),
+        ("postgresql", PgSQLBase, "pgsql/0007_pgsql_talent_governance.py", 2),
     ],
 )
 def test_m4_additive_migrations_match_hardened_models(dialect, base, filename, table_count):

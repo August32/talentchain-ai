@@ -287,6 +287,7 @@ class ChatMessage(Versioned, PgSQLBase):
 
     __tablename__ = "chat_messages"
     policy_result: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD, nullable=True)
+    talent_result: Mapped[dict[str, Any] | None] = mapped_column(PAYLOAD, nullable=True)
     generation_status: Mapped[str] = mapped_column(
         String(64), default="completed", server_default="completed"
     )
