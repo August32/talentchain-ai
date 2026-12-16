@@ -227,6 +227,18 @@ class ReviewSnapshot(Record, PgSQLBase):
     evidence: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
 
 
+class OrgReviewCycle(Record, PgSQLBase):
+    """Immutable per-run organization/headcount and period evidence snapshot."""
+
+    __tablename__ = "org_review_cycles"
+    __table_args__ = (UniqueConstraint("period", "version_no", name="u_org_review_cycle_version"),)
+    period: Mapped[str] = mapped_column(String(64))
+    version_no: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[int] = mapped_column(KEY)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(PAYLOAD)
+    reason: Mapped[str] = mapped_column(Text)
+
+
 class SuccessionCandidate(Record, PgSQLBase):
     __tablename__ = "succession_candidates"
     __table_args__ = (
