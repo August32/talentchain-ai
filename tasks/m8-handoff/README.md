@@ -4,7 +4,7 @@
 
 ## 状态与共同契约
 
-S8-01/02按用户轻量快推要求通过本地合成数据检查点，当前放行S8-03/04；再次联合通过后才放行05/06。M8未整体验收，不进入M9。证据和未测范围见acceptance-S8-01-02-20261216.md。
+S8-01/02及S8-03/04按用户轻量快推要求通过本地合成数据检查点，当前放行最后S8-05/06。M8未整体验收，不进入M9。证据和未测范围见对应acceptance-S8-01-02与acceptance-S8-03-04记录。
 
 微观真理源：backend/app/schemas/analytics_m8.py、现有 Models/Alembic/OpenAPI 与 frontend/src/types/analyticsM8.ts；生成/漂移检查 scripts/analytics_contracts.py --check。不改M1快照。
 

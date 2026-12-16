@@ -65,9 +65,13 @@ async def rpc(request: Request, ctx=Depends(get_context)):
                         "error": {"code": -32601, "message": "Method not found"}}
         return {"jsonrpc": "2.0", "id": identifier, "result": result}
     except (ValueError, TypeError, ValidationError):
+        ctx.audit("mcp_protocol_rejected", "mcp")
+        await ctx.mysql.commit()
         return {"jsonrpc": "2.0", "id": identifier,
                 "error": {"code": -32602, "message": "Invalid request parameters"}}
     except AppException as exc:
+        ctx.audit("mcp_protocol_denied", "mcp")
+        await ctx.mysql.commit()
         return {"jsonrpc": "2.0", "id": identifier,
                 "error": {"code": -32001, "message": "Tool access denied or unavailable",
                           "data": {"code": exc.code}}}
