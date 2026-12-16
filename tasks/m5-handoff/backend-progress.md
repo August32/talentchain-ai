@@ -117,3 +117,9 @@ S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests
 协调者核对owning source确认full_name为既有TalentListItemOut基础字段，不在敏感MASK_FIELDS；generic mask_values不返回full_name不能推断姓名应隐藏。已同步共享c200ab9→2313fde的talent_label，authority人才分支改调用此helper，不直接读取原始姓名、不扩M3敏感字段目录。明确source read、非admin沿用talent_out基本视图并叠加page字段投影，admin及显式None仍整节点隐藏。前段“白名单缺姓名故真实节点全部隐藏”的限制记录是修正前状态，不是最终行为。
 
 `uv run pytest tests/standard/S5-04 tests/test_graph_identity_projection.py -q`：27 passed，44.31s，包含既有显式None隐藏专项；全树Ruff通过。未另启长全量、未启停/迁移基础设施。此接线单独提交供协调者合并。
+
+## 真实岗位授权引用修复
+
+协调浏览器实际发现Position不能传AccessService.ref（人才专用，会读取user_id）。authority岗位分支现明确ObjectRef(dept_id=position.dept_id)，仅人才用access.ref，不将岗位ID当talent_id。
+
+新增真实Position ORM+实际AccessService/角色规则/epoch专项，不使用FakeAuthority；验证无user_id的岗位可正常解析，原始源类型/ID与row_version匹配，过期版本拒绝。专项1 passed（6.76s）；全树Ruff、diff --check通过。不以本修复声称真实浏览器链已通过，交协调者复验。

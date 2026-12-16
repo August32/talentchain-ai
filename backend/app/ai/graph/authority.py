@@ -146,7 +146,13 @@ class GraphAuthority:
                 if item is None or getattr(item, "deleted_at", None):
                     return None
                 # Unsupported project/org scopes are deliberately global-only here.
-                ref = access.ref(item) if kind in ("talent", "position") else ObjectRef()
+                ref = (
+                    access.ref(item)
+                    if kind == "talent"
+                    else ObjectRef(dept_id=item.dept_id)
+                    if kind == "position"
+                    else ObjectRef()
+                )
                 if kind not in ("talent", "position"):
                     rules = (
                         await my.scalars(

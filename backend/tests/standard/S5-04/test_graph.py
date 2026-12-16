@@ -522,3 +522,55 @@ async def test_nonadmin_hidden_name_and_oversize_experience_are_not_projected(wo
         assert await authority.resolve("talent", 1) is None
         fake.mask_values.return_value = {"work_experiences": [{"description": "x" * 9000}]}
         assert await authority.resolve("experience", 1) is None
+
+
+@pytest.mark.asyncio
+async def test_real_position_authority_uses_department_ref_without_talent_attributes(world):
+    from sqlalchemy import select
+
+    from app.ai.graph.authority import GraphAuthority
+    from app.core.security import CurrentUser
+    from app.models.governance import AuthEpoch, Role, RoleRule, UserRoleBinding
+    from app.models.mysql_models import Position, User
+
+    async with world.mysql() as my, world.pg() as pg:
+        user = await my.get(User, 2)
+        epoch = await my.scalar(select(AuthEpoch).where(AuthEpoch.user_id == user.id))
+        if epoch is None:
+            epoch = AuthEpoch(user_id=user.id, epoch=1)
+            my.add(epoch)
+        role = Role(code="graph_position_read", is_preset=False, status="active")
+        my.add(role)
+        await my.flush()
+        my.add_all(
+            [
+                UserRoleBinding(user_id=user.id, role_id=role.id, scope_type="all"),
+                RoleRule(
+                    role_id=role.id,
+                    resource="position_matching",
+                    action="read",
+                    effect="allow",
+                    scope_type="all",
+                ),
+            ]
+        )
+        row = Position(dept_id=1, job_name="synthetic position", jd_raw_text="synthetic")
+        my.add(row)
+        await my.commit()
+        identity = CurrentUser(
+            user_id=user.id,
+            username=user.username,
+            display_name=user.display_name,
+            role_code=user.role_code,
+            dept_id=user.dept_id,
+            data_scope=user.data_scope,
+            auth_epoch=epoch.epoch,
+            exp=0,
+            jti="test-position-authority",
+        )
+        ctx = SimpleNamespace(mysql=my, pg=pg, access=SimpleNamespace(space="m0"), user=identity)
+        evidence = await GraphAuthority(ctx).resolve("position", row.id, row.row_version)
+        assert evidence is not None and evidence.label == row.job_name
+        assert evidence.source_type == "position" and evidence.source_id == row.id
+        assert not hasattr(row, "user_id")
+        assert await GraphAuthority(ctx).resolve("position", row.id, row.row_version + 1) is None
