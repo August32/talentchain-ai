@@ -204,6 +204,10 @@ export function TalentsPage() {
   const [recoveryAuthRevoked, setRecoveryAuthRevoked] = useState<string | null>(
     null,
   );
+  const [recentUploadTasks, setRecentUploadTasks] = useState<
+    UploadTaskProgressData[]
+  >([]);
+  const [loadingRecentTasks, setLoadingRecentTasks] = useState(false);
 
   // Secondary drawers: skill tag governance & profile history
   const [tagsDrawerOpen, setTagsDrawerOpen] = useState(false);
@@ -269,14 +273,51 @@ export function TalentsPage() {
     }
   }, [triggerCelebrate, uploadCelebrateTick]);
 
+  const loadRecentUploadTasks = useCallback(async () => {
+    if (!canEdit) return;
+    setLoadingRecentTasks(true);
+    try {
+      const list = await talentsM6Api.listUploadTasks();
+      setRecentUploadTasks(list);
+      if (list[0]?.task_id) {
+        setRecoveryTaskInput((prev) => prev || list[0].task_id);
+      }
+    } catch (err) {
+      const classified = classifyTalentError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        setRecentUploadTasks([]);
+        setRecoveredTask(null);
+        setRecoveryAuthRevoked(classified.message);
+      } else {
+        setRecentUploadTasks([]);
+      }
+    } finally {
+      setLoadingRecentTasks(false);
+    }
+  }, [canEdit]);
+
   // 切页或刷新回到人才台账时自动恢复进行中的上传轮询，并回填最近一次任务号供复查
   useEffect(() => {
+    setRecentUploadTasks([]);
+    setRecoveredTask(null);
+    setRecoveryAuthRevoked(null);
     resumeUploadIfActive();
     const saved = loadUploadRecoveryTask(user?.id);
     if (saved) {
-      setRecoveryTaskInput((prev) => prev || saved.taskId);
+      setRecoveryTaskInput(saved.taskId);
+    } else {
+      setRecoveryTaskInput('');
     }
   }, [resumeUploadIfActive, user?.id]);
+
+  useEffect(() => {
+    if (uploadOpen) {
+      void loadRecentUploadTasks();
+    }
+  }, [loadRecentUploadTasks, uploadOpen]);
 
   useEffect(() => {
     const activeId =
@@ -2032,6 +2073,61 @@ export function TalentsPage() {
                 onRetry={() => void handleRecoverUploadTask()}
               />
             )}
+
+            {/* 本人近期解析任务列表（GET /api/v1/talents/tasks，支持刷新/重登找回） */}
+            {!recoveryAuthRevoked &&
+              (loadingRecentTasks ? (
+                <SkeletonBlock className="h-12 w-full rounded-lg" />
+              ) : recentUploadTasks.length > 0 ? (
+                <div className="space-y-1.5 rounded-lg border border-border bg-elevated/60 p-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-secondary">
+                    <span>本人近期解析批次（{recentUploadTasks.length}）</span>
+                    <button
+                      type="button"
+                      onClick={() => void loadRecentUploadTasks()}
+                      className="cursor-pointer text-accent hover:underline"
+                    >
+                      刷新列表
+                    </button>
+                  </div>
+                  <div className="max-h-32 space-y-1 overflow-y-auto pr-1">
+                    {recentUploadTasks.map((task) => (
+                      <div
+                        key={task.task_id}
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-mono font-medium text-primary tabular-nums">
+                            {task.task_id}
+                          </div>
+                          <div className="font-mono text-muted tabular-nums">
+                            共 {task.total} 份 · 完成 {task.done} · 待审 {task.hitl_count} · 失败 {task.failed}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Badge
+                            tone={
+                              task.status === 'completed' ? 'success' : 'accent'
+                            }
+                          >
+                            {task.status === 'completed' ? '已完成' : '解析中'}
+                          </Badge>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setRecoveryTaskInput(task.task_id);
+                              void handleRecoverUploadTask(task.task_id);
+                            }}
+                          >
+                            查看进度
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null)}
 
             {recoveredTask && !recoveryAuthRevoked && (
               <div className="space-y-2 rounded-lg border border-border bg-elevated p-3">

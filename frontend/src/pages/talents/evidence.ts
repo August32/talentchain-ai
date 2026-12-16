@@ -1,7 +1,9 @@
 import type {
   ProfileDimension,
+  TagGraphMappingOut,
   TalentEvidence,
   TalentProfileHistory,
+  TalentSkillOut,
 } from '../../types/talentM6';
 
 export interface VerifiedDimension {
@@ -251,4 +253,94 @@ export function alignComparisonWithEvidence(
     complete,
     averages,
   };
+}
+
+export interface VerifiedTalentSkill {
+  skill: TalentSkillOut;
+  proficiency: number | null;
+  evidenceValid: boolean;
+  isFact: boolean;
+  unverifiedReason: string | null;
+}
+
+export function normalizeProficiency(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value < 0 || value > 100) return null;
+  return value;
+}
+
+export function isValidSkillNodeKey(nodeKey: string): boolean {
+  const trimmed = nodeKey.trim();
+  if (!trimmed.startsWith('skill:')) return false;
+  return trimmed.slice('skill:'.length).trim().length > 0;
+}
+
+export function resolveMappingIfMatchVersion(
+  tagRowVersion: number,
+  mappings: TagGraphMappingOut[],
+): number {
+  if (!mappings.length) return tagRowVersion;
+  const latest = [...mappings].sort((a, b) => b.version_no - a.version_no)[0];
+  return latest.row_version;
+}
+
+export function pickApprovedGraphMapping(
+  mappings: TagGraphMappingOut[],
+): TagGraphMappingOut | null {
+  const approved = mappings
+    .filter((item) => item.review_status === 'approved')
+    .sort((a, b) => b.version_no - a.version_no);
+  return approved[0] ?? null;
+}
+
+export function verifyTalentSkill(
+  talentId: number,
+  skill: TalentSkillOut,
+): VerifiedTalentSkill | null {
+  if (!skill || skill.talent_id !== talentId) return null;
+  const validEv = filterOwnEvidence(talentId, [skill.evidence]);
+  const evidenceValid = validEv.length === 1;
+  const rawProf = normalizeProficiency(skill.proficiency);
+  const proficiency = evidenceValid ? rawProf : null;
+  const isFact = skill.review_status === 'approved' && evidenceValid;
+  const unverifiedReason = !evidenceValid
+    ? '缺少同一人才的有效来源证据，分值与内容不作为事实采信'
+    : skill.review_status !== 'approved'
+      ? '尚未经异人复核批准，当前不作为正式事实采信'
+      : null;
+  return {
+    skill,
+    proficiency,
+    evidenceValid,
+    isFact,
+    unverifiedReason,
+  };
+}
+
+export function normalizeTalentSkills(
+  talentId: number,
+  items?: TalentSkillOut[] | null,
+): VerifiedTalentSkill[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((item) => verifyTalentSkill(talentId, item))
+    .filter((item): item is VerifiedTalentSkill => item !== null);
+}
+
+export function canReviewSubmittedRecord(
+  submittedBy: number,
+  currentUserId: number | null | undefined,
+  canManage: boolean,
+): { allowed: boolean; reason: string | null } {
+  if (!canManage) {
+    return { allowed: false, reason: '当前账号仅可只读查看，无复核权限' };
+  }
+  if (!currentUserId || submittedBy === currentUserId) {
+    return {
+      allowed: false,
+      reason: '按经办与复核分离规则，提交人本人不可复核此条记录',
+    };
+  }
+  return { allowed: true, reason: null };
 }

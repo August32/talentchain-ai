@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { Building2, BriefcaseBusiness, ChartNoAxesColumn, GitBranch, History, GraduationCap, FolderKanban, Layers } from 'lucide-react';
+import { Award, Building2, BriefcaseBusiness, ChartNoAxesColumn, GitBranch, History, GraduationCap, FolderKanban, Layers } from 'lucide-react';
 import { LumiMascot } from '@/components/brand/LumiMascot';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
@@ -9,11 +9,13 @@ import { talentApi } from '@/services/api';
 import type { GrowthEventOut, TalentDetailOut } from '@/types';
 import { ProfileHistoryPanel } from './ProfileHistoryDrawer';
 import { TalentLocalGraphPanel } from './TalentLocalGraphPanel';
+import { TalentSkillsPanel } from './TalentSkillsPanel';
 import { computeAvgRadar, validScores } from './scores';
 
 const pages = [
   ['overview', '画像概览', ChartNoAxesColumn],
   ['resume', '履历与项目', BriefcaseBusiness],
+  ['skills', '技能与审核', Award],
   ['growth', '成长记录', History],
   ['history', '画像历史', Layers],
   ['graph', '局部关系图', GitBranch],
@@ -185,6 +187,7 @@ export function TalentProfile({ person }: { person: TalentDetailOut }) {
     </Tabs.List>
     <Tabs.Content value="overview"><Overview person={person}/></Tabs.Content>
     <Tabs.Content value="resume"><Resume person={person}/></Tabs.Content>
+    <Tabs.Content value="skills"><TalentSkillsPanel talentId={person.id} talentName={person.full_name}/></Tabs.Content>
     <Tabs.Content value="growth"><GrowthHistory id={person.id} onResume={() => setPage("resume")}/></Tabs.Content>
     <Tabs.Content value="history"><ProfileHistoryPanel talentId={person.id} talentName={person.full_name}/></Tabs.Content>
     <Tabs.Content value="graph"><TalentLocalGraphPanel targets={[{ id: person.id, name: person.full_name }]}/></Tabs.Content>

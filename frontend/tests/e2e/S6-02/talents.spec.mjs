@@ -920,3 +920,315 @@ test('S6-02-02：标签治理二级入口新增、编辑并发冲突刷新与画
 
   expect(errors).toEqual([]);
 });
+
+test('S6-02-03：技能熟练度与异人复核、标签图谱映射版本与只采已批及近期任务列表恢复', async ({
+  page,
+  baseURL,
+}, info) => {
+  const errors = [];
+  const mappingHeaders = [];
+  const skillReviewHeaders = [];
+
+  const tags = [
+    {
+      id: 1,
+      category: '专业技能',
+      canonical_name: '分布式架构',
+      aliases: ['微服务架构'],
+      row_version: 3,
+    },
+  ];
+  let mappings = [];
+  let skills = [
+    {
+      id: 91,
+      talent_id: 101,
+      tag_id: 1,
+      original_label: '核心高可用架构设计',
+      proficiency: 0,
+      evidence: {
+        talent_id: 101,
+        source_type: 'assessment',
+        source_id: 801,
+        source_version: 2,
+        label: '林致远-架构专项测评',
+        excerpt: '实测边界题得分 0 分，按实记录。',
+        page: 2,
+      },
+      row_version: 2,
+      submitted_by: 9, // 他人提交，当前 HR(id=2) 可复核
+      review_status: 'pending',
+      reviews: [],
+    },
+    {
+      id: 92,
+      talent_id: 101,
+      tag_id: 1,
+      original_label: '本人提交待审技能',
+      proficiency: null,
+      evidence: {
+        talent_id: 101,
+        source_type: 'archive',
+        source_id: 101,
+        source_version: 1,
+        label: '林致远-个人履历',
+        excerpt: '履历提及相关架构经验，尚未评分。',
+        page: 1,
+      },
+      row_version: 1,
+      submitted_by: HR_USER.id, // 本人提交，禁止自审
+      review_status: 'pending',
+      reviews: [],
+    },
+  ];
+  let revokeSkillAuth = false;
+
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.addInitScript((sess) => {
+    localStorage.setItem('tc_auth_session_v1', JSON.stringify(sess));
+  }, makeSession(HR_USER));
+
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin !== baseURL) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    const path = url.pathname.replace('/api/v1', '');
+    const method = req.method();
+    const ok = (data) =>
+      route.fulfill({
+        status: 200,
+        json: { code: 0, message: 'ok', request_id: 's602-03', data },
+      });
+
+    if (path === '/health') return ok({ infrastructure: { mode: 'standard' } });
+    if (path === '/capabilities') {
+      return ok({
+        features: ['access:v1', 'nav:dashboard', 'nav:talents', 'nav:graph'],
+        actions: [],
+      });
+    }
+    if (path === '/notifications') return ok({ items: [], unread_count: 0 });
+    if (path === '/approvals') return ok({ items: [], total: 0 });
+    if (path === '/departments') return ok(DEPARTMENTS);
+    if (path === '/talents/summary') {
+      return ok({
+        total: 3,
+        in_service: 2,
+        candidate_pool: 1,
+        core: 3,
+        core_high_potential: 2,
+        departments: [{ dept_id: 1, dept_name: '数字研发中心', count: 1 }],
+      });
+    }
+    if (path === '/talents' && method === 'GET') {
+      return ok({ items: TALENT_LIST, total: 3, page: 1, page_size: 20 });
+    }
+    if (path === '/talents/tasks' && method === 'GET') {
+      return ok({
+        items: [
+          {
+            task_id: 'task-m6-list-09',
+            total: 1,
+            done: 1,
+            failed: 0,
+            hitl_count: 0,
+            status: 'completed',
+            items: [
+              {
+                filename: '林致远_复测补充.pdf',
+                result_status: 'completed',
+                talent_id: 101,
+                error_msg: null,
+              },
+            ],
+          },
+        ],
+      });
+    }
+    if (path === '/talents/tasks/task-m6-list-09' && method === 'GET') {
+      return ok({
+        task_id: 'task-m6-list-09',
+        total: 1,
+        done: 1,
+        failed: 0,
+        hitl_count: 0,
+        status: 'completed',
+        items: [
+          {
+            filename: '林致远_复测补充.pdf',
+            result_status: 'completed',
+            talent_id: 101,
+            error_msg: null,
+          },
+        ],
+      });
+    }
+    if (path === '/talents/tags' && method === 'GET') {
+      return ok({ items: tags });
+    }
+    if (path === '/talents/tags/1/graph-mapping' && method === 'GET') {
+      return ok({ items: mappings });
+    }
+    if (path === '/talents/tags/1/graph-mapping' && method === 'PUT') {
+      const body = req.postDataJSON();
+      mappingHeaders.push({
+        method,
+        ifMatch: req.headers()['if-match'],
+        idempotencyKey: req.headers()['idempotency-key'],
+      });
+      const nextVer = mappings.length + 1;
+      const created = {
+        id: 200 + nextVer,
+        tag_id: 1,
+        node_key: body.node_key,
+        reason: body.reason,
+        version_no: nextVer,
+        row_version: nextVer === 1 ? 1 : 4,
+        submitted_by: nextVer === 1 ? 9 : HR_USER.id, // v1 模拟他人提交可复核，v2 本人提交禁自审
+        review_status: 'pending',
+        reviewer_id: null,
+        reviewed_at: null,
+        review_note: null,
+      };
+      mappings = [created, ...mappings];
+      return ok(created);
+    }
+    if (path === '/talents/tags/1/graph-mapping/201/review' && method === 'POST') {
+      const body = req.postDataJSON();
+      mappingHeaders.push({
+        method: 'REVIEW',
+        ifMatch: req.headers()['if-match'],
+        idempotencyKey: req.headers()['idempotency-key'],
+      });
+      mappings = mappings.map((m) =>
+        m.id === 201
+          ? {
+              ...m,
+              row_version: m.row_version + 1,
+              review_status: body.status,
+              reviewer_id: HR_USER.id,
+              reviewed_at: '2026-12-16T11:50:00Z',
+              review_note: body.note,
+            }
+          : m,
+      );
+      return ok(mappings.find((m) => m.id === 201));
+    }
+    if (path === '/talents/101' && method === 'GET') {
+      return ok(makeDetail(TALENT_LIST[0]));
+    }
+    if (path === '/talents/101/skills' && method === 'GET') {
+      if (revokeSkillAuth) {
+        return route.fulfill({
+          status: 403,
+          json: {
+            code: 40301,
+            message: '技能查看权限已收回',
+            request_id: 's602-skill-403',
+            data: null,
+          },
+        });
+      }
+      return ok({ items: skills });
+    }
+    if (path === '/talents/101/skills/91/review' && method === 'POST') {
+      const body = req.postDataJSON();
+      skillReviewHeaders.push({
+        ifMatch: req.headers()['if-match'],
+        idempotencyKey: req.headers()['idempotency-key'],
+      });
+      skills = skills.map((s) =>
+        s.id === 91
+          ? {
+              ...s,
+              row_version: s.row_version + 1,
+              review_status: body.status,
+              reviews: [
+                {
+                  status: body.status,
+                  note: body.note,
+                  reviewed_at: '2026-12-16T11:52:00Z',
+                },
+              ],
+            }
+          : s,
+      );
+      return ok(skills.find((s) => s.id === 91));
+    }
+    return ok({});
+  });
+
+  await page.goto('/talents');
+  await expect(page.getByText('林致远')).toBeVisible();
+
+  // 1. 近期上传任务列表（GET /talents/tasks）恢复
+  await page.getByRole('button', { name: /批量上传简历/ }).click();
+  await expect(page.getByText('本人近期解析批次（1）')).toBeVisible();
+  await expect(page.getByText('task-m6-list-09')).toBeVisible();
+  await page.getByRole('button', { name: '查看进度' }).click();
+  await expect(page.getByText('林致远_复测补充.pdf')).toBeVisible();
+  await page.getByRole('button', { name: '关闭' }).click();
+
+  // 2. 标签治理二级入口：图谱映射版本绑定 If-Match、skill: 前缀校验、异人复核与只采已批准版本
+  await page.getByRole('button', { name: '标签治理' }).click();
+  await page.getByRole('button', { name: '图谱映射' }).first().click();
+  await expect(page.getByText('暂无已批准采用映射（待复核）')).toBeVisible();
+
+  // 非 skill: 前缀应被前端拦截
+  await page.getByLabel('图谱技能节点标识').fill('talent:101');
+  await page.getByLabel('映射依据说明').fill('测试非法前缀');
+  await page.getByRole('button', { name: '提交新映射版本' }).click();
+  await expect(page.getByText(/必须以 skill: 开头/)).toBeVisible();
+
+  // 首版提交应绑定 tag.row_version ("3")
+  await page.getByLabel('图谱技能节点标识').fill('skill:distributed_arch');
+  await page.getByLabel('映射依据说明').fill('对齐图谱标准架构节点');
+  await page.getByRole('button', { name: '提交新映射版本' }).click();
+  await expect(page.getByText(/已提交图谱映射新版本 v1/)).toBeVisible();
+  expect(mappingHeaders[0].ifMatch).toBe('"3"');
+  expect(Boolean(mappingHeaders[0].idempotencyKey)).toBe(true);
+
+  // 批准 v1（If-Match 绑定 v1.row_version "1"）后，当前采用显示 skill:distributed_arch
+  await page.getByLabel('映射 v1 复核意见').fill('核对图谱节点一致，同意采用');
+  await page.getByRole('button', { name: '批准采用' }).click();
+  await expect(
+    page.getByText('当前采用：skill:distributed_arch（v1）'),
+  ).toBeVisible();
+  expect(mappingHeaders[1].ifMatch).toBe('"1"');
+
+  // 提交二版映射：应绑定最新 mapping.row_version ("2")，且二版未批准前仍只采用 v1，并禁止自审
+  await page.getByLabel('图谱技能节点标识').fill('skill:cloud_distributed');
+  await page.getByLabel('映射依据说明').fill('尝试细化云架构节点');
+  await page.getByRole('button', { name: '提交新映射版本' }).click();
+  await expect(page.getByText(/已提交图谱映射新版本 v2/)).toBeVisible();
+  expect(mappingHeaders[2].ifMatch).toBe('"2"');
+  await expect(
+    page.getByText('当前采用：skill:distributed_arch（v1）'),
+  ).toBeVisible();
+  await expect(page.getByText('禁止自审')).toBeVisible();
+  await capture(page, info, 's602-tag-graph-mapping');
+  await page.getByRole('button', { name: '关闭' }).click();
+
+  // 3. 人才画像 -> 技能与审核：真实 0 分、未评分、禁止自审、异人复核与 403 失权清空
+  await page.getByRole('button', { name: '全景画像' }).first().click();
+  await page.getByRole('tab', { name: '技能与审核' }).click();
+  await expect(page.getByText('熟练度 0 分')).toBeVisible();
+  await expect(page.getByText('熟练度：未评分')).toBeVisible();
+  await expect(page.getByText('禁止自审')).toBeVisible();
+
+  await page.getByLabel('技能 核心高可用架构设计 复核原因').fill('已核对测评原件');
+  await page.getByRole('button', { name: '复核批准' }).click();
+  await expect(page.getByText(/已完成技能「核心高可用架构设计」复核批准/)).toBeVisible();
+  expect(skillReviewHeaders[0].ifMatch).toBe('"2"');
+  await capture(page, info, 's602-talent-skills-review');
+
+  // 失权（403）重验立即清空受限技能列表
+  revokeSkillAuth = true;
+  await page.getByRole('button', { name: '重新鉴权刷新' }).click();
+  await expect(page.getByText(/权限重验未通过 · 技能记录已隐藏/)).toBeVisible();
+  await expect(page.getByText('核心高可用架构设计')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});

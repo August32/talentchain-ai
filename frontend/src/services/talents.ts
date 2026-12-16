@@ -10,32 +10,54 @@ import type {
   SkillTagList,
   SkillTagOut,
   SkillTagWrite,
+  TagGraphMappingList,
+  TagGraphMappingOut,
+  TagGraphMappingWrite,
   TalentEvidence,
   TalentProfileHistory,
   TalentProfileSnapshot,
+  TalentSkillList,
+  TalentSkillOut,
+  TalentSkillReviewRequest,
+  TalentSkillWrite,
 } from '@/types/talentM6';
 import {
   alignComparisonWithEvidence,
+  canReviewSubmittedRecord,
   filterOwnEvidence,
   formatEvidenceSourceLabel,
+  isValidSkillNodeKey,
   normalizeAliases,
+  normalizeProficiency,
   normalizeProfileHistory,
+  normalizeTalentSkills,
+  pickApprovedGraphMapping,
+  resolveMappingIfMatchVersion,
   validateDimensionScore,
+  verifyTalentSkill,
   type AlignedComparisonView,
   type AlignedDimensionCell,
   type AlignedDimensionRow,
   type AlignedPersonInput,
   type VerifiedDimension,
   type VerifiedProfileSnapshot,
+  type VerifiedTalentSkill,
 } from '@/pages/talents/evidence';
 
 export {
   alignComparisonWithEvidence,
+  canReviewSubmittedRecord,
   filterOwnEvidence,
   formatEvidenceSourceLabel,
+  isValidSkillNodeKey,
   normalizeAliases,
+  normalizeProficiency,
   normalizeProfileHistory,
+  normalizeTalentSkills,
+  pickApprovedGraphMapping,
+  resolveMappingIfMatchVersion,
   validateDimensionScore,
+  verifyTalentSkill,
 };
 
 export type {
@@ -47,11 +69,19 @@ export type {
   SkillTagList,
   SkillTagOut,
   SkillTagWrite,
+  TagGraphMappingList,
+  TagGraphMappingOut,
+  TagGraphMappingWrite,
   TalentEvidence,
   TalentProfileHistory,
   TalentProfileSnapshot,
+  TalentSkillList,
+  TalentSkillOut,
+  TalentSkillReviewRequest,
+  TalentSkillWrite,
   VerifiedDimension,
   VerifiedProfileSnapshot,
+  VerifiedTalentSkill,
   VersionItem,
   VersionList,
 };
@@ -319,6 +349,90 @@ export const talentsM6Api = {
     apiRequest<UploadTaskProgressData>(
       `/talents/tasks/${encodeURIComponent(taskId.trim())}`,
       { signal },
+    ),
+
+  listUploadTasks: (signal?: AbortSignal) =>
+    apiRequest<{ items?: UploadTaskProgressData[] } | UploadTaskProgressData[]>(
+      '/talents/tasks',
+      { signal },
+    ).then((res) => (Array.isArray(res) ? res : (res.items ?? []))),
+
+  listTalentSkills: (talentId: number, signal?: AbortSignal) =>
+    apiRequest<TalentSkillList | TalentSkillOut[]>(
+      `/talents/${talentId}/skills`,
+      { signal },
+    ).then((res) =>
+      normalizeTalentSkills(
+        talentId,
+        Array.isArray(res) ? res : (res.items ?? []),
+      ),
+    ),
+
+  createTalentSkill: (
+    talentId: number,
+    body: TalentSkillWrite,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<TalentSkillOut>(`/talents/${talentId}/skills`, {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    }),
+
+  reviewTalentSkill: (
+    talentId: number,
+    skillId: number,
+    body: TalentSkillReviewRequest,
+    rowVersion: number,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<TalentSkillOut>(
+      `/talents/${talentId}/skills/${skillId}/review`,
+      {
+        method: 'POST',
+        body,
+        version: rowVersion,
+        idempotencyKey,
+      },
+    ),
+
+  listTagGraphMappings: (tagId: number, signal?: AbortSignal) =>
+    apiRequest<TagGraphMappingList | TagGraphMappingOut[]>(
+      `/talents/tags/${tagId}/graph-mapping`,
+      { signal },
+    ).then((res) => {
+      const items = Array.isArray(res) ? res : (res.items ?? []);
+      return [...items].sort((a, b) => b.version_no - a.version_no);
+    }),
+
+  upsertTagGraphMapping: (
+    tagId: number,
+    body: TagGraphMappingWrite,
+    ifMatchVersion: number,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<TagGraphMappingOut>(`/talents/tags/${tagId}/graph-mapping`, {
+      method: 'PUT',
+      body,
+      version: ifMatchVersion,
+      idempotencyKey,
+    }),
+
+  reviewTagGraphMapping: (
+    tagId: number,
+    mappingId: number,
+    body: TalentSkillReviewRequest,
+    rowVersion: number,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<TagGraphMappingOut>(
+      `/talents/tags/${tagId}/graph-mapping/${mappingId}/review`,
+      {
+        method: 'POST',
+        body,
+        version: rowVersion,
+        idempotencyKey,
+      },
     ),
 
   listArchiveVersions: (

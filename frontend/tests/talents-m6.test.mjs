@@ -2,9 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alignComparisonWithEvidence,
+  canReviewSubmittedRecord,
   filterOwnEvidence,
+  isValidSkillNodeKey,
   normalizeAliases,
   normalizeProfileHistory,
+  normalizeTalentSkills,
+  pickApprovedGraphMapping,
+  resolveMappingIfMatchVersion,
   validateDimensionScore,
 } from '../src/pages/talents/evidence.ts';
 
@@ -134,4 +139,103 @@ test('同义词输入支持中英文分隔符并忽略大小写去重', () => {
     normalizeAliases('微服务架构，分布式系统、微服务架构, Microservices\nmicroservices'),
     ['微服务架构', '分布式系统', 'Microservices'],
   );
+});
+
+test('技能审核校验同人证据、真实零分/未评分及审核前不当作事实', () => {
+  const skills = normalizeTalentSkills(101, [
+    {
+      id: 1,
+      talent_id: 101,
+      tag_id: 10,
+      original_label: '零分实测技能',
+      proficiency: 0,
+      evidence: ownEv(101),
+      row_version: 1,
+      submitted_by: 2,
+      review_status: 'approved',
+      reviews: [],
+    },
+    {
+      id: 2,
+      talent_id: 101,
+      tag_id: 11,
+      original_label: '待审未评分技能',
+      proficiency: null,
+      evidence: ownEv(101),
+      row_version: 1,
+      submitted_by: 2,
+      review_status: 'pending',
+      reviews: [],
+    },
+    {
+      id: 3,
+      talent_id: 101,
+      tag_id: 12,
+      original_label: '串用他人证据技能',
+      proficiency: 95,
+      evidence: ownEv(202),
+      row_version: 1,
+      submitted_by: 2,
+      review_status: 'approved',
+      reviews: [],
+    },
+    {
+      id: 4,
+      talent_id: 202,
+      tag_id: 13,
+      original_label: '非本人技能行',
+      proficiency: 88,
+      evidence: ownEv(202),
+      row_version: 1,
+      submitted_by: 2,
+      review_status: 'approved',
+      reviews: [],
+    },
+  ]);
+
+  assert.equal(skills.length, 3);
+  assert.equal(skills[0].proficiency, 0);
+  assert.equal(skills[0].isFact, true);
+  assert.equal(skills[1].proficiency, null);
+  assert.equal(skills[1].isFact, false);
+  assert.equal(skills[2].evidenceValid, false);
+  assert.equal(skills[2].proficiency, null);
+  assert.equal(skills[2].isFact, false);
+});
+
+test('图谱映射前缀校验、If-Match 版本绑定、仅采用已批准版本与禁止自审', () => {
+  assert.equal(isValidSkillNodeKey('skill:distributed_arch'), true);
+  assert.equal(isValidSkillNodeKey('skill:'), false);
+  assert.equal(isValidSkillNodeKey('talent:101'), false);
+
+  assert.equal(resolveMappingIfMatchVersion(3, []), 3);
+  const mappings = [
+    {
+      id: 11,
+      tag_id: 1,
+      node_key: 'skill:v1',
+      reason: '首版',
+      version_no: 1,
+      row_version: 2,
+      submitted_by: 2,
+      review_status: 'approved',
+    },
+    {
+      id: 12,
+      tag_id: 1,
+      node_key: 'skill:v2',
+      reason: '二版待审',
+      version_no: 2,
+      row_version: 5,
+      submitted_by: 3,
+      review_status: 'pending',
+    },
+  ];
+  assert.equal(resolveMappingIfMatchVersion(3, mappings), 5);
+  assert.equal(pickApprovedGraphMapping(mappings)?.node_key, 'skill:v1');
+  assert.equal(pickApprovedGraphMapping([mappings[1]]), null);
+
+  assert.equal(canReviewSubmittedRecord(2, 2, true).allowed, false);
+  assert.equal(canReviewSubmittedRecord(2, 3, true).allowed, true);
+  assert.equal(canReviewSubmittedRecord(2, 3, false).allowed, false);
 });
