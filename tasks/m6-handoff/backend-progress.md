@@ -283,3 +283,21 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 中间校准删源补丁后11项S603专项通过（41.27s）；完整回归已过四成暂无失败输出，仍运行。独占首交SHA4b502af，主协调已合入为8e6dbc2；本次补丁独立提交便于cherry-pick。
 
 - 校准自由dict证据入口补充严格标识校验：source_id/source_version/talent_id须真实整数且安全范围，拒绝嵌套对象/布尔/超界后才查ORM，避免外部错误变成数据库500。全量仍按4b502af单进程跑，后续修正均分列专项复测。
+
+## S6-05最小契约提案（只读评估，未放行未编码）
+现有match_service/explain_match缺失项补0、模型可改总分、预警把合格数当在职数，不能复用为Standard事实口径。建议由主协调硬化以下最小增量：
+1. Position.required_qualifications_json:list[str]（可先以规范证书名匹配现有Certificate.name/valid_from/expires_on，缺记录=待核实，不凭无记录断言不持证）。同步PositionUpdateRequest/PositionOut、JobModel允许抽取；versions.FIELDS['position']及PositionVersion.requirements必须纳入资质要求，避免职位快照漏字段。Worker仅在放行后修改JobModel/独占服务，其余协调者写。
+2. matching_m6基础：MatchEvidence(source_type,source_id,source_version,talent_id可空,locator,excerpt安全片段)，HardCondition(field,required,actual:any|null,status=pass/fail/pending_verification,evidence[])；MatchFactor(key=skill_fit/experience_fit/assessment_fit/vector_score,score:float|null,reason,evidence[])；CandidateMatch(talent_id,eligibility=eligible/ineligible/pending_verification,hard_conditions,factors,total_score:float|null,rank:int|null,missing_fields[],archive_version_id,profile_version_id)。所有数值0与未知null严格区分，不对缺失维度重分配权重，正权重分项缺失则total/rank=null；硬门槛fail/pending不进入正式排名。
+3. 冻结对照：Weights四项0..1且sum=1；WeightCompareRequest(job_id,talent_ids1..50,baseline_weight_version_id,candidate_weights)；WeightCompareResult(job_id,position_version_id,baseline_weight_version_id,snapshot_hash,baseline_weights,candidate_weights,items[{talent_id,eligibility,factors同一份,before_score|null,after_score|null,before_rank|null,after_rank|null,hard_conditions}],scope_note)。建议POST /matching/compare-weights；一次读取冻结候选+来源+向量，重复用同一factors复算，不重新模型评分；after只试算、不动Position.current_weight_id/WeightVersion。权重正式保存另需PUT /positions/{id}/weights +If-Match+Idempotency-Key且单独确认，复用capture(weights)。
+4. Standard双向结果建议新增POST /matching/m6/job-to-talents、POST /matching/m6/talent-to-jobs返回含CandidateMatch的列表（或批准旧结果Schema total/vector/分项变nullable并增加status；旧强float契约不能表达缺证据），保留Legacy接口兼容逻辑。方向不同共享同一hard-filter和程序分项引擎，向量仅召回不能豁免门槛，模型只能解释已计算数字。
+5. 缺口与继任：建议GET /positions/{id}/succession -> SuccessionPlan(run_key,job_id,position_version_id,target,in_service,candidate_pool,vacant,overstaffed,qualified_count,qualification_pending_count,candidates[])。在职口径按实际job_id+status，qualified_count独列，候选池不占编制。candidate含CandidateMatch/gaps[{dimension,current_score|null,target_score,gap|null,evidence}]/readiness=ready/development/pending_evidence/expected_months:int|null/preparation_evidence[]/uncertainties[]。预计周期无有效依据须null，不能伪造0。
+6. 继任培养草稿：POST /positions/{id}/succession-drafts +Idempotency-Key，body{talent_id,run_key或snapshot_hash,reason}；返回{id或execution_key,status='draft',job_id,talent_id,gaps,expected_months|null,evidence,uncertainties,actions建议列表}，仅PG保存SuccessionCandidate.evidence.draft，不创建TrainingPlan、不派发、不任命。缺准备周期/匹配分时当前SuccessionCandidate.expected_months/total_score NOT NULL会迫使假0，建议协调者改nullable（check约束可保留）或明确只持久化两者皆有据者、待核实只返回不落该表；优先nullable以便保存缺据草稿。
+7. 版本与审核：JobMatchResult已具position_version_id/profile_version_id/weight_version_id/hard_conditions/evidence，应强制填绑定；原始radar_scores、work_years默认0不能充当证据，学历'其他'也不能自动当已核实不达标。M6模型/提示词只用授权归属证据，级别/继任高风险结论须独立复核或明确待人工；scope及版本变化时409/403，别自动重排旧冻结对照。以上准确命名/端点由协调者最终锁定，Worker等待放行。
+
+## S6-03全量结果（Worker首轮，原始失败保留）
+- 命令：backend/下TC_STANDARD=m0、UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime，uv run --no-sync pytest -q --junitxml=../.standard-local/m6-s603-worker-full.xml。
+- 原始结果：2 failed / 649 passed / 26 skipped，677 tests，711.13s；XML无errors。文件.standard-local/m6-s603-worker-full.xml（本机忽略目录）保留初轮，不被复测覆盖。
+- FAIL test_standard_contracts.py::test_lite_operations：共享增量允许列表未列 GET/POST /api/v1/reviews/cycles、GET /api/v1/reviews/cycles/{cycle_id}、POST /api/v1/reviews/cycles/{cycle_id}/talents/{talent_id}/calibrations、POST /api/v1/reviews/cycles/{cycle_id}/suggestions。交协调者扩展清单，不改Lite64条原快照。
+- FAIL test_stream_disconnect.py::test_real_http_disconnect_closes_provider_and_saves_partial：provider关闭事件2秒超时。chat_service/streaming由主协调独占且已另行修复，本Worker不改共享服务或测试；该失败仍保留，需协调者在最新集成基线复测。
+- 全量进程加载独占4b502af+协调者org_reviews Schema/TS，之后b74cbf3删源before保护补丁11专项通过41.27s、b2225ac标识验证3专项通过21.25s；不将这些说成全量一次全绿。ruff全库与org_review_contracts --check通过。源文件增量零裸SQL。
+- 完成S603代码与提案，等待共享03/04整合及后续05明确放行。主协调报告联合22专项/真实API E05浏览器为独立证据，不与本Worker mock+SQLite数据合计。
