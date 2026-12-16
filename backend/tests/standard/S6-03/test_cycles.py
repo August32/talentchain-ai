@@ -182,6 +182,19 @@ async def test_role_boundaries_and_bad_evidence(world):
         await world.request("GET", f"/reviews/cycles/{cycle['id']}", role="executive")
     ).status_code == 200
     assert (await calibrate(world, cycle["id"], source_id=999)).status_code == 400
+    assert (
+        await calibrate(
+            world,
+            cycle["id"],
+            key="bad-shape",
+            evidence={
+                "source_type": "performance",
+                "source_id": {"bad": "shape"},
+                "source_version": 2,
+                "talent_id": 1,
+            },
+        )
+    ).status_code == 400
 
 
 async def policy(world):

@@ -281,3 +281,5 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 
 - 完整回归运行中复核发现：若中间校准的来源删除、后一校准来源仍有效，后一条before_snapshot不应透出已失效前分数。已把中间失效标志传给后续before投影，保留有效after，新增专项验证。全量进程加载的是4b502af，此补丁单独新进程专项复测分列。
 - 中间校准删源补丁后11项S603专项通过（41.27s）；完整回归已过四成暂无失败输出，仍运行。独占首交SHA4b502af，主协调已合入为8e6dbc2；本次补丁独立提交便于cherry-pick。
+
+- 校准自由dict证据入口补充严格标识校验：source_id/source_version/talent_id须真实整数且安全范围，拒绝嵌套对象/布尔/超界后才查ORM，避免外部错误变成数据库500。全量仍按4b502af单进程跑，后续修正均分列专项复测。

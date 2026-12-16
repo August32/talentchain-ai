@@ -471,6 +471,16 @@ async def calibrate(ctx, cycle_id, talent_id, body, version, key):
     records = await history(ctx, cycle, item)
     check_version(version, len(records) + 1)
     proof = body.evidence
+    if (
+        proof.get("source_type") != "performance"
+        or type(proof.get("talent_id")) is not int
+        or proof["talent_id"] != talent_id
+        or any(
+            type(proof.get(field)) is not int or not 1 <= proof[field] <= 2**53 - 1
+            for field in ("source_id", "source_version")
+        )
+    ):
+        fail("校准证据标识无效", ErrorCode.INVALID_PARAMS)
     source = await ctx.pg.get(PerformanceRecord, proof.get("source_id"))
     if not (
         source
