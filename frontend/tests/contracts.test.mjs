@@ -35,4 +35,11 @@ test('流式消息只接受一个终态，并区分断网和正常拒答', () =>
   assert.throws(()=>blocked.accept('done',done));
   assert.throws(()=>streamGuard().accept('delta',{content:'提前到达'}));
   assert.throws(()=>streamGuard().accept('meta',{...meta,message_id:2**53}));
+  const stateless=streamGuard();
+  stateless.accept('meta',{mode:'stateless',session_id:null,message_id:null,request_id:'graph'});
+  stateless.accept('delta',{content:'已核验关系'});
+  stateless.accept('done',done);
+  stateless.close();
+  assert.throws(()=>streamGuard().accept('meta',{...meta,mode:'stateless'}));
+  assert.throws(()=>streamGuard().accept('meta',{...meta,mode:'unknown'}));
 });

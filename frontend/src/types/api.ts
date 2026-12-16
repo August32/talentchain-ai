@@ -40,9 +40,10 @@ export interface PaginatedData<T> {
 }
 
 export interface SSEMetaPayload {
-  session_id: number;
-  message_id: number;
+  session_id: number | null;
+  message_id: number | null;
   request_id: string;
+  mode?: 'conversation' | 'stateless';
 }
 
 export interface SSEStepStatusPayload {

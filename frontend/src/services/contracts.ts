@@ -42,7 +42,10 @@ export function streamGuard() {
       }
       const d = data as Record<string, unknown>;
       const valid = {
-        meta: Number.isSafeInteger(d.session_id) && Number.isSafeInteger(d.message_id) && typeof d.request_id === 'string',
+        meta: typeof d.request_id === 'string' && (d.mode === 'stateless'
+          ? d.session_id === null && d.message_id === null
+          : (d.mode === undefined || d.mode === 'conversation')
+            && Number.isSafeInteger(d.session_id) && Number.isSafeInteger(d.message_id)),
         step_status: ['retrieving', 'reranking', 'generating_sql', 'querying_db', 'analyzing'].includes(String(d.step)) && typeof d.label === 'string',
         citations: Array.isArray(d.citations) && d.citations.every(c =>
           c && Number.isSafeInteger(c.kb_doc_id) && [c.doc_title, c.section_title, c.snippet].every(v => typeof v === 'string')),

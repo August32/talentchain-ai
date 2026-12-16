@@ -147,3 +147,13 @@ def test_graph_correction_requires_version_and_sync_is_bounded():
     with pytest.raises(ValidationError):
         GraphEdge(key="e1", start="n1", end="n2", kind="has_skill", layer="inference",
                   evidence=[], source_type="archive", source_id=1, source_version=1)
+
+
+def test_stateless_meta_has_no_fabricated_conversation_ids():
+    from app.schemas.common import SSEMetaPayload
+
+    assert SSEMetaPayload(mode="stateless", session_id=None, message_id=None,
+                          request_id="synthetic").mode == "stateless"
+    for mode, session in (("conversation", None), ("stateless", 1)):
+        with pytest.raises(ValidationError):
+            SSEMetaPayload(mode=mode, session_id=session, message_id=session, request_id="synthetic")

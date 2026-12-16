@@ -35,9 +35,19 @@ class PaginatedData[T](StrictSnakeModel):
 
 
 class SSEMetaPayload(StrictSnakeModel):
-    session_id: int
-    message_id: int
+    session_id: int | None
+    message_id: int | None
     request_id: str
+    mode: Literal["conversation", "stateless"] = "conversation"
+
+    @model_validator(mode="after")
+    def check_mode(self):
+        if self.mode == "stateless":
+            if self.session_id is not None or self.message_id is not None:
+                raise ValueError("Stateless streams have no persisted conversation identifiers")
+        elif self.session_id is None or self.message_id is None:
+            raise ValueError("Conversation streams require persisted identifiers")
+        return self
 
 
 class SSEStepStatusPayload(StrictSnakeModel):
