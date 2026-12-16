@@ -110,6 +110,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
     await st.check(settings)
 
     label = "tc_m7_routed_" + uuid4().hex
+    print(f"owned_namespace={label}")
     assert re.fullmatch(r"tc_m7_routed_[0-9a-f]{32}", label)
     configured_dbs = {make_url(settings.mysql_dsn).database, make_url(settings.pg_dsn).database}
     assert label not in (configured_dbs | FORBIDDEN_NAMESPACES)
@@ -207,7 +208,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
                 job_category="tech",
                 target_headcount=2,
                 min_education="本科",
-                min_work_years=2,
+                min_work_years=Decimal("2.0"),
                 jd_raw_text="负责政企AI工程架构与治理",
                 standard_radar_json={"专业技术": 80, "业务理解": 80},
                 required_skills_json=[],
@@ -219,7 +220,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
                 target_level="L2",
                 content_type="doc",
                 resource_url="https://synthetic.local/c1",
-                duration_hours=2.0,
+                duration_hours=Decimal("2.0"),
                 course_summary="实库受控测试课程一",
             )
             c2 = TrainingCourse(
@@ -228,7 +229,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
                 target_level="L2",
                 content_type="doc",
                 resource_url="https://synthetic.local/c2",
-                duration_hours=2.0,
+                duration_hours=Decimal("2.0"),
                 course_summary="实库受控测试课程二",
             )
             db.add_all([job, c1, c2])
@@ -651,7 +652,7 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
             await pg.flush()
             outer_pg1_id = outer_pg1.id
 
-            created = await asyncio.wait_for(
+            generated_plan = await asyncio.wait_for(
                 draft_plan(
                     ctx1,
                     await pg.get(TalentArchive, talent_id),
@@ -661,9 +662,9 @@ async def test_routed_execution_real_mysql_pg_outer_writes_and_guards(monkeypatc
                 ),
                 45,
             )
-            plan_id = created["plan"]["id"]
-            approval_id = created["approval_id"]
-            assert created["plan"]["status"] == "draft"
+            plan_id = generated_plan["plan"]["id"]
+            approval_id = generated_plan["approval_id"]
+            assert generated_plan["plan"]["status"] == "draft"
             assert await pg.get(GrowthEvent, outer_pg1_id) is not None
             await my.commit()
             await pg.commit()

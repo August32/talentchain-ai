@@ -105,3 +105,10 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 已读testing-M7-routed-admin-results.md及admin日志尾：建库/建表/合成种子/继任查询/清理成功，目标RoutedExecution未执行；测试调用不存在matching_service.create_draft导致AttributeError。主协调此前静态审查漏项，不能把权限解除说成事务门禁通过。
 
 修订测试为save_draft，同步审阅后续接口并改用HITLApproveRequest(review_comment=...)替代错误SimpleNamespace.comment；撤权守卫使用真实AccessService.refresh校验AuthEpoch（legacy Context不支持该守卫），其余事务/预算/并发断言保留。Runner import顺序调整及SHA更新。交接命令限定backend Ruff+新Runner，原根目录scripts既有10项问题不顺手扩范围。原报告保留，下一轮结果写testing-M7-routed-admin-retry-results.md并先备份旧XML/log。没有执行测试或修改生产源码，无新增测试范围，Core保持运行供该单项复跑，M7未验收。
+
+## M7最终项目内轻量验收（2026-12-16）
+用户改为授权协调者自行执行直到验收。本轮真实运行固定Runner，依次暴露并修订测试Numeric整数/Decimal落库尺度造成的伪冻结漂移、局部created字典覆盖namespace标志的清理错误；生产源码不改。真实MySQL/PG受控执行最终1通过12.64秒，预算/回执、HR1/HR2外层写事务、独立审批生效及未批准/并发/未知结果/撤权/漂移断言通过。此前清理错误遗留tc_m7_routed_e3cdac2fb36e44759d6efe7ade7caaa5，仅对此精确本轮空间执行DropSchema并验证，最终两库该前缀盘点为空。
+
+最终backend Ruff与新Runner定向Ruff通过；专项59通过/2 opt-in跳过114.28秒，未批预算负向另1通过9.71秒。专项显式排除SQLite正向独立预算事务限制所在文件，文件负向单独通过；原65/1/1及后续实库权限/笔误/伪漂移/清理失败均保留，不宣称全后端全绿。2 skip的实库受控执行本轮独立通过，测评竞争沿首组独立通过证据。前端无改动沿用44单测/44浏览器和2真实API/Edge分轮证据，Worker3项隔离入口通过。
+
+创建acceptance-M7-20261216.md，更新00和入口最新状态。M7 S7-01～04及E03/E04/E06按用户已接受的项目内轻量验收完成。全后端最终整库、独立实库训练Worker进程、真实供应商/660质量/生产性能未验收，费用0，无待批准契约提案。standard.ps1 stop Core退出0，docker ps项目筛选为空，服务已停止卷保留；不push/部署/发布、不进入M8。

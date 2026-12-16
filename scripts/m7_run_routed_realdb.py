@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = "tests/standard/S7-03/test_routed_execution_live_databases.py"
-TEST_SHA256 = "93af563b66db9b9e1081a5ba35ffcb59644396fcead90c24c9ff96397436c4e4"
+TEST_SHA256 = "1c3d1e5a483213de70f7725bda3aeb43838812f6b4ef5d35a73f0ed4a7f5aadd"
 
 
 def main():
