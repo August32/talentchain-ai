@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { ScoreRing } from '@/components/brand/ScoreRing';
@@ -44,6 +44,12 @@ import {
   talentApi,
   trainingApi,
 } from '@/services/api';
+import {
+  classifyTrainingError,
+  createTrainingIdempotencyKey,
+  trainingM7Api,
+  type SuccessionDraftOut,
+} from '@/services/training';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   CapabilityDiagnosisData,
@@ -53,6 +59,14 @@ import type {
   TrainingCourseOut,
   TrainingPlanOut,
 } from '@/types';
+import {
+  canPerformLearningAction,
+  isTrainingResponseValid,
+  parseSuccessionBridgeParams,
+  resolveEffectiveTalentId,
+} from './m7Logic';
+import { TrainingEffectsSection } from './TrainingEffectsSection';
+import { TrainingStepsSection } from './TrainingStepsSection';
 
 const LEVEL_RANK_ORDER: Record<TalentLevel, number> = {
   L1: 1,
@@ -86,21 +100,50 @@ function getMilestoneVisual(title: string): {
 
 export function TrainingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
   const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
   const isEmployee = user?.role_code === 'employee';
+  const currentUserId = user?.id ?? null;
+
+  const bridgeParams = useMemo(
+    () => parseSuccessionBridgeParams(location.search),
+    [location.search],
+  );
 
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
-  const [selectedTalentId, setSelectedTalentId] = useState<number>(
-    user?.bound_talent_id ?? 1,
+  const [selectedTalentId, setSelectedTalentId] = useState<number>(() =>
+    resolveEffectiveTalentId(
+      user?.role_code,
+      user?.bound_talent_id,
+      bridgeParams.talentId,
+      1,
+    ),
   );
 
   const [diagnosis, setDiagnosis] = useState<CapabilityDiagnosisData | null>(null);
   const [plans, setPlans] = useState<TrainingPlanOut[]>([]);
   const [timeline, setTimeline] = useState<GrowthTimelineData | null>(null);
   const [courses, setCourses] = useState<TrainingCourseOut[]>([]);
+
+  // Succession bridge verified draft state (HR/Admin only)
+  const [successionDraft, setSuccessionDraft] = useState<SuccessionDraftOut | null>(null);
+  const [bridgeLoading, setBridgeLoading] = useState(false);
+  const [bridgeError, setBridgeError] = useState<string | null>(null);
+  const [baselineAssessmentIdInput, setBaselineAssessmentIdInput] = useState('');
+  const [effectsRefreshSignal, setEffectsRefreshSignal] = useState(0);
+
+  // Auth/identity/revocation epoch guards
+  const [authEpoch, setAuthEpoch] = useState(1);
+  const authEpochRef = useRef(1);
+  const activeUserIdRef = useRef<number | null>(currentUserId);
+  const activeTalentIdRef = useRef<number>(selectedTalentId);
+  const loadSeqRef = useRef(0);
+  const bridgeSeqRef = useRef(0);
+  const revokedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -156,10 +199,52 @@ export function TrainingPage() {
     };
   }, []);
 
+  const clearSensitiveState = useCallback((message?: string) => {
+    revokedRef.current = true;
+    setDiagnosis(null);
+    setPlans([]);
+    setTimeline(null);
+    setCourses([]);
+    setSuccessionDraft(null);
+    setQuizPlan(null);
+    if (message) {
+      setErrorMsg(message);
+    }
+  }, []);
+
+  // Reset sensitive data and bump auth epoch on account/token switch
+  useEffect(() => {
+    authEpochRef.current += 1;
+    setAuthEpoch(authEpochRef.current);
+    activeUserIdRef.current = currentUserId;
+    revokedRef.current = false;
+    setDiagnosis(null);
+    setPlans([]);
+    setTimeline(null);
+    setSuccessionDraft(null);
+    setQuizPlan(null);
+    hasLoadedRef.current = false;
+  }, [currentUserId, token]);
+
+  useEffect(() => {
+    activeTalentIdRef.current = selectedTalentId;
+  }, [selectedTalentId]);
+
   useEffect(() => {
     if (!isHrOrAdmin) {
-      setSelectedTalentId(user?.bound_talent_id ?? 1);
+      const selfId = resolveEffectiveTalentId(
+        user?.role_code,
+        user?.bound_talent_id,
+        null,
+        1,
+      );
+      setSelectedTalentId(selfId);
+      setSuccessionDraft(null);
+      setBridgeError(null);
       return;
+    }
+    if (bridgeParams.talentId) {
+      setSelectedTalentId(bridgeParams.talentId);
     }
     talentApi
       .list({ page: 1, page_size: 50, person_status: 'in_service' })
@@ -167,7 +252,8 @@ export function TrainingPage() {
         setTalents(res.items);
         if (
           res.items.length > 0 &&
-          !res.items.some((t) => t.id === selectedTalentId)
+          !bridgeParams.talentId &&
+          !res.items.some((t) => t.id === activeTalentIdRef.current)
         ) {
           setSelectedTalentId(res.items[0].id);
         }
@@ -175,9 +261,78 @@ export function TrainingPage() {
       .catch(() => {
         // ignore
       });
-  }, [isHrOrAdmin, selectedTalentId, user?.bound_talent_id]);
+  }, [bridgeParams.talentId, isHrOrAdmin, user?.bound_talent_id, user?.role_code]);
+
+  // Re-validate succession draft from server when HR enters via /training?succession_candidate_id=...&job_id=...
+  useEffect(() => {
+    if (!isHrOrAdmin || !bridgeParams.successionCandidateId || !bridgeParams.jobId) {
+      setSuccessionDraft(null);
+      setBridgeError(null);
+      setBridgeLoading(false);
+      return;
+    }
+    const seq = ++bridgeSeqRef.current;
+    const issuedEpoch = authEpochRef.current;
+    const issuedUserId = currentUserId;
+    const targetDraftId = bridgeParams.successionCandidateId;
+    const targetJobId = bridgeParams.jobId;
+    setBridgeLoading(true);
+    setBridgeError(null);
+
+    void trainingM7Api
+      .getSuccessionDraft(targetJobId, targetDraftId)
+      .then((draft) => {
+        if (
+          !isTrainingResponseValid({
+            issuedSeq: seq,
+            currentSeq: bridgeSeqRef.current,
+            issuedUserId,
+            currentUserId: activeUserIdRef.current,
+            issuedTargetId: targetDraftId,
+            currentTargetId: targetDraftId,
+            issuedAuthEpoch: issuedEpoch,
+            currentAuthEpoch: authEpochRef.current,
+            revoked: revokedRef.current,
+          })
+        ) {
+          return;
+        }
+        setSuccessionDraft(draft);
+        setSelectedTalentId(draft.talent_id);
+      })
+      .catch((err) => {
+        if (seq !== bridgeSeqRef.current) return;
+        const classified = classifyTrainingError(err);
+        setSuccessionDraft(null);
+        setBridgeError(classified.message);
+        if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+          clearSensitiveState(classified.message);
+        }
+      })
+      .finally(() => {
+        if (seq === bridgeSeqRef.current) {
+          setBridgeLoading(false);
+        }
+      });
+  }, [
+    bridgeParams.jobId,
+    bridgeParams.successionCandidateId,
+    clearSensitiveState,
+    currentUserId,
+    isHrOrAdmin,
+  ]);
 
   const loadTrainingData = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    const targetTalentId = resolveEffectiveTalentId(
+      user?.role_code,
+      user?.bound_talent_id,
+      selectedTalentId,
+      1,
+    );
+    const issuedUserId = currentUserId;
+    const issuedEpoch = authEpochRef.current;
+
     if (!hasLoadedRef.current) {
       setLoading(true);
     } else {
@@ -186,25 +341,53 @@ export function TrainingPage() {
     setErrorMsg(null);
     try {
       const [diagRes, plansRes, timelineRes, coursesRes] = await Promise.all([
-        trainingApi.getDiagnosis(selectedTalentId),
-        trainingApi.listPlans(isHrOrAdmin ? selectedTalentId : undefined),
-        talentApi.getGrowthTimeline(selectedTalentId),
+        trainingApi.getDiagnosis(targetTalentId),
+        trainingApi.listPlans(isHrOrAdmin ? targetTalentId : undefined),
+        talentApi.getGrowthTimeline(targetTalentId),
         trainingApi.listCourses(),
       ]);
+      if (
+        !isTrainingResponseValid({
+          issuedSeq: seq,
+          currentSeq: loadSeqRef.current,
+          issuedUserId,
+          currentUserId: activeUserIdRef.current,
+          issuedTargetId: targetTalentId,
+          currentTargetId: activeTalentIdRef.current,
+          issuedAuthEpoch: issuedEpoch,
+          currentAuthEpoch: authEpochRef.current,
+          revoked: revokedRef.current,
+        })
+      ) {
+        return;
+      }
       setDiagnosis(diagRes);
       setPlans(plansRes);
       setTimeline(timelineRes);
       setCourses(coursesRes);
       hasLoadedRef.current = true;
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : '加载培训赋能与成长台账失败',
-      );
+      if (seq !== loadSeqRef.current) return;
+      const classified = classifyTrainingError(err);
+      if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+        clearSensitiveState(classified.message);
+        return;
+      }
+      setErrorMsg(classified.message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [isHrOrAdmin, selectedTalentId]);
+  }, [
+    clearSensitiveState,
+    currentUserId,
+    isHrOrAdmin,
+    selectedTalentId,
+    user?.bound_talent_id,
+    user?.role_code,
+  ]);
 
   useEffect(() => {
     void loadTrainingData();
@@ -218,8 +401,18 @@ export function TrainingPage() {
   }, [selectedTalentId, talents, timeline?.current_level]);
 
   const visiblePlans = useMemo(() => {
-    return plans.filter((p) =>
-      p.status !== 'draft' && (!isHrOrAdmin || p.talent_id === selectedTalentId),
+    return plans.filter((p) => {
+      if (isEmployee) {
+        return p.status !== 'draft' && p.talent_id === selectedTalentId;
+      }
+      return p.status !== 'draft' && p.talent_id === selectedTalentId;
+    });
+  }, [isEmployee, plans, selectedTalentId]);
+
+  const draftPlans = useMemo(() => {
+    if (!isHrOrAdmin) return [];
+    return plans.filter(
+      (p) => p.status === 'draft' && p.talent_id === selectedTalentId,
     );
   }, [isHrOrAdmin, plans, selectedTalentId]);
 
@@ -233,8 +426,31 @@ export function TrainingPage() {
     setGeneratingPlan(true);
     setGenModalError(null);
     setNoticeMsg(null);
+    const trimmedBaseline = baselineAssessmentIdInput.trim();
+    const baselineId = trimmedBaseline ? Number(trimmedBaseline) : null;
+    if (
+      trimmedBaseline &&
+      (!Number.isInteger(baselineId) || (baselineId ?? 0) < 1)
+    ) {
+      setGenModalError('基线测评编号须为正整数，留空则由服务端自动匹配最新有效报告。');
+      setGeneratingPlan(false);
+      return;
+    }
+
+    const linkedSuccessionId =
+      successionDraft && successionDraft.talent_id === selectedTalentId
+        ? successionDraft.id
+        : null;
+
     try {
-      const res = await trainingApi.generatePlan(selectedTalentId);
+      const res = await trainingM7Api.generatePlan(
+        {
+          talent_id: selectedTalentId,
+          succession_candidate_id: linkedSuccessionId,
+          baseline_assessment_id: baselineId,
+        },
+        createTrainingIdempotencyKey(`plan-gen-${selectedTalentId}`),
+      );
       const tName =
         diagnosis?.full_name ??
         talents.find((t) => t.id === selectedTalentId)?.full_name ??
@@ -244,9 +460,10 @@ export function TrainingPage() {
         talentName: tName,
       });
       setNoticeMsg(
-        `已为「${tName}」生成千人千面培训草稿（审批单 #${res.approval_id}），并挂起至【AI 待办审批中心】等待核准派发。`,
+        `已为「${tName}」生成培养草稿（审批单 ${res.approval_id}），当前为草稿态，须经独立审批核准后方可学习与派发。`,
       );
       triggerCelebrate();
+      void loadTrainingData();
       try {
         const [pendingRes, notifRes] = await Promise.all([
           skillsHitlAdminApi.listApprovals({ status: 'pending' }),
@@ -258,25 +475,36 @@ export function TrainingPage() {
         // ignore badge sync error
       }
     } catch (err) {
-      setGenModalError(
-        err instanceof Error ? err.message : '生成定制培训草稿失败',
-      );
+      const classified = classifyTrainingError(err);
+      if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+        setGenModalOpen(false);
+        clearSensitiveState(classified.message);
+        return;
+      }
+      setGenModalError(classified.message);
     } finally {
       setGeneratingPlan(false);
     }
   };
 
-  const handleCheckin = async (planId: number, courseId: number) => {
-    const key = `${planId}-${courseId}`;
+  const handleCheckin = async (plan: TrainingPlanOut, courseId: number) => {
+    if (!canPerformLearningAction(plan.status, user?.role_code)) return;
+    const key = `${plan.id}-${courseId}`;
     setCheckingKey(key);
     try {
-      const updated = await trainingApi.checkinCourse(planId, {
+      const updated = await trainingApi.checkinCourse(plan.id, {
         course_id: courseId,
       });
-      setPlans((prev) => prev.map((p) => (p.id === planId ? updated : p)));
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
+      setEffectsRefreshSignal((n) => n + 1);
       triggerCelebrate();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '课件打卡失败');
+      const classified = classifyTrainingError(err);
+      if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
+        clearSensitiveState(classified.message);
+        return;
+      }
+      setErrorMsg(classified.message);
     } finally {
       setCheckingKey(null);
     }
@@ -537,6 +765,41 @@ export function TrainingPage() {
         </div>
       </div>
 
+      {/* 继任建议来源桥接条（服务端重验，URL 参数不代表授权或生效） */}
+      {isHrOrAdmin && (bridgeLoading || bridgeError || successionDraft) && (
+        <div className="rounded-xl border border-border-accent bg-surface px-5 py-3.5 shadow-island">
+          {bridgeLoading ? (
+            <SkeletonBlock className="h-12 w-full rounded-lg" />
+          ) : bridgeError ? (
+            <ErrorState message={`继任来源草稿校验失败：${bridgeError}`} />
+          ) : successionDraft ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="accent">继任建议来源已核验</Badge>
+                  <span className="text-sm font-semibold text-primary">
+                    候选人：{successionDraft.candidate.candidate.talent_name}（草稿单{' '}
+                    {successionDraft.id}）
+                  </span>
+                  <Badge tone="warning">仅草稿，须独立审批</Badge>
+                </div>
+                <p className="text-xs text-secondary">
+                  继任理由：{successionDraft.reason}
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleOpenGenerateModal}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                基于继任草稿生成培养方案
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
+
       {/* 生成草稿提示条 */}
       <AnimatePresence>
         {noticeMsg && (
@@ -689,6 +952,39 @@ export function TrainingPage() {
               </div>
 
               <div className="mt-4 space-y-4">
+                {isHrOrAdmin && draftPlans.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-border bg-status-warning-bg/40 p-3.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-status-warning">
+                      <span>待独立审批的培养方案草稿（未核准不可学习打卡）</span>
+                      <span className="font-mono tabular-nums">
+                        {draftPlans.length} 份草稿
+                      </span>
+                    </div>
+                    {draftPlans.map((draft) => (
+                      <div
+                        key={draft.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-primary">
+                            {draft.plan_title}
+                          </span>
+                          <span className="ml-2 text-muted">
+                            {draft.course_items_json.length} 门课程 · 草稿待审批
+                          </span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => navigate('/approvals')}
+                        >
+                          前往审批中心
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {visiblePlans.length === 0 ? (
                   <EmptyState
                     title={`${diagnosis?.full_name ?? '当前员工'}暂无在途培训计划`}
@@ -898,24 +1194,49 @@ export function TrainingPage() {
                                     <CheckCircle2 className="h-3 w-3" />
                                     已打卡
                                   </Badge>
-                                ) : isEmployee ? (
+                                ) : canPerformLearningAction(plan.status, user?.role_code) ? (
                                   <Button
                                     variant="secondary"
                                     size="sm"
                                     loading={isChecking}
                                     onClick={() =>
-                                      void handleCheckin(plan.id, c.course_id)
+                                      void handleCheckin(plan, c.course_id)
                                     }
                                   >
                                     完成阅读打卡
                                   </Button>
                                 ) : (
-                                  <Badge tone="neutral">待员工学习打卡</Badge>
+                                  <Badge tone="neutral">
+                                    {plan.status === 'completed'
+                                      ? '计划已结业'
+                                      : '待员工学习打卡'}
+                                  </Badge>
                                 )}
                               </div>
                             );
                           })}
                         </div>
+
+                        <TrainingStepsSection
+                          plan={plan}
+                          roleCode={user?.role_code}
+                          userId={currentUserId}
+                          authEpoch={authEpoch}
+                          onNavigateApprovals={() => navigate('/approvals')}
+                          onStepsChanged={() => {
+                            setEffectsRefreshSignal((n) => n + 1);
+                            void loadTrainingData();
+                          }}
+                          onRevoked={(msg) => clearSensitiveState(msg)}
+                        />
+
+                        <TrainingEffectsSection
+                          planId={plan.id}
+                          userId={currentUserId}
+                          authEpoch={authEpoch}
+                          refreshSignal={effectsRefreshSignal}
+                          onRevoked={(msg) => clearSensitiveState(msg)}
+                        />
                       </div>
                     );
                   })
@@ -1228,10 +1549,31 @@ export function TrainingPage() {
               </div>
             )}
 
+            {successionDraft && successionDraft.talent_id === selectedTalentId && (
+              <div className="rounded-xl border border-border-accent bg-accent-subtle px-3.5 py-2.5 text-xs text-accent">
+                <div className="font-semibold">
+                  已关联继任建议草稿（草稿单 {successionDraft.id}）
+                </div>
+                <p className="mt-0.5 text-secondary">
+                  服务端将在生成时重新核验候选人、岗位与来源版本，仍须经独立审批生效。
+                </p>
+              </div>
+            )}
+
+            <label className="block text-xs font-medium text-secondary">
+              关联基线测评编号（可选，留空由服务端匹配最新有效报告）
+              <Input
+                className="mt-1 tabular-nums"
+                value={baselineAssessmentIdInput}
+                onChange={(e) => setBaselineAssessmentIdInput(e.target.value)}
+                placeholder="输入正整数基线测评编号"
+              />
+            </label>
+
             <div className="flex items-start gap-2 rounded-xl border border-border-accent bg-accent-subtle px-3.5 py-2.5 text-xs text-accent">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                人机协同护栏：草稿生成后不会直接覆盖现有在途课程，需经【AI 待办审批中心】人工确认后方正式生效。
+                人机协同护栏：草稿生成后不会直接覆盖现有在途课程或调整正式职级，需经【AI 待办审批中心】人工确认后方正式生效。
               </span>
             </div>
 
@@ -1245,7 +1587,7 @@ export function TrainingPage() {
         open={Boolean(quizPlan)}
         onClose={() => setQuizPlan(null)}
         title={`课后 AI 随堂测验 — ${quizPlan?.plan_title ?? ''}`}
-        subtitle="及格线 60 分，通过后自动更新培训计划为已结业并写入个人成长轨迹台账"
+        subtitle="及格线 60 分，随堂测验仅记录学习过程，不直接增加能力分；能力提升须经独立复测审批评定"
         footer={
           quizPlan?.quiz_score !== null && quizPlan?.quiz_score !== undefined ? (
             <Button variant="primary" onClick={() => setQuizPlan(null)}>

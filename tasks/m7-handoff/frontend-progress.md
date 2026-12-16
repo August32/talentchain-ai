@@ -70,3 +70,31 @@
 
 ## 4. 状态
 - S7-02 独占代码与测试已实现并准备提交；**等待协调者复核 `esbuild` 宿主机复跑、合并 S7-01/S7-02 联合验收及明确放行 S7-04**，不视作 M7 完成。
+
+
+---
+
+## 5. S7-04 交付进度与验证记录（2026-12-16，已放行）
+
+- **同步基线**：`074ea8f`（主仓 S7-01/02 首组轻量联合验收后放行 S7-04；保留原 S7-02 分支 `codex/m7-frontend-s702-delivered`）
+- **独占交付文件**：
+  - `frontend/src/services/training.ts`（S7-04 接入层：`GET /positions/{job_id}/succession-drafts/{draft_id}` 继任草稿重验、`POST /training/plans/generate` 携带可选 `succession_candidate_id` / `baseline_assessment_id` + `Idempotency-Key`、`GET /training/plans/{id}/steps`、`POST /training/plans/{id}/steps/{step_id}/complete` 携带 `expected_version` / `learning_record_id` + `Idempotency-Key`、`POST /training/plans/{id}/retests` + `Idempotency-Key`、`GET /training/plans/{id}/effects`、统一业务错误与断流/撤权分类）
+  - `frontend/src/pages/training/m7Logic.ts`（继任桥接参数解析、员工仅本人档案锁定、仅已生效计划允许学习/阶段完成守卫、同卷同量规可比性校验与不可比 `delta=null` 强制兜底、身份/对象/授权代次/撤权响应有效性守卫）
+  - `frontend/src/pages/training/TrainingStepsSection.tsx`（阶段任务、服务端 `due_at`/`reminder`、冻结课版 `course_version_id`、阶段完成 `expected_version` + `learning_record_id` 及 409 保留输入后重载、复测草稿发起与独立审批引导）
+  - `frontend/src/pages/training/TrainingEffectsSection.tsx`（逐维基线/复测测评编号、报告版本、冻结卷版、分值与差值对照；不同卷/缺源明确标示不可比且差值为空，不从均分推断个人提升，明示正式职级未自动变化）
+  - `frontend/src/pages/training/TrainingPage.tsx`（保留现有短板诊断深曜石锚点、打卡计划、随堂测验、成长台账 ECharts 曲线与雷达、课程库抽屉与青脉小呱；集成继任桥接重验条、待审批草稿只读区、阶段任务与效果对照、切号/撤权清空敏感状态）
+  - `frontend/tests/m7-training.test.mjs`（5 项 S7-04 纯逻辑单测）
+  - `frontend/e2e/m7-training.spec.ts`（HR 继任桥接→有来源草稿→复测草稿→可比/不可比效果对照，及员工仅本人隔离→阶段完成 409 冲突重载恢复，1920×1080 / DPR 1 / scale 1 受控响应 E2E 用例）
+
+### 命令验证结果（2026-12-16，`frontend/`）
+- `pnpm lint`：**通过**（0 errors, 0 warnings；覆盖 `src/` 与 `e2e/m7-training.spec.ts`）
+- `pnpm tsc --noEmit`：**通过**（0 errors）
+- `pnpm exec tsc -b`：**通过**（0 errors；首轮发现 `SuccessionDraftOut.candidate.candidate.talent_name` 嵌套字段后已修正）
+- `pnpm test`：**通过**（**44/44 通过**，含既有 39 项与新增 `m7-training.test.mjs` 5 项）
+- `pnpm build`（`TEMP/TMP` 指向本树 `.standard-local/build-temp`）：**失败（同 S7-02 环境阻塞）**——`tsc -b` 通过、`vite build` 转换全部 2778 模块后，在 `[vite:esbuild-transpile]` 阶段因本会话 Windows 沙箱下 `esbuild.exe` 删除临时文件报 `Access is denied`（未改动压缩或依赖规避）
+- `pnpm exec playwright test`：**受阻未执行**——`playwright.config.mjs` 的 `webServer` 依赖 `pnpm build`，受上述 `esbuild.exe` 沙箱权限阻断；本轮未产出 S7-04 实测 1920×1080 截图，须待协调者在正常宿主机/主仓环境复跑 `pnpm build` 与 `pnpm exec playwright test`
+
+### 契约提案与边界说明
+- 本轮 S7-04 严格对齐 `schemas/training_m7.py` 与 `types/trainingM7.ts`，**无阻断性共享契约缺口**，未修改任何只读共享文件。
+- 后端 S7-03 端点尚未联调，所有前端单测与 `m7-training.spec.ts` 均为受控 Mock，**不冒充真实 API 联合验收**；未私启 Standard 服务，未执行付费/外发或 push。
+- **状态**：S7-04 独占代码与测试已就绪并提交，等待协调者在宿主机复跑 `pnpm build` / Playwright 及 S7-03/S7-04 联合验收；不将 S7-04 或首组当作全部 M7 完成，不自动进入 M8。
