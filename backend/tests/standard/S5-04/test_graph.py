@@ -430,3 +430,95 @@ async def test_owned_source_types_check_version_parent_and_safe_fields(world, mo
         owner.deleted_at = datetime.now(UTC)
         await pg.commit()
         assert await auth.resolve(kind, item.id, version) is None
+
+
+@pytest.mark.asyncio
+async def test_real_worker_context_resolver_validates_identity_and_missing_tasks(world, monkeypatch):
+    from app.core.exceptions import AppException
+    from app.models.governance import AuthEpoch, Role, Task, UserRoleBinding
+    from app.workers.graph import __main__ as entry
+
+    async with world.mysql() as db:
+        role = Role(code="graph_resolver", status="active", is_preset=False)
+        db.add(role)
+        await db.flush()
+        db.add(UserRoleBinding(user_id=1, role_id=role.id, scope_type="all"))
+        epoch = await db.get(AuthEpoch, 1)
+        if epoch is None:
+            db.add(AuthEpoch(user_id=1, epoch=1))
+        task = Task(
+            task_key="resolver-test",
+            task_type="graph_sync",
+            actor_id=1,
+            auth_epoch=1,
+            plan={},
+            stage="queued",
+            status="queued",
+            progress=0,
+            attempts=0,
+            lease_no=0,
+        )
+        db.add(task)
+        await db.commit()
+        task_id = task.id
+
+    async def mysql():
+        async with world.mysql() as db:
+            yield db
+
+    async def pgsql():
+        async with world.pg() as db:
+            yield db
+
+    monkeypatch.setattr(entry, "get_mysql_db", mysql)
+    monkeypatch.setattr(entry, "get_pg_db", pgsql)
+    async with entry.resolve(task_id) as ctx:
+        assert ctx.user.exp == 0 and ctx.user.auth_epoch == 1 and ctx.user.user_id == 1
+    with pytest.raises(AppException):
+        async with entry.resolve(999999):
+            pass
+    async with world.mysql() as db:
+        epoch = await db.get(AuthEpoch, 1)
+        epoch.epoch = 2
+        await db.commit()
+    with pytest.raises(AppException):
+        async with entry.resolve(task_id):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_worker_startup_rejects_unready_migrations(monkeypatch):
+    from app.workers.graph import __main__ as entry
+
+    monkeypatch.setattr(entry.st, "validate", lambda settings: None)
+    marker = AsyncMock()
+    monkeypatch.setattr(entry.st, "check", marker)
+    monkeypatch.setattr(
+        entry,
+        "migration_status",
+        AsyncMock(return_value={"mysql": {"ready": True}, "pgsql": {"ready": False}}),
+    )
+    with pytest.raises(RuntimeError, match="requires ready"):
+        await entry.startup()
+    marker.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_nonadmin_hidden_name_and_oversize_experience_are_not_projected(world, monkeypatch):
+    from app.ai.graph.authority import GraphAuthority
+
+    fake = SimpleNamespace(
+        user=SimpleNamespace(role_code="hr"),
+        admin=False,
+        authorize=AsyncMock(),
+        ref=lambda row: None,
+        mask_values=AsyncMock(return_value={"full_name": None}),
+    )
+    fake.refresh = AsyncMock(return_value=fake)
+    monkeypatch.setattr("app.ai.graph.authority.AccessService", lambda *args: fake)
+    async with world.mysql() as my, world.pg() as pg:
+        ctx = SimpleNamespace(mysql=my, pg=pg, access=SimpleNamespace(space="m0"), user=SimpleNamespace())
+        authority = GraphAuthority(ctx)
+        assert await authority.resolve("talent", 1) is None
+        fake.mask_values.return_value = {"work_experiences": [{"description": "x" * 9000}]}
+        assert await authority.resolve("experience", 1) is None

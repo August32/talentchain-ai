@@ -101,3 +101,13 @@ S5-03综合命令 `uv run pytest tests/standard/S5-03 tests/standard/S5-01 tests
 - 同步水位ops read（all范围）且逐源过滤；重建ops manage（all范围），scoped deny拒绝，不混用备份stream/handler。
 - 已完成23项S5-04专项通过（38.93s）：1～3跳及中间节点隐藏/逐源删除/关系替代、离线、纠错关系版2/源版7、失败补偿重试幂等、管理员安全投影、scoped deny、六API契约、q/kind接线、>200分页清理，以及新增五源父授权/删除/版本/安全字段。最新加M5共享契约联合执行中。Ruff全树通过，diff检查通过。
 - 本轮按协调指令不另启长全量。Neo4j真实适配/Worker进程实际队列/真实API浏览器尚待协调者联合验收；当前为隔离SQLite及受控传输专项，不能冒称实服务或生产性能通过。未启停迁移、未付费外发、未推送，不进入M6。
+
+252c3aa已提交S5-04可审查实现，最新 `uv run pytest tests/standard/S5-04 tests/test_m5_contracts.py -q`：37 passed，38.48s；工作树提交后干净。联合验收及真实Neo4j/队列进程/API浏览器仍待协调者，未冒称M5完成，不进入M6。
+
+## S5-04 审查修复：worker入口与姓名安全投影
+
+协调者指出独立resolve漏CurrentUser.exp，现补exp=0内部身份并仍由真实AccessService.refresh重查epoch；任务不存在/类型错误及用户缺失、停用、删除均净化拒绝。启动入口改为st.check（含双库/Redis marker）且require迁移状态all ready才进入消费循环，不启动/迁移基础设施。
+
+人才姓名包括非admin都必须通过mask_values(page)投影，full_name未返回则整源拒绝，不直接getattr输出；当前共享MASK_FIELDS不含full_name，真实投影将保守隐藏人才节点，已给协调者最小共享投影提案，Worker不改共享白名单。经历投影JSON超过8000字符整源拒绝，不截断事实。
+
+新增真正调用resolve的隔离ORM专项（成功内部身份、缺失任务、撤销epoch）、启动未ready拒绝、非admin姓名隐藏与超长经历拒绝。S5-04 26专项通过45.37s；将启动失败断言从泛Exception收紧RuntimeError后该专项1通过2.91s；最终全树Ruff及diff --check通过。未启动服务/迁移、未跑新长全量，真实队列进程和Neo4j仍待协调联合验证。

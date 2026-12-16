@@ -76,6 +76,8 @@ class GraphAuthority:
                         return None
                     label = "任职经历"
                     snippet = json.dumps(projected["work_experiences"], ensure_ascii=False)
+                    if len(snippet) > 8000:
+                        return None  # No silent truncation of experience facts.
                     locator["field"] = "work_experiences"
                 elif kind == "certificate":
                     if item.valid_from > at.date() or (item.expires_on and at.date() >= item.expires_on):
@@ -166,7 +168,15 @@ class GraphAuthority:
                     # No safe name projection/temporary sensitive grant adapter yet.
                     return None
                 current_version = item.row_version
-                label = getattr(item, label_field)
+                if kind == "talent":
+                    projected = await access.mask_values(
+                        "talent_archive", "page", ref, {"full_name": item.full_name}
+                    )
+                    label = projected.get("full_name")
+                    if not isinstance(label, str) or not label.strip():
+                        return None
+                else:
+                    label = getattr(item, label_field)
                 snippet, locator = (
                     label,
                     {"table": model.__tablename__, "id": object_id, "field": label_field},
