@@ -19,6 +19,7 @@ import {
   Settings2,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -172,6 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const [bellOpen, setBellOpen] = useState(false);
   const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
   const [recentApprovals, setRecentApprovals] = useState<HITLApprovalOut[]>([]);
@@ -241,10 +243,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     [canAccessAdmin, capabilities, handshakeReady],
   );
 
+  const assistantAllowed =
+    capabilitiesStatus === 'ready' &&
+    Boolean(capabilities?.features.includes('assistant:v1'));
+
   // Clear local transient UI caches whenever account or session changes
   useEffect(() => {
     setBellOpen(false);
     setGrantDrawerOpen(false);
+    setAssistantOpen(false);
     setUnreadOnly(false);
     setNotifications([]);
     setRecentApprovals([]);
@@ -708,6 +715,24 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             )}
 
+            {assistantAllowed && (
+              <button
+                type="button"
+                aria-expanded={assistantOpen}
+                onClick={() => setAssistantOpen((prev) => !prev)}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-150',
+                  assistantOpen
+                    ? 'border-border-accent bg-accent-subtle text-accent'
+                    : 'border-border bg-elevated text-secondary hover:border-border-accent hover:bg-accent-subtle hover:text-accent',
+                )}
+                title={assistantOpen ? '收起全局助手' : '展开全局助手（含当前页提醒与摘要）'}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <span>{assistantOpen ? '收起助手' : '全局助手'}</span>
+              </button>
+            )}
+
             <FlowingStatusPill mode={backendMode} />
 
             {showHeaderGrantApprover && (
@@ -779,7 +804,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <AssistantPanel />
+      <AssistantPanel
+        open={assistantOpen}
+        onOpenChange={setAssistantOpen}
+        hideFloatingTrigger
+      />
       {/* 跨页面全局简历解析进度 / 完成通知浮窗（切走左侧菜单后不丢失进度） */}
       {location.pathname !== '/talents' &&
         uploadUploading &&
