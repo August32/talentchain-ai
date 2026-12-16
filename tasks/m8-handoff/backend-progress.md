@@ -39,3 +39,12 @@
 未改断言/skip，无全绿声明。
 
 处理器拟定独占 services/analytics/reports.py：async render_export(ctx, body: AnalyticsExportCreate, *, readonly=None) -> bytes。负责owned_session、completed assistant message、query_id匹配、source/epoch/scope实时重验及export/read交集、调用同步文档渲染；不自行创建Task、不commit目标回执、不保存文件。共享Worker应在目标ExecutionReceipt事务/幂等锁内调用，使用execution_key确定性文件键持久化并写result_ref；失败清理其自身文件，下载再次调用该处理器重验后返回附件。协调可选择直接存bytes或受管文件；不得把原存储路径返回前端。Worker绑定actor/auth_epoch及原请求hash，下载/重放不绕过上述函数。
+
+## 四指标与报告处理器补齐（待协调评审合并）
+新增 services/analytics/metrics.py：nine_grid/gap读取最近同空间OrgReviewCycle，复用cycles.view核对源PerformanceRecord/校准与旧/新对象授权，再与analytics read/export交集及筛选人口相交；九宫格证据缺失保留position=null。缺口按冻结编制减可见快照在职人口，明确受限集合不是全单位缺口，储备单独请求需澄清。succession读取本人同空间SuccessionCandidate，复用get_draft(record=False)逐条核对当前岗位/档案/画像/权重来源；隔离验证会话，避免旧匹配回滚破坏调用方事务/消息。training_effect复用冻结计划validate和报告history权限/来源重验，以同卷/题目版本/量规/权重/评分配置/复核状态复算delta、可比维度数和均值；不调用会写成长事件的effects端点，无写回。
+
+新增 services/analytics/reports.py：render_export(ctx, body: AnalyticsExportCreate, readonly=None)->bytes 已实现completed/owned/session/query_id校验；复用同步渲染时audit=False，不保存文件、不ctx.save、不commit任务/目标回执。共享Worker负责其审计/受管文件/目标回执和幂等锁，下载也必须重验。结构统计亦显式取read/export交集，避免同数值但不同对象集合混用授权。summary统一图表/报告文字及空可比值处理，不把培养均值误称人口。
+
+新增 services/analytics/history.py：validate_sql_message(ctx,message,readonly)按当前授权使用原SQL沙箱只读重跑，结果与原图表一致才保留；无来源/未完成/失权清输出。validate_message新增可选readonly；GET messages已传get_pg_readonly_db。共享chat_service.begin建议同样使用请求独立只读会话参数重验SQL历史；不提供readonly时旧SQL继续失败关闭（不直接使用ctx.pg执行SQL）。
+
+本轮原失败保留：新增快照测试首次headers重复TypeError已修；继任调用后访问过期ORM对象MissingGreenlet已修，最终隔离验证事务。S8专项修复后19 passed, 1 warning in19.16s；联合第一轮28 passed,1 warning in31.32s；后续隔离事务/无commit处理器回归24 passed,1 warning in31.12s。最终summary空值补丁正进行最后联合回归，待追加结果。所有为合成数据、本地SQLite ORM+真实FastAPI、模型/向量受控替身，不是Standard实库验收；费用0。未启动新整库后台，原整库8失败完整保留如上。03/05未进入。

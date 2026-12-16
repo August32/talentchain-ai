@@ -37,7 +37,7 @@ async def test_recompute_denominator_and_keep_missing_dimension():
     [
         ({"start_date": "2025-01-01"}, "unavailable"),
         ({"denominator": "所有人员"}, "clarification_required"),
-        ({"metric": "gap"}, "unavailable"),
+        ({"dimension": "month"}, "unavailable"),
     ],
 )
 async def test_unknown_never_fills_zero(scope, status):
@@ -74,7 +74,7 @@ async def test_unverifiable_history_clears_all_output():
 async def test_export_uses_export_authorization():
     ctx = context([("A",)])
     await compute(ctx, AnalyticsScope(metric="structure"), action="export")
-    ctx.access.analytics_projection.assert_awaited_once_with("export", action="export")
+    ctx.access.analytics_projection.assert_any_await("export", action="export")
 
 
 @pytest.mark.asyncio

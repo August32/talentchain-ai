@@ -96,14 +96,14 @@ def build_report(title, format, content, chart, image):
     return buffer.getvalue()
 
 
-async def export_report(ctx, body, message, readonly=None):
+async def export_report(ctx, body, message, readonly=None, *, audit=True):
     await ctx.recheck_access()
     report_text, chart = message.content, message.chart_payload or {}
     image = None
     structured = chart.get("analytics_result")
     if structured:
         from app.schemas.analytics_m8 import AnalyticsScope
-        from app.services.analytics import compute, fingerprint, validate_message
+        from app.services.analytics import compute, fingerprint, summary, validate_message
 
         await validate_message(ctx, message)
         if not message.chart_payload:
@@ -117,7 +117,7 @@ async def export_report(ctx, body, message, readonly=None):
         ):
             raise AppException(ErrorCode.FORBIDDEN, "导出与原统计范围不一致，请重新统计")
         chart = value.model_dump(mode="json")
-        report_text = f"当前授权筛选人口共{value.total:g}人。" + "；".join(value.limitations)
+        report_text = summary(value)
     elif ctx.access is not None:
         source = getattr(message, "source_query", None)
         if (
@@ -138,7 +138,8 @@ async def export_report(ctx, body, message, readonly=None):
         ids = [i for i in ids if i in read_ids]
         if not ids:
             raise AppException(ErrorCode.FORBIDDEN)
-        await ctx.mysql.commit()
+        if audit:
+            await ctx.mysql.commit()
 
         async def no_repair(*args):
             raise AppException(ErrorCode.FORBIDDEN, "该历史统计无法按当前导出权限重建，请重新统计")
@@ -163,7 +164,8 @@ async def export_report(ctx, body, message, readonly=None):
         raise AppException(ErrorCode.INVALID_PARAMS)
     if ctx.access is not None:
         # Release authorization read locks before document rendering.
-        await ctx.mysql.commit()
+        if audit:
+            await ctx.mysql.commit()
     raw = await asyncio.to_thread(
         build_report,
         body.report_title,
@@ -173,12 +175,13 @@ async def export_report(ctx, body, message, readonly=None):
         image,
     )
     await ctx.recheck_access()
-    ctx.audit(
-        "export_report",
-        "chat_message",
-        message.id,
-        {"export_format": body.export_format},
-    )
-    await ctx.save()
+    if audit:
+        ctx.audit(
+            "export_report",
+            "chat_message",
+            message.id,
+            {"export_format": body.export_format},
+        )
+        await ctx.save()
     await ctx.recheck_access()
     return raw

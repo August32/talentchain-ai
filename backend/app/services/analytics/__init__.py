@@ -24,6 +24,24 @@ def result(scope, status, **values):
     )
 
 
+def summary(value):
+    if value.clarification:
+        return value.clarification
+    if value.status != "ready":
+        return "；".join(value.limitations)
+    total = "暂无可比统计值" if value.total is None else f"{value.total:g}"
+    denominator = "未知" if value.denominator_value is None else f"{value.denominator_value:g}"
+    label = {
+        "structure": "人才结构",
+        "ladder": "人才梯队",
+        "nine_grid": "九宫格人数",
+        "gap": "岗位缺口",
+        "succession": "继任草稿人数",
+        "training_effect": "可比维度平均提升",
+    }[value.scope.metric]
+    return f"{label}统计值：{total}；分母：{denominator}。" + "；".join(value.limitations)
+
+
 async def resolve_scope(ctx, body):
     previous = None
     if body.previous_message_id:
@@ -86,8 +104,18 @@ async def compute(ctx, scope, action="read"):
         return result(scope, "unavailable", limitations=["当前档案不能重建历史时点，需历史快照"])
     if scope.denominator not in (None, "当前授权筛选人口"):
         return result(scope, "clarification_required", clarification="请确认分母是否为当前授权筛选人口")
-    if scope.metric not in ("structure", "ladder"):
-        return result(scope, "unavailable", limitations=["该指标需要已核验的业务快照，不能用人数替代"])
+    if scope.metric in ("nine_grid", "gap", "succession", "training_effect"):
+        from app.services.analytics.metrics import snapshot_metrics, succession_metrics, training_metrics
+
+        handler = {
+            "nine_grid": snapshot_metrics,
+            "gap": snapshot_metrics,
+            "succession": succession_metrics,
+            "training_effect": training_metrics,
+        }[scope.metric]
+        value = await handler(ctx, scope, action)
+        await ctx.recheck_access()
+        return value
     columns = {"department": "dept_name", "education": "highest_education", "level": "talent_level"}
     dimension = columns[scope.dimension]
     fields = [dimension]
@@ -104,6 +132,10 @@ async def compute(ctx, scope, action="read"):
         ids, hidden = await ctx.access.analytics_projection(
             "export" if action == "export" else "page", action=action
         )
+        if action == "export":
+            read_ids, read_hidden = await ctx.access.analytics_projection("page")
+            ids = sorted(set(ids) & set(read_ids))
+            hidden = set(hidden) | set(read_hidden)
         if required & set(hidden):
             raise AppException(ErrorCode.FORBIDDEN, "统计字段未获授权")
         stmt = stmt.where(TalentArchive.id.in_(ids))
@@ -141,7 +173,7 @@ async def compute(ctx, scope, action="read"):
     )
 
 
-async def validate_message(ctx, message):
+async def validate_message(ctx, message, readonly=None):
     if message.sender_role != "assistant":
         return
     source = message.source_query or (message.chart_payload or {}).get("analytics_source")
@@ -155,6 +187,10 @@ async def validate_message(ctx, message):
             )
         except (AppException, ValueError, KeyError):
             valid = False
+    if not valid and readonly is not None:
+        from app.services.analytics.history import validate_sql_message
+
+        valid = await validate_sql_message(ctx, message, readonly)
     if not valid:
         message.content = "统计来源或权限已变化，请重新查询。"
         message.chart_payload = None
