@@ -224,7 +224,7 @@ async def parse_archive(ctx, text, preference):
             for hit in hits:
                 if hit["score"] >= 0.92:
                     row = await ctx.pg.get(TalentArchive, hit["talent_id"])
-                    if row and not row.deleted_at:
+                    if row and not row.deleted_at and (authorized_ids is None or row.id in authorized_ids):
                         await ctx.talent(row.id)
                         duplicate = row.id
                         break

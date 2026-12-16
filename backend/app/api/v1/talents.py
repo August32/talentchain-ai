@@ -2,13 +2,14 @@ import json
 import re
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Header, Query, Request, UploadFile
 from sqlalchemy import func, select
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.enums import EducationLevel, PersonStatus, TalentLevel
 from app.models.pgsql_models import TalentArchive
 from app.schemas import responses as r
+from app.schemas import talent_m6 as m6
 from app.schemas.talent import SemanticSearchRequest, TalentRAGStreamRequest, TalentUpdateRequest
 from app.services.access.engine import ObjectRef, denied
 from app.services.context import get_context, ok, page, roles
@@ -16,6 +17,7 @@ from app.services.document_service import save_upload
 from app.services.privacy_service import redact_private
 from app.services.storage_service import validate_batch_count
 from app.services.talent_service import delete_talent, process_upload, snapshots, talent_out, update_talent
+from app.services.talents.profiles import profile_history, tag_list, write_tag
 
 router = APIRouter()
 reader, writer = roles("hr", "executive", "admin"), roles("hr", "admin")
@@ -202,6 +204,10 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(ar
         if not row or row.deleted_at:
             continue
         await ctx.talent(row.id)
+        if body.dept_id is not None and row.dept_id != body.dept_id:
+            continue
+        if body.person_status is not None and row.person_status != body.person_status:
+            continue
         raw_digest = redact_private(hit.get("resume_digest", ""))
         clean_digest = re.sub(r"[\{\}\[\]\"]+", " ", raw_digest)
         clean_digest = re.sub(r"\s+", " ", clean_digest).strip()[:160]
@@ -217,6 +223,7 @@ async def semantic(request: Request, body: SemanticSearchRequest, ctx=Depends(ar
             }
         )
     await ctx.save()
+    await ctx.recheck_access()
     return ok(request, {"items": items})
 
 
@@ -225,6 +232,38 @@ async def rag(request: Request, body: TalentRAGStreamRequest, ctx=Depends(archiv
     from app.services.chat_service import talent_stream
 
     return await talent_stream(ctx, request, body)
+
+
+@router.get("/talents/tags", responses=r.documented(m6.SkillTagList))
+async def tags(request: Request, ctx=Depends(archive_reader)):
+    return ok(request, await tag_list(ctx))
+
+
+@router.post("/talents/tags", responses=r.documented(m6.SkillTagOut))
+async def create_tag(
+    request: Request,
+    body: m6.SkillTagWrite,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    ctx=Depends(writer),
+):
+    return ok(request, await write_tag(ctx, body, key))
+
+
+@router.put("/talents/tags/{tag_id}", responses=r.documented(m6.SkillTagOut))
+async def edit_tag(
+    tag_id: int,
+    request: Request,
+    body: m6.SkillTagWrite,
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    version: str | None = Header(None, alias="If-Match"),
+    ctx=Depends(writer),
+):
+    return ok(request, await write_tag(ctx, body, key, version, tag_id))
+
+
+@router.get("/talents/{id}/profile-history", responses=r.documented(m6.TalentProfileHistory))
+async def history(id: int, request: Request, ctx=Depends(archive_reader)):
+    return ok(request, await profile_history(ctx, id))
 
 
 @router.get("/talents/{id}", responses=r.documented(r.talent.TalentDetailOut))

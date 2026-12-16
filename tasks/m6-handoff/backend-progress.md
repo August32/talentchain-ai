@@ -1,0 +1,208 @@
+# S6-01 后端进度
+
+ 状态：实现中；仅 S6-01 放行，S6-03/05 未启动。
+
+## 共享阻塞提案（请协调者处理）
+- upload 仍 BackgroundTasks + Redis TTL，缺持久任务/outbox和重开任务列表；需 Context/worker/task 路由集成，Worker不修改。
+- document_service.extract_text 的扫描PDF OCR结果丢页码/顺序，mock“图像文档待核实”不能作为解析成功；建议复用 located parser，按页返回原文和证据。
+- approval_service 的 archive_merge 执行需协调者核验目标版本、HR节点、唯一执行回执、源到目标映射、终审后撤权、索引outbox恢复；Worker只修改草稿产生端。
+- chat_service.talent_stream 为共享文件，多档案回答应逐人来源版本、定位、逐句支持及持久读取重验；需要协调者补丁，不得以现有流结束当证据验收。
+- FR-108 当前契约仅分类/标准名/别名，缺熟练度审核、图谱映射/纠错、原始表述留存契约，请硬化后通知Worker。
+- 标签写入需同库持久幂等回执（现有AccessMutationReceipt在MySQL，标签在PG，不满足跨库原子性）。请提供PG标签mutation receipt或正式任务执行契约；先实现读接口与安全维护原语，写端在未具备原子回执时拒绝而非虚报幂等。
+
+真实供应商/OCR、真实基础设施与冻结集均未执行；无服务启停。
+
+## 第一轮实现与验证
+- 独占代码已增加tags静态路由、词表读取、profile-history授权入口；写标签返回503依赖异常，无假幂等。画像评分来源读取尚未接入，暂时null，不能宣称AC-107通过。
+- 上传改为复用located parser，PDF/DOCX/TXT保留定位及SHA256；图片单页OCR保留页码；Mock扫描件明确依赖失败，不生成虚构人才。定位元数据保存在profile_tags.import_source，未改共享Schema。
+- semantic-search按当前关系库重验dept/person_status；查重不信任超出授权集合的向量返回。
+- 第一轮专项3 passed；全库ruff通过；全量pytest执行中。补充两项提取专项待执行。
+- 上述为可集成检查点，非S6-01完成。请协调者优先回复共享阻塞与标签同库回执方案。
+
+## 全量首轮原始失败输出（控制台末段）
+期间仅修复extract_text兼容入口；运行进程仍持有旧模块，因此下面两项以新进程专项复测为准。本次非固定最终提交全绿。
+```text
+....                                     [100%]
+
+================================== FAILURES ===================================
+_ test_upload_rebuilds_current_authority_and_never_writes_after_revocation[before] _
+
+aw = namespace(world=namespace(request=<function uninitialized_world.<locals>.request at 0x000001D2D0E8BC40>, client=<httpx...'employee': 4, 'hr_lead': 5, 'reader': 6}, clock=[datetime.datetime(2026, 12, 15, 8, 0, tzinfo=datetime.timezone.utc)])
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001D2CFAD9340>
+when = 'before'
+
+    @pytest.mark.parametrize("when", ["before", "during"])
+    async def test_upload_rebuilds_current_authority_and_never_writes_after_revocation(aw, monkeypatch, when):
+        from app.services import talent_service
+        from app.services.context import Context
+    
+        calls = []
+    
+        async def revoke():
+            async with aw.world.mysql() as db:
+                row = await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 2))
+                row.epoch += 1
+                await db.commit()
+    
+        async def extract(*args):
+            calls.append("extract")
+            return "private resume"
+    
+        async def parse(*args):
+            calls.append("parse")
+            await revoke()
+            return {}
+    
+>       monkeypatch.setattr(talent_service, "extract_text", extract)
+E       AttributeError: <module 'app.services.talent_service' from 'C:\\Users\\Windows\\.codex\\worktrees\\m6-backend\\TalentChain_AI_2026\\backend\\app\\services\\talent_service.py'> has no attribute 'extract_text'
+
+tests\standard\S3-01\test_access_services.py:954: AttributeError
+_ test_upload_rebuilds_current_authority_and_never_writes_after_revocation[during] _
+
+aw = namespace(world=namespace(request=<function uninitialized_world.<locals>.request at 0x000001D2D21B5760>, client=<httpx...'employee': 4, 'hr_lead': 5, 'reader': 6}, clock=[datetime.datetime(2026, 12, 15, 8, 0, tzinfo=datetime.timezone.utc)])
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001D2D1D2ECF0>
+when = 'during'
+
+    @pytest.mark.parametrize("when", ["before", "during"])
+    async def test_upload_rebuilds_current_authority_and_never_writes_after_revocation(aw, monkeypatch, when):
+        from app.services import talent_service
+        from app.services.context import Context
+    
+        calls = []
+    
+        async def revoke():
+            async with aw.world.mysql() as db:
+                row = await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 2))
+                row.epoch += 1
+                await db.commit()
+    
+        async def extract(*args):
+            calls.append("extract")
+            return "private resume"
+    
+        async def parse(*args):
+            calls.append("parse")
+            await revoke()
+            return {}
+    
+>       monkeypatch.setattr(talent_service, "extract_text", extract)
+E       AttributeError: <module 'app.services.talent_service' from 'C:\\Users\\Windows\\.codex\\worktrees\\m6-backend\\TalentChain_AI_2026\\backend\\app\\services\\talent_service.py'> has no attribute 'extract_text'
+
+tests\standard\S3-01\test_access_services.py:954: AttributeError
+___________________ test_live_four_db_infrastructure_probe ____________________
+
+    @pytest.mark.asyncio
+    async def test_live_four_db_infrastructure_probe() -> None:
+        test_app = _build_test_app()
+        async with AsyncClient(transport=ASGITransport(app=test_app), base_url="http://test") as client:
+            resp = await client.get("/api/v1/health?probe_db=true")
+            assert resp.status_code == 401
+            from app.core import check_infrastructure_health
+            infra = await check_infrastructure_health()
+>           assert infra["mysql"] == "healthy"
+E           AssertionError: assert 'unreachable' == 'healthy'
+E             
+E             - healthy
+E             + unreachable
+
+tests\test_core.py:80: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  app.core.database:database.py:119 MySQL health probe failed: (asyncmy.errors.OperationalError) (2003, "Can't connect to MySQL server on '127.0.0.1' ([WinError 1225] Զ�̼�����ܾ��������ӡ�)")
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+WARNING  app.core.database:database.py:128 PgSQL health probe failed: [WinError 1225] Զ�̼�����ܾ��������ӡ�
+WARNING  app.core.database:database.py:136 Redis health probe failed: Error 22 connecting to 127.0.0.1:26379. Զ�̼�����ܾ��������ӡ�.
+____________________________ test_lite_operations _____________________________
+
+    def test_lite_operations():
+        spec = app.openapi()
+        baseline = json.loads(FIXTURE.read_text(encoding="utf8"))
+        assert len(baseline) == 64
+        from app.schemas.access_contract import ACCESS_ENDPOINTS
+        from app.schemas.m3_contract import M3_ENDPOINTS
+    
+        current = signature(spec)
+>       assert set(current) - set(baseline) == {f"{m} /api/v1{p}" for m, p, *_ in ACCESS_ENDPOINTS} | {
+            f"{m} /api/v1{p}" for m, p in M3_ENDPOINTS
+        } | {
+            "GET /api/v1/capabilities",
+            "GET /api/v1/graph/entities",
+            "POST /api/v1/graph/paths",
+            "POST /api/v1/graph/corrections",
+            "GET /api/v1/graph/sync",
+            "POST /api/v1/graph/rebuilds",
+            "POST /api/v1/graph/stream",
+            "GET /api/v1/kb/documents/{id}/versions",
+            "POST /api/v1/kb/documents/{id}/versions",
+            "POST /api/v1/policy-versions/{id}/retire",
+            "POST /api/v1/policy/stream",
+            "GET /api/v1/chat/messages/{id}/sources",
+            "GET /api/v1/policy-versions/{id}/index",
+            "POST /api/v1/policy-versions/{id}/index-rebuild",
+            "GET /api/v1/admin/model-routes",
+            "PUT /api/v1/admin/model-routes",
+            "POST /api/v1/admin/model-routes/{id}/probe",
+            "POST /api/v1/assistant/runs",
+            "GET /api/v1/assistant/runs/{id}",
+            "GET /api/v1/assistant/runs/{id}/checks",
+            "POST /api/v1/assistant/runs/{id}/actions",
+            "POST /api/v1/assistant/runs/{id}/stream",
+            "POST /api/v1/assistant/runs/{id}/drafts",
+            "GET /api/v1/assistant/memory",
+            "PUT /api/v1/assistant/memory",
+            "DELETE /api/v1/assistant/memory/{id}",
+            "GET /api/v1/quality/issues",
+            "POST /api/v1/quality/scans",
+            "POST /api/v1/quality/issues/{id}/drafts",
+            "POST /api/v1/simulations",
+            "GET /api/v1/simulations/{id}",
+            "POST /api/v1/simulations/{id}/actions",
+            "GET /api/v1/tasks",
+            "GET /api/v1/tasks/{id}",
+            "POST /api/v1/tasks/{id}/actions",
+            "GET /api/v1/backups",
+            "POST /api/v1/backups",
+            "PUT /api/v1/backup-schedules/{id}",
+            "POST /api/v1/backups/{id}/actions",
+        }
+E       AssertionError: assert {'DELETE /api...ownload', ...} == {'DELETE /api...ownload', ...}
+E         
+E         Extra items in the left set:
+E         'GET /api/v1/talents/tags'
+E         'POST /api/v1/talents/tags'
+E         'PUT /api/v1/talents/tags/{tag_id}'
+E         'GET /api/v1/talents/{id}/profile-history'
+E         Use -v to get more diff
+
+tests\test_standard_contracts.py:51: AssertionError
+============================== warnings summary ===============================
+D:\TalentChain-Standard\runtime\Lib\site-packages\vanna\core\tool\models.py:28
+  D:\TalentChain-Standard\runtime\Lib\site-packages\vanna\core\tool\models.py:28: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class ToolContext(BaseModel):
+
+tests/standard/S2-01/test_simulations.py: 22 warnings
+tests/standard/S2-03/test_quality.py: 3 warnings
+  D:\TalentChain-Standard\runtime\Lib\site-packages\alembic\config.py:604: DeprecationWarning: No path_separator found in configuration; falling back to legacy splitting on spaces, commas, and colons for prepend_sys_path.  Consider adding path_separator=os to Alembic config.
+    util.warn_deprecated(
+
+tests/standard/S2-01/test_simulations.py: 22 warnings
+tests/standard/S2-03/test_quality.py: 3 warnings
+  D:\TalentChain-Standard\runtime\Lib\site-packages\alembic\config.py:572: DeprecationWarning: No path_separator found in configuration; falling back to legacy splitting on spaces/commas for version_locations.  Consider adding path_separator=os to Alembic config.
+    util.warn_deprecated(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/standard/S3-01/test_access_services.py::test_upload_rebuilds_current_authority_and_never_writes_after_revocation[before]
+FAILED tests/standard/S3-01/test_access_services.py::test_upload_rebuilds_current_authority_and_never_writes_after_revocation[during]
+FAILED tests/test_core.py::test_live_four_db_infrastructure_probe - Assertion...
+FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
+===== 4 failed, 609 passed, 24 skipped, 51 warnings in 622.27s (0:10:22) ======
+```
+
+## 最终检查点交付（待协调，不是Task完成）
+- 修改：talent_service.py、talents.py、archive_parser.py、services/talents/extraction.py、services/talents/profiles.py、tests/standard/S6-01/test_talent_m6.py及本进度文件。
+- `uv run --no-sync ruff check .`最终通过；`python ../scripts/talent_contracts.py --check`通过；git diff --check通过。
+- 全量首轮：637项，609 passed / 24 skipped / 4 failed（622.27s）。原始末段在上；未改跳过条件。修复extract_text入口后，新进程上传撤权before/during两项通过。
+- 补充提取专项首轮2失败/5通过：测试错误地写tmp目录，命中存储根403保护；已改用正式storage.save_bytes，不放松保护。最终7项专项（5项S6-01+2项旧撤权）通过。
+- 剩余全量失败：基础设施探针mysql unreachable（服务停止，Worker禁止启停）；test_lite_operations缺批准的M6四端点清单。请协调者在backend/tests/test_standard_contracts.py清单增加 GET /api/v1/talents/tags、POST /api/v1/talents/tags、PUT /api/v1/talents/tags/{tag_id}、GET /api/v1/talents/{id}/profile-history；不更改Lite原快照。
+- 本次未验收：完整标签治理/同库幂等写、画像评分证据版本刷新、多档案问答逐句证据、持久导入恢复、批准合并恰好一次与撤权重验。需协调者回复共享提案后继续S6-01；不得放行后续Task。
+- 未触及共享资产，无裸SQL增量、无外发/付费/冻结集、无服务启停、无push发布。

@@ -11,8 +11,8 @@ from app.models.mysql_models import Department, HITLApproval, Notification, Posi
 from app.models.pgsql_models import GrowthEvent, TalentArchive
 from app.schemas.talent import TalentDetailOut, TalentListItemOut, mask_phone
 from app.services.context import Context, out
-from app.services.document_service import extract_text
 from app.services.privacy_service import redact_private
+from app.services.talents.extraction import extract_text
 from app.services.workflow_service import create_approval
 
 
@@ -221,7 +221,10 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
                 data = {
                     **extracted["basic_info"],
                     **defaults,
-                    "profile_tags": extracted["profile_tags"],
+                    "profile_tags": {
+                        **extracted["profile_tags"],
+                        "import_source": getattr(text, "provenance", {}),
+                    },
                     "work_experiences": extracted["work_experiences"],
                     "project_experiences": extracted["project_experiences"],
                     "ai_summary": extracted["ai_summary"],
