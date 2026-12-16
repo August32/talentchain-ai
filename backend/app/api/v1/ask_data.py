@@ -95,17 +95,9 @@ async def ask(
                     "analytics_source": ctx.analytics_source,
                 },
             )
-            yield (
-                "delta",
-                {
-                    "content": value.clarification
-                    or (
-                        f"当前授权筛选人口共{value.total:g}人。建议结合岗位标准核实结构差异。"
-                        if value.status == "ready"
-                        else "；".join(value.limitations)
-                    )
-                },
-            )
+            from app.services.analytics import summary
+
+            yield "delta", {"content": summary(value)}
             return
         # Do not feed historical statistics to a model before source revalidation.
         if body.session_id:
@@ -172,7 +164,9 @@ async def sessions(
 
 
 @router.get("/chat/sessions/{id}/messages", responses=r.documented(r.Items[r.mod.ChatMessageOut]))
-async def messages(id: int, request: Request, ctx=Depends(get_context)):
+async def messages(
+    id: int, request: Request, ctx=Depends(get_context), readonly=Depends(get_pg_readonly_db)
+):
     session = await owned_session(ctx, id)
     rows = (
         await ctx.pg.scalars(
@@ -183,7 +177,7 @@ async def messages(id: int, request: Request, ctx=Depends(get_context)):
         from app.services.analytics import validate_message
 
         for row in rows:
-            await validate_message(ctx, row)
+            await validate_message(ctx, row, readonly)
     if session.session_type == "policy_rag":
         from app.services.kb_service import validate_policy_message
 

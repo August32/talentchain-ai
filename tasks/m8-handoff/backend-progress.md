@@ -25,3 +25,28 @@
 最终头补充：联合契约+S8专项13 passed, 1 warning in 9.13s；撤权渲染/Word PDF图表回退2 passed, 1 warning in 10.25s；ruff最终All checks passed。保留get_storage_provider公共导入用于既有调用者/测试注入兼容，但同步导出不会保存无主文件。上述测试使用本地合成/受控替身，不是实库或模型质量验收。
 
 追问增量：支持不经模型的学历/部门/职级/月维度明确变更；多维度歧义、无时间基线的去年同期、未知追问先澄清，不默默沿用旧结果。S8专项最终13 passed in 0.26s，ruff通过。整库旧进程采集于该追问增量之前，仍在执行且至少3失败；不能用于声明最终头全绿。
+
+## 协调续派响应与处理器签名提案
+整库进程43271已退出并回收，无后台遗留：exit 1，8 failed, 728 passed, 34 skipped, 52 warnings in 773.37s。失败明细：
+- S3-01/test_access_services::test_export_recalculates_from_server_source_under_export_scope：get_storage_provider导入缺失（已84858a6恢复，待定向复验）。
+- S4-03/test_assistant::test_cross_module_training_preview_no_dispatch：期望200实40902，缺同岗位有效测评报告。
+- S7-03/test_routed_execution_training::test_routed_execution_local_transport_training_and_succession_with_outer_writes：SQLite budget_batches UPDATE database is locked。
+- test_access_streams::test_export_revoked_during_render_is_not_stored_or_returned：同导入缺失，修复后独立已通过。
+- test_core::test_live_four_db_infrastructure_probe：MySQL/PG/Redis unreachable（协调未启基础设施）。
+- test_decision_hitl::test_ask_data_event_order_and_chart_history_and_dept_scope：历史重验清理旧SQL图表，与旧断言不符；本Worker负责补兼容重验。
+- test_decision_hitl::test_invalid_dispatch_can_be_corrected_without_poisoning_checkpoint：期望400实409，测评有效性门禁。
+- test_entry_authority::test_training_diagnosis_uses_training_resource：期望200实409。
+未改断言/skip，无全绿声明。
+
+处理器拟定独占 services/analytics/reports.py：async render_export(ctx, body: AnalyticsExportCreate, *, readonly=None) -> bytes。负责owned_session、completed assistant message、query_id匹配、source/epoch/scope实时重验及export/read交集、调用同步文档渲染；不自行创建Task、不commit目标回执、不保存文件。共享Worker应在目标ExecutionReceipt事务/幂等锁内调用，使用execution_key确定性文件键持久化并写result_ref；失败清理其自身文件，下载再次调用该处理器重验后返回附件。协调可选择直接存bytes或受管文件；不得把原存储路径返回前端。Worker绑定actor/auth_epoch及原请求hash，下载/重放不绕过上述函数。
+
+## 四指标与报告处理器补齐（待协调评审合并）
+新增 services/analytics/metrics.py：nine_grid/gap读取最近同空间OrgReviewCycle，复用cycles.view核对源PerformanceRecord/校准与旧/新对象授权，再与analytics read/export交集及筛选人口相交；九宫格证据缺失保留position=null。缺口按冻结编制减可见快照在职人口，明确受限集合不是全单位缺口，储备单独请求需澄清。succession读取本人同空间SuccessionCandidate，复用get_draft(record=False)逐条核对当前岗位/档案/画像/权重来源；隔离验证会话，避免旧匹配回滚破坏调用方事务/消息。training_effect复用冻结计划validate和报告history权限/来源重验，以同卷/题目版本/量规/权重/评分配置/复核状态复算delta、可比维度数和均值；不调用会写成长事件的effects端点，无写回。
+
+新增 services/analytics/reports.py：render_export(ctx, body: AnalyticsExportCreate, readonly=None)->bytes 已实现completed/owned/session/query_id校验；复用同步渲染时audit=False，不保存文件、不ctx.save、不commit任务/目标回执。共享Worker负责其审计/受管文件/目标回执和幂等锁，下载也必须重验。结构统计亦显式取read/export交集，避免同数值但不同对象集合混用授权。summary统一图表/报告文字及空可比值处理，不把培养均值误称人口。
+
+新增 services/analytics/history.py：validate_sql_message(ctx,message,readonly)按当前授权使用原SQL沙箱只读重跑，结果与原图表一致才保留；无来源/未完成/失权清输出。validate_message新增可选readonly；GET messages已传get_pg_readonly_db。共享chat_service.begin建议同样使用请求独立只读会话参数重验SQL历史；不提供readonly时旧SQL继续失败关闭（不直接使用ctx.pg执行SQL）。
+
+本轮原失败保留：新增快照测试首次headers重复TypeError已修；继任调用后访问过期ORM对象MissingGreenlet已修，最终隔离验证事务。S8专项修复后19 passed, 1 warning in19.16s；联合第一轮28 passed,1 warning in31.32s；后续隔离事务/无commit处理器回归24 passed,1 warning in31.12s。最终summary空值补丁正进行最后联合回归，待追加结果。所有为合成数据、本地SQLite ORM+真实FastAPI、模型/向量受控替身，不是Standard实库验收；费用0。未启动新整库后台，原整库8失败完整保留如上。03/05未进入。
+
+最终补记（源码7ccddb8）：backend uv run ruff check . -> All checks passed。最终联合命令（TC_STANDARD=m0，UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime）：uv run --project backend pytest backend/tests/standard/S8-01 backend/tests/test_analytics_m8_contracts.py backend/tests/test_decision_hitl.py::test_ask_data_event_order_and_chart_history_and_dept_scope backend/tests/standard/S3-01/test_access_services.py::test_export_recalculates_from_server_source_under_export_scope backend/tests/test_access_streams.py::test_export_revoked_during_render_is_not_stored_or_returned backend/tests/test_decision_hitl.py::test_report_exports_embed_png_and_support_table_fallback -q --tb=short -> exit0，29 passed,1 warning in32.86s。原整库中的两个导入缺失及旧SQL历史兼容三项已定向通过；其余五项未宣称解决。所有命令进程已退出回收，无后台遗留。下一步协调审查合并7ccddb8并接公共任务/下载链，S8-01仍需联合门禁；03/05未放行。
