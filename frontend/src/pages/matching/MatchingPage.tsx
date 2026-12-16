@@ -1,3 +1,4 @@
+import * as Tabs from '@radix-ui/react-tabs';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,8 +7,12 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
+  GitBranch,
+  Info,
   Plus,
   RefreshCw,
+  ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -16,7 +21,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ModalDialog, SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { ScoreRing } from '@/components/brand/ScoreRing';
-import { AbilityComparison, RankedMatch } from './MatchEvidence';
+import { TalentLocalGraphPanel } from '@/pages/talents/TalentLocalGraphPanel';
+import {
+  AbilityComparison,
+  M6FactorEvidencePanel,
+  M6RankedMatch,
+  M6UnrankedRow,
+} from './MatchEvidence';
+import { SuccessionPanel } from './SuccessionPanel';
+import { WeightSimulationPanel } from './WeightSimulationPanel';
 import { skillEvidence } from './evidence';
 import {
   Badge,
@@ -30,10 +43,17 @@ import {
   cn,
 } from '@/components/ui';
 import { authOrgApi, matchingApi, talentApi } from '@/services/api';
+import {
+  classifyMatchingError,
+  formatHardStatus,
+  isRankableCandidate,
+  matchingM6Api,
+  partitionMatchPairs,
+  type MatchPair,
+} from '@/services/matching';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   DepartmentOut,
-  JobMatchResultOut,
   PositionOut,
   PositionShortageAlertOut,
   TalentListItemOut,
@@ -42,11 +62,14 @@ import type {
 async function loadTalents() {
   const items: TalentListItemOut[] = [];
   for (let page = 1; ; page++) {
-    const result = await talentApi.list({page, page_size:100});
+    const result = await talentApi.list({ page, page_size: 100 });
     items.push(...result.items);
     if (!result.items.length || items.length >= result.total) return items;
   }
 }
+
+const subTabClass =
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium text-secondary hover:text-accent focus-visible:ring-2 focus-visible:ring-accent data-[state=active]:bg-surface data-[state=active]:text-accent data-[state=active]:shadow-xs';
 
 export function MatchingPage() {
   const user = useAuthStore((s) => s.user);
@@ -59,9 +82,12 @@ export function MatchingPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Bidirectional matching mode
+  // Bidirectional matching mode & right-panel sub-tab
   const [mode, setMode] = useState<'job-to-talents' | 'talent-to-jobs'>(
     'job-to-talents',
+  );
+  const [rightTab, setRightTab] = useState<'ranking' | 'weights' | 'succession'>(
+    'ranking',
   );
   const [query] = useSearchParams();
   const requestedJob = Number(query.get('job'));
@@ -72,14 +98,17 @@ export function MatchingPage() {
 
   const [search, setSearch] = useState('');
   const request = useRef(0);
-  const [matches, setMatches] = useState<JobMatchResultOut[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
+  const [matchPairs, setMatchPairs] = useState<MatchPair[]>([]);
+  const [scopeNote, setScopeNote] = useState<string>('');
   const [matchLoading, setMatchLoading] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
+  const [authRevokedMsg, setAuthRevokedMsg] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
   const celebrateTimerRef = useRef<number | null>(null);
 
   // Explainable match report drawer
-  const [activeMatch, setActiveMatch] = useState<JobMatchResultOut | null>(null);
+  const [activePair, setActivePair] = useState<MatchPair | null>(null);
 
   // JD AI Parse Modal
   const [jdModalOpen, setJdModalOpen] = useState(false);
@@ -102,6 +131,7 @@ export function MatchingPage() {
 
   useEffect(() => {
     return () => {
+      abortRef.current?.abort();
       if (celebrateTimerRef.current) {
         window.clearTimeout(celebrateTimerRef.current);
       }
@@ -112,6 +142,7 @@ export function MatchingPage() {
     request.current++;
     setLoading(true);
     setErrorMsg(null);
+    setAuthRevokedMsg(null);
     try {
       const [deptRes, posRes, alertRes, talentRes] = await Promise.all([
         authOrgApi.listDepartments(),
@@ -124,55 +155,97 @@ export function MatchingPage() {
       setAlerts(alertRes);
       setTalents(talentRes);
 
-      setSelectedJobId((prev) => prev ?? posRes.find(p => p.id === requestedJob)?.id ?? posRes[0]?.id ?? null);
+      setSelectedJobId(
+        (prev) =>
+          prev ??
+          posRes.find((p) => p.id === requestedJob)?.id ??
+          posRes[0]?.id ??
+          null,
+      );
       setSelectedTalentId((prev) => prev ?? talentRes[0]?.id ?? null);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : '加载岗位模型与预警数据失败',
-      );
+      const classified = classifyMatchingError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        setMatchPairs([]);
+        setActivePair(null);
+        setAuthRevokedMsg(classified.message);
+      } else {
+        setErrorMsg(classified.message);
+      }
     } finally {
       setLoading(false);
     }
   }, [requestedJob]);
 
   useEffect(() => {
+    setMatchPairs([]);
+    setActivePair(null);
     void loadBaseData();
-  }, [loadBaseData]);
+  }, [loadBaseData, user?.id]);
 
   const runMatching = useCallback(async () => {
     const version = ++request.current;
-    setMatches([]);
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    setMatchPairs([]);
+    setScopeNote('');
     setMatchLoading(false);
     setMatchError(null);
+    setAuthRevokedMsg(null);
     if (mode === 'job-to-talents' && !selectedJobId) return;
     if (mode === 'talent-to-jobs' && !selectedTalentId) return;
 
     setMatchLoading(true);
     try {
       if (mode === 'job-to-talents' && selectedJobId) {
-        const res = await matchingApi.matchJobToTalents({
-          job_id: selectedJobId,
-          include_in_service: includeInService,
-          include_candidates: includeCandidates,
-          top_k: 12,
-        });
-        if (version !== request.current) return;
-        setMatches([...res].sort((a,b) => b.total_score - a.total_score));
-        if (res.length > 0) triggerCelebrate();
+        const res = await matchingM6Api.matchJobToTalents(
+          {
+            job_id: selectedJobId,
+            include_in_service: includeInService,
+            include_candidates: includeCandidates,
+            top_k: 12,
+          },
+          ac.signal,
+        );
+        if (version !== request.current || ac.signal.aborted) return;
+        setMatchPairs(res.items ?? []);
+        setScopeNote(res.scope_note ?? '');
+        if ((res.items ?? []).some((i) => isRankableCandidate(i.candidate))) {
+          triggerCelebrate();
+        }
       } else if (mode === 'talent-to-jobs' && selectedTalentId) {
-        const res = await matchingApi.matchTalentToJobs({
-          talent_id: selectedTalentId,
-          top_k: 8,
-        });
-        if (version !== request.current) return;
-        setMatches([...res].sort((a,b) => b.total_score - a.total_score));
-        if (res.length > 0) triggerCelebrate();
+        const res = await matchingM6Api.matchTalentToJobs(
+          {
+            talent_id: selectedTalentId,
+            top_k: 8,
+          },
+          ac.signal,
+        );
+        if (version !== request.current || ac.signal.aborted) return;
+        setMatchPairs(res.items ?? []);
+        setScopeNote(res.scope_note ?? '');
+        if ((res.items ?? []).some((i) => isRankableCandidate(i.candidate))) {
+          triggerCelebrate();
+        }
       }
     } catch (err) {
-      if (version !== request.current) return;
-      setMatchError(
-        err instanceof Error ? err.message : '执行人岗双向匹配失败',
-      );
+      if (version !== request.current || ac.signal.aborted) return;
+      const classified = classifyMatchingError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        setMatchPairs([]);
+        setActivePair(null);
+        setAuthRevokedMsg(classified.message);
+      } else {
+        setMatchError(classified.message);
+      }
     } finally {
       if (version === request.current) setMatchLoading(false);
     }
@@ -190,6 +263,11 @@ export function MatchingPage() {
       void runMatching();
     }
   }, [loading, errorMsg, runMatching]);
+
+  const partitioned = useMemo(
+    () => partitionMatchPairs(matchPairs),
+    [matchPairs],
+  );
 
   const alertByJobId = useMemo(
     () => Object.fromEntries(alerts.map((a) => [a.job_id, a])),
@@ -215,6 +293,13 @@ export function MatchingPage() {
     () => talents.find((t) => t.id === selectedTalentId) ?? null,
     [talents, selectedTalentId],
   );
+
+  const requiredQualifications = useMemo(() => {
+    const raw = (
+      selectedJob as (PositionOut & { required_qualifications_json?: string[] }) | null
+    )?.required_qualifications_json;
+    return Array.isArray(raw) ? raw.filter(Boolean) : [];
+  }, [selectedJob]);
 
   const handleParseJD = async () => {
     if (!jdJobName.trim() || !jdRawText.trim()) {
@@ -244,29 +329,41 @@ export function MatchingPage() {
     }
   };
 
-  const activeMatchJob = useMemo(
-    () => positions.find((p) => p.id === activeMatch?.job_id) ?? null,
-    [activeMatch, positions],
+  const activePairJob = useMemo(
+    () => positions.find((p) => p.id === activePair?.job_id) ?? null,
+    [activePair, positions],
   );
-  const activeMatchTalent = useMemo(
-    () => talents.find((t) => t.id === activeMatch?.talent_id) ?? null,
-    [activeMatch, talents],
+  const activePairTalent = useMemo(
+    () => talents.find((t) => t.id === activePair?.candidate.talent_id) ?? null,
+    [activePair, talents],
   );
 
-  const activeMatchSkillCoverage = useMemo(() => {
-    if (!activeMatchJob || !activeMatchTalent) return [];
-    return skillEvidence(activeMatchJob.required_skills_json, activeMatchTalent.profile_tags?.skills);
-  }, [activeMatchJob, activeMatchTalent]);
+  const activePairSkillCoverage = useMemo(() => {
+    if (!activePairJob || !activePairTalent) return [];
+    return skillEvidence(
+      activePairJob.required_skills_json,
+      activePairTalent.profile_tags?.skills,
+    );
+  }, [activePairJob, activePairTalent]);
 
   const lumiState: LumiState = useMemo(() => {
-    if (matchError || (!matchLoading && matches.length === 0)) return 'empty';
+    if (
+      authRevokedMsg ||
+      matchError ||
+      (!matchLoading && matchPairs.length === 0)
+    ) {
+      return 'empty';
+    }
     if (matchLoading) return 'thinking';
     if (celebrating) return 'celebrate';
     return 'idle';
-  }, [celebrating, matchError, matchLoading, matches.length]);
+  }, [authRevokedMsg, celebrating, matchError, matchLoading, matchPairs.length]);
 
-  const filteredTalents = talents.filter(t =>
-    [t.full_name, t.dept_name].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+  const filteredTalents = talents.filter((t) =>
+    [t.full_name, t.dept_name].some((v) =>
+      v?.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  );
   const qualifiedCount =
     selectedJobAlert?.current_qualified_count ??
     selectedJob?.current_qualified_count ??
@@ -274,21 +371,154 @@ export function MatchingPage() {
   const targetHeadcount = selectedJob?.target_headcount ?? 0;
   const currentGap = Math.max(0, targetHeadcount - qualifiedCount);
 
+  const renderRankingContent = () => {
+    if (authRevokedMsg) {
+      return (
+        <div className="p-5">
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-border bg-status-danger-bg px-4 py-3 text-xs text-status-danger"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <div className="font-semibold">权限重验未通过 · 匹配结果已隐藏</div>
+              <p className="mt-0.5 leading-relaxed">{authRevokedMsg}</p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (matchLoading || loading) {
+      return (
+        <div aria-label="正在匹配" className="space-y-3 p-4">
+          <SkeletonBlock className="h-28 w-full rounded-xl" />
+          <SkeletonBlock className="h-28 w-full rounded-xl" />
+          <SkeletonBlock className="h-28 w-full rounded-xl" />
+        </div>
+      );
+    }
+
+    if (matchError) {
+      return (
+        <div className="p-5">
+          <ErrorState
+            message={matchError}
+            onRetry={() => void runMatching()}
+          />
+        </div>
+      );
+    }
+
+    if (matchPairs.length === 0) {
+      return (
+        <div className="p-6">
+          <EmptyState
+            title="暂无匹配候选记录"
+            description={
+              mode === 'job-to-talents'
+                ? '请扩大人才范围或切换岗位。'
+                : '请选择其他人才查看推荐岗位。'
+            }
+            icon={<Users className="h-5 w-5" />}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {scopeNote && (
+          <div className="mx-5 mt-4 flex items-center gap-2 rounded-lg border border-border-accent bg-accent-subtle/40 px-3 py-2 text-xs text-secondary">
+            <Info className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <span>{scopeNote}</span>
+          </div>
+        )}
+
+        {/* 1. 保留已批准旧圆环排名（仅 hard_filter_status === 'passed' 且有分者） */}
+        {partitioned.ranked.length > 0 ? (
+          <div className="divide-y divide-border" aria-label="匹配列表">
+            {partitioned.ranked.map((pair, idx) => (
+              <M6RankedMatch
+                key={`${pair.job_id}-${pair.candidate.talent_id}`}
+                rank={pair.candidate.official_rank ?? idx + 1}
+                pair={pair}
+                reverse={mode === 'talent-to-jobs'}
+                job={positions.find((p) => p.id === pair.job_id)}
+                person={talents.find((t) => t.id === pair.candidate.talent_id)}
+                onOpen={() => setActivePair(pair)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="px-5 py-4 text-xs text-secondary">
+            当前暂无同时通过硬性门槛且具备完整评分的正式入围人选。
+          </div>
+        )}
+
+        {/* 2. 待核实单列（不画假 0 分圆环，不进入正式名次） */}
+        {partitioned.pending.length > 0 && (
+          <section className="mx-5 space-y-2 rounded-xl border border-border bg-elevated p-4">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-primary">
+                待核实（共 {partitioned.pending.length} 项 · 不计入正式名次）
+              </span>
+              <span className="text-muted">
+                缺少硬性资质或评分依据，未画 0 分
+              </span>
+            </div>
+            <div className="space-y-2">
+              {partitioned.pending.map((pair) => (
+                <M6UnrankedRow
+                  key={`pending-${pair.job_id}-${pair.candidate.talent_id}`}
+                  pair={pair}
+                  reverse={mode === 'talent-to-jobs'}
+                  onOpen={() => setActivePair(pair)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 3. 硬条件未通过明确排除区 */}
+        {partitioned.excluded.length > 0 && (
+          <section className="mx-5 mb-5 space-y-2 rounded-xl border border-border bg-status-danger-bg/30 p-4">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-status-danger">
+                硬性门槛未通过 · 已排除（共 {partitioned.excluded.length} 项）
+              </span>
+              <span className="text-secondary">不参与正式评分与名次排序</span>
+            </div>
+            <div className="space-y-2">
+              {partitioned.excluded.map((pair) => (
+                <M6UnrankedRow
+                  key={`excluded-${pair.job_id}-${pair.candidate.talent_id}`}
+                  pair={pair}
+                  reverse={mode === 'talent-to-jobs'}
+                  onOpen={() => setActivePair(pair)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="min-w-0 space-y-3.5">
       {/* 1. 顶部操作栏：双视角弹簧切换 + AI 解析新岗位 JD */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold tracking-tight text-primary">
-            人岗匹配与预警
+            人岗匹配、权重试算与继任预警
           </h1>
           <p className="mt-0.5 text-xs text-secondary">
-            按学历和工作年限初筛，结合技能、经历和能力评分查看匹配依据。
+            硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* 弹簧滑块方向切换器 */}
           <LayoutGroup id="matching-direction-tabs">
             <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
               {[
@@ -309,7 +539,13 @@ export function MatchingPage() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => {setMode(item.key); setSearch('');}}
+                    onClick={() => {
+                      setMode(item.key);
+                      setSearch('');
+                      if (item.key === 'talent-to-jobs') {
+                        setRightTab('ranking');
+                      }
+                    }}
                     className={cn(
                       'relative flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
                       active
@@ -355,38 +591,66 @@ export function MatchingPage() {
         </div>
       </div>
 
-      {/* 2. 紧凑型关键岗位编制缺口预警条带（点击直切岗位并触发匹配） */}
+      {/* 2. 紧凑型关键岗位编制缺口预警条带 */}
       {loading ? (
         <SkeletonBlock className="h-24 w-full rounded-xl" />
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadBaseData()} />
       ) : (
-        alerts.length > 0 && mode === 'job-to-talents' && (
+        alerts.length > 0 &&
+        mode === 'job-to-talents' && (
           <details className="group rounded-xl border border-border bg-surface shadow-island">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3">
               <AlertTriangle className="h-4 w-4 text-status-warning" />
               <strong className="text-sm text-primary">岗位预警</strong>
-              <span className="text-sm text-secondary">{alerts.filter(a => a.shortage_gap > 0).length} 个岗位有缺口</span>
+              <span className="text-sm text-secondary">
+                {alerts.filter((a) => a.shortage_gap > 0).length} 个岗位有缺口
+              </span>
               <Badge tone="warning">共缺 {totalShortageGap} 人</Badge>
-              <span className="ml-auto text-sm text-accent">查看内部补位人选</span>
+              <span className="ml-auto text-sm text-accent">
+                查看内部补位人选
+              </span>
               <ChevronDown className="h-4 w-4 text-accent group-open:rotate-180" />
             </summary>
-            <p className="border-t border-border px-5 pt-3 text-sm text-secondary">各岗位按能力覆盖率列出最多三名在职人选。点击岗位查看综合匹配排名。</p>
+            <p className="border-t border-border px-5 pt-3 text-sm text-secondary">
+              各岗位按能力覆盖率列出最多三名在职人选。点击岗位查看综合匹配排名。
+            </p>
             <div className="grid grid-cols-3 gap-3 p-4">
-              {alerts.map(a => <button type="button" key={a.job_id}
-                onClick={e => {
-                  setSelectedJobId(a.job_id);
-                  setSearch('');
-                  e.currentTarget.closest('details')?.removeAttribute('open');
-                }} className="cursor-pointer rounded-lg border border-border p-3 text-left hover:border-border-accent hover:bg-accent-subtle">
-                <span className="flex justify-between gap-2 text-sm font-semibold text-primary">{a.job_name}
-                  <Badge tone="warning">{a.shortage_gap ? '缺 ' + a.shortage_gap + ' 人' : '无储备'}</Badge>
-                </span>
-                {a.recommended_backups.map((b,i) => <span key={b.talent_id} className="mt-2 flex justify-between gap-2 text-sm text-secondary">
-                  <span>{i+1}. {b.full_name} · {b.talent_level}</span><span className="tabular-nums">覆盖率 {b.match_score}%</span>
-                </span>)}
-                {!a.recommended_backups.length && <span className="text-xs text-muted">暂无内部补位人选</span>}
-              </button>)}
+              {alerts.map((a) => (
+                <button
+                  type="button"
+                  key={a.job_id}
+                  onClick={(e) => {
+                    setSelectedJobId(a.job_id);
+                    setSearch('');
+                    e.currentTarget.closest('details')?.removeAttribute('open');
+                  }}
+                  className="cursor-pointer rounded-lg border border-border p-3 text-left hover:border-border-accent hover:bg-accent-subtle"
+                >
+                  <span className="flex justify-between gap-2 text-sm font-semibold text-primary">
+                    {a.job_name}
+                    <Badge tone="warning">
+                      {a.shortage_gap ? `缺 ${a.shortage_gap} 人` : '无储备'}
+                    </Badge>
+                  </span>
+                  {a.recommended_backups.map((b, i) => (
+                    <span
+                      key={b.talent_id}
+                      className="mt-2 flex justify-between gap-2 text-sm text-secondary"
+                    >
+                      <span>
+                        {i + 1}. {b.full_name} · {b.talent_level}
+                      </span>
+                      <span className="tabular-nums">
+                        覆盖率 {b.match_score}%
+                      </span>
+                    </span>
+                  ))}
+                  {!a.recommended_backups.length && (
+                    <span className="text-xs text-muted">暂无内部补位人选</span>
+                  )}
+                </button>
+              ))}
             </div>
           </details>
         )
@@ -396,7 +660,6 @@ export function MatchingPage() {
       <div className="grid min-w-0 grid-cols-12 items-start gap-3.5">
         {/* 左侧 4 列：深曜石目标锚点卡 + 岗位/人才选择器浮岛 */}
         <div className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-4">
-          {/* 深曜石精密目标锚点卡（与左侧导航形成视觉重量呼应） */}
           {mode === 'job-to-talents' && selectedJob ? (
             <div className="sidebar-obsidian rounded-xl border p-5">
               <div className="flex items-start justify-between gap-2">
@@ -431,7 +694,6 @@ export function MatchingPage() {
                 )}
               </div>
 
-              {/* 编制席位可视化格 */}
               <div className="sidebar-user-card mt-4 rounded-lg p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span style={{ color: 'var(--sidebar-text-secondary)' }}>
@@ -445,11 +707,19 @@ export function MatchingPage() {
                   </span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-status-danger/55">
-                  <div className="h-full rounded-full bg-accent-cyan" style={{width: Math.min(100, qualifiedCount * 100 / Math.max(targetHeadcount,1)) + '%'}} />
+                  <div
+                    className="h-full rounded-full bg-accent-cyan"
+                    style={{
+                      width:
+                        Math.min(
+                          100,
+                          (qualifiedCount * 100) / Math.max(targetHeadcount, 1),
+                        ) + '%',
+                    }}
+                  />
                 </div>
               </div>
 
-              {/* 学历与年限硬门槛 */}
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div className="sidebar-user-card rounded-lg px-3 py-2">
                   <div
@@ -481,7 +751,31 @@ export function MatchingPage() {
                 </div>
               </div>
 
-              {/* 必备技能玻璃胶囊 */}
+              {requiredQualifications.length > 0 && (
+                <div className="mt-3">
+                  <div
+                    className="mb-1.5 text-[11px]"
+                    style={{ color: 'var(--sidebar-text-muted)' }}
+                  >
+                    岗位必备资质
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {requiredQualifications.map((q) => (
+                      <span
+                        key={q}
+                        className="rounded-md px-2 py-0.5 text-[11px] font-medium"
+                        style={{
+                          backgroundColor: 'var(--sidebar-surface)',
+                          color: 'var(--sidebar-text)',
+                        }}
+                      >
+                        {q}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3.5">
                 <div
                   className="mb-1.5 text-[11px]"
@@ -535,8 +829,9 @@ export function MatchingPage() {
                 className="mt-1 text-xs tabular-nums"
                 style={{ color: 'var(--sidebar-text-muted)' }}
               >
-                {selectedTalent.dept_name || '未分配部门'} · {selectedTalent.highest_education} ·{' '}
-                {selectedTalent.work_years} 年经验
+                {selectedTalent.dept_name || '未分配部门'} ·{' '}
+                {selectedTalent.highest_education} · {selectedTalent.work_years}{' '}
+                年经验
               </div>
               <div className="mt-3.5 flex flex-wrap gap-1.5">
                 {(selectedTalent.profile_tags?.skills ?? []).map((sk) => (
@@ -563,11 +858,22 @@ export function MatchingPage() {
                   ? `切换岗位（${positions.length}）`
                   : `切换人才（${talents.length}）`}
               </div>
-              {mode === 'talent-to-jobs' && <Input className="mt-2" placeholder="搜索姓名或部门" value={search} onChange={e => setSearch(e.target.value)} />}
+              {mode === 'talent-to-jobs' && (
+                <Input
+                  className="mt-2"
+                  placeholder="搜索姓名或部门"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
             </div>
 
             <div className="max-h-[clamp(16rem,calc(100vh-42rem),32rem)] space-y-1 overflow-y-auto p-2">
-              {mode === 'talent-to-jobs' && !filteredTalents.length && <p className="p-3 text-sm text-secondary">未找到人才，请更换关键词。</p>}
+              {mode === 'talent-to-jobs' && !filteredTalents.length && (
+                <p className="p-3 text-sm text-secondary">
+                  未找到人才，请更换关键词。
+                </p>
+              )}
               {mode === 'job-to-talents'
                 ? positions.map((pos) => {
                     const active = pos.id === selectedJobId;
@@ -606,7 +912,9 @@ export function MatchingPage() {
                           <span
                             className={cn(
                               'truncate text-[13px]',
-                              active ? 'font-semibold text-accent' : 'font-medium',
+                              active
+                                ? 'font-semibold text-accent'
+                                : 'font-medium',
                             )}
                           >
                             {pos.job_name}
@@ -658,7 +966,9 @@ export function MatchingPage() {
                           <span
                             className={cn(
                               'text-[13px]',
-                              active ? 'font-semibold text-accent' : 'font-medium',
+                              active
+                                ? 'font-semibold text-accent'
+                                : 'font-medium',
                             )}
                           >
                             {t.full_name}
@@ -668,7 +978,8 @@ export function MatchingPage() {
                           </span>
                         </div>
                         <div className="relative z-10 mt-0.5 truncate text-[11px] text-muted tabular-nums">
-                          {t.dept_name || '未分配部门'} · {t.highest_education} · {t.work_years}年
+                          {t.dept_name || '未分配部门'} · {t.highest_education}{' '}
+                          · {t.work_years}年
                         </div>
                       </button>
                     );
@@ -677,7 +988,7 @@ export function MatchingPage() {
           </div>
         </div>
 
-        {/* 右侧 8 列：可解释人岗匹配排行榜浮岛 */}
+        {/* 右侧 8 列：综合匹配排名 / 权重试算对照 / 继任梯队与培养草稿 */}
         <div className="col-span-12 min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-island lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-elevated px-5 py-3.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -687,13 +998,15 @@ export function MatchingPage() {
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-primary">
                   {mode === 'job-to-talents'
-                    ? `《${selectedJob?.job_name ?? '请选择岗位'}》候选人排名`
+                    ? `《${selectedJob?.job_name ?? '请选择岗位'}》候选人排名与继任`
                     : `${selectedTalent?.full_name ?? '请选择人才'} · 岗位推荐`}
                 </div>
                 <div className="mt-0.5 text-xs text-muted tabular-nums">
                   {matchLoading
-                    ? '正在核对岗位要求并计算匹配分…'
-                    : matchError ? '匹配未完成，请重试' : `共 ${matches.length} 项 · 按综合匹配分排序 · 点击查看能力差距`}
+                    ? '正在核对硬性门槛与四维证据…'
+                    : matchError
+                      ? '匹配未完成，请重试'
+                      : `入围 ${partitioned.ranked.length} 项 · 待核实 ${partitioned.pending.length} 项 · 排除 ${partitioned.excluded.length} 项`}
                 </div>
               </div>
             </div>
@@ -704,7 +1017,9 @@ export function MatchingPage() {
                   <button
                     type="button"
                     aria-pressed={includeInService}
-                    title={!includeCandidates ? '请至少保留一种人才来源' : undefined}
+                    title={
+                      !includeCandidates ? '请至少保留一种人才来源' : undefined
+                    }
                     disabled={!includeCandidates}
                     onClick={() => setIncludeInService((v) => !v)}
                     className={cn(
@@ -720,7 +1035,9 @@ export function MatchingPage() {
                   <button
                     type="button"
                     aria-pressed={includeCandidates}
-                    title={!includeInService ? '请至少保留一种人才来源' : undefined}
+                    title={
+                      !includeInService ? '请至少保留一种人才来源' : undefined
+                    }
                     disabled={!includeInService}
                     onClick={() => setIncludeCandidates((v) => !v)}
                     className={cn(
@@ -747,121 +1064,137 @@ export function MatchingPage() {
             </div>
           </div>
 
-          <div>
-            {matchLoading || loading ? (
-              <div aria-label="正在匹配" className="space-y-3 p-4">
-                <SkeletonBlock className="h-28 w-full rounded-xl" />
-                <SkeletonBlock className="h-28 w-full rounded-xl" />
-                <SkeletonBlock className="h-28 w-full rounded-xl" />
+          {mode === 'job-to-talents' && selectedJob ? (
+            <Tabs.Root
+              value={rightTab}
+              onValueChange={(v) =>
+                setRightTab(v as 'ranking' | 'weights' | 'succession')
+              }
+            >
+              <div className="border-b border-border bg-elevated/50 px-5 py-2">
+                <Tabs.List
+                  aria-label="岗位匹配与继任功能页签"
+                  className="flex w-fit gap-1 rounded-lg bg-subtle p-1"
+                >
+                  <Tabs.Trigger value="ranking" className={subTabClass}>
+                    <Users className="h-3.5 w-3.5" />
+                    综合匹配排名
+                  </Tabs.Trigger>
+                  <Tabs.Trigger value="weights" className={subTabClass}>
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    权重试算对照
+                  </Tabs.Trigger>
+                  <Tabs.Trigger value="succession" className={subTabClass}>
+                    <GitBranch className="h-3.5 w-3.5" />
+                    继任梯队与培养草稿
+                  </Tabs.Trigger>
+                </Tabs.List>
               </div>
-            ) : matchError ? (
-              <ErrorState
-                message={matchError}
-                onRetry={() => void runMatching()}
-              />
-            ) : matches.length === 0 ? (
-              <EmptyState
-                title="暂无满足硬性学历/年限门槛的匹配结果"
-                description={mode === 'job-to-talents' ? '请扩大人才范围或切换岗位。' : '请选择其他人才查看推荐岗位。'}
-                icon={<Users className="h-5 w-5" />}
-              />
-            ) : (
-              <div className="divide-y divide-border" aria-label="匹配列表">
-                {matches.map((m, idx) => <RankedMatch key={m.id} rank={idx + 1}
-                  match={m} reverse={mode === 'talent-to-jobs'}
-                  job={positions.find(p => p.id === m.job_id)}
-                  person={talents.find(t => t.id === m.talent_id)}
-                  onOpen={() => setActiveMatch(m)} />)}
-              </div>
-            )}
-          </div>
+
+              <Tabs.Content value="ranking">{renderRankingContent()}</Tabs.Content>
+              <Tabs.Content value="weights">
+                <WeightSimulationPanel
+                  jobId={selectedJob.id}
+                  jobName={selectedJob.job_name}
+                  includeInService={includeInService}
+                  includeCandidates={includeCandidates}
+                />
+              </Tabs.Content>
+              <Tabs.Content value="succession">
+                <SuccessionPanel
+                  jobId={selectedJob.id}
+                  jobName={selectedJob.job_name}
+                  canEdit={canEditJob}
+                />
+              </Tabs.Content>
+            </Tabs.Root>
+          ) : (
+            renderRankingContent()
+          )}
         </div>
       </div>
 
       {/* 匹配依据右侧抽屉 */}
       <SlideOverDrawer
-        open={Boolean(activeMatch)}
-        onClose={() => setActiveMatch(null)}
+        open={Boolean(activePair)}
+        onClose={() => setActivePair(null)}
         title={
-          activeMatch
-            ? `${activeMatch.talent_name ?? activeMatchTalent?.full_name ?? '候选人'} × 《${activeMatch.job_name}》匹配依据`
+          activePair
+            ? `${activePair.candidate.talent_name} × 《${activePair.job_name}》匹配依据`
             : ''
         }
         subtitle={
-          activeMatch
-            ? `综合加权匹配分 ${activeMatch.total_score} 分 · 语义契合基准 ${activeMatch.vector_score} 分`
+          activePair
+            ? `岗位版本 v${activePair.job_version} · 档案版本 v${activePair.candidate.talent_version}`
             : undefined
         }
         widthClass="max-w-5xl"
       >
-        {activeMatch && (
+        {activePair && (
           <div className="space-y-5">
-            {/* Lumi 结论摘要 + 光学圆环 */}
+            {/* 顶部摘要 + 仅对通过且有分者展示圆环 */}
             <div className="flex items-center gap-4 rounded-xl border border-border-accent bg-accent-subtle/50 p-4">
-              <ScoreRing
-                score={activeMatch.total_score}
-                size={72}
-                strokeWidth={6}
-                label="综合分"
-              />
+              {isRankableCandidate(activePair.candidate) ? (
+                <ScoreRing
+                  score={activePair.candidate.official_score!}
+                  size={72}
+                  strokeWidth={6}
+                  label="综合分"
+                />
+              ) : (
+                <div className="flex h-16 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-border bg-surface text-xs">
+                  <Badge
+                    tone={
+                      formatHardStatus(activePair.candidate.hard_filter_status)
+                        .tone
+                    }
+                  >
+                    {
+                      formatHardStatus(activePair.candidate.hard_filter_status)
+                        .label
+                    }
+                  </Badge>
+                </div>
+              )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-accent">
-                    匹配摘要
+                    匹配核验摘要
                   </span>
-                  <Badge tone="accent">
-                    {activeMatch.explanation_json.recommendation}
+                  <Badge
+                    tone={
+                      formatHardStatus(activePair.candidate.hard_filter_status)
+                        .tone
+                    }
+                  >
+                    {
+                      formatHardStatus(activePair.candidate.hard_filter_status)
+                        .label
+                    }
                   </Badge>
                 </div>
                 <p className="mt-1.5 text-[13.5px] leading-relaxed text-primary">
-                  {activeMatch.explanation_json.explanation}
+                  {activePair.candidate.advantages?.[0] ||
+                    activePair.candidate.uncertainty?.[0] ||
+                    '请对照下方四项分项依据与硬性门槛核验明细进行人工研判。'}
                 </p>
               </div>
             </div>
 
-            {/* 三维得分卡 */}
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                {
-                  label: '核心技能契合',
-                  val: activeMatch.dimension_scores?.skill_fit,
-                },
-                {
-                  label: '履历年限匹配',
-                  val: activeMatch.dimension_scores?.experience_fit,
-                },
-                {
-                  label: '测评胜任度',
-                  val: activeMatch.dimension_scores?.assessment_fit,
-                },
-              ].map((d) => (
-                <div
-                  key={d.label}
-                  className="rounded-xl border border-border bg-elevated px-4 py-3 text-center"
-                >
-                  <div className="text-[11px] font-medium text-muted">
-                    {d.label}
-                  </div>
-                  <div className="mt-1 font-mono text-2xl font-bold text-primary tabular-nums">
-                    {Number.isFinite(d.val) ? Math.round(d.val) : '暂无评估'}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <M6FactorEvidencePanel candidate={activePair.candidate} />
 
-            {/* 必备技能覆盖矩阵 */}
-            {activeMatchSkillCoverage.length > 0 && (
+            {activePairSkillCoverage.length > 0 && (
               <div className="rounded-xl border border-border bg-surface p-4">
                 <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-primary">
                   <span>必备技能 · 实线为标签匹配，虚线需核实</span>
                   <span className="font-mono text-accent tabular-nums">
                     已命中{' '}
-                    {activeMatchSkillCoverage.filter((c) => c.matched).length} /{' '}
-                    {activeMatchSkillCoverage.length}
+                    {activePairSkillCoverage.filter((c) => c.matched).length} /{' '}
+                    {activePairSkillCoverage.length}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {activeMatchSkillCoverage.map((item) => (
+                  {activePairSkillCoverage.map((item) => (
                     <span
                       key={item.skill}
                       className={cn(
@@ -879,9 +1212,21 @@ export function MatchingPage() {
               </div>
             )}
 
-            {activeMatchTalent && activeMatchJob && (
-              <AbilityComparison job={activeMatchJob} person={activeMatchTalent}/>
+            {activePairTalent && activePairJob && (
+              <AbilityComparison job={activePairJob} person={activePairTalent} />
             )}
+
+            {/* 局部关系图（复用受控 graphApi 与 TalentLocalGraphPanel） */}
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <TalentLocalGraphPanel
+                targets={[
+                  {
+                    id: activePair.candidate.talent_id,
+                    name: activePair.candidate.talent_name,
+                  },
+                ]}
+              />
+            </section>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-border bg-status-success-bg p-4">
@@ -890,21 +1235,33 @@ export function MatchingPage() {
                   核心匹配优势亮点
                 </div>
                 <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-primary">
-                  {activeMatch.explanation_json.advantages.map((adv, idx) => (
-                    <li key={idx}>• {adv}</li>
-                  ))}
+                  {(activePair.candidate.advantages ?? []).length > 0 ? (
+                    (activePair.candidate.advantages ?? []).map((adv, idx) => (
+                      <li key={idx}>• {adv}</li>
+                    ))
+                  ) : (
+                    <li className="text-secondary">暂无额外优势摘要</li>
+                  )}
                 </ul>
               </div>
 
               <div className="rounded-xl border border-border bg-status-warning-bg p-4">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-status-warning">
                   <AlertTriangle className="h-4 w-4" />
-                  潜在短板与培养关注点
+                  短板与待核实关注点
                 </div>
                 <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-primary">
-                  {activeMatch.explanation_json.shortcomings.map((sh, idx) => (
-                    <li key={idx}>• {sh}</li>
-                  ))}
+                  {[
+                    ...(activePair.candidate.shortcomings ?? []),
+                    ...(activePair.candidate.uncertainty ?? []),
+                  ].length > 0 ? (
+                    [
+                      ...(activePair.candidate.shortcomings ?? []),
+                      ...(activePair.candidate.uncertainty ?? []),
+                    ].map((sh, idx) => <li key={idx}>• {sh}</li>)
+                  ) : (
+                    <li className="text-secondary">暂无额外短板提示</li>
+                  )}
                 </ul>
               </div>
             </div>
