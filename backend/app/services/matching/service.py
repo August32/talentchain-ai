@@ -197,6 +197,25 @@ async def succession(ctx, job_id, top_k=3, *, rate=True):
     }
 
 
+def verify_draft_projection(saved, current):
+    """Stored prose may only be returned while every supporting value is visible."""
+    previous, now = saved["candidate"], current["candidate"]
+    keys = (
+        "talent_id",
+        "talent_name",
+        "person_status",
+        "hard_filter_status",
+        "hard_conditions",
+        "factors",
+        "official_score",
+        "official_rank",
+    )
+    if any(previous.get(key) != now.get(key) for key in keys):
+        e.fail("草稿字段权限或可见证据已变化，请重新生成", ErrorCode.FORBIDDEN)
+    if any(saved.get(key) != current.get(key) for key in ("gaps", "evidence", "expected_months", "tier")):
+        e.fail("草稿依据当前不可复用", ErrorCode.FORBIDDEN)
+
+
 async def save_draft(ctx, job_id, body, version, key):
     await e.authorize(ctx, True)
     job = await e.job(ctx, job_id, True)
@@ -225,6 +244,20 @@ async def save_draft(ctx, job_id, body, version, key):
     selected = next((c for c in plan["candidates"] if c["candidate"]["talent_id"] == body.talent_id), None)
     if selected is None:
         e.fail("候选人已不可见或硬条件未通过", ErrorCode.FORBIDDEN)
+    # Cross a fresh transaction boundary before freezing any returned draft projection.
+    await ctx.pg.rollback()
+    await ctx.mysql.rollback()
+    fresh = await succession(ctx, job_id, top_k=10**9, rate=False)
+    if fresh["snapshot_hash"] != body.snapshot_hash:
+        e.fail("保存前来源已变化，请刷新")
+    current = next((c for c in fresh["candidates"] if c["candidate"]["talent_id"] == body.talent_id), None)
+    if current is None:
+        e.fail("保存前人才范围已变化", ErrorCode.FORBIDDEN)
+    verify_draft_projection(selected, current)
+    selected = current
+    job = await e.job(ctx, job_id, True)
+    check_version(version, job.row_version)
+    await ctx.mysql.get(User, ctx.user.user_id, with_for_update=True)
     record = SuccessionCandidate(
         run_key=token,
         job_id=job_id,
@@ -284,8 +317,10 @@ async def get_draft(ctx, job_id, draft_id):
     plan = await succession(ctx, job_id, top_k=10**9, rate=False)
     if stored.get("snapshot_hash") != plan["snapshot_hash"]:
         e.fail("草稿来源已过时，请重新生成")
-    if not any(c["candidate"]["talent_id"] == talent_id for c in plan["candidates"]):
+    current = next((c for c in plan["candidates"] if c["candidate"]["talent_id"] == talent_id), None)
+    if current is None:
         e.fail("候选人当前不可见", ErrorCode.FORBIDDEN)
+    verify_draft_projection(stored["draft"]["candidate"], current)
     await ctx.recheck_access()
     return SuccessionDraftOut.model_validate(stored["draft"]).model_dump(mode="json")
 

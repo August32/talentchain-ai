@@ -330,3 +330,18 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 ### 最终M3词表裁决覆盖前提案
 - root明确不扩MASK_FIELDS基础字段：full_name/highest_education/work_years/profile_tags和岗位结构字段为已批准基础字段，依对象read可用；真正MASK_FIELDS字段才逐page/model reveal。已删除无法配置的岗位403门禁及talent基础字段死门禁；未知字段不笼统默认reveal。Certificate仍敏感详情+当前有效期，assessment仍read+dimension_scores page/model reveal，skills证据仍原治理来源核验。测试移除虚构position field_methods替身，改真实AccessService。
 - JD向量jd_digest统一完整JD SHA256，不再1300前缀（Milvus字段仍64hex兼容原VARCHAR）；旧索引无hash不降级fallback，待重建即缺分。index_job仍embedding原JD，只有投影digest写hash；root负责bootstrap/seed写路径同步。
+
+## S6-05本轮独占交付（待主协调联合验收）
+- 提交链：a63953b初版；0aec464来源/字段/反向/AI说明；0fa1bcb反向与越界专项；13e1e32按root最终M3基础字段裁决及完整JD SHA256修正。root集成时请顺序取后续提交，避免只停初版。
+- 最终专项：`uv run --project backend --no-sync pytest backend/tests/standard/S6-05 -q` 11 passed，38.84s；覆盖hard失败提权仍无排名、null与0区分、同批两权重复算、正式结果有据落库而comparison不写正式结果、继任在职/候选编制口径、null周期、草稿原子幂等/GET恢复/源变409、资质缺失/过期、provider中源变化409、真实AccessService基础字段/敏感受限、反向岗位库+job_vector证据、AI越界503、完整JD后1300后缀变更拒绝旧向量。
+- 最终backend/ `uv run --no-sync ruff check .`全部通过；`python scripts/matching_contracts.py --check`通过；git diff --check通过。schemas/matching_m6.py仅同步root新版validator，未纳入独占提交，工作树该共享差异不表示Worker私改。
+- 初轮provider复验后1fail/2pass为rollback后expired ORM访问MissingGreenlet，已修复后各轮3/6/8/10/11专项通过；最初checkpoint长行ruff已修，不能把当时报告当最终全绿。
+- 最新主协调要求由主仓负责完整pytest，避免落后共享清单，Worker本轮未新启动整库运行。S603历史整库649/26/2原始记录与此次专项分开保留；root新版集成负责复测共享失败。
+- 文件范围：services/matching/{engine,service,explanations}.py、match_service.py、api/v1/jobs.py、ai/agents/job_matcher.py、ai/prompts/matching_m6_{weights,explain}.yaml、tests/standard/S6-05/test_matching.py及本进度。业务异步ORM，增量无裸SQL；模型仅受限选项解释程序分项，未付费/外发/真实供应商，未改冻结集/启停服务/push/进入M7。
+- 保留边界：准备周期暂无可核验计划证据时为null；未通过门槛或缺分项仅新接口返回待核实；旧非nullableJobMatchResult仅四分项全部有据者落库。权重建议保留当前配置的受限建议，不宣称模型优化质量。真实Milvus/双库/前端S606联合验收由主协调完成，不凭Mock专项宣称M6验收。
+
+## 草稿字段撤权回读修补
+- get_draft不再仅比raw source hash：同一当前plan中找到同candidate，verify_draft_projection逐项对比姓名/硬条件/分项score与evidence/official score/rank以及逐维gaps/聚合证据/tier。旧非null分数或quote当前不可见则403，不返回旧payload。同键重放委托get_draft，受同样保护。
+- save_draft在冻结返回体前再次fresh事务取当前plan、新源签名与selected投影；scope/source变化409/403，重验If-Match及岗位edit后才提交。保持源行不变但MaskRule改变也能阻断旧投影。
+- 真实AccessService专项：先角色allow assessment.read+page/model dimension_scores reveal创建含85分草稿；修改两场景MaskRule hide与AuthEpoch=2，使用同user新合法JWT读及同键POST重放均403/409，响应无旧85分。未模拟权限引擎或绕过epoch。
+- 本轮S605全12专项通过（30.52s），backend全库ruff通过；没有新开全量，按root指派由主仓最终全量复验。未改共享资产/真实服务/冻结集。

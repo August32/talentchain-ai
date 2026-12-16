@@ -323,3 +323,88 @@ async def test_reverse_rejects_old_full_jd_digest_after_suffix_change(world, mon
         f for f in result.json()["data"]["items"][0]["candidate"]["factors"] if f["key"] == "vector_score"
     )
     assert vector["score"] is None and not vector["evidence"]
+
+
+@pytest.mark.asyncio
+async def test_draft_read_and_replay_after_mask_change_with_new_jwt(world):
+    from app.core.security import create_access_token
+    from app.models.governance import AuthEpoch, MaskRule, Role, RoleRule, UserRoleBinding
+    from app.models.pgsql_models import AssessmentTask
+
+    async with world.mysql() as db:
+        role = Role(code="draft_mask_hr", is_preset=False, status="active")
+        db.add(role)
+        await db.flush()
+        rid = role.id
+        db.add(UserRoleBinding(user_id=2, role_id=rid, scope_type="all"))
+        for resource, actions in (
+            ("talent_archive", ("read", "read_sensitive_detail", "edit")),
+            ("position_matching", ("read", "edit")),
+            ("assessment", ("read",)),
+        ):
+            for action in actions:
+                db.add(
+                    RoleRule(
+                        role_id=rid, resource=resource, action=action, effect="allow", scope_type="all"
+                    )
+                )
+        for scenario in ("page", "model"):
+            db.add(
+                MaskRule(
+                    role_id=rid,
+                    entity="assessment",
+                    field_name="dimension_scores",
+                    scenario=scenario,
+                    method="reveal",
+                )
+            )
+        await db.commit()
+    async with world.pg() as db:
+        db.add(
+            AssessmentTask(
+                talent_id=1,
+                job_id=1,
+                paper_title="Synthetic assessment",
+                status="completed",
+                dimension_scores={"专业技术": 90, "业务理解": 80},
+            )
+        )
+        await db.commit()
+    world.app.state.access_policy_ready = True
+    world.app.state.access_space_key = "draft-mask"
+
+    def headers(epoch):
+        token = create_access_token(
+            user_id=2,
+            username="hr2",
+            display_name="hr",
+            role_code="hr",
+            dept_id=1,
+            data_scope="all",
+            auth_epoch=epoch,
+        )[0]
+        return {"Authorization": "Bearer " + token, "If-Match": '"1"', "Idempotency-Key": "mask-draft"}
+
+    plan = await world.client.post("/api/v1/positions/1/succession", headers=headers(1), json={"top_k": 3})
+    assert plan.status_code == 200, plan.text
+    body = {
+        "talent_id": 1,
+        "reason": "记录当前可见测评差距",
+        "snapshot_hash": plan.json()["data"]["snapshot_hash"],
+    }
+    response = await world.client.post(
+        "/api/v1/positions/1/succession-drafts", headers=headers(1), json=body
+    )
+    assert response.status_code == 200, response.text
+    draft_id = response.json()["data"]["id"]
+    assert any(f["score"] == 85 for f in response.json()["data"]["candidate"]["candidate"]["factors"])
+    async with world.mysql() as db:
+        for row in (await db.scalars(select(MaskRule).where(MaskRule.role_id == rid))).all():
+            row.method = "hide"
+        (await db.scalar(select(AuthEpoch).where(AuthEpoch.user_id == 2))).epoch = 2
+        await db.commit()
+    read = await world.client.get(f"/api/v1/positions/1/succession-drafts/{draft_id}", headers=headers(2))
+    assert read.status_code in (403, 409), read.text
+    replay = await world.client.post("/api/v1/positions/1/succession-drafts", headers=headers(2), json=body)
+    assert replay.status_code in (403, 409), replay.text
+    assert '"score":85' not in read.text and '"score":85' not in replay.text
