@@ -14,15 +14,31 @@ SIX_DIMS = ("专业技术", "数智应用", "业务理解", "项目协同", "创
 class GeneratedQuestion(ExamQuestionItem):
     reference_answer: str = Field(min_length=1)
     score_weight: int = Field(default=10, ge=1, le=100)
+    rubric: dict[str, str] = Field(default_factory=lambda: {"correctness": "按参考答案程序核验"})
+    knowledge_point: str = "岗位能力"
 
 
 class Paper(BaseModel):
     questions: list[GeneratedQuestion] = Field(min_length=1, max_length=20)
 
 
-class SemanticGrade(BaseModel):
-    score: float = Field(ge=0, le=100)
+class AssessmentGeneratedQuestion(GeneratedQuestion):
+    rubric: dict[str, str] = Field(min_length=1)
+
+
+class AssessmentPaper(BaseModel):
+    questions: list[AssessmentGeneratedQuestion] = Field(min_length=1, max_length=20)
+
+
+class CriterionGrade(BaseModel):
+    criterion: str
+    score: float = Field(ge=0, le=100, allow_inf_nan=False)
     reason: str
+    evidence_quote: str
+
+
+class SemanticGrade(BaseModel):
+    criteria: list[CriterionGrade] = Field(min_length=1)
 
 
 class GradeState(TypedDict, total=False):
@@ -31,10 +47,13 @@ class GradeState(TypedDict, total=False):
     total_score: float
     dimension_scores: dict
     report: str
+    items: list
 
 
 async def generate_paper(ctx, job, talent, body, preference):
     gateway = ctx.gateway("skill_adaptive_exam", "assessment_analyst")
+    if not gateway.mock and gateway.execution is None:
+        raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "需要M4受控模型执行器")
     vector = (await gateway.embed([job.jd_raw_text + " " + body.difficulty_level]))[0]
     hits = await ctx.vectors.search(
         "col_exam_questions",
@@ -50,8 +69,8 @@ async def generate_paper(ctx, job, talent, body, preference):
     bank = (await ctx.pg.scalars(stmt.limit(20))).all()
     mock_questions = []
     for i in range(body.question_count):
-        if bank:
-            question = bank[(i + talent.id) % len(bank)]
+        if i < len(bank):
+            question = bank[i]
             mock_questions.append(
                 {
                     **{
@@ -66,13 +85,16 @@ async def generate_paper(ctx, job, talent, body, preference):
                         )
                     },
                     "question_idx": i,
+                    "rubric": {"correctness": "按参考答案程序核验"},
                 }
             )
         else:
             mock_questions.append(
                 {
                     "question_idx": i,
-                    "capability_dim": SIX_DIMS[i % 6],
+                    "capability_dim": (list(job.standard_radar_json) or list(SIX_DIMS))[
+                        i % len(job.standard_radar_json or SIX_DIMS)
+                    ],
                     "question_type": "single",
                     "stem": f"{talent.full_name}的{job.job_name}岗位场景{i + 1}："
                     "发现AI建议涉及人事变更时，应首先采取哪项措施？",
@@ -84,10 +106,11 @@ async def generate_paper(ctx, job, talent, body, preference):
                     ],
                     "reference_answer": "A",
                     "score_weight": 10,
+                    "rubric": {"correctness": "按参考答案程序核验"},
                 }
             )
     data = await gateway.structured(
-        "structured",
+        "assessment_m7_generate",
         {
             "scene": "按岗差异化出卷",
             "job_name": job.job_name,
@@ -104,7 +127,7 @@ async def generate_paper(ctx, job, talent, body, preference):
                 for q in bank
             ],
         },
-        Paper,
+        AssessmentPaper,
         mock_data={"questions": mock_questions},
         preference=preference,
     )
@@ -122,75 +145,91 @@ def validate_answers(questions, answers):
 
 
 async def grade(ctx, questions, answers, *, model_fields=None):
+    from app.services.assessments.scoring import aggregate, choice_score
+
     validate_answers(questions, answers)
     gateway = ctx.gateway("skill_adaptive_exam", "assessment_analyst")
 
     async def evaluate(state):
         response = {a["question_idx"]: a["answer"] for a in state["answers"]}
-        scores, weights, dimensions = [], [], {}
+        items = []
         for question in state["questions"]:
             answer = response.get(question["question_idx"], "")
-            reference = question["reference_answer"] or ""
+            rubric = question.get("rubric")
+            if not rubric:
+                raise AppException(ErrorCode.INVALID_PARAMS, "冻结试卷缺少原评分量规")
+            criteria = []
             if question["question_type"] == "scenario" and answer.strip():
-                if model_fields is not None and model_fields.get("answers_json") != "reveal":
-                    raise AppException(
-                        ErrorCode.FORBIDDEN, "答卷已保存，模型尚无阅卷字段许可，请联系测评负责人"
-                    )
+                if model_fields is not None and any(
+                    model_fields.get(field) != "reveal" for field in ("answers_json", "questions_snapshot")
+                ):
+                    raise AppException(ErrorCode.FORBIDDEN, "模型没有阅卷字段许可")
+                if not gateway.mock and gateway.execution is None:
+                    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "需要M4受控模型执行器")
                 await ctx.recheck_access()
                 result = await gateway.structured(
-                    "structured",
+                    "assessment_m7_grade",
                     {
-                        "scene": "主观题语义阅卷",
                         "stem": question["stem"],
-                        "reference_answer": reference,
+                        "reference_answer": question["reference_answer"],
+                        "rubric": rubric,
                         "answer": answer,
                     },
                     SemanticGrade,
-                    mock_data={"score": min(100, 40 + len(answer) * 2), "reason": "按作答覆盖度评价"},
-                )
-                score = result.score
-            else:
-
-                from app.services.assessments.scoring import choice_score
-
-                score = choice_score(question["question_type"], answer, reference)
-            weight = question.get("score_weight", 10)
-            scores.append(score * weight)
-            weights.append(weight)
-            dimensions.setdefault(question["capability_dim"], []).append((score, weight))
-        total = round(sum(scores) / max(1, sum(weights)), 2)
-        radar = {
-            dim: round(sum(s * w for s, w in values) / max(1, sum(w for _, w in values)), 2)
-            if values
-            else 0
-            for dim, values in dimensions.items()
-        }
-        return {"total_score": total, "dimension_scores": radar}
-
-    async def report(state):
-        await ctx.recheck_access()
-        if model_fields is not None and model_fields.get("dimension_scores") != "reveal":
-            return {"report": "已完成程序评分，当前模型字段许可不足，未生成 AI 研判。"}
-        text = "".join(
-            [
-                chunk
-                async for chunk in gateway.stream(
-                    "analysis",
-                    {
-                        "scene": "能力测评研判",
-                        "total_score": state["total_score"],
-                        "dimension_scores": state["dimension_scores"],
+                    mock_data={
+                        "criteria": [
+                            {
+                                "criterion": key,
+                                "score": 0,
+                                "reason": "受控模拟，待人工复核",
+                                "evidence_quote": answer,
+                            }
+                            for key in rubric
+                        ]
                     },
-                    mock_text=f"本次测评得分{state['total_score']}，未覆盖维度不推断掌握程度；低于岗位标准的维度建议针对性培训。",
                 )
-            ]
-        )
-        return {"report": text}
+                if len(result.criteria) != len(rubric) or {c.criterion for c in result.criteria} != set(
+                    rubric
+                ):
+                    raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "阅卷量规项目不一致")
+                for criterion in result.criteria:
+                    if not criterion.evidence_quote or criterion.evidence_quote not in answer:
+                        raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "评分证据不在原作答中")
+                criteria = [c.model_dump() for c in result.criteria]
+                score = sum(c.score for c in result.criteria) / len(result.criteria)
+            else:
+                score = choice_score(question["question_type"], answer, question["reference_answer"])
+                criteria = [
+                    {
+                        "criterion": key,
+                        "score": score,
+                        "reason": "程序核验或未作答",
+                        "evidence_quote": answer,
+                    }
+                    for key in rubric
+                ]
+            items.append(
+                {
+                    **question,
+                    "answer": answer,
+                    "score": score,
+                    "criteria": criteria,
+                    "evidence_quote": answer,
+                    "grading_method": "rubric_model"
+                    if question["question_type"] == "scenario" and answer.strip()
+                    else "program",
+                    "review_required": question["question_type"] == "scenario",
+                }
+            )
+        result = aggregate(items)
+        return {
+            **result,
+            "items": items,
+            "report": f"程序汇总得分{result['total_score']}；主观题需独立人工复核，未覆盖维度不推断。",
+        }
 
     graph = StateGraph(GradeState)
     graph.add_node("evaluate", evaluate)
-    graph.add_node("report", report)
     graph.add_edge(START, "evaluate")
-    graph.add_edge("evaluate", "report")
-    graph.add_edge("report", END)
+    graph.add_edge("evaluate", END)
     return await graph.compile().ainvoke({"questions": questions, "answers": answers})

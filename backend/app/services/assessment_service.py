@@ -44,6 +44,10 @@ def assessment_out(row, user):
 
 
 async def protected_assessment_out(ctx, row):
+    if row.paper_version_id:
+        from app.services.assessments.reports import frozen
+
+        await frozen(ctx, row)
     data = assessment_out(row, ctx.user)
     if ctx.access is None:
         return data
@@ -79,6 +83,10 @@ async def task(ctx, id, *, start=False):
         raise AppException(ErrorCode.NOT_FOUND)
     talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
     owner = talent.user_id == ctx.user.user_id
+    if start:
+        from app.services.assessments.reports import frozen
+
+        await frozen(ctx, row)
     if ctx.user.role_code == "employee" and row.status not in ("assigned", "completed"):
         raise AppException(ErrorCode.NOT_FOUND)
     if (
@@ -124,16 +132,50 @@ async def generate(ctx, body):
         talent = await ctx.talent(talent_id, lock=True, resource="assessment")
         if ctx.access is not None:
             await ctx.access.authorize("assessment", "edit", ctx.access.ref(talent))
-        questions = await generate_paper(ctx, job, talent, body, skill.custom_preference_rule)
+        from app.models.talent_history import PaperVersion
+        from app.schemas.assessment_m7 import PaperCreate, QuestionWrite
+        from app.services.assessments.bank import freeze_paper, write_question
+
+        if body.paper_version_id:
+            version = await ctx.pg.get(PaperVersion, body.paper_version_id)
+            if version is None:
+                raise AppException(ErrorCode.NOT_FOUND)
+        else:
+            generated = await generate_paper(ctx, job, talent, body, skill.custom_preference_rule)
+            question_ids = []
+            for question in generated:
+                payload = {k: v for k, v in question.items() if k != "question_idx"}
+                payload.update(
+                    job_category=job.job_category,
+                    difficulty_level=body.difficulty_level,
+                    source="assessment_m7_generated",
+                    reason="待审批生成题目",
+                )
+                item = await write_question(ctx, QuestionWrite(**payload))
+                question_ids.append(item["question_version_id"])
+            paper = await freeze_paper(
+                ctx,
+                PaperCreate(
+                    title=job.job_name + "能力测评",
+                    question_version_ids=question_ids,
+                    required_dimensions=list(job.standard_radar_json),
+                ),
+            )
+            version = await ctx.pg.get(PaperVersion, paper["paper_version_id"])
+        questions = version.snapshot["questions"]
         row = AssessmentTask(
             talent_id=talent_id,
             job_id=job.id,
             paper_title=job.job_name + "·" + talent.full_name + "能力测评",
             questions_snapshot=questions,
+            paper_version_id=version.id,
             time_limit_minutes=body.time_limit_minutes,
         )
         ctx.pg.add(row)
         await ctx.pg.flush()
+        from app.services.assessments.reports import frozen
+
+        await frozen(ctx, row)
         approval = await create_approval(
             ctx,
             "task_dispatch",
@@ -144,6 +186,8 @@ async def generate(ctx, body):
                 "talent_id": talent_id,
                 "paper_title": row.paper_title,
                 "time_limit_minutes": row.time_limit_minutes,
+                "paper_version_id": version.id,
+                "paper_content_hash": version.content_hash,
             },
             row.paper_title + "下发确认",
             "AI已完成按岗差异化组卷，待HR确认",
@@ -154,54 +198,102 @@ async def generate(ctx, body):
     return {"approval_ids": ids, "preview_papers": papers}
 
 
-async def submit(ctx, row, body):
+async def submit(ctx, row, body=None, *, timeout=False):
+    from app.ai.agents.assessment_analyst import validate_answers
+    from app.services.assessments.reports import current_identity, frozen
+
     talent = await ctx.talent(row.talent_id, resource="assessment")
     if talent.user_id != ctx.user.user_id:
         raise AppException(ErrorCode.FORBIDDEN, "只能提交本人已分配试卷")
+    await frozen(ctx, row)
+    if row.status == "completed":
+        return await protected_assessment_out(ctx, row)
     if row.status != "assigned" or not row.started_at:
         raise AppException(ErrorCode.INVALID_PARAMS, "试卷尚未开始或已交卷")
-    if not row.submitted_at and datetime.now(UTC) > utc(row.started_at) + timedelta(
-        minutes=row.time_limit_minutes, seconds=30
-    ):
-        raise AppException(ErrorCode.INVALID_PARAMS, "交卷超过服务器截止时间及30秒宽限")
-    from app.ai.agents.assessment_analyst import validate_answers
-
-    answers = [a.model_dump() for a in body.answers_json]
+    deadline = utc(row.deadline_at) or utc(row.started_at) + timedelta(minutes=row.time_limit_minutes)
+    due = datetime.now(UTC) >= deadline
+    if timeout and not due and not row.submitted_at:
+        raise AppException(ErrorCode.INVALID_PARAMS, "尚未到服务器截止时间")
+    answers = (
+        row.answers_json or []
+        if due or timeout or row.submitted_at
+        else [a.model_dump() for a in body.answers_json]
+    )
     validate_answers(row.questions_snapshot, answers)
-    if row.submitted_at and row.answers_json != answers:
-        raise AppException(ErrorCode.INVALID_PARAMS, "已提交的作答不可修改")
     if not row.submitted_at:
-        row.answers_json, row.submitted_at = answers, datetime.now(UTC)
-        await ctx.pg.commit()  # Preserve on-time submission even if AI or optional relay is unavailable.
+        expected = row.row_version
+        claimed = await ctx.pg.execute(
+            update(AssessmentTask)
+            .where(
+                AssessmentTask.id == row.id,
+                AssessmentTask.row_version == expected,
+                AssessmentTask.status == "assigned",
+                AssessmentTask.submitted_at.is_(None),
+            )
+            .values(
+                answers_json=answers,
+                submitted_at=datetime.now(UTC),
+                deadline_at=deadline,
+                row_version=AssessmentTask.row_version + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if claimed.rowcount != 1:
+            raise AppException(ErrorCode.VERSION_CONFLICT)
+        await ctx.pg.commit()
         row = await task(ctx, row.id)
-        if row.status != "assigned":
-            raise AppException(ErrorCode.INVALID_PARAMS, "试卷已完成")
+        await frozen(ctx, row)
+        if row.status == "completed":
+            return await protected_assessment_out(ctx, row)
+    answers = row.answers_json or []
     await ctx.skill("skill_adaptive_exam")
     model_fields = None
     if ctx.access is not None:
         model_fields = await ctx.access.field_methods("assessment", "model", ctx.access.ref(talent))
         await ctx.mysql.commit()
         await ctx.recheck_access()
-    result = await grade(
-        ctx, row.questions_snapshot, [a.model_dump() for a in body.answers_json], model_fields=model_fields
+    audit_start = len(ctx.ai_audit_queue)
+    result = await grade(ctx, row.questions_snapshot, answers, model_fields=model_fields)
+    await current_identity(ctx)
+    from app.models.talent_history import AssessmentReport
+
+    await frozen(ctx, row)
+    ctx.pg.add(
+        AssessmentReport(
+            assessment_id=row.id,
+            paper_version_id=row.paper_version_id,
+            report_version=1,
+            total_score=result["total_score"],
+            dimension_scores=result["dimension_scores"],
+            payload={
+                "items": result["items"],
+                "answers": answers,
+                "summary": result["report"],
+                "paper_content_hash": (await frozen(ctx, row)).content_hash,
+                "template_version": "assessment_m7_grade:1.0",
+                "model_calls": [
+                    {"model": call.model_name, "status": call.status}
+                    for call in ctx.ai_audit_queue[audit_start:]
+                ],
+                "model_config": ctx.gateway(
+                    "skill_adaptive_exam", "assessment_analyst"
+                ).settings.llm_main_model,
+            },
+            reviewer_id=None,
+            basis="冻结量规逐项评分；客观题程序复算",
+        )
     )
-    await ctx.recheck_access()
-    row.answers_json = [a.model_dump() for a in body.answers_json]
     row.total_score, row.dimension_scores = result["total_score"], result["dimension_scores"]
-    row.ai_evaluation_report, row.status, row.submitted_at = (
-        result["report"],
-        "completed",
-        datetime.now(UTC),
-    )
+    row.ai_evaluation_report, row.status = result["report"], "completed"
     talent = await ctx.talent(row.talent_id, lock=True, resource="assessment")
     talent.radar_scores = {**talent.radar_scores, **result["dimension_scores"]}
     from app.services.talents.profile_versions import capture_profile
 
-    await capture_profile(ctx, talent, row)
     next_level = (
         min(5, int(talent.talent_level[1:]) + 1) if row.total_score >= 80 else int(talent.talent_level[1:])
     )
     row.suggested_level = f"L{next_level}"
+    await capture_profile(ctx, talent, row)
     ctx.pg.add(
         GrowthEvent(
             talent_id=talent.id,
@@ -225,7 +317,12 @@ async def submit(ctx, row, body):
                 ctx,
                 "level_change",
                 talent.id,
-                {"talent_id": talent.id, "new_level": row.suggested_level, "source_assessment_id": row.id},
+                {
+                    "talent_id": talent.id,
+                    "new_level": row.suggested_level,
+                    "source_assessment_id": row.id,
+                    "source_report_version": 1,
+                },
                 talent.full_name + "能力等级调整建议",
                 "测评成绩达到等级提升建议线，待HR审查",
             )
@@ -235,7 +332,19 @@ async def submit(ctx, row, body):
         if any(
             float(talent.radar_scores.get(d, 0)) < value for d, value in job.standard_radar_json.items()
         ):
-            await draft_plan(ctx, talent, job, source_assessment_id=row.id)
+            relay_gateway = ctx.gateway("skill_training_plan", "training_coach")
+            if not relay_gateway.mock and relay_gateway.execution is None:
+                raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "培训接力需要M4受控模型执行器")
+            relay = await draft_plan(ctx, talent, job, source_assessment_id=row.id)
+            if relay:
+                from app.models.mysql_models import HITLApproval
+
+                draft = await ctx.mysql.get(HITLApproval, relay["approval_id"])
+                draft.draft_payload = {
+                    **draft.draft_payload,
+                    "source_assessment_id": row.id,
+                    "source_report_version": 1,
+                }
         from app.services.talent_service import index_talent
 
         await index_talent(ctx, talent)
@@ -244,7 +353,6 @@ async def submit(ctx, row, body):
         await ctx.pg.rollback()
         await ctx.mysql.rollback()
         row = await ctx.pg.get(AssessmentTask, assessment_id)
-        row.ai_evaluation_report += "\n成绩已保存；后续建议暂未生成，HR可手动重试培训计划。"
         ctx.audit("assessment_relay_failed", "assessment", row.id)
         await ctx.save()
     return await protected_assessment_out(ctx, row)

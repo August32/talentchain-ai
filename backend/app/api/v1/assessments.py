@@ -10,6 +10,8 @@ from app.schemas.assessment_m7 import (
     PaperOut,
     QuestionOut,
     QuestionWrite,
+    ScoreReportOut,
+    ScoreReviewCreate,
 )
 from app.schemas.modules import AssessmentGenerateRequest, AssessmentSubmitRequest
 from app.services.assessment_service import generate, protected_assessment_out, submit, tab_switch, task
@@ -175,3 +177,27 @@ async def paper_detail_route(id: int, request: Request, ctx=Depends(generator)):
 
     await manager(ctx)
     return ok(request, await paper_out(ctx, id))
+
+
+@router.get("/assessments/{id}/reviews", responses=r.documented(r.Items[ScoreReportOut]))
+async def reviews_route(id: int, request: Request, ctx=Depends(get_context)):
+    from app.services.assessments.reports import history, report_out
+
+    reports = await history(ctx, await task(ctx, id))
+    return ok(
+        request,
+        {"items": [report_out(report, reports[max(0, index - 1)]) for index, report in enumerate(reports)]},
+    )
+
+
+@router.post("/assessments/{id}/reviews", responses=r.documented(ScoreReportOut))
+async def review_route(
+    id: int,
+    request: Request,
+    body: ScoreReviewCreate,
+    key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128),
+    ctx=Depends(generator),
+):
+    from app.services.assessments.reports import review
+
+    return ok(request, await review(ctx, await task(ctx, id), body, key))

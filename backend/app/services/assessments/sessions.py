@@ -40,8 +40,10 @@ async def save_answers(ctx, row, body, key):
     from app.core.contracts import Intent
     from app.models.talent_history import TalentMutationReceipt
     from app.services.assessment_service import utc
+    from app.services.assessments.reports import frozen
 
     await owner(ctx, row)
+    await frozen(ctx, row)
     token, stamp = Intent(
         ctx.access.space if ctx.access else "legacy",
         ctx.user.user_id,
