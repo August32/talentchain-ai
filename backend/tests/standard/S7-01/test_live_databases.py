@@ -49,7 +49,15 @@ async def test_real_timeout_manual_submission_race_in_isolated_namespaces(monkey
     label = "tc_m7_race_" + uuid4().hex
     assert re.fullmatch(r"tc_m7_race_[0-9a-f]{32}", label)
     assert label not in {make_url(settings.mysql_dsn).database, make_url(settings.pg_dsn).database}
-    admin = [create_async_engine(settings.mysql_dsn), create_async_engine(settings.pg_dsn)]
+    namespace_dsns = [
+        os.getenv("TC_ASSESSMENT_MYSQL_ADMIN_DSN", settings.mysql_dsn),
+        os.getenv("TC_ASSESSMENT_PG_ADMIN_DSN", settings.pg_dsn),
+    ]
+    for privileged, standard in zip(namespace_dsns, (settings.mysql_dsn, settings.pg_dsn), strict=True):
+        scoped, configured = make_url(privileged), make_url(standard)
+        assert scoped.host == configured.host and scoped.port == configured.port
+        assert scoped.database == configured.database
+    admin = [create_async_engine(dsn) for dsn in namespace_dsns]
     isolated, created = [], [False, False]
     calls = {"model": 0, "optional_index": 0}
 
@@ -90,11 +98,11 @@ async def test_real_timeout_manual_submission_race_in_isolated_namespaces(monkey
                 created[index] = True
         isolated = [
             create_async_engine(
-                make_url(settings.mysql_dsn).set(database=label),
+                make_url(namespace_dsns[0]).set(database=label),
                 execution_options={"schema_translate_map": {None: label}},
             ),
             create_async_engine(
-                settings.pg_dsn,
+                namespace_dsns[1],
                 execution_options={"schema_translate_map": {None: label}},
             ),
         ]
