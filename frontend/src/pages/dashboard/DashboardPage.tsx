@@ -11,7 +11,7 @@ import { LumiMascot } from '@/components/brand/LumiMascot';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { Badge, ErrorState, SkeletonBlock, cn, readCssToken } from '@/components/ui';
 import { APP_NAV_ITEMS, useAuthStore } from '@/stores/authStore';
-import { loadOverview, type Overview } from './overview';
+import { loadOverview, loadOverviewShortages, type Overview } from './overview';
 import { TalentCockpitView } from './TalentCockpitView';
 
 const shortcuts = {
@@ -57,6 +57,7 @@ function overviewChart(data: Overview): EChartsOption {
 
 export function DashboardPage() {
   const user = useAuthStore(s => s.user)!;
+  const sessionNonce = useAuthStore(s => s.sessionNonce);
   const role = user.role_code;
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
@@ -66,16 +67,17 @@ export function DashboardPage() {
   const canOpenCockpit = role === 'executive' || role === 'hr' || role === 'admin';
   useEffect(() => {
     setActiveView('home');
-  }, [role]);
+  }, [role, sessionNonce]);
   useEffect(() => {
     let current = true;
     setBusy(true);
+    setData(null);
     setError('');
-    loadOverview(role).then(value => { if (current) setData(value); })
+    loadOverview(role).then(value => { if (current) { setData(value); void loadOverviewShortages(value, role).then(updated => { if (current) setData(updated); }); } })
       .catch(err => { if (current) setError(err instanceof Error ? err.message : '工作台加载失败'); })
       .finally(() => { if (current) setBusy(false); });
     return () => { current = false; };
-  }, [role, reload]);
+  }, [role, reload, sessionNonce]);
   const option = useMemo(() => data && overviewChart(data), [data]);
   const now = new Date();
   const hour = now.getHours();

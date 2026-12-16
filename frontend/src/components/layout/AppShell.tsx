@@ -693,6 +693,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <Link to="/dashboard" className="text-muted hover:text-accent">启脉智才</Link>
+            <Badge>本地合成演示 · AI为离线规则输出</Badge>
             <span className="text-border-strong">/</span>
             <span className="truncate font-semibold text-primary">
               {activeNav?.label ?? '业务总览'}
