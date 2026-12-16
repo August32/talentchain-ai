@@ -50,6 +50,9 @@ async def test_four_tools_scoped_and_audited_without_model(tools_world):
         async with world.mysql() as db:
             audit = await db.scalar(select(AuditLog).where(AuditLog.request_id == data["call_id"]))
             assert audit.action == "mcp_read_allowed"
+        if tool == "search_talent":
+            assert len(data["items"]) == 2
+            assert all("phone" not in row and "radar_scores" not in row for row in data["items"])
         if tool == "query_metrics":
             assert data["items"][0]["scope"]["metric"] == "structure"
     bad = await world.request("POST", "/mcp/call", json={"tool": "trace_graph", "query": "x"})
@@ -77,7 +80,7 @@ async def test_disabled_expired_and_cross_role_refused(tools_world):
         skill.is_enabled = 0
         await db.commit()
     denied = await world.request("POST", "/mcp/call", json={"tool": "search_talent", "query": "研发"})
-    assert denied.status_code == 403, denied.text
+    assert denied.status_code == 423 and denied.json()["code"] == 42301, denied.text
     async with world.mysql() as db:
         audits = (await db.scalars(select(AuditLog).where(AuditLog.action == "mcp_read_denied"))).all()
         assert audits
@@ -121,3 +124,34 @@ async def test_briefings_reuse_run_sources_deduplicate_and_never_revive(tools_wo
         source.deleted_at = source.created_at
         await db.commit()
     assert (await world.request("GET", "/assistant/briefings")).json()["data"]["items"] == []
+
+
+async def test_employee_self_grant_cannot_probe_other_talent(tools_world):
+    world, _ = tools_world
+    identity = decode_access_token(
+        create_access_token(user_id=2, username="hr2", display_name="HR", role_code="hr", auth_epoch=1)[0]
+    )
+    async with world.mysql() as db, world.pg() as pg:
+        access = AccessService(db, pg, identity, "assistant-test")
+        role = await initialize_role(
+            access,
+            "m8_self",
+            [
+                AccessRuleInput(
+                    resource="talent_archive", action="read", scope_type="self", effect="allow", targets=[]
+                )
+            ],
+            [],
+            is_preset=False,
+        )
+        db.add(UserRoleBinding(user_id=3, role_id=role.id, scope_type="self"))
+        await db.commit()
+    own = await world.request(
+        "POST", "/mcp/call", role="employee", json={"tool": "search_talent", "query": "人才1"}
+    )
+    assert own.status_code == 200, own.text
+    assert [row["talent_id"] for row in own.json()["data"]["items"]] == [1]
+    other = await world.request(
+        "POST", "/mcp/call", role="employee", json={"tool": "search_talent", "query": "人才2"}
+    )
+    assert other.status_code == 200 and other.json()["data"]["items"] == []

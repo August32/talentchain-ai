@@ -44,7 +44,9 @@ async def talents(ctx, query, limit):
     items, evidence = [], []
     for row in rows:
         safe = await ctx.access.mask_values("talent_archive", "page", ctx.access.ref(row), vars(row))
-        # Search only visible fields so hidden names cannot become an existence oracle.
+        # These are the existing list-view basic fields, outside MASK_FIELDS.
+        safe = {"full_name": row.full_name, "dept_name": row.dept_name, "job_name": row.job_name, **safe}
+        # Search only visible fields so hidden fields cannot become an existence oracle.
         if (
             query.casefold()
             not in " ".join(str(safe.get(k, "")) for k in ("full_name", "dept_name", "job_name")).casefold()
