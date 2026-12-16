@@ -1,3 +1,4 @@
+import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
@@ -155,3 +156,33 @@ async def test_employee_self_grant_cannot_probe_other_talent(tools_world):
         "POST", "/mcp/call", role="employee", json={"tool": "search_talent", "query": "人才2"}
     )
     assert other.status_code == 200 and other.json()["data"]["items"] == []
+
+
+async def test_stateless_mcp_protocol_adapter(tools_world):
+    from app.schemas.mcp import PROTOCOL
+
+    world, token = tools_world
+    headers = {"Authorization": "Bearer " + token,
+               "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": PROTOCOL}
+    async def send(method, params):
+        response = await world.client.post("/api/v1/mcp", headers=headers,
+                                           json={"jsonrpc": "2.0", "id": 1,
+                                                 "method": method, "params": params})
+        assert response.status_code == 200, response.text
+        assert "code" not in response.json()  # no business envelope
+        return response.json()
+    initialized = await send("initialize", {"protocolVersion": PROTOCOL})
+    assert initialized["result"]["protocolVersion"] == PROTOCOL
+    names = {t["name"] for t in (await send("tools/list", {}))["result"]["tools"]}
+    assert names == {"search_talent", "search_job", "search_policy", "query_metrics"}
+    assert "result" in await send("tools/call", {"name": "search_talent", "arguments": {"query": "人才"}})
+    assert "error" in await send("tools/call", {"name": "trace_graph", "arguments": {"query": "人才"}})
+
+
+@pytest.mark.parametrize(
+    "page", ["matching", "assessments", "graph", "approvals", "skills", "operations", "admin"]
+)
+async def test_registered_frontend_pages_are_accepted(tools_world, page):
+    world, _ = tools_world
+    response = await world.request("GET", "/assistant/briefings?page=" + page)
+    assert response.status_code == 200, response.text

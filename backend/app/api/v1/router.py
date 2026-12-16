@@ -12,6 +12,7 @@ from app.api.v1 import (
     graph,
     jobs,
     kb,
+    mcp,
     model_routes,
     quality,
     reviews,
@@ -36,5 +37,6 @@ router.include_router(reviews.router)
 router.include_router(versions.router)
 router.include_router(model_routes.router)
 router.include_router(assistant.router)
+router.include_router(mcp.router)
 for module in (auth, jobs, talents, assessments, training, ask_data, kb, skills, approvals, audit):
     router.include_router(module.router)

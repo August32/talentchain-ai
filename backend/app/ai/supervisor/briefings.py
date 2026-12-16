@@ -9,7 +9,10 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.assistant import AssistantRun, AssistantState
 from app.schemas.assistant import AssistantBriefing, AssistantBriefings
 
-PAGES = {"dashboard", "talents", "analytics", "training", "positions", "knowledge", "comparison"}
+PAGES = {
+    "dashboard", "talents", "analytics", "training", "positions", "knowledge", "comparison",
+    "matching", "assessments", "graph", "approvals", "skills", "operations", "admin",
+}
 
 
 async def briefings(ctx, page):

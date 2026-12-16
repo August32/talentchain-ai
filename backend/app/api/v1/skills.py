@@ -10,11 +10,20 @@ from app.ai.dify_bridge import execute_workflow
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import SkillComponent
 from app.schemas import responses as r
+from app.schemas.common import ApiResponse
 from app.schemas.modules import (
     DifySkillRegisterRequest,
     SkillComponentOut,
     SkillComponentUpdateRequest,
     SkillExecuteRequest,
+)
+from app.schemas.workflows_m8 import (
+    WorkflowAction,
+    WorkflowActionResult,
+    WorkflowCreate,
+    WorkflowList,
+    WorkflowRunView,
+    WorkflowView,
 )
 from app.services.context import global_resource, ok, out
 
@@ -22,6 +31,26 @@ router = APIRouter()
 staff = global_resource("skills", "read", "hr", "admin")
 manager = global_resource("skills", "manage", "admin")
 editor = global_resource("skills", "manage", "hr", "admin")
+
+
+@router.get("/workflows", response_model=ApiResponse[WorkflowList])
+async def workflows(request: Request, ctx=Depends(staff)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+
+
+@router.post("/workflows", response_model=ApiResponse[WorkflowView])
+async def create_workflow(request: Request, body: WorkflowCreate, ctx=Depends(manager)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+
+
+@router.post("/workflows/{id}/actions", response_model=ApiResponse[WorkflowActionResult])
+async def workflow_action(id: int, request: Request, body: WorkflowAction, ctx=Depends(staff)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
+
+
+@router.get("/workflows/runs/{task_id}", response_model=ApiResponse[WorkflowRunView])
+async def workflow_run(task_id: int, request: Request, ctx=Depends(staff)):
+    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "流程管理尚未接入")
 
 
 def safe_skill(row):
