@@ -1,4 +1,3 @@
-import re
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -152,10 +151,9 @@ async def grade(ctx, questions, answers, *, model_fields=None):
                 score = result.score
             else:
 
-                def normalize(text):
-                    return set(re.findall(r"[A-Z]", text.upper()))
+                from app.services.assessments.scoring import choice_score
 
-                score = 100 if answer.strip() and normalize(answer) == normalize(reference) else 0
+                score = choice_score(question["question_type"], answer, reference)
             weight = question.get("score_weight", 10)
             scores.append(score * weight)
             weights.append(weight)

@@ -102,6 +102,10 @@ async def task(ctx, id, *, start=False):
         and not row.started_at
     ):
         row.started_at = datetime.now(UTC)
+        row.deadline_at = row.started_at + timedelta(minutes=row.time_limit_minutes)
+        await ctx.pg.flush()
+    if start and owner and row.status == "assigned" and row.started_at and not row.deadline_at:
+        row.deadline_at = utc(row.started_at) + timedelta(minutes=row.time_limit_minutes)
         await ctx.pg.flush()
     return row
 
