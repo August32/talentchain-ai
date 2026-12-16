@@ -36,6 +36,12 @@ class MatchFactor(StrictSnakeModel):
     explanation: str
     evidence: list[MatchEvidence] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def score_needs_evidence(self):
+        if self.score is not None and not self.evidence:
+            raise ValueError("匹配分项必须携带可核验来源")
+        return self
+
 
 class HardCondition(StrictSnakeModel):
     field: str
@@ -62,6 +68,26 @@ class MatchCandidate(StrictSnakeModel):
     advantages: list[str] = Field(default_factory=list)
     shortcomings: list[str] = Field(default_factory=list)
     uncertainty: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def evidence_owner(self):
+        sources = [p for f in self.factors for p in f.evidence]
+        sources += [p for c in self.hard_conditions for p in c.evidence]
+        if any(p.talent_id is not None and p.talent_id != self.talent_id for p in sources):
+            raise ValueError("匹配证据必须归属当前候选人")
+        if len({f.key for f in self.factors}) != len(self.factors):
+            raise ValueError("匹配分项不可重复")
+        if self.hard_filter_status != "passed" and any(
+            value is not None
+            for value in (
+                self.official_score,
+                self.simulated_score,
+                self.official_rank,
+                self.simulated_rank,
+            )
+        ):
+            raise ValueError("未通过硬条件不能进入排名或获得匹配总分")
+        return self
 
 
 class WeightSimulationRequest(StrictSnakeModel):
