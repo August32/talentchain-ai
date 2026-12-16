@@ -2,6 +2,7 @@
 
 import json
 import re
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -109,7 +110,14 @@ def test_lite_operations():
     }
     for key, old in baseline.items():
         now = current[key]
-        assert now["body"] == old["body"] and now["body_required"] == old["body_required"], key
+        body = deepcopy(now["body"])
+        if key == "PUT /api/v1/positions/{id}":
+            # M6 approved additive optional field; keep the 64-operation Lite fixture frozen.
+            shape = body["application/json"]
+            assert "required_qualifications_json" not in shape[1]
+            assert "required_qualifications_json" in shape[2]
+            shape[2].remove("required_qualifications_json")
+        assert body == old["body"] and now["body_required"] == old["body_required"], key
         assert all(p in now["params"] for p in old["params"]), key
         assert not any(p[2] for p in now["params"] if p not in old["params"]), key
         method, path = key.split()
