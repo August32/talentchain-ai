@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.contracts import check_version
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import Position
+from app.schemas import matching_m6 as m6
 from app.schemas import responses as r
 from app.schemas.modules import (
     JobToTalentsMatchRequest,
@@ -24,6 +25,7 @@ from app.services.match_service import (
     update_job,
     visible_positions,
 )
+from app.services.matching import service as matching_m6
 
 router = APIRouter()
 legacy_reader = roles("hr", "executive", "admin")
@@ -115,3 +117,45 @@ async def reverse(request: Request, body: TalentToJobsMatchRequest, ctx=Depends(
     )
     await ctx.save()
     return ok(request, {"items": result})
+
+
+@router.post("/matching/m6/job-to-talents", responses=r.documented(m6.MatchingResults))
+async def m6_forward(request: Request, body: JobToTalentsMatchRequest, ctx=Depends(reader)):
+    return ok(request, await matching_m6.forward(ctx, body))
+
+
+@router.post("/matching/m6/talent-to-jobs", responses=r.documented(m6.MatchingResults))
+async def m6_reverse(request: Request, body: TalentToJobsMatchRequest, ctx=Depends(reader)):
+    return ok(request, await matching_m6.reverse(ctx, body))
+
+
+@router.post("/matching/weight-simulations", responses=r.documented(m6.WeightComparison))
+async def simulations(request: Request, body: m6.WeightSimulationRequest, ctx=Depends(reader)):
+    return ok(request, await matching_m6.compare(ctx, body))
+
+
+@router.post("/positions/{id}/weight-suggestions", responses=r.documented(m6.WeightSuggestion))
+async def weight_suggestion(id: int, request: Request, ctx=Depends(reader)):
+    return ok(request, await matching_m6.weight_suggestion(ctx, id))
+
+
+@router.post("/positions/{id}/succession", responses=r.documented(m6.SuccessionPlan))
+async def succession(id: int, request: Request, body: m6.SuccessionRequest, ctx=Depends(reader)):
+    return ok(request, await matching_m6.succession(ctx, id, body.top_k))
+
+
+@router.post("/positions/{id}/succession-drafts", responses=r.documented(m6.SuccessionDraftOut))
+async def succession_draft(
+    id: int,
+    request: Request,
+    body: m6.SuccessionDraftRequest,
+    version: str | None = Header(None, alias="If-Match"),
+    key: str | None = Header(None, alias="Idempotency-Key"),
+    ctx=Depends(writer),
+):
+    return ok(request, await matching_m6.save_draft(ctx, id, body, version, key))
+
+
+@router.get("/positions/{id}/succession-drafts/{draft_id}", responses=r.documented(m6.SuccessionDraftOut))
+async def draft_detail(id: int, draft_id: int, request: Request, ctx=Depends(reader)):
+    return ok(request, await matching_m6.get_draft(ctx, id, draft_id))

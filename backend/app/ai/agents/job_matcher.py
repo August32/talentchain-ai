@@ -13,6 +13,7 @@ class JobModel(BaseModel):
     min_work_years: float = Field(ge=0, le=99)
     standard_radar_json: dict[str, float]
     required_skills_json: list[str]
+    required_qualifications_json: list[str] = Field(default_factory=list)
 
 
 class MatchExplanation(BaseModel):

@@ -301,3 +301,11 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - FAIL test_stream_disconnect.py::test_real_http_disconnect_closes_provider_and_saves_partial：provider关闭事件2秒超时。chat_service/streaming由主协调独占且已另行修复，本Worker不改共享服务或测试；该失败仍保留，需协调者在最新集成基线复测。
 - 全量进程加载独占4b502af+协调者org_reviews Schema/TS，之后b74cbf3删源before保护补丁11专项通过41.27s、b2225ac标识验证3专项通过21.25s；不将这些说成全量一次全绿。ruff全库与org_review_contracts --check通过。源文件增量零裸SQL。
 - 完成S603代码与提案，等待共享03/04整合及后续05明确放行。主协调报告联合22专项/真实API E05浏览器为独立证据，不与本Worker mock+SQLite数据合计。
+
+## S6-05恢复与实现检查点（9e068cd同步基线）
+- 已检查现有engine.py/service.py实际源文件可解析（无转义引号语法问题）；已接7个批准端点，新增JobModel资质抽取字段、受限权重建议prompt。独占services/matching/{engine,service}.py。
+- 首版3专项通过10.70s；补fresh事务来源复验后1失败/2通过，发现get_draft在rollback后读取expired ORM对象触发MissingGreenlet；改为冻结stored返回体/人才ID及重新读取当前人员，随后3通过11.29s。
+- 当前状态仍实现中，尚非S605验收。已落实：敏感详情不足则姓名受限/学历年限资质待核实/技能不泄漏；硬筛后只有passed进向量；原摘要只在本机比对、provider只收结构岗位字段；provider之后rollback换新事务复验来源全签名与范围；持久来源hash不含重新计算向量得分；继任逐岗位维度当前/目标/差值，周期无据null；有据且完整四分项的正式匹配写JobMatchResult版本绑定；对照不写权重/正式结果；草稿同库幂等保存owner/space/来源hash/完整返回/请求体。
+- Legacy双向接口已接确定性引擎，仅完整有据通过者返回；不再采用模型total作为事实。Legacy预警按实际在岗编制而非合格人数计算空缺，qualified单列；无有据候补不返回假0。
+- 待完成：扩大授权/来源变化/双向/证书有效期/0分/权重可复算及真实分项落库专项、受限AI固定分项解释、检查全部旧回归；ruff全库/完整pytest仍待本轮执行。未操作真实服务、付费、冻结集或共享Schema。
+- 精确共享缺口：当前JobMatchResult非nullable vector/total，暂仅全部四分项有据者落库，未知者仅新接口返回；符合本轮派单选项。标准权重建议只建议保留当前版本，未宣称模型优化质量。

@@ -1,10 +1,8 @@
-import asyncio
-import json
 import re
 
 from sqlalchemy import select, update
 
-from app.ai.agents.job_matcher import JobModel, explain_match
+from app.ai.agents.job_matcher import JobModel
 from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import Department, Position
 from app.models.pgsql_models import JobMatchResult, TalentArchive
@@ -143,201 +141,76 @@ async def update_job(ctx, row, body):
 
 
 async def matches(ctx, job, *, include_in_service=True, include_candidates=True, top_k=10, preference=None):
-    statuses = ([] if not include_in_service else ["in_service"]) + (
-        [] if not include_candidates else ["candidate_pool"]
-    )
-    statement = await scoped_candidates(
+    from app.schemas.modules import JobToTalentsMatchRequest
+    from app.services.matching.service import forward
+
+    result = await forward(
         ctx,
-        select(TalentArchive).where(
-            TalentArchive.deleted_at.is_(None),
-            TalentArchive.person_status.in_(statuses),
-            TalentArchive.highest_education.in_(EDUCATION[EDUCATION.index(job.min_education) :]),
-            TalentArchive.work_years >= job.min_work_years,
+        JobToTalentsMatchRequest(
+            job_id=job.id,
+            include_in_service=include_in_service,
+            include_candidates=include_candidates,
+            top_k=top_k,
         ),
     )
-    talents = (await ctx.pg.scalars(statement)).all()
-    if not talents:
-        return []
-    embedding = (await ctx.gateway("skill_job_match", "job_matcher").embed([job.jd_raw_text]))[0]
-    hits = await ctx.vectors.search(
-        "col_talent_resumes",
-        embedding,
-        filter="talent_id in " + json.dumps([t.id for t in talents]),
-        limit=top_k,
-    )
-    scores = {h["talent_id"]: round(max(0, min(1, h["score"])) * 100, 2) for h in hits}
-    talents = sorted(
-        talents, key=lambda t: (t.id not in scores, -scores.get(t.id, 0), -float(t.work_years))
-    )[:top_k]
-    from app.services.talent_service import model_digest
-
-    archives = {t.id: await model_digest(ctx, t) for t in talents}
-    await matching_weights(ctx, job)
-    if ctx.access is not None:
-        await ctx.mysql.commit()
-    sem = asyncio.Semaphore(5)
-
-    async def _eval_candidate(t):
-        async with sem:
-            return t, await explain_match(
-                ctx, job, t, preference, scores.get(t.id, 0.0), candidate_archive=archives[t.id]
-            )
-
-    evaluated = await asyncio.gather(*(_eval_candidate(t) for t in talents))
-    await ctx.recheck_access()
-    results = []
-    for talent, state in evaluated:
-        report = state["report"]
-        row = JobMatchResult(
-            job_id=job.id,
-            job_name=job.job_name,
-            talent_id=talent.id,
-            vector_score=state["vector_score"],
-            total_score=report["total_score"],
-            dimension_scores=report["dimension_scores"],
-            explanation_json={
-                k: report[k] for k in ("advantages", "shortcomings", "recommendation", "explanation")
-            },
-        )
-        ctx.pg.add(row)
-        results.append((row, talent))
-    await ctx.pg.flush()
-    formatted = [
-        {
-            **out(row, JobMatchResultOut),
-            "talent_name": talent.full_name,
-            "dept_name": talent.dept_name,
-            "person_status": talent.person_status,
-            "talent_level": talent.talent_level,
-            "highest_education": talent.highest_education,
-            "work_years": float(talent.work_years),
-        }
-        for row, talent in results
-    ]
-    return sorted(formatted, key=lambda r: -r["total_score"])[:top_k]
+    return await legacy_results(ctx, result["items"])
 
 
 async def reverse_matches(ctx, talent, top_k, preference):
-    from app.services.talent_service import model_digest
+    from app.schemas.modules import TalentToJobsMatchRequest
+    from app.services.matching.service import reverse
 
-    stmt = select(Position).where(
-        Position.deleted_at.is_(None), Position.min_work_years <= talent.work_years
-    )
-    jobs = [
-        j
-        for j in await visible_positions(ctx, stmt)
-        if EDUCATION.index(talent.highest_education) >= EDUCATION.index(j.min_education)
-    ]
-    if not jobs:
-        return []
-    candidate_archive = await model_digest(ctx, talent)
-    for job in jobs:
-        await matching_weights(ctx, job)
-    if ctx.access is not None:
-        await ctx.mysql.commit()
-    vector = (await ctx.gateway("skill_job_match", "job_matcher").embed([candidate_archive]))[0]
-    hits = await ctx.vectors.search(
-        "col_job_models", vector, filter="job_id in " + json.dumps([j.id for j in jobs]), limit=top_k
-    )
-    scores = {h["job_id"]: round(max(0, min(1, h["score"])) * 100, 2) for h in hits}
-    shortlisted_jobs = sorted(jobs, key=lambda j: (j.id not in scores, -scores.get(j.id, 0)))[:top_k]
-    sem = asyncio.Semaphore(5)
+    result = await reverse(ctx, TalentToJobsMatchRequest(talent_id=talent.id, top_k=top_k))
+    return await legacy_results(ctx, result["items"])
 
-    async def _eval_job(j):
-        async with sem:
-            return j, await explain_match(
-                ctx, j, talent, preference, scores.get(j.id, 0.0), candidate_archive=candidate_archive
+
+async def legacy_results(ctx, pairs):
+    result = []
+    for pair in pairs:
+        candidate = pair["candidate"]
+        if candidate["hard_filter_status"] != "passed" or candidate["official_score"] is None:
+            continue
+        row = await ctx.pg.scalar(
+            select(JobMatchResult)
+            .where(
+                JobMatchResult.job_id == pair["job_id"], JobMatchResult.talent_id == candidate["talent_id"]
             )
-
-    evaluated_jobs = await asyncio.gather(*(_eval_job(j) for j in shortlisted_jobs))
-    await ctx.recheck_access()
-    rows = []
-    for job, state in evaluated_jobs:
-        report = state["report"]
-        row = JobMatchResult(
-            job_id=job.id,
-            job_name=job.job_name,
-            talent_id=talent.id,
-            vector_score=state["vector_score"],
-            total_score=report["total_score"],
-            dimension_scores=report["dimension_scores"],
-            explanation_json={
-                k: report[k] for k in ("advantages", "shortcomings", "recommendation", "explanation")
-            },
+            .order_by(JobMatchResult.id.desc())
+            .limit(1)
         )
-        ctx.pg.add(row)
-        rows.append(row)
-    await ctx.pg.flush()
-    result = [{**out(row, JobMatchResultOut), "talent_name": talent.full_name} for row in rows]
-    return sorted(result, key=lambda r: -r["total_score"])
+        if row:
+            result.append(
+                {
+                    **out(row, JobMatchResultOut),
+                    "talent_name": candidate["talent_name"],
+                    "person_status": candidate["person_status"],
+                }
+            )
+    return result
 
 
 async def shortages(ctx):
-    stmt = select(Position).where(Position.deleted_at.is_(None))
-    jobs = await visible_positions(ctx, stmt)
-    all_talents = (
-        await ctx.pg.scalars(
-            await scoped_candidates(ctx, select(TalentArchive).where(TalentArchive.deleted_at.is_(None)))
-        )
-    ).all()
+    from app.services.matching.service import succession
+
+    jobs = await visible_positions(ctx, select(Position).where(Position.deleted_at.is_(None)))
+    ids = [job.id for job in jobs]
     alerts = []
-    for job in jobs:
-        qualified = [
-            t
-            for t in all_talents
-            if t.job_id == job.id
-            and t.person_status == "in_service"
-            and EDUCATION.index(t.highest_education) >= EDUCATION.index(job.min_education)
-            and float(t.work_years) >= float(job.min_work_years)
-            and all(float(t.radar_scores.get(d, 0)) >= s for d, s in job.standard_radar_json.items())
-        ]
-        candidates = [
-            t
-            for t in all_talents
-            if t.person_status == "in_service"
-            and t not in qualified
-            and EDUCATION.index(t.highest_education) >= EDUCATION.index(job.min_education)
-            and float(t.work_years) >= float(job.min_work_years)
-        ]
-        gap = max(0, job.target_headcount - len(qualified))
-        if gap or not candidates:
-            dept = await ctx.mysql.get(Department, job.dept_id)
-            scored = sorted(
-                [
-                    (
-                        t,
-                        sum(
-                            min(100, float(t.radar_scores.get(d, 0)) / max(1, s) * 100)
-                            for d, s in job.standard_radar_json.items()
-                        )
-                        / max(1, len(job.standard_radar_json)),
-                    )
-                    for t in candidates
-                ],
-                key=lambda item: -item[1],
-            )[:3]
+    for job_id in ids:
+        plan = await succession(ctx, job_id)
+        row = await position(ctx, job_id)
+        dept = await ctx.mysql.get(Department, row.dept_id)
+        if plan["vacant"] or not plan["candidates"]:
             alerts.append(
                 {
-                    "job_id": job.id,
-                    "job_name": job.job_name,
-                    "dept_id": job.dept_id,
+                    "job_id": job_id,
+                    "job_name": row.job_name,
+                    "dept_id": row.dept_id,
                     "dept_name": dept.dept_name,
-                    "target_headcount": job.target_headcount,
-                    "current_qualified_count": len(qualified),
-                    "shortage_gap": gap,
-                    "risk_level": "high" if gap else "medium",
-                    "recommended_backups": [
-                        {
-                            "talent_id": t.id,
-                            "full_name": t.full_name,
-                            "dept_name": t.dept_name,
-                            "talent_level": t.talent_level,
-                            "person_status": t.person_status,
-                            "match_score": round(score, 2),
-                            "highlight_reason": "已通过硬性门槛，按岗位能力覆盖率排序",
-                        }
-                        for t, score in scored
-                    ],
+                    "target_headcount": plan["target"],
+                    "current_qualified_count": plan["qualified_count"],
+                    "shortage_gap": plan["vacant"],
+                    "risk_level": "high" if plan["vacant"] else "medium",
+                    "recommended_backups": [],
                 }
             )
     return alerts
