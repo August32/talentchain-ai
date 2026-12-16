@@ -332,8 +332,9 @@ async def submit(ctx, row, body=None, *, timeout=False):
     await ctx.save()
     assessment_id = row.id
     try:
-        # Optional relay cannot discard a completed assessment.
-        if row.suggested_level != talent.talent_level:
+        # Each optional relay commits independently. A missing training baseline
+        # must not roll back a successfully created level-change suggestion.
+        if row.suggested_level and row.suggested_level != talent.talent_level:
             await create_approval(
                 ctx,
                 "level_change",
@@ -347,36 +348,43 @@ async def submit(ctx, row, body=None, *, timeout=False):
                 talent.full_name + "能力等级调整建议",
                 "测评成绩达到等级提升建议线，待HR审查",
             )
+        await ctx.save()
+    except Exception:
+        await relay_failed(ctx, assessment_id, "level")
+    try:
+        from app.services.training.gaps import capability_gaps
         from app.services.training_service import draft_plan
 
+        row = await ctx.pg.get(AssessmentTask, assessment_id, populate_existing=True)
+        talent = await ctx.talent(row.talent_id, resource="training")
         job = await position_for_exam(ctx, row.job_id)
-        if any(
-            float(talent.radar_scores.get(d, 0)) < value for d, value in job.standard_radar_json.items()
-        ):
+        weaknesses, _ = capability_gaps(talent.radar_scores, job.standard_radar_json)
+        if weaknesses:
             relay_gateway = ctx.gateway("skill_training_plan", "training_coach")
             if not relay_gateway.mock and relay_gateway.execution is None:
                 raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "培训接力需要M4受控模型执行器")
-            relay = await draft_plan(ctx, talent, job, source_assessment_id=row.id)
-            if relay:
-                from app.models.mysql_models import HITLApproval
-
-                draft = await ctx.mysql.get(HITLApproval, relay["approval_id"])
-                draft.draft_payload = {
-                    **draft.draft_payload,
-                    "source_assessment_id": row.id,
-                    "source_report_version": 1,
-                }
+            await draft_plan(ctx, talent, job, source_assessment_id=row.id)
+        await ctx.save()
+    except Exception:
+        await relay_failed(ctx, assessment_id, "training")
+    try:
         from app.services.talent_service import index_talent
 
+        row = await ctx.pg.get(AssessmentTask, assessment_id, populate_existing=True)
+        talent = await ctx.talent(row.talent_id, resource="assessment")
         await index_talent(ctx, talent)
         await ctx.save()
     except Exception:
-        await ctx.pg.rollback()
-        await ctx.mysql.rollback()
-        row = await ctx.pg.get(AssessmentTask, assessment_id)
-        ctx.audit("assessment_relay_failed", "assessment", row.id)
-        await ctx.save()
+        await relay_failed(ctx, assessment_id, "index")
+    row = await ctx.pg.get(AssessmentTask, assessment_id, populate_existing=True)
     return await protected_assessment_out(ctx, row)
+
+
+async def relay_failed(ctx, assessment_id, stage):
+    await ctx.pg.rollback()
+    await ctx.mysql.rollback()
+    ctx.audit("assessment_relay_failed", "assessment", assessment_id, {"stage": stage})
+    await ctx.save()
 
 
 async def position_for_exam(ctx, id):

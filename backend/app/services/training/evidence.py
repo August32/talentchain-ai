@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException, ErrorCode
 from app.models.governance import CourseVersion, PositionVersion
@@ -17,6 +18,27 @@ from app.services.versions import FIELDS, capture
 
 def fail(message):
     raise AppException(ErrorCode.VERSION_CONFLICT, message)
+
+
+async def succession_source(ctx, job_id, succession_id, *, owner=False):
+    """Matching refreshes snapshots through rollback; never lend it a caller transaction."""
+    from app.services.access.engine import AccessService
+    from app.services.context import Context
+    from app.services.matching.service import get_draft, succession
+
+    async with (
+        AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as mysql,
+        AsyncSession(bind=ctx.pg.bind, expire_on_commit=False) as pg,
+    ):
+        isolated = Context(mysql, pg, ctx.user)
+        isolated.redis, isolated.vectors = ctx.redis, ctx.vectors
+        isolated.model_execution_factory = ctx.model_execution_factory
+        if ctx.access is not None:
+            isolated.access = AccessService(mysql, pg, ctx.user, ctx.access.space)
+            await isolated.access.refresh()
+        if owner:
+            return await get_draft(isolated, job_id, succession_id)
+        return await succession(isolated, job_id, top_k=10**9, rate=False)
 
 
 async def baseline(ctx, talent_id, job_id, assessment_id=None):
@@ -45,13 +67,12 @@ async def baseline(ctx, talent_id, job_id, assessment_id=None):
 async def prepare(ctx, talent, job, assessment_id=None, succession_id=None):
     succession = None
     if succession_id is not None:
-        from app.services.matching.service import get_draft
-
         candidate = await ctx.pg.get(SuccessionCandidate, succession_id)
         if candidate is None or candidate.talent_id != talent.id:
             fail("继任培养来源不匹配")
-        succession = await get_draft(ctx, candidate.job_id, succession_id)
-        job = await ctx.mysql.get(Position, candidate.job_id, populate_existing=True)
+        candidate_job_id = candidate.job_id
+        succession = await succession_source(ctx, candidate_job_id, succession_id, owner=True)
+        job = await ctx.mysql.get(Position, candidate_job_id, populate_existing=True)
     row, report = await baseline(ctx, talent.id, job.id, assessment_id)
     version = await capture(ctx.mysql, "position", job, ctx.user.user_id, "培养目标冻结")
     proxy = SimpleNamespace(full_name=talent.full_name, talent_level=talent.talent_level,
@@ -114,10 +135,11 @@ async def validate(ctx, row):
         if candidate is None or candidate.talent_id != row.talent_id or candidate.job_id != job.id:
             fail("继任培养来源已失效")
         if row.status == "draft":
-            from app.services.matching.service import succession, verify_draft_projection
+            from app.services.matching.service import verify_draft_projection
 
-            current = await succession(ctx, job.id, top_k=10**9, rate=False)
-            if candidate.evidence.get("snapshot_hash") != current["snapshot_hash"]:
+            saved_snapshot_hash = candidate.evidence.get("snapshot_hash")
+            current = await succession_source(ctx, job.id, manifest["succession_id"])
+            if saved_snapshot_hash != current["snapshot_hash"]:
                 fail("继任来源投影已变化，请重新生成培养计划")
             projected = next((c for c in current["candidates"]
                               if c["candidate"]["talent_id"] == row.talent_id), None)

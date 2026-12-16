@@ -118,8 +118,10 @@ async def complete(ctx, plan_id, step_id, body, key):
                                   event_type="stage_completed", quiz_score=row.quiz_score,
                                   occurred_at=datetime.now(UTC)))
         step.dimensions = {**step.dimensions, "completed": True}
-        ctx.pg.add(GrowthEvent(talent_id=row.talent_id, event_type="training_stage_completed",
-                              event_title="培养阶段完成", snapshot_json={"plan_id": row.id, "step_id": step.id}))
+        ctx.pg.add(GrowthEvent(
+            talent_id=row.talent_id, event_type="training_stage_completed",
+            event_title="培养阶段完成", snapshot_json={"plan_id": row.id, "step_id": step.id},
+        ))
         all_steps = await ensure_steps(ctx, row)
         if all(s.dimensions.get("completed") for s in all_steps):
             row.status = "completed"

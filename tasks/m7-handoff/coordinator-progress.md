@@ -69,3 +69,10 @@ learning.py复用PlanStep/LearningRecord，打卡和quiz只增加学习记录、
 新增training提醒Worker入口，核对当前账号/epoch/范围并幂等提醒，未启动。前端继任保存草稿新增“转入个人培养计划”导航，URL仍经training重验。新增4端点加入OpenAPI漂移增量清单，原Lite64不改；无新增依赖、表或迁移，复用现有JSON manifest/PlanStep/LearningRecord/CourseVersion，主协调单写共享增量，无待批准契约提案。
 
 重要：本批仅源码实现与静态阅读审查，按用户要求没有运行Ruff/pytest/类型/构建/Playwright、没有启停Standard、没有付费外发。旧API测试此前仅有raw radar/直接active计划的夹具需升级为有效报告及冻结审批链，不能放宽生产基线来维持假通过。完整集中测试交testing-M7-training-chain-antigravity.md；S7-03/04和E04/E06均待测试与缺陷关闭，不能宣称M7完成。
+
+## S7-03完整链路首轮报告与修复（2026-12-16）
+已读取Antigravity testing-M7-training-chain-results.md，并核对m7-chain-s703.xml，审阅新test_training_chain.py/test_training_browser_integration.py。原9f92bd6：契约11通过、S3 124通过、S7/旧培训基线31通过6失败1 opt-in跳过、完整新链3通过1失败；前端44单测/构建/44浏览器通过，真FastAPI/SQLite/Edge E04浏览器1通过31.91秒。真实继任E06入口MissingGreenlet阻断，另两源码E501、可选培养失败连带回滚level建议、5旧裸夹具不符完整报告基线。未达S7-03/04联合验收，Core/实库并发/生产/模型质量未测，原始失败保留。
+
+修复：继任来源调用matching会经freeze rollback，因此将来源重验整体隔离到独立AsyncSession/Context；当前身份/范围和受控适配沿用，避免只缓存标量后外层待提交计划仍被rollback。取candidate_job_id/saved_snapshot_hash标量作为额外防护。拆开assessment的level/training/index可选接力事务，训练失败不撤销已形成的level待审建议、旧superseded或完成报告，索引独立尝试；失败审计区分stage。两处行长拆行。以上均未由Codex执行测试/检查，复测交testing-M7-training-fixes-antigravity.md。
+
+严格口径确定：完整API培养基线必须覆盖岗位有效维度，缺维度409补测；前期小函数允许已知/未知分离不等于允许API以不完整报告正式制订计划。旧API用例升级有效报告/冻结课程/独立审批夹具，保留函数边界、权限/零分/幂等/副作用断言，不降低源码门禁。正常双接力用例补齐维度；另加缺失培养基线不连带撤销level建议回归。无服务启停/迁移/外发/push，本轮费用0。

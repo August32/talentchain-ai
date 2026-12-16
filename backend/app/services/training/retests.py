@@ -130,7 +130,8 @@ async def effects(ctx, plan_id):
                           and not any(q.get("review_required") for q in after_items))
         items.append({
             "dimension": dim, "comparable": comparable,
-            "reason": "同卷、同量规、同评分口径" if comparable else "复测未完成、缺分项或试卷/量规/复核口径不同",
+            "reason": ("同卷、同量规、同评分口径" if comparable
+                       else "复测未完成、缺分项或试卷/量规/复核口径不同"),
             "baseline_assessment_id": original.id, "baseline_report_version": before.report_version,
             "retest_assessment_id": after_task.id if after_task else None,
             "retest_report_version": after.report_version if after else None,
