@@ -52,6 +52,12 @@ def test_lite_operations():
         f"{m} /api/v1{p}" for m, p in M3_ENDPOINTS
     } | {
         "GET /api/v1/capabilities",
+        "GET /api/v1/graph/entities",
+        "POST /api/v1/graph/paths",
+        "POST /api/v1/graph/corrections",
+        "GET /api/v1/graph/sync",
+        "POST /api/v1/graph/rebuilds",
+        "POST /api/v1/graph/stream",
         "GET /api/v1/kb/documents/{id}/versions",
         "POST /api/v1/kb/documents/{id}/versions",
         "POST /api/v1/policy-versions/{id}/retire",

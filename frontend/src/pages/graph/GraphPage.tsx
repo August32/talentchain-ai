@@ -115,6 +115,8 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   const entityRequestRef = useRef(0);
   const pathRequestRef = useRef(0);
   const sse = useUnifiedSSE();
+  const stopGraphStream = sse.stopStreaming;
+  const resetGraphStream = sse.resetStreamState;
 
   // Immediately clear all graph nodes, edges, paths, titles, snippets, and counts
   const purgeAllGraphState = useCallback(
@@ -192,13 +194,18 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
     async (targetEntity: GraphNode | null = selectedEntity) => {
       if (!targetEntity) return;
       const nonce = activeNonceRef.current;
-      const epoch = stateEpochRef.current;
+      const epoch = ++stateEpochRef.current;
       const requestId = ++pathRequestRef.current;
       const current = () => activeNonceRef.current === nonce && stateEpochRef.current === epoch
         && pathRequestRef.current === requestId;
       setLoadingGraph(true);
+      setLoadingEntities(false);
       setGraphError(null);
       setRevokedNotice(null);
+      setGraphView(null);
+      setQaHistory([]);
+      stopGraphStream();
+      resetGraphStream();
       try {
         const payload = buildGraphPathsRequest({
           entityKey: targetEntity.key,
@@ -209,6 +216,8 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
         const view = await graphApi.queryPaths(payload);
         if (!current()) return;
         setGraphView(view);
+        if (!view.nodes.some(n => n.key === targetEntity.key)) setSelectedEntity(null);
+        void loadEntities(searchQuery, kindFilter);
         // If previously inspected edge is no longer authorized/present, close drawer immediately
         setSelectedEdgeKey((prevKey) => {
           if (!prevKey) return null;
@@ -234,7 +243,8 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
         }
       }
     },
-    [asOfDate, hops, purgeAllGraphState, relationTypes, selectedEntity],
+    [asOfDate, hops, purgeAllGraphState, relationTypes, selectedEntity,
+      stopGraphStream, resetGraphStream, loadEntities, searchQuery, kindFilter],
   );
 
   const handleSelectEntity = (node: GraphNode) => {

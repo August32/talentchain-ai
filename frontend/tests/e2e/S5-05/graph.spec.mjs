@@ -153,7 +153,7 @@ test('S5-05-01：实体检索、1～3跳局部图、事实/推断分层、非制
     if (path === '/health') return ok({ infrastructure: { mode: 'standard' } });
     if (path === '/capabilities') {
       return ok({
-        features: ['access:v1', 'nav:dashboard', 'nav:knowledge'],
+        features: ['access:v1', 'nav:dashboard', 'nav:knowledge', 'nav:graph'],
         actions: ['policy:manage'],
       });
     }
@@ -202,7 +202,7 @@ test('S5-05-01：实体检索、1～3跳局部图、事实/推断分层、非制
     return route.abort();
   });
 
-  await page.goto('/knowledge?tab=graph');
+  await page.goto('/graph');
   await expect(page.getByText('人才与制度关系图谱探索')).toBeVisible();
 
   // Select entity "林岚" -> loads 2-hop graph
@@ -341,6 +341,7 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
 }, info) => {
   const errors = [];
   let revoked = false;
+  let sourceRemoved = false;
   let delayEntities = false;
   let releaseEntities;
   const delayedEntities = new Promise(resolve => { releaseEntities = resolve; });
@@ -385,7 +386,7 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
         markEntitiesStarted();
         await delayedEntities;
       }
-      return ok({ items: makeEntities() });
+      return ok({ items: sourceRemoved ? makeEntities().filter(n => n.kind !== 'project') : makeEntities() });
     }
     if (path === '/graph/paths' && req.method() === 'POST') {
       if (revoked) {
@@ -399,6 +400,7 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
           },
         });
       }
+      if (sourceRemoved) return ok({status:'verified', nodes:[], edges:[], paths:[], limitation:null});
       return ok(makeVerifiedGraphView());
     }
     if (path === '/graph/stream' && req.method() === 'POST') {
@@ -483,6 +485,15 @@ test('S5-05-03：图谱问答流、运维重建权限与同键重试、撤权后
     rebuildCalls[1].headers['idempotency-key'],
   );
   await syncDrawer.getByRole('button', { name: '关闭抽屉' }).click();
+
+  // A deleted intermediate source may produce an authorized empty graph, not 403.
+  sourceRemoved = true;
+  await page.getByRole('button', {name:'探索局部图谱'}).click();
+  await expect(page.getByText('依据项目履历，林岚曾担任政务云重构一期核心架构负责人。')).toHaveCount(0);
+  await expect(page.getByText('政务云重构一期')).toHaveCount(0);
+  sourceRemoved = false;
+  await page.getByRole('button', {name:/林岚/}).click();
+  await expect(page.getByText('政务云重构一期').first()).toBeVisible();
 
   // 3. Revoke permission and re-verify -> ALL old nodes, edges, Q&A, and titles MUST be purged immediately
   delayEntities = true;
