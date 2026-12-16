@@ -1,0 +1,90 @@
+# M6 前端进度与交付记录（Antigravity）
+
+- **工作目录**：`C:/Users/Windows/.codex/worktrees/m6-frontend/TalentChain_AI_2026`
+- **分支**：`codex/m6-frontend`
+- **当前 Task**：`S6-02`（人才档案上传恢复、标签二级入口、画像历史抽屉、2～3人叠加雷达与局部图）
+- **后续 Task 状态**：`S6-04`、`S6-06` 严格等待主协调合并联调与明确放行，未提前启动。
+
+---
+
+## 1. S6-02 修改与新增文件（仅限独占范围）
+
+- 新增 `frontend/src/services/talents.ts`：基于 `apiClient.ts`（`apiRequest`）与 `services/versions.ts` 的 M6 人才接口适配器，涵盖：
+  - `GET /api/v1/talents/{id}/profile-history`
+  - `GET /api/v1/talents/tags`、`POST /api/v1/talents/tags`（`Idempotency-Key`）、`PUT /api/v1/talents/tags/{tag_id}`（`If-Match` + `Idempotency-Key`）
+  - `GET /api/v1/talents/tasks/{task_id}`（任务进度回查与 `sessionStorage` 按用户隔离恢复）
+  - 复用 `GET /api/v1/versions` 与 `GET /api/v1/versions/diff`（`object_type=archive`）
+  - 统一错误分类与失权（401/403）判断
+- 新增 `frontend/src/pages/talents/evidence.ts`：纯逻辑模块（供业务与 `node --test` 单测复用），实现：
+  - 严格同人证据过滤（`ev.talent_id === talentId`）
+  - 缺证据不填分（有分值但无同人来源/版本证据时按 `null` 未评分留空，真实 `0` 分带证据时保留）
+  - 2～3 人维度对齐、差值计算（缺项不计算差值）与同义词归一化去重
+- 新增 `frontend/src/pages/talents/SkillTagsDrawer.tsx`：人才档案页内二级入口「标签治理」抽屉，支持分类/关键词筛选、新增/编辑标准标签与同义词、409 并发冲突自动刷新、非 HR/管理员只读态、404 待联调与 403 失权清理。
+- 新增 `frontend/src/pages/talents/ProfileHistoryDrawer.tsx`：画像历史快照抽屉与内嵌面板，展示分期画像维度、同人来源/版本/页码/摘录证据、未评分留空、档案版本留痕与前后字段差异对比，以及失权即时隐藏。
+- 新增 `frontend/src/pages/talents/TalentLocalGraphPanel.tsx`：复用 M5 已确认的 `LocalGraphCanvas` 与 `EdgeEvidenceDrawer`，支持单人及 2～3 人切换查看 1～3 跳局部关系图、事实/推断分层、离线受限提示与失权清理。
+- 修改 `frontend/src/pages/talents/TalentProfile.tsx`：保留已确认的「画像概览 / 履历与项目 / 成长记录」三页签，新增「画像历史」与「局部关系图」页签。
+- 修改 `frontend/src/pages/talents/TalentComparison.tsx`：保留已确认的 2～3 人叠加雷达与分项对比表，接入 `profile-history` 逐人证据核验区（点击维度行逐人对照来源与版本，剔除跨人证据，未评分留空），新增「局部关系图」对比页签。
+- 修改 `frontend/src/pages/talents/TalentsPage.tsx`：
+  - 挂载时自动恢复活跃上传轮询并持久化最近任务编号（按 `user.id` 隔离），上传抽屉增加「按任务编号回查解析进度」及 403 失权清理，明确标注重复挂起审批通过不等于自动生效；
+  - 列表工具栏增加「标签治理」二级入口按钮，全景画像抽屉底栏增加「画像历史与版本」快捷抽屉入口；
+  - 完善流式 AI 研判的中断提示与 403/401 失权隐藏。
+- 新增 `frontend/tests/talents-m6.test.mjs`：4 项专项单元测试。
+- 新增 `frontend/tests/e2e/S6-02/talents.spec.mjs`：2 组 1920×1080 100% 缩放 Playwright E2E 用例（覆盖上传切页/刷新恢复、任务号回查、标签治理新增/409冲突、画像历史同人证据过滤、档案版本差异、局部图、2～3人叠加雷达与流式研判失权清理）。
+
+> 未修改任何共享资产（`services/api.ts`、`stores/`、`types/`、`tokens.css`、全局路由、Context、`capabilities`、`vite.config.ts`、`playwright.config.mjs`、锁文件及 `docs/`）。
+
+---
+
+## 2. 执行命令与验证结果
+
+| 命令 | 结果 | 说明 |
+| --- | --- | --- |
+| `git rev-parse --show-toplevel --abbrev-ref HEAD` | 通过 | `C:/Users/Windows/.codex/worktrees/m6-frontend/TalentChain_AI_2026`，分支 `codex/m6-frontend` |
+| `cd frontend; pnpm install --frozen-lockfile` | 通过 | 工作树初始化 `node_modules`，锁文件未改动 |
+| `cd frontend; pnpm lint` | **通过** | 0 errors, 0 warnings（`no-hardcoded-colors` / `no-hardcoded-spacing` 全绿） |
+| `cd frontend; pnpm tsc --noEmit` | **通过** | 0 errors |
+| `cd frontend; pnpm exec tsc -b` | **通过** | 0 errors |
+| `cd frontend; pnpm test` | **通过** | **24/24 通过**（原有 20 项 + 新增 `talents-m6.test.mjs` 4 项） |
+| `cd frontend; pnpm build` | **环境阻塞失败** | 详见第 4 节：`[vite:esbuild-transpile] remove ...\esbuild-<hash>: Access is denied` |
+| `cd frontend; pnpm exec playwright test tests/e2e/S6-02/talents.spec.mjs` | **环境阻塞未执行到浏览器断言** | `playwright.config.mjs` 的 `webServer` 调用 `pnpm build` 时触发上述同一 `esbuild` 临时文件删除权限拒绝 |
+
+---
+
+## 3. Mock 与真实部分边界
+
+- **既有后端接口（沿用既有契约）**：`POST /api/v1/talents/upload`、`GET /api/v1/talents/tasks/{task_id}`、`GET /api/v1/talents`、`/talents/{id}`、`POST /api/v1/talents/semantic-search`、`POST /api/v1/talents/rag/stream`、`GET /api/v1/versions`、`GET /api/v1/versions/diff`、`POST /api/v1/graph/paths`。
+- **首批新增契约接口（前端已按 `types/talentM6.ts` 对接，尚待后端 S6-01 合并联调，不宣称已可用）**：
+  - `GET /api/v1/talents/{id}/profile-history`
+  - `GET /api/v1/talents/tags`、`POST /api/v1/talents/tags`、`PUT /api/v1/talents/tags/{tag_id}`
+- **测试范围说明**：`frontend/tests/talents-m6.test.mjs` 与 `frontend/tests/e2e/S6-02/talents.spec.mjs` 均为纯前端合成数据/路由拦截测试，未连接真实后端基础设施，不以 Mock 越过 S6-01/S6-02 联合联调门禁。
+
+---
+
+## 4. 失败 / 跳过 / 未测项与证据路径
+
+- **失败与阻塞**：
+  - `pnpm build`（尝试默认 `TEMP`、`.standard-local/build-temp`、`frontend/node_modules/.cache/build-temp` 以及 `vite build --minify false` 均在 `✓ 2761 modules transformed` -> `rendering chunks...` 阶段触发 `[vite:esbuild-transpile] remove ...\esbuild-<hash>: Access is denied`，临时文件大小 7,603,956 字节；随后 PowerShell `Remove-Item` 可正常删除，确认系本机 Windows 环境下 `esbuild@0.25.12` 清理 >2MB 临时文件句柄竞争/权限阻塞）。
+  - `pnpm exec playwright test`（含 `tests/e2e/S6-02/talents.spec.mjs` 及全量回归）因 `playwright.config.mjs` 的 `webServer` 依赖 `pnpm build` 未能启动预览服务，故 **1920×1080 实测视口截图与浏览器断言尚待主协调在无 `esbuild` 删文件阻塞的环境中复跑补齐**。
+- **证据路径**：
+  - 单元测试：`frontend/tests/talents-m6.test.mjs`
+  - Playwright 用例：`frontend/tests/e2e/S6-02/talents.spec.mjs`（实测截图待主协调执行 `pnpm exec playwright test` 后生成于 `.standard-local/browser/`）
+
+---
+
+## 5. 契约变更与共享配置提案（供主协调评审）
+
+1. **上传任务恢复列表接口提案（可选增强）**：
+   - 现状：当前仅开放按已知任务号查询的 `GET /api/v1/talents/tasks/{task_id}`，前端通过 `sessionStorage` 自动恢复当前会话任务并支持手动输入任务编号回查，未猜测列表接口。
+   - 提案：若需支持跨标签页/重新登录后自动列出本人近期批量上传解析任务，建议主协调评估新增 `GET /api/v1/talents/tasks`（仅返回当前授权用户本人的上传解析批次摘要）。
+2. **FR-108 标签治理剩余字段契约提案**：
+   - 现状：首批 `types/talentM6.ts` 已硬化 `SkillTagWrite` / `SkillTagOut` / `SkillTagList`（分类、标准名、同义词、乐观锁版本）。
+   - 提案：FR-108 提及的「标签审核状态/审核动作、熟练度分级、图谱节点映射」尚无后端 Schema 与生成 TS，前端已在抽屉底部明确提示待后续契约扩展；请主协调在后续批次统一硬化后通知前端适配。
+3. **前端共享构建配置提案（`vite.config.ts`）**：
+   - 现状：主包体积约 7.6 MB，超过 `esbuild` 2 MB 管道阈值而落盘临时文件，在本机 Windows Worker 环境中触发 `remove ...: Access is denied`。
+   - 提案：建议主协调在 `frontend/vite.config.ts` 评估合理的 `build.rollupOptions.output.manualChunks` 拆包（如拆分 `echarts` / `three`），既解决长期大分包提示，也可避免 `esbuild` 写 >2 MB 临时文件导致 Windows 构建失败。
+
+---
+
+## 6. 提交记录
+
+- S6-02 独占代码与测试提交 SHA：`2730627`（分支 `codex/m6-frontend`，未推送）
