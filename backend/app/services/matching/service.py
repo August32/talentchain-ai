@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.contracts import Intent, check_version
-from app.core.exceptions import ErrorCode
+from app.core.exceptions import AppException, ErrorCode
 from app.models.mysql_models import User
 from app.models.talent_history import SuccessionCandidate, TalentMutationReceipt
 from app.schemas.matching_m6 import MatchPair, SuccessionCandidateOut, SuccessionDraftOut
@@ -52,7 +52,12 @@ async def reverse(ctx, body):
     pairs = []
     job_ids = [j.id for j in jobs]
     for job_id in job_ids:
-        job = await e.job(ctx, job_id)
+        try:
+            job = await e.job(ctx, job_id)
+        except AppException as error:
+            if error.code in (ErrorCode.FORBIDDEN, ErrorCode.NOT_FOUND):
+                continue
+            raise
         talent = next((t for t in await e.people(ctx) if t.id == body.talent_id), None)
         if talent is None:
             e.fail("人才范围已变化", ErrorCode.FORBIDDEN)

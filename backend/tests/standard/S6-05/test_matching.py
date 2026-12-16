@@ -419,3 +419,58 @@ async def test_draft_read_and_replay_after_mask_change_with_new_jwt(world):
     replay = await world.client.post("/api/v1/positions/1/succession-drafts", headers=headers(2), json=body)
     assert replay.status_code in (403, 409), replay.text
     assert '"score":85' not in read.text and '"score":85' not in replay.text
+
+
+@pytest.mark.asyncio
+async def test_custom_employee_matching_grants_selected_department_and_deny(world):
+    from app.models.governance import Role, RoleRule, RuleTarget, UserRoleBinding
+
+    async with world.mysql() as db:
+        role = Role(code="s605_custom_employee", is_preset=False, status="active")
+        db.add(role)
+        await db.flush()
+        db.add(UserRoleBinding(user_id=3, role_id=role.id, scope_type="all"))
+        for resource in ("position_matching", "talent_archive"):
+            rule = RoleRule(
+                role_id=role.id,
+                resource=resource,
+                action="read",
+                effect="allow",
+                scope_type="selected_depts",
+            )
+            db.add(rule)
+            await db.flush()
+            db.add(RuleTarget(rule_id=rule.id, object_type="department", object_id=1))
+        deny = RoleRule(
+            role_id=role.id,
+            resource="position_matching",
+            action="read",
+            effect="deny",
+            scope_type="selected_depts",
+        )
+        db.add(deny)
+        await db.flush()
+        db.add(RuleTarget(rule_id=deny.id, object_type="department", object_id=2))
+        db.add(Position(id=2, dept_id=2, job_name="隐藏岗位", jd_raw_text="synthetic other job"))
+        await db.commit()
+    world.app.state.access_policy_ready = True
+    world.app.state.access_space_key = "custom-matching"
+    forward = await world.request(
+        "POST", "/matching/m6/job-to-talents", role="employee", json={"job_id": 1}
+    )
+    assert forward.status_code == 200, forward.text
+    assert {p["candidate"]["talent_id"] for p in forward.json()["data"]["items"]} == {1, 3}
+    reverse = await world.request(
+        "POST", "/matching/m6/talent-to-jobs", role="employee", json={"talent_id": 1}
+    )
+    assert reverse.status_code == 200, reverse.text
+    assert {p["job_id"] for p in reverse.json()["data"]["items"]} == {1}
+    assert (
+        await world.request("POST", "/matching/job-to-talents", role="employee", json={"job_id": 1})
+    ).status_code == 200
+    assert (
+        await world.request("POST", "/matching/job-to-talents", role="employee", json={"job_id": 2})
+    ).status_code == 403
+    assert (
+        await world.request("POST", "/matching/m6/job-to-talents", role="dept_hr", json={"job_id": 1})
+    ).status_code == 403

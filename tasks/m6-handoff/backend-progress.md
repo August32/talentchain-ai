@@ -349,3 +349,10 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 ## 最终产品分项文案修补
 - engine统一FACTOR_NAMES四项中文：核心技能契合、履历年限匹配、测评胜任度、语义经历相关度；uncertainty与受限AI选择后优势解释使用该表，不向终端输出skill_fit/vector_score等工程key，契约key/分值/证据不改。
 - 定向专项2 passed / 10 deselected（11.76s），覆盖中文优势/缺据文案、不含原始key、四个契约key保留及原分值/证据断言。对应文件ruff通过，git diff --check通过。按root要求未重跑全量，主仓全量负责最终结果。
+
+## 最终全量失败修补：动态自定义角色
+- root完整697项668pass/28skip/1fail原记录保留；唯一fail为M3 employee主角色+合法custom position_matching grant访问预警被engine.authorize主角色白名单误杀。
+- engine.authorize主角色白名单现在仅legacy；access路径fresh actor存在/启用/未删、epoch匹配、access.refresh(write)及admin敏感限制保留。grant按真实现存Position.dept_id逐范围effect判断，selected_depts可用，无ObjectRef空范围强行判断；无任何实际read/edit grant仍403。具体job与people继续各自read/edit和deny复验。
+- 新增真实AccessService测试：employee主角色获selected_depts=1的position_matching/talent_archive.read，deny部门2；新正向返回人才{1,3}、反向仅岗位{1}、旧正向获准岗位200/deny岗位403，无grant dept_hr403。
+- 首轮指定联合19pass/1fail（56.95s）：新增反向测试暴露服务遇一个deny岗位就抛403，已修为只过滤FORBIDDEN/NOT_FOUND岗位并继续，其他错误仍抛出，不改共享测试断言。
+- 最终命令`pytest backend/tests/test_position_access.py backend/tests/standard/S6-05 -q`：20 passed（51.52s）；backend全库ruff通过，git diff --check通过。没有新增整库运行，root最终复验；共享test未修改/skip，M3规则未弱化。

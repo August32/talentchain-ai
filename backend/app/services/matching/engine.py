@@ -37,19 +37,32 @@ async def authorize(ctx, write=False):
     actor = await ctx.mysql.get(User, ctx.user.user_id, populate_existing=True)
     epoch = await ctx.mysql.scalar(select(AuthEpoch.epoch).where(AuthEpoch.user_id == ctx.user.user_id))
     roles = ("hr",) if write else ("hr", "executive")
-    if (
-        not actor
-        or actor.deleted_at
-        or not actor.is_active
-        or actor.role_code not in roles
-        or ctx.user.role_code not in roles
-        or epoch != ctx.user.auth_epoch
-    ):
+    if not actor or actor.deleted_at or not actor.is_active or epoch != ctx.user.auth_epoch:
         fail("当前无匹配权限", ErrorCode.FORBIDDEN)
-    if ctx.access is not None:
+    if ctx.access is None:
+        if actor.role_code not in roles or ctx.user.role_code not in roles:
+            fail("当前无匹配权限", ErrorCode.FORBIDDEN)
+    else:
         await ctx.access.refresh(write=write)
         if ctx.access.admin:
             fail("运维身份不可访问敏感匹配", ErrorCode.FORBIDDEN)
+        # Resolve grants against actual departments, including selected-department
+        # scopes. An empty ObjectRef cannot establish scoped authority.
+        departments = (
+            await ctx.mysql.scalars(
+                select(Position.dept_id).where(Position.deleted_at.is_(None)).distinct()
+            )
+        ).all()
+        permitted = False
+        for dept_id in departments:
+            effects, _ = await ctx.access.effects(
+                "position_matching", "edit" if write else "read", ObjectRef(dept_id=dept_id)
+            )
+            if effects == {"allow"}:
+                permitted = True
+                break
+        if not permitted:
+            fail("当前没有岗位匹配授权", ErrorCode.FORBIDDEN)
     await ctx.recheck_access()
 
 
