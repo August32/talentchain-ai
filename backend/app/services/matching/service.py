@@ -50,10 +50,15 @@ async def reverse(ctx, body):
         await ctx.mysql.scalars(select(Position).where(Position.deleted_at.is_(None)).order_by(Position.id))
     ).all()
     pairs = []
-    for job in jobs:
+    job_ids = [j.id for j in jobs]
+    for job_id in job_ids:
+        job = await e.job(ctx, job_id)
+        talent = next((t for t in await e.people(ctx) if t.id == body.talent_id), None)
+        if talent is None:
+            e.fail("人才范围已变化", ErrorCode.FORBIDDEN)
         if not await e.allowed(ctx, "position_matching", e.ObjectRef(dept_id=job.dept_id)):
             continue
-        candidates, weights, _ = await e.freeze(ctx, job, [talent])
+        candidates, weights, _ = await e.freeze(ctx, job, [talent], reverse=True)
         pairs.append(
             MatchPair(
                 job_id=job.id,
@@ -74,6 +79,7 @@ async def reverse(ctx, body):
     )
     for rank, pair in enumerate([p for p in pairs if p["candidate"]["official_score"] is not None], 1):
         pair["candidate"]["official_rank"] = rank
+    await persist_matches(ctx, pairs[: body.top_k])
     await ctx.recheck_access()
     return {"items": pairs[: body.top_k], "scope_note": e.SCOPE}
 
@@ -148,9 +154,9 @@ async def succession(ctx, job_id, top_k=3, *, rate=True):
         assessment = await ctx.pg.get(AssessmentTask, next(iter(source_ids))) if source_ids else None
         for dimension, target in (job.standard_radar_json or {}).items():
             current = (assessment.dimension_scores or {}).get(dimension) if assessment else None
-            gaps.append(
-                f"{dimension}：当前{current if current is not None else '待核实'}，岗位目标{target}，差值{max(0, target - current) if current is not None else '待核实'}"
-            )
+            current_text = current if current is not None else "待核实"
+            difference = max(0, target - current) if current is not None else "待核实"
+            gaps.append(f"{dimension}：当前{current_text}，岗位目标{target}，差值{difference}")
         items.append(
             SuccessionCandidateOut(
                 candidate=candidate,
@@ -291,6 +297,14 @@ async def weight_suggestion(ctx, job_id):
     class Choice(BaseModel):
         retain_current: bool
 
+    frozen_version, frozen_weights = job.row_version, copy.deepcopy(weights)
+    model_fields = (
+        await ctx.access.field_methods("position_matching", "model", e.ObjectRef(dept_id=job.dept_id))
+        if ctx.access
+        else None
+    )
+    if model_fields is not None and model_fields.get("weights") != "reveal":
+        e.fail("岗位权重当前无模型字段授权", ErrorCode.FORBIDDEN)
     result = await ctx.gateway("skill_job_match", "job_matcher").structured(
         "matching_m6_weights",
         {"job_id": job.id, "weights": weights},
@@ -299,6 +313,12 @@ async def weight_suggestion(ctx, job_id):
     )
     if not result.retain_current:
         e.fail("模型建议未通过受限选项核验", ErrorCode.DEPENDENCY_UNAVAILABLE)
+    await ctx.pg.rollback()
+    await ctx.mysql.rollback()
+    await e.authorize(ctx)
+    job = await e.job(ctx, job_id)
+    if job.row_version != frozen_version or await e.weights(ctx, job) != frozen_weights:
+        e.fail()
     await ctx.recheck_access()
     return {
         "job_id": job.id,
@@ -311,32 +331,40 @@ async def weight_suggestion(ctx, job_id):
 
 
 async def persist_matches(ctx, pairs):
+    import uuid
+
     from app.models.pgsql_models import JobMatchResult
 
+    run_key = "match_" + uuid.uuid4().hex
+    saved = {}
     for pair in pairs:
         candidate = pair["candidate"]
         factors = {f["key"]: f["score"] for f in candidate["factors"]}
         if candidate["official_score"] is None or any(v is None for v in factors.values()):
             continue
-        ctx.pg.add(
-            JobMatchResult(
-                job_id=pair["job_id"],
-                job_name=pair["job_name"],
-                talent_id=candidate["talent_id"],
-                position_version_id=pair["position_version_id"],
-                profile_version_id=candidate["profile_version_id"],
-                weight_version_id=pair["weight_version_id"],
-                vector_score=factors["vector_score"],
-                total_score=candidate["official_score"],
-                dimension_scores=factors,
-                hard_conditions=candidate["hard_conditions"],
-                evidence={"factors": candidate["factors"], "talent_version": candidate["talent_version"]},
-                explanation_json={
-                    "advantages": candidate["advantages"],
-                    "shortcomings": candidate["shortcomings"],
-                    "recommendation": "待人工复核",
-                    "explanation": "程序按固定分项与版本权重复算",
-                },
-            )
+        row = JobMatchResult(
+            run_key=run_key,
+            job_id=pair["job_id"],
+            job_name=pair["job_name"],
+            talent_id=candidate["talent_id"],
+            position_version_id=pair["position_version_id"],
+            profile_version_id=candidate["profile_version_id"],
+            weight_version_id=pair["weight_version_id"],
+            vector_score=factors["vector_score"],
+            total_score=candidate["official_score"],
+            dimension_scores=factors,
+            hard_conditions=candidate["hard_conditions"],
+            evidence={"factors": candidate["factors"], "talent_version": candidate["talent_version"]},
+            explanation_json={
+                "advantages": candidate["advantages"],
+                "shortcomings": candidate["shortcomings"],
+                "recommendation": "待人工复核",
+                "explanation": "程序按固定分项与版本权重复算",
+            },
         )
+
+        ctx.pg.add(row)
+        await ctx.pg.flush()
+        saved[(pair["job_id"], candidate["talent_id"])] = row.id
     await ctx.save()
+    ctx.match_result_ids = saved

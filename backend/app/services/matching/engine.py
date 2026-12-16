@@ -62,6 +62,21 @@ async def job(ctx, job_id, write=False):
         ctx, "position_matching", ObjectRef(dept_id=row.dept_id), "edit" if write else "read"
     ):
         fail("岗位不可见", ErrorCode.FORBIDDEN)
+    if ctx.access is not None:
+        methods = await ctx.access.field_methods(
+            "position_matching", "page", ObjectRef(dept_id=row.dept_id)
+        )
+        fields = (
+            "job_name",
+            "min_education",
+            "min_work_years",
+            "required_skills_json",
+            "required_qualifications_json",
+            "standard_radar_json",
+            "target_headcount",
+        )
+        if any(methods.get(field) != "reveal" for field in fields):
+            fail("岗位字段未获当前页面授权", ErrorCode.FORBIDDEN)
     return row
 
 
@@ -134,9 +149,18 @@ async def pair(ctx, position, talent, vector=None):
     sensitive = ctx.access is None or await allowed(
         ctx, "talent_archive", ctx.access.ref(talent), "read_sensitive_detail"
     )
-    degree_known = sensitive and talent.highest_education in EDUCATION[1:]
+    page_methods = (
+        await ctx.access.field_methods("talent_archive", "page", ctx.access.ref(talent))
+        if ctx.access
+        else None
+    )
+
+    def revealed(field):
+        return sensitive and (page_methods is None or page_methods.get(field) == "reveal")
+
+    degree_known = revealed("highest_education") and talent.highest_education in EDUCATION[1:]
     years = float(talent.work_years) if talent.work_years is not None else None
-    years_known = sensitive and years is not None and years > 0
+    years_known = revealed("work_years") and years is not None and years > 0
     checks = [
         condition(
             "highest_education",
@@ -164,7 +188,7 @@ async def pair(ctx, position, talent, vector=None):
     ).all()
     today = datetime.now(UTC).date()
     for required in position.required_qualifications_json or []:
-        found = [c for c in certs if c.name == required] if sensitive else []
+        found = [c for c in certs if c.name == required] if revealed("certificates") else []
         active = [
             c for c in found if c.valid_from <= today and (c.expires_on is None or today < c.expires_on)
         ]
@@ -189,7 +213,7 @@ async def pair(ctx, position, talent, vector=None):
                 bool(active) if found else None,
             )
         )
-    owned = await skills(ctx, talent) if sensitive else {}
+    owned = await skills(ctx, talent) if revealed("profile_tags") else {}
     required = set(position.required_skills_json or [])
     factor_skill = (
         (len(required & owned.keys()) / len(required) * 100)
@@ -266,9 +290,9 @@ async def pair(ctx, position, talent, vector=None):
             "explanation": "当前原件摘要一致的受控Milvus召回分数，缺索引不补分",
             "evidence": [
                 proof(
-                    "talent_vector",
-                    talent.id,
-                    talent.row_version,
+                    "job_vector" if vector and vector.get("job_id") else "talent_vector",
+                    vector.get("job_id", talent.id),
+                    vector.get("job_version", talent.row_version),
                     "cosine_similarity",
                     talent.id,
                     str(vector["score"]),
@@ -289,7 +313,7 @@ async def pair(ctx, position, talent, vector=None):
     )
     return MatchCandidate(
         talent_id=talent.id,
-        talent_name=talent.full_name if sensitive else "受限人才",
+        talent_name=talent.full_name if revealed("full_name") else "受限人才",
         talent_version=talent.row_version,
         archive_version_id=talent.current_archive_id,
         profile_version_id=talent.current_profile_id,
@@ -382,14 +406,59 @@ async def source_signature(ctx, position, candidates):
     )
 
 
-async def freeze(ctx, position, candidates):
+async def freeze(ctx, position, candidates, *, reverse=False):
     from app.services.talent_service import digest as archive_digest
 
     baseline = await source_signature(ctx, position, candidates)
     preliminary = [await pair(ctx, position, t) for t in candidates]
     eligible = {c["talent_id"] for c in preliminary if c["hard_filter_status"] == "passed"}
     vectors = {}
-    if eligible:
+    model_fields = None
+    if ctx.access is not None:
+        model_fields = await ctx.access.field_methods(
+            "position_matching", "model", ObjectRef(dept_id=position.dept_id)
+        )
+    can_model_job = model_fields is None or all(
+        model_fields.get(field) == "reveal"
+        for field in ("required_skills_json", "required_qualifications_json")
+    )
+    if reverse and eligible:
+        owner = next(t for t in candidates if t.id in eligible)
+        payload = {"skills": position.required_skills_json}
+        can_model_talent = True
+        if ctx.access is not None:
+            methods = await ctx.access.field_methods("talent_archive", "model", ctx.access.ref(owner))
+            can_model_talent = all(
+                methods.get(f) == "reveal" for f in ("profile_tags", "work_years", "highest_education")
+            )
+        if can_model_talent:
+            payload = {
+                "highest_education": owner.highest_education,
+                "work_years": float(owner.work_years),
+                "approved_skills": sorted((await skills(ctx, owner)).keys()),
+            }
+            embedded = (
+                await ctx.gateway("skill_job_match", "job_matcher").embed(
+                    [json.dumps(payload, ensure_ascii=False)]
+                )
+            )[0]
+            hits = await ctx.vectors.search(
+                "col_job_models", embedded, filter=f"job_id in [{position.id}]", limit=1
+            )
+            for hit in hits:
+                value = hit.get("score")
+                if (
+                    hit.get("job_id") == position.id
+                    and hit.get("jd_digest") == position.jd_raw_text[:1300]
+                    and type(value) in (float, int)
+                    and math.isfinite(value)
+                ):
+                    vectors[owner.id] = {
+                        "score": max(0, min(1, value)) * 100,
+                        "job_id": position.id,
+                        "job_version": position.row_version,
+                    }
+    elif eligible and can_model_job:
         query = json.dumps(
             {
                 "job_id": position.id,
@@ -427,4 +496,7 @@ async def freeze(ctx, position, candidates):
         fail()
     official = await weights(ctx, position)
     result = [await pair(ctx, position, t, vectors.get(t.id)) for t in current]
+    from app.services.matching.explanations import explain
+
+    await explain(ctx, job_id, result, baseline, ids)
     return rank(result, official), official, baseline

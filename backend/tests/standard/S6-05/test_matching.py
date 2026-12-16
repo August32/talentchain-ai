@@ -80,3 +80,205 @@ async def test_succession_draft_null_months_replay_and_stale_hash(world):
         row.work_years = 9
         await db.commit()
     assert (await world.request("GET", f"/positions/1/succession-drafts/{saved['id']}")).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_hard_filter_before_vector_and_qualification_expiry(world, monkeypatch):
+    from datetime import date
+
+    from app.models.talent_history import Certificate
+
+    filters = []
+
+    async def search(*args, **kwargs):
+        filters.append(kwargs["filter"])
+        return []
+
+    monkeypatch.setattr(world.vectors, "search", search)
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.required_qualifications_json = ["Synthetic License"]
+        await db.commit()
+    result = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    assert result.status_code == 200
+    assert filters == []
+    assert all(p["candidate"]["hard_filter_status"] != "passed" for p in result.json()["data"]["items"])
+    async with world.pg() as db:
+        db.add(
+            Certificate(
+                talent_id=1,
+                name="Synthetic License",
+                valid_from=date(2020, 1, 1),
+                expires_on=date(2021, 1, 1),
+            )
+        )
+        await db.commit()
+    result = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    first = next(p["candidate"] for p in result.json()["data"]["items"] if p["candidate"]["talent_id"] == 1)
+    assert first["hard_filter_status"] == "failed" and first["official_score"] is None
+    assert filters == []
+
+
+@pytest.mark.asyncio
+async def test_source_change_inside_embedding_returns_conflict(world, monkeypatch):
+    from app.ai.llm_gateway import LLMGateway
+
+    original = LLMGateway.embed
+
+    async def changed(self, texts, **kwargs):
+        async with world.pg() as db:
+            row = await db.get(TalentArchive, 1)
+            row.work_years = 8
+            await db.commit()
+        return await original(self, texts, **kwargs)
+
+    monkeypatch.setattr(LLMGateway, "embed", changed)
+    result = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    assert result.status_code == 409, result.text
+
+
+@pytest.mark.asyncio
+async def test_all_supported_factors_persist_and_compare_is_readonly(world, monkeypatch):
+    from app.models.pgsql_models import AssessmentTask, JobMatchResult
+    from app.models.talent_history import SkillTag, TalentSkill
+    from app.services.talent_service import digest
+    from app.services.versions import capture
+
+    async with world.pg() as db:
+        talent = await db.get(TalentArchive, 1)
+        await capture(db, "archive", talent, 2)
+        tag = SkillTag(category="tech", canonical_name="Python")
+        db.add(tag)
+        await db.flush()
+        db.add(
+            TalentSkill(
+                talent_id=1,
+                tag_id=tag.id,
+                proficiency=None,
+                original_label="Python",
+                review_status="approved",
+                submitted_by=2,
+                source_type="archive",
+                source_id=1,
+                source_version=1,
+                source_locator={
+                    "talent_id": 1,
+                    "source_type": "archive",
+                    "source_id": 1,
+                    "source_version": 1,
+                    "label": "履历",
+                    "excerpt": "Python",
+                    "page": None,
+                },
+            )
+        )
+        db.add(
+            AssessmentTask(
+                talent_id=1,
+                job_id=1,
+                paper_title="Synthetic",
+                status="completed",
+                dimension_scores={"专业技术": 0, "业务理解": 80},
+            )
+        )
+        checksum = digest(talent)
+        await db.commit()
+
+    async def search(*args, **kwargs):
+        assert "3" not in kwargs["filter"]
+        return [{"talent_id": 1, "score": 0.9, "resume_digest": checksum}]
+
+    monkeypatch.setattr(world.vectors, "search", search)
+    response = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    assert response.status_code == 200, response.text
+    candidate = next(
+        p["candidate"] for p in response.json()["data"]["items"] if p["candidate"]["talent_id"] == 1
+    )
+    assert candidate["official_score"] == 40 + 20 + 8 + 18
+    assert candidate["official_rank"] == 1
+    async with world.pg() as db:
+        rows = (await db.scalars(select(JobMatchResult))).all()
+        assert len(rows) == 1 and rows[0].evidence and rows[0].hard_conditions
+    comparison = await world.request(
+        "POST",
+        "/matching/weight-simulations",
+        json={
+            "job_id": 1,
+            "weights": {"skill_fit": 0, "experience_fit": 0, "assessment_fit": 1, "vector_score": 0},
+        },
+    )
+    assert comparison.status_code == 200, comparison.text
+    candidate = next(c for c in comparison.json()["data"]["candidates"] if c["talent_id"] == 1)
+    assert candidate["simulated_score"] == 40
+    async with world.pg() as db:
+        assert len((await db.scalars(select(JobMatchResult))).all()) == 1
+
+
+@pytest.mark.asyncio
+async def test_access_sensitive_deny_hides_identity_and_raw_fields(world, monkeypatch):
+    from app.models.governance import Role, RoleRule, UserRoleBinding
+
+    async with world.mysql() as db:
+        role = Role(code="s605_restricted", is_preset=False, status="active")
+        db.add(role)
+        await db.flush()
+        db.add(UserRoleBinding(user_id=2, role_id=role.id, scope_type="all"))
+        for resource in ("talent_archive", "position_matching"):
+            db.add(
+                RoleRule(
+                    role_id=role.id, resource=resource, action="read", effect="allow", scope_type="all"
+                )
+            )
+        db.add(
+            RoleRule(
+                role_id=role.id,
+                resource="talent_archive",
+                action="read_sensitive_detail",
+                effect="deny",
+                scope_type="all",
+            )
+        )
+        await db.commit()
+    from app.services.access.engine import AccessService
+
+    original_methods = AccessService.field_methods
+
+    async def methods(self, entity, scenario, obj, **kwargs):
+        if entity == "position_matching":
+            return {
+                field: "reveal"
+                for field in (
+                    "job_name",
+                    "min_education",
+                    "min_work_years",
+                    "required_skills_json",
+                    "required_qualifications_json",
+                    "standard_radar_json",
+                    "target_headcount",
+                )
+            }
+        return await original_methods(self, entity, scenario, obj, **kwargs)
+
+    # Field vocabulary is coordinator-owned; emulate the approved job field schema only.
+    monkeypatch.setattr(AccessService, "field_methods", methods)
+    world.app.state.access_policy_ready = True
+    world.app.state.access_space_key = "s605"
+    response = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
+    assert response.status_code == 200, response.text
+    for pair in response.json()["data"]["items"]:
+        candidate = pair["candidate"]
+        assert candidate["talent_name"] == "受限人才"
+        assert candidate["official_score"] is None
+        assert all(c["actual"] is None and not c["evidence"] for c in candidate["hard_conditions"])
+
+
+@pytest.mark.asyncio
+async def test_reverse_two_jobs_and_legacy_has_no_fabricated_score(world):
+    async with world.mysql() as db:
+        db.add(Position(id=2, dept_id=1, job_name="第二岗位", jd_raw_text="Synthetic JD"))
+        await db.commit()
+    result = await world.request("POST", "/matching/m6/talent-to-jobs", json={"talent_id": 1})
+    assert result.status_code == 200, result.text
+    assert len(result.json()["data"]["items"]) == 2
+    legacy = await world.request("POST", "/matching/job-to-talents", json={"job_id": 1})
+    assert legacy.status_code == 200 and legacy.json()["data"]["items"] == []

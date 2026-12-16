@@ -170,14 +170,8 @@ async def legacy_results(ctx, pairs):
         candidate = pair["candidate"]
         if candidate["hard_filter_status"] != "passed" or candidate["official_score"] is None:
             continue
-        row = await ctx.pg.scalar(
-            select(JobMatchResult)
-            .where(
-                JobMatchResult.job_id == pair["job_id"], JobMatchResult.talent_id == candidate["talent_id"]
-            )
-            .order_by(JobMatchResult.id.desc())
-            .limit(1)
-        )
+        result_id = getattr(ctx, "match_result_ids", {}).get((pair["job_id"], candidate["talent_id"]))
+        row = await ctx.pg.get(JobMatchResult, result_id) if result_id else None
         if row:
             result.append(
                 {
@@ -199,6 +193,29 @@ async def shortages(ctx):
         plan = await succession(ctx, job_id)
         row = await position(ctx, job_id)
         dept = await ctx.mysql.get(Department, row.dept_id)
+        backups = []
+        from app.services.matching import engine
+
+        visible = {t.id: t for t in await engine.people(ctx, True, False)}
+        for suggestion in plan["candidates"]:
+            candidate = suggestion["candidate"]
+            talent = visible.get(candidate["talent_id"])
+            if (
+                talent
+                and candidate["hard_filter_status"] == "passed"
+                and candidate["official_score"] is not None
+            ):
+                backups.append(
+                    {
+                        "talent_id": talent.id,
+                        "full_name": candidate["talent_name"],
+                        "dept_name": talent.dept_name,
+                        "talent_level": talent.talent_level,
+                        "person_status": "in_service",
+                        "match_score": candidate["official_score"],
+                        "highlight_reason": "同一版本分项程序复算，硬性条件通过；待人工任用评审",
+                    }
+                )
         if plan["vacant"] or not plan["candidates"]:
             alerts.append(
                 {
@@ -210,7 +227,7 @@ async def shortages(ctx):
                     "current_qualified_count": plan["qualified_count"],
                     "shortage_gap": plan["vacant"],
                     "risk_level": "high" if plan["vacant"] else "medium",
-                    "recommended_backups": [],
+                    "recommended_backups": backups[:3],
                 }
             )
     return alerts

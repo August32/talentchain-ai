@@ -309,3 +309,17 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - Legacy双向接口已接确定性引擎，仅完整有据通过者返回；不再采用模型total作为事实。Legacy预警按实际在岗编制而非合格人数计算空缺，qualified单列；无有据候补不返回假0。
 - 待完成：扩大授权/来源变化/双向/证书有效期/0分/权重可复算及真实分项落库专项、受限AI固定分项解释、检查全部旧回归；ruff全库/完整pytest仍待本轮执行。未操作真实服务、付费、冻结集或共享Schema。
 - 精确共享缺口：当前JobMatchResult非nullable vector/total，暂仅全部四分项有据者落库，未知者仅新接口返回；符合本轮派单选项。标准权重建议只建议保留当前版本，未宣称模型优化质量。
+
+### M3字段策略精确共享缺口（请协调者硬化）
+- 按root要求，pair现已明确field_methods(talent_archive,page)逐字段reveal检查full_name/highest_education/work_years/profile_tags/certificates；模型场景单独检查。Position模型字段required_skills_json/required_qualifications_json/weights也逐字段reveal，不以read或sensitive动作替代字段授权。
+- 现有schemas/access.py MASK_FIELDS['talent_archive']不包含上述五字段且无position_matching entity，M3管理接口无法配置reveal；在没有协调者扩展Schema/MaskRuleInput前，access=true将保守姓名受限/缺分/不发岗位模型，legacy仍可按既有角色运行。请root硬化这些准确字段及position_matching entity的page/model策略；Worker禁止自行改共享access schema。
+- Weight建议provider之后已rollback新事务检查岗位版本与权重值，不能只靠epoch。AI匹配说明只选择可授权分项key，程序重建固定数字和原本证据，不让模型生成分数/事实。
+
+### S605审查修正进度
+- a63953b后新增字段page/model逐项reveal与岗位page策略查询（无配置拒绝，不靠对象allow），提供共享M3白名单精确缺口给root；受限模式测试只替代岗位策略词表，实际角色/deny/ORM仍真实SQLite。
+- 硬过滤先于召回，failed/pending不送向量；fresh事务重验provider之后完整来源签名；摘要仅本地比较。反向已改col_job_models+jd_digest当前岗位核验，绑定job_vector来源；不假借正向分数。
+- 继任逐维current/岗位target/gap，不再低于80泛称差距；无同口径准备计划则months=null。权重建议调用后复验岗位版本/权重。
+- 受限AI说明matching_m6_explain只选已授权的已计算分项key，服务器重建数值/事实说明，不能产出/覆盖总分、排序或证据。新旧所有生产匹配入口均走新引擎，不调用旧explain_match算分。
+- 持久正式匹配绑定本次随机run_key、position/profile/weights版本及hard_conditions/evidence；legacy_results仅ctx.match_result_ids查本次id，移除历史最新兜底。分项有缺只新接口返回null，不插旧NOTNULL假0。
+- 旧shortages前三候补从有据且硬通过内部候选映射，不再恒空；实际编制与qualified分列。
+- 6专项通过18.33s；随后字段拒绝/反向两岗位/legacy无假分合计8通过24.91s，逐字段策略补丁后8通过26.09s。反向改库后复测中。ruff全库现通过，完整pytest待最终补丁后执行。
