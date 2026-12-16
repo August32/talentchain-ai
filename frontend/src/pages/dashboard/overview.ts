@@ -4,6 +4,7 @@ import type { AssessmentOut, TrainingPlanOut, UserRole } from '@/types';
 
 type Metric = [name: string, value: number | string, unit: string, detail: string, path: string];
 export type Action = { title: string; hint: string; path: string; tag: string };
+export type AuthorizedDepartment = { dept_id: number; dept_name: string };
 export type Overview = {
   metrics: Metric[];
   title: string;
@@ -13,6 +14,7 @@ export type Overview = {
   tasks: Action[];
   moreApprovals?: number;
   message: string;
+  departments?: AuthorizedDepartment[];
 };
 
 export async function loadOverview(role: UserRole): Promise<Overview> {
@@ -105,6 +107,9 @@ export async function loadOverview(role: UserRole): Promise<Overview> {
     ],
     moreApprovals: approvals.total - approvals.items.length,
     tasks: role === 'hr' ? [...reviews, ...needs] : [...needs, ...reviews],
+    departments: departments
+      .filter((d): d is typeof d & { dept_id: number } => typeof d.dept_id === 'number')
+      .map((d) => ({ dept_id: d.dept_id, dept_name: d.dept_name || '未命名部门' })),
     message: (approvals.total ? '有 ' + approvals.total + ' 项审批待核准' : '待审批事项已清空') +
       (gaps.length ? '，' + gaps.length + ' 个岗位需要补充人员。' : '，暂无岗位缺口。'),
   };

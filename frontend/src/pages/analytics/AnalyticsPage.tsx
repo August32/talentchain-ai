@@ -1,13 +1,16 @@
 import {
+  AlertTriangle,
   ArrowUpRight,
   BarChart3,
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock3,
   Code2,
   Copy,
   Download,
   FileText,
+  HelpCircle,
   History,
   LineChart,
   Loader2,
@@ -17,12 +20,34 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Table2,
   Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  DEFAULT_DASHBOARD_SCOPE,
+  DIMENSION_OPTIONS,
+  METRIC_OPTIONS,
+  POPULATION_OPTIONS,
+  TASK_STATUS_LABELS,
+  analyticsResultToChartPayload,
+  buildScopePrompt,
+  describeAnalyticsScope,
+  extractAnalyticsResult,
+  formatDataAsOf,
+  formatMetricCell,
+  isAuthRevokedCode,
+  isTerminalTaskStatus,
+  normalizeAnalyticsScope,
+  parseScopeFromSearchParams,
+  resolveExportDownloadUrl,
+  toKnownNumber,
+  validateAnalyticsScope,
+} from './m8Helpers';
 import { presentReport, presentText } from './presentation';
 import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
@@ -31,14 +56,25 @@ import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { EChartBox, type EChartBoxHandle } from '@/components/charts/EChartBox';
 import { buildAskDataChartOption } from '@/components/charts/chartOptions';
 import { Badge, Button, SkeletonBlock, cn } from '@/components/ui';
+import {
+  analyticsM8Api,
+  generateExportIdempotencyKey,
+} from '@/services/analytics';
 import { chatAndKbApi } from '@/services/api';
+import { ApiBusinessError } from '@/services/mockServer';
 import type {
   ChatMessageOut,
   ChatSessionOut,
   RecommendedChartType,
   SSEChartDataPayload,
   SSEStepStatusPayload,
+  TaskDetails,
 } from '@/types';
+import type {
+  AnalyticsAskRequest,
+  AnalyticsResult,
+  AnalyticsScope,
+} from '@/types/analyticsM8';
 
 function DepartmentInsights({rows, reserve}: { rows: SSEChartDataPayload['rows']; reserve: number }) {
   const unassigned = Number(rows.find(r => r.所属部门 === '未分配部门')?.外部储备 ?? 0);
@@ -146,6 +182,7 @@ const LUMI_STATUS_HINT: Record<LumiState, string> = {
 };
 
 export function AnalyticsPage() {
+  const [searchParams] = useSearchParams();
   const [sessions, setSessions] = useState<ChatSessionOut[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
@@ -154,14 +191,39 @@ export function AnalyticsPage() {
   const [questionInput, setQuestionInput] = useState('');
   const [currentQuestionTitle, setCurrentQuestionTitle] = useState('');
   const [report, setReport] = useState<ReturnType<typeof presentReport> | null>(null);
+  const [analyticsResult, setAnalyticsResult] = useState<AnalyticsResult | null>(null);
   const chartPayload: SSEChartDataPayload | null = report?.payload ?? null;
   const totals = report?.totals;
   const total = totals ? totals.active + totals.reserve : 0;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [scopePanelOpen, setScopePanelOpen] = useState(false);
+  const [scopeEnabled, setScopeEnabled] = useState(false);
+  const [followUpEnabled, setFollowUpEnabled] = useState(true);
+  const [scopeDraft, setScopeDraft] = useState<AnalyticsScope>(DEFAULT_DASHBOARD_SCOPE);
+  const [scopeValidationError, setScopeValidationError] = useState('');
+  const [cockpitHandoffNotice, setCockpitHandoffNotice] = useState('');
   const bodyRef = useRef<HTMLDivElement>(null);
   const historyRequest = useRef(0);
   const [snapshotDate, setSnapshotDate] = useState('');
   const showReport = useCallback((payload: SSEChartDataPayload) => {
+    const parsedM8 = extractAnalyticsResult(payload);
+    setAnalyticsResult(parsedM8);
+    if (parsedM8) {
+      setScopeDraft((prev) => ({ ...prev, ...parsedM8.scope }));
+      setScopeEnabled(true);
+      if (parsedM8.status !== 'ready') {
+        setReport(null);
+        return;
+      }
+      const effectivePayload =
+        payload.rows.length > 0
+          ? payload
+          : analyticsResultToChartPayload(parsedM8);
+      const view = presentReport(effectivePayload);
+      setReport(view);
+      setActiveChartType(view.totals ? 'bar' : effectivePayload.recommended_chart ?? 'bar');
+      return;
+    }
     const view = presentReport(payload);
     setReport(view);
     setActiveChartType(view.totals ? 'bar' : payload.recommended_chart ?? 'bar');
@@ -176,12 +238,99 @@ export function AnalyticsPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [exportingFormat, setExportingFormat] = useState<'docx' | 'pdf' | null>(null);
   const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<{
+    code: number;
+    message: string;
+    canFallbackSync?: boolean;
+    format?: 'docx' | 'pdf';
+  } | null>(null);
+  const [exportTask, setExportTask] = useState<TaskDetails | null>(null);
+  const [exportTaskMeta, setExportTaskMeta] = useState<{
+    title: string;
+    format: 'docx' | 'pdf';
+  } | null>(null);
+  const [downloadingExport, setDownloadingExport] = useState(false);
+  const [authRevokedNotice, setAuthRevokedNotice] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const chartBoxRef = useRef<EChartBoxHandle | null>(null);
   const celebrateTimerRef = useRef<number | null>(null);
   const sse = useUnifiedSSE();
+  const { resetStreamState } = sse;
+
+  const clearAuthorizedArtifacts = useCallback((reason?: string) => {
+    resetStreamState();
+    setReport(null);
+    setAnalyticsResult(null);
+    setAnalysisText('');
+    setCurrentQuestionTitle('');
+    setActiveMessageId(null);
+    setExportTask(null);
+    setExportTaskMeta(null);
+    setExportSuccessMsg(null);
+    setExportError(null);
+    setSnapshotDate('');
+    if (reason) {
+      setAuthRevokedNotice(reason);
+    }
+  }, [resetStreamState]);
+
+  // 从驾驶舱第二视图带入同口径筛选参数
+  useEffect(() => {
+    const incoming = parseScopeFromSearchParams(searchParams.toString());
+    if (incoming) {
+      setScopeDraft(incoming);
+      setScopeEnabled(true);
+      setScopePanelOpen(true);
+      setQuestionInput((prev) => prev || buildScopePrompt(incoming));
+      setCockpitHandoffNotice('已带入人才驾驶舱的统计口径，可直接发起问数或调整条件后导出报告。');
+    }
+  }, [searchParams]);
+
+  // 监听 SSE 失权错误，立即清空旧正文、图表与附件状态
+  useEffect(() => {
+    if (sse.error && isAuthRevokedCode(sse.error.code)) {
+      clearAuthorizedArtifacts(
+        sse.error.message || '当前权限已失效，已自动清空旧正文、图表与附件。',
+      );
+    }
+  }, [sse.error, clearAuthorizedArtifacts]);
+
+  // 轮询异步报告真实任务状态
+  useEffect(() => {
+    if (!exportTask || isTerminalTaskStatus(exportTask.status)) {
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const latest = await analyticsM8Api.getExportTask(
+          exportTask.task_id,
+          ctrl.signal,
+        );
+        if (!ctrl.signal.aborted) {
+          setExportTask(latest);
+        }
+      } catch (err) {
+        if (ctrl.signal.aborted) return;
+        const code = err instanceof ApiBusinessError ? err.code : 50302;
+        const message =
+          err instanceof ApiBusinessError ? err.message : '任务状态查询失败，请稍后刷新';
+        if (isAuthRevokedCode(code)) {
+          clearAuthorizedArtifacts(
+            `${message}，已清空当前统计结果与导出附件。`,
+          );
+        } else {
+          setExportError({ code, message });
+        }
+      }
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [exportTask, clearAuthorizedArtifacts]);
 
   const triggerCelebrate = useCallback(() => {
     setCelebrating(true);
@@ -241,6 +390,9 @@ export function AnalyticsPage() {
     setHistoryLoading(true);
     bodyRef.current?.scrollTo(0, 0);
     setExportSuccessMsg(null);
+    setExportError(null);
+    setExportTask(null);
+    setExportTaskMeta(null);
     setSqlExpanded(false);
     try {
       const msgs: ChatMessageOut[] = await chatAndKbApi.listMessages(sessionId);
@@ -258,13 +410,18 @@ export function AnalyticsPage() {
         showReport(lastAssistant.chart_payload);
       } else {
         setReport(null);
+        setAnalyticsResult(null);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      if (err instanceof ApiBusinessError && isAuthRevokedCode(err.code)) {
+        clearAuthorizedArtifacts(
+          err.message || '当前会话权限已失效，已自动清空旧内容。',
+        );
+      }
     } finally {
       if (version === historyRequest.current) setHistoryLoading(false);
     }
-  }, [showReport]);
+  }, [showReport, clearAuthorizedArtifacts]);
 
   useEffect(() => {
     void loadSessions(true);
@@ -277,26 +434,57 @@ export function AnalyticsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSessionId]);
 
-  const handleAsk = async (overrideQuestion?: string) => {
+  const handleAsk = async (
+    overrideQuestion?: string,
+    options?: { forceLegacy?: boolean },
+  ) => {
     const q = (overrideQuestion ?? questionInput).trim();
     if (!q || sse.isStreaming) return;
+
+    const useScopedRequest = !options?.forceLegacy && scopeEnabled;
+    if (useScopedRequest) {
+      const err = validateAnalyticsScope(scopeDraft);
+      if (err) {
+        setScopeValidationError(err);
+        setScopePanelOpen(true);
+        return;
+      }
+    }
+    setScopeValidationError('');
+    setAuthRevokedNotice(null);
+    setCockpitHandoffNotice('');
     historyRequest.current++;
     setHistoryLoading(false);
     setSnapshotDate('');
+    const prevSessionId = activeSessionId;
+    const prevMessageId = activeMessageId;
     setActiveMessageId(null);
     bodyRef.current?.scrollTo(0, 0);
     if (overrideQuestion) {
       setQuestionInput(overrideQuestion);
     }
     setExportSuccessMsg(null);
+    setExportError(null);
+    setExportTask(null);
+    setExportTaskMeta(null);
     setSqlExpanded(false);
     setCurrentQuestionTitle(q);
     setAnalysisText('');
     setReport(null);
+    setAnalyticsResult(null);
+
+    const requestBody: AnalyticsAskRequest = useScopedRequest
+      ? {
+          question: q,
+          session_id: followUpEnabled ? prevSessionId : null,
+          scope: normalizeAnalyticsScope(scopeDraft),
+          previous_message_id: followUpEnabled ? prevMessageId : null,
+        }
+      : { question: q, session_id: null };
 
     await sse.startStreaming(
       '/ask-data/stream',
-      { question: q, session_id: null },
+      requestBody,
       {
         onMeta: (meta) => {
           setActiveSessionId(meta.session_id);
@@ -333,10 +521,15 @@ export function AnalyticsPage() {
     setActiveSessionId(null);
     setActiveMessageId(null);
     setReport(null);
+    setAnalyticsResult(null);
     setAnalysisText('');
     setCurrentQuestionTitle('');
     setQuestionInput('');
     setExportSuccessMsg(null);
+    setExportError(null);
+    setExportTask(null);
+    setExportTaskMeta(null);
+    setAuthRevokedNotice(null);
     setSqlExpanded(false);
     inputRef.current?.focus();
   };
@@ -368,10 +561,14 @@ export function AnalyticsPage() {
     }
   };
 
-  const handleExportReport = async (format: 'docx' | 'pdf') => {
+  const handleExportReport = async (
+    format: 'docx' | 'pdf',
+    options?: { forceSync?: boolean },
+  ) => {
     if (!activeSessionId || !activeMessageId) return;
     setExportingFormat(format);
     setExportSuccessMsg(null);
+    setExportError(null);
     try {
       const base64Snapshot =
         activeChartType !== 'table'
@@ -381,7 +578,42 @@ export function AnalyticsPage() {
         ? `人才盘点专项研判_${currentQuestionTitle.slice(0, 18)}`
         : '2026年度数字化人才结构专项研判报告';
 
-      await chatAndKbApi.exportAskDataReport({
+      if (!options?.forceSync && analyticsResult?.query_id) {
+        const receipt = await analyticsM8Api.createAsyncExport(
+          {
+            session_id: activeSessionId,
+            message_id: activeMessageId,
+            report_title: reportTitle,
+            export_format: format,
+            chart_image_base64: base64Snapshot,
+            query_id: analyticsResult.query_id,
+          },
+          generateExportIdempotencyKey('ask-data-export'),
+        );
+        setExportTaskMeta({ title: reportTitle, format });
+        setExportTask({
+          task_id: receipt.task_id,
+          status: receipt.status,
+          progress: receipt.progress,
+          row_version: 1,
+          stage: '已受理异步报告任务',
+          actions: [],
+          succeeded: 0,
+          failed: 0,
+          unexecuted: 1,
+          result_refs: [],
+          error_code: null,
+        });
+        try {
+          const detail = await analyticsM8Api.getExportTask(receipt.task_id);
+          setExportTask(detail);
+        } catch {
+          // 后续轮询会继续刷新任务状态
+        }
+        return;
+      }
+
+      await analyticsM8Api.downloadSyncExport({
         session_id: activeSessionId,
         message_id: activeMessageId,
         report_title: reportTitle,
@@ -394,10 +626,75 @@ export function AnalyticsPage() {
         }）`,
       );
       triggerCelebrate();
-    } catch {
-      // ignore
+    } catch (err) {
+      const code = err instanceof ApiBusinessError ? err.code : 50302;
+      const message =
+        err instanceof ApiBusinessError
+          ? err.message
+          : '报告导出服务暂不可用，请稍后重试';
+      if (isAuthRevokedCode(code)) {
+        clearAuthorizedArtifacts(
+          `${message}，已清空旧正文、图表与附件状态。`,
+        );
+      } else {
+        setExportError({
+          code,
+          message,
+          canFallbackSync: !options?.forceSync && Boolean(analyticsResult?.query_id) && code === 50302,
+          format,
+        });
+      }
     } finally {
       setExportingFormat(null);
+    }
+  };
+
+  const handleRefreshExportTask = async () => {
+    if (!exportTask) return;
+    setExportError(null);
+    try {
+      const detail = await analyticsM8Api.getExportTask(exportTask.task_id);
+      setExportTask(detail);
+    } catch (err) {
+      const code = err instanceof ApiBusinessError ? err.code : 50302;
+      const message =
+        err instanceof ApiBusinessError ? err.message : '无法刷新报告任务状态';
+      if (isAuthRevokedCode(code)) {
+        clearAuthorizedArtifacts(
+          `${message}，已清空当前统计结果与导出附件。`,
+        );
+      } else {
+        setExportError({ code, message });
+      }
+    }
+  };
+
+  const handleDownloadAsyncExport = async () => {
+    if (!exportTask || !exportTaskMeta) return;
+    setDownloadingExport(true);
+    setExportError(null);
+    setExportSuccessMsg(null);
+    try {
+      const downloadUrl = resolveExportDownloadUrl(exportTask);
+      const filename = `${exportTaskMeta.title}.${exportTaskMeta.format}`;
+      await analyticsM8Api.downloadAsyncExport(downloadUrl, filename);
+      setExportSuccessMsg(`已通过授权核验并下载「${filename}」`);
+      triggerCelebrate();
+    } catch (err) {
+      const code = err instanceof ApiBusinessError ? err.code : 50302;
+      const message =
+        err instanceof ApiBusinessError
+          ? err.message
+          : '报告下载失败，未保存无效文件';
+      if (isAuthRevokedCode(code)) {
+        clearAuthorizedArtifacts(
+          `${message}，已自动清空旧正文、图表与附件。`,
+        );
+      } else {
+        setExportError({ code, message });
+      }
+    } finally {
+      setDownloadingExport(false);
     }
   };
 
@@ -426,7 +723,7 @@ export function AnalyticsPage() {
     return out;
   }, [sse.stepHistory]);
 
-  // 表格列的数值最大值与合计，用于渲染饱满数据条、顶部占比堆叠条与合计行
+  // 表格列的数值最大值与合计，严格排除未知值（null/undefined 不按 0 计算）
   const tableStats = useMemo(() => {
     const maxMap: Record<string, number> = {};
     const sumMap: Record<string, number> = {};
@@ -437,23 +734,29 @@ export function AnalyticsPage() {
     const labelCol = chartPayload.columns[0];
     chartPayload.columns.slice(1).forEach((col) => {
       const nums = chartPayload.rows
-        .map((r) => Number(r[col]))
-        .filter((n) => Number.isFinite(n) && n >= 0);
+        .map((r) => toKnownNumber(r[col]))
+        .filter((n): n is number => n !== null && n >= 0);
       if (nums.length > 0) {
         maxMap[col] = Math.max(...nums, 1);
         sumMap[col] = nums.reduce((acc, v) => acc + v, 0);
       }
     });
     const primaryMetric = chartPayload.columns[1];
-    if (labelCol && primaryMetric && !isPercentColumn(primaryMetric) && !/分|均值|score|avg/i.test(primaryMetric) && sumMap[primaryMetric] > 0) {
-      const total = sumMap[primaryMetric];
+    if (
+      labelCol &&
+      primaryMetric &&
+      !isPercentColumn(primaryMetric) &&
+      !/分|均值|score|avg/i.test(primaryMetric) &&
+      sumMap[primaryMetric] > 0
+    ) {
+      const totalSum = sumMap[primaryMetric];
       chartPayload.rows.forEach((r) => {
-        const val = Number(r[primaryMetric]);
-        if (Number.isFinite(val) && val > 0) {
+        const val = toKnownNumber(r[primaryMetric]);
+        if (val !== null && val > 0) {
           segments.push({
-            label: String(r[labelCol] ?? '-'),
+            label: String(r[labelCol] ?? '未知'),
             value: val,
-            pct: (val / total) * 100,
+            pct: (val / totalSum) * 100,
           });
         }
       });
@@ -461,23 +764,23 @@ export function AnalyticsPage() {
     return { maxMap, sumMap, segments };
   }, [chartPayload]);
 
-  // 提炼关键统计读数（赋予数据画布高管级信息重量感）
+  // 提炼关键统计读数（严格排除未知值，不将 null 折算为 0）
   const kpiSummary = useMemo(() => {
     if (!chartPayload || chartPayload.rows.length === 0) return null;
     const labelCol = chartPayload.columns[0];
     const metricCol = chartPayload.columns[1];
     if (!labelCol || !metricCol) return null;
     const pairs = chartPayload.rows
-      .map((r) => ({ label: String(r[labelCol] ?? '-'), val: Number(r[metricCol]) }))
-      .filter((p) => Number.isFinite(p.val));
+      .map((r) => ({ label: String(r[labelCol] ?? '未知'), val: toKnownNumber(r[metricCol]) }))
+      .filter((p): p is { label: string; val: number } => p.val !== null);
     if (pairs.length === 0) return null;
-    const total = pairs.reduce((acc, p) => acc + p.val, 0);
+    const totalSum = pairs.reduce((acc, p) => acc + p.val, 0);
     const peak = pairs.reduce((best, cur) => (cur.val > best.val ? cur : best), pairs[0]);
     const isScoreLike = /分|均值|score|avg/i.test(metricCol) || isPercentColumn(metricCol);
-    const formattedTotal = Number.isInteger(total)
-      ? String(total)
-      : total.toFixed(1);
-    const formattedAvg = (total / pairs.length).toFixed(1);
+    const formattedTotal = Number.isInteger(totalSum)
+      ? String(totalSum)
+      : totalSum.toFixed(1);
+    const formattedAvg = (totalSum / pairs.length).toFixed(1);
     return {
       metricCol,
       primaryLabel: isScoreLike ? '分组平均值' : '统计合计',
@@ -507,7 +810,11 @@ export function AnalyticsPage() {
   }, [currentQuestionTitle]);
 
   const hasResultSurface = Boolean(
-    chartPayload || displayedAnalysis || sse.isStreaming || historyLoading,
+    chartPayload || analyticsResult || displayedAnalysis || sse.isStreaming || historyLoading,
+  );
+  const activeScopeChips = useMemo(
+    () => (analyticsResult ? describeAnalyticsScope(analyticsResult.scope) : scopeEnabled ? describeAnalyticsScope(scopeDraft) : []),
+    [analyticsResult, scopeEnabled, scopeDraft],
   );
 
   return (
@@ -693,18 +1000,177 @@ export function AnalyticsPage() {
         </div>
       </aside>}
       <section className={cn('col-span-12 flex h-[calc(100vh-5rem)] min-h-0 min-w-0 flex-col gap-3 lg:h-full', historyOpen && 'lg:col-span-9')}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}>
             <History className="h-4 w-4" />{historyOpen ? '收起历史' : '历史记录'}
           </Button>
           <Button variant="secondary" size="sm" disabled={sse.isStreaming} onClick={handleNewQuestion}>
             <Plus className="h-4 w-4" />新提问
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={scopePanelOpen}
+            onClick={() => setScopePanelOpen((v) => !v)}
+            className={cn(scopeEnabled && 'border-border-accent bg-accent-subtle text-accent')}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            统计口径{scopeEnabled ? '（已启用）' : ''}
+          </Button>
+          {activeSessionId && activeMessageId && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-secondary">
+              <input
+                type="checkbox"
+                checked={followUpEnabled}
+                onChange={(e) => setFollowUpEnabled(e.target.checked)}
+                className="accent-accent"
+              />
+              延续当前口径追问
+            </label>
+          )}
           <span className="ml-auto inline-flex items-center gap-1 text-xs text-secondary">
             <ShieldCheck className="h-4 w-4 text-status-success" />只读查询
           </span>
         </div>
-        <div ref={bodyRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 lg:flex lg:flex-col lg:[&>*]:shrink-0">
+
+        {/* 可折叠统计口径筛选条（用于连续问数与驾驶舱带入口径） */}
+        {scopePanelOpen && (
+          <div className="shrink-0 rounded-xl border border-border bg-surface p-3 shadow-island" aria-label="统计口径设置">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-primary">
+                <input
+                  type="checkbox"
+                  checked={scopeEnabled}
+                  onChange={(e) => setScopeEnabled(e.target.checked)}
+                  className="accent-accent"
+                />
+                随提问附带结构化统计口径（对象、维度与时间范围）
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setScopeDraft(DEFAULT_DASHBOARD_SCOPE);
+                  setScopeValidationError('');
+                }}
+                className="cursor-pointer text-xs text-accent hover:underline"
+              >
+                恢复默认口径
+              </button>
+            </div>
+            <div className="grid grid-cols-12 gap-2.5">
+              <label className="col-span-2 flex flex-col gap-1 text-xs text-secondary">
+                <span>指标</span>
+                <select
+                  aria-label="分析统计指标"
+                  value={scopeDraft.metric}
+                  onChange={(e) => {
+                    setScopeEnabled(true);
+                    setScopeDraft((prev) => ({
+                      ...prev,
+                      metric: e.target.value as AnalyticsScope['metric'],
+                    }));
+                  }}
+                  className="rounded-md border border-border bg-elevated px-2 py-1 text-xs text-primary"
+                >
+                  {METRIC_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="col-span-2 flex flex-col gap-1 text-xs text-secondary">
+                <span>统计对象</span>
+                <select
+                  aria-label="分析统计对象"
+                  value={scopeDraft.population ?? 'active'}
+                  onChange={(e) => {
+                    setScopeEnabled(true);
+                    setScopeDraft((prev) => ({
+                      ...prev,
+                      population: e.target.value as AnalyticsScope['population'],
+                    }));
+                  }}
+                  className="rounded-md border border-border bg-elevated px-2 py-1 text-xs text-primary"
+                >
+                  {POPULATION_OPTIONS.map((p) => (
+                    <option key={p.value} value={p.value}>{p.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="col-span-2 flex flex-col gap-1 text-xs text-secondary">
+                <span>分组维度</span>
+                <select
+                  aria-label="分析分组维度"
+                  value={scopeDraft.dimension ?? 'department'}
+                  onChange={(e) => {
+                    setScopeEnabled(true);
+                    setScopeDraft((prev) => ({
+                      ...prev,
+                      dimension: e.target.value as AnalyticsScope['dimension'],
+                    }));
+                  }}
+                  className="rounded-md border border-border bg-elevated px-2 py-1 text-xs text-primary"
+                >
+                  {DIMENSION_OPTIONS.map((d) => (
+                    <option key={d.value} value={d.value}>{d.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="col-span-3 flex flex-col gap-1 text-xs text-secondary">
+                <span>起始日期</span>
+                <input
+                  type="date"
+                  aria-label="分析起始日期"
+                  value={scopeDraft.start_date ?? ''}
+                  onChange={(e) => {
+                    setScopeEnabled(true);
+                    setScopeDraft((prev) => ({ ...prev, start_date: e.target.value || null }));
+                  }}
+                  className="rounded-md border border-border bg-elevated px-2 py-1 text-xs text-primary tabular-nums"
+                />
+              </label>
+              <label className="col-span-3 flex flex-col gap-1 text-xs text-secondary">
+                <span>结束日期</span>
+                <input
+                  type="date"
+                  aria-label="分析结束日期"
+                  value={scopeDraft.end_date ?? ''}
+                  onChange={(e) => {
+                    setScopeEnabled(true);
+                    setScopeDraft((prev) => ({ ...prev, end_date: e.target.value || null }));
+                  }}
+                  className="rounded-md border border-border bg-elevated px-2 py-1 text-xs text-primary tabular-nums"
+                />
+              </label>
+            </div>
+            {scopeValidationError && (
+              <div role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-medium text-status-danger">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{scopeValidationError}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {cockpitHandoffNotice && (
+          <div className="shrink-0 flex items-center justify-between gap-2 rounded-xl border border-border-accent bg-accent-subtle px-4 py-2 text-xs text-accent">
+            <span>{cockpitHandoffNotice}</span>
+            <button
+              type="button"
+              onClick={() => setCockpitHandoffNotice('')}
+              className="cursor-pointer font-medium hover:underline"
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={bodyRef}
+          className={cn(
+            'min-h-0 flex-1 space-y-3 pb-2 lg:flex lg:flex-col',
+            hasResultSurface && !historyLoading ? 'overflow-y-auto lg:overflow-hidden' : 'overflow-y-auto',
+          )}
+        >
         {/* 1. Manus 风格实时透明推理步骤条 */}
         <AnimatePresence initial={false}>
           {(sse.isStreaming) && (
@@ -793,18 +1259,120 @@ export function AnalyticsPage() {
                 </p>
               </div>
               {sse.error.code !== 40004 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleAsk(currentQuestionTitle)}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  重新问数
-                </Button>
+                <div className="flex items-center gap-2">
+                  {sse.error.code === 40001 && scopeEnabled && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setScopeEnabled(false);
+                        void handleAsk(currentQuestionTitle, { forceLegacy: true });
+                      }}
+                    >
+                      改用基础问数重试
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleAsk(currentQuestionTitle)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    重新问数
+                  </Button>
+                </div>
               )}
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* 3.5 权限变更/失权清理提示条 */}
+        {authRevokedNotice && (
+          <div
+            role="alert"
+            className="shrink-0 flex items-center gap-3 rounded-xl border border-border bg-status-danger-bg px-4 py-3 text-xs text-status-danger"
+          >
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1 font-medium">{authRevokedNotice}</span>
+          </div>
+        )}
+
+        {/* 3.6 报告导出异常提示条 */}
+        {exportError && (
+          <div
+            role="alert"
+            className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-status-danger-bg px-4 py-2.5 text-xs text-status-danger"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{exportError.message}</span>
+            </div>
+            {exportError.canFallbackSync && exportError.format && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleExportReport(exportError.format!, { forceSync: true })}
+              >
+                改用旧版同步导出
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* 3.7 异步报告真实任务状态条与授权下载入口 */}
+        {exportTask && exportTaskMeta && (
+          <div
+            aria-label="报告导出任务状态"
+            className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs shadow-island"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <FileText className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate font-semibold text-primary">
+                    {exportTaskMeta.title}.{exportTaskMeta.format}
+                  </span>
+                  <Badge
+                    tone={
+                      exportTask.status === 'succeeded'
+                        ? 'success'
+                        : exportTask.status === 'failed' || exportTask.status === 'cancelled'
+                          ? 'warning'
+                          : 'accent'
+                    }
+                  >
+                    {TASK_STATUS_LABELS[exportTask.status] ?? exportTask.status}
+                  </Badge>
+                  <span className="font-mono text-muted tabular-nums">
+                    {exportTask.progress}%
+                  </span>
+                </div>
+                <div className="mt-0.5 text-muted">
+                  {exportTask.stage || '正在按授权范围排版生成报告'}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {!isTerminalTaskStatus(exportTask.status) && (
+                <Button variant="secondary" size="sm" onClick={() => void handleRefreshExportTask()}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  刷新进度
+                </Button>
+              )}
+              {exportTask.status === 'succeeded' && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={downloadingExport}
+                  onClick={() => void handleDownloadAsyncExport()}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  授权下载报告
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 4. 导出成功微提示条 */}
         <AnimatePresence>
@@ -886,7 +1454,7 @@ export function AnalyticsPage() {
             className="space-y-3.5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
           >
             {/* 当前问数上下文与一键高清图文导出栏 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3 shadow-island">
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[16px] font-semibold tracking-tight text-primary">
                   {currentQuestionTitle || '统计可视化结果'}
@@ -895,19 +1463,53 @@ export function AnalyticsPage() {
                   <span>{sse.isStreaming ? '正在分析' : snapshotDate ? '历史快照 · ' + snapshotDate : '本次查询'}</span>
                   <span>·</span>
                   <span>{chartPayload ? chartPayload.rows.length + ' 组数据' : sse.isStreaming ? '等待数据' : '暂无数据'}</span>
+                  {analyticsResult?.data_as_of && (
+                    <>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock3 className="h-3 w-3" />
+                        数据截至 {formatDataAsOf(analyticsResult.data_as_of)}
+                      </span>
+                    </>
+                  )}
                   {snapshotDate && currentQuestionTitle && chartPayload && (
                     <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-accent" onClick={() => void handleAsk(currentQuestionTitle)}>
                       <RefreshCw className="h-3 w-3" />重新查询
                     </button>
                   )}
                 </div>
+                {activeScopeChips.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {activeScopeChips.map((chip) => (
+                      <Badge key={chip} tone="neutral">
+                        {chip}
+                      </Badge>
+                    ))}
+                    {analyticsResult && analyticsResult.status === 'ready' && (
+                      <>
+                        <Badge tone="neutral">
+                          合计：{formatMetricCell(analyticsResult.total).text}
+                        </Badge>
+                        <Badge tone="neutral">
+                          分母：{formatMetricCell(analyticsResult.denominator_value).text}
+                        </Badge>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={sse.isStreaming || !activeMessageId || (!chartPayload && !displayedAnalysis)}
+                  disabled={
+                    sse.isStreaming ||
+                    !activeMessageId ||
+                    (!chartPayload && !displayedAnalysis) ||
+                    analyticsResult?.status === 'clarification_required' ||
+                    analyticsResult?.status === 'unavailable'
+                  }
                   loading={exportingFormat === 'docx'}
                   onClick={() => void handleExportReport('docx')}
                 >
@@ -917,7 +1519,13 @@ export function AnalyticsPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={sse.isStreaming || !activeMessageId || (!chartPayload && !displayedAnalysis)}
+                  disabled={
+                    sse.isStreaming ||
+                    !activeMessageId ||
+                    (!chartPayload && !displayedAnalysis) ||
+                    analyticsResult?.status === 'clarification_required' ||
+                    analyticsResult?.status === 'unavailable'
+                  }
                   loading={exportingFormat === 'pdf'}
                   onClick={() => void handleExportReport('pdf')}
                   className="border-border-accent bg-accent-subtle text-accent hover:bg-accent hover:text-on-accent"
@@ -927,6 +1535,43 @@ export function AnalyticsPage() {
                 </Button>
               </div>
             </div>
+
+            {analyticsResult?.status === 'clarification_required' && (
+              <div
+                role="status"
+                aria-label="口径澄清提示"
+                className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-status-warning-bg px-5 py-3.5"
+              >
+                <div className="flex items-start gap-2.5">
+                  <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
+                  <div>
+                    <div className="text-xs font-semibold text-status-warning">
+                      存在统计口径歧义，请先澄清后再出图
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-primary">
+                      {analyticsResult.clarification || '请补充明确部门、人员范围或时间区间，系统不会用默认值代替未知条件。'}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setScopePanelOpen(true);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  补充口径并追问
+                </Button>
+              </div>
+            )}
+
+            {analyticsResult?.limitations && analyticsResult.limitations.length > 0 && (
+              <div className="shrink-0 rounded-xl border border-border bg-elevated px-4 py-2 text-xs text-secondary">
+                <span className="font-semibold text-primary">统计口径与局限说明：</span>
+                {analyticsResult.limitations.join('；')}
+              </div>
+            )}
 
             {totals && (
               <div className="grid grid-cols-4 gap-3.5">
@@ -1036,7 +1681,31 @@ export function AnalyticsPage() {
                 <div
                   className="mt-1"
                 >
-                  {!chartPayload || !chartPayload.rows.length ? (
+                  {analyticsResult?.status === 'clarification_required' ? (
+                    <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated px-6 text-center">
+                      <HelpCircle className="h-8 w-8 text-status-warning" />
+                      <p className="mt-3 text-sm font-semibold text-primary">等待澄清统计口径</p>
+                      <p className="mt-1 max-w-md text-xs text-secondary">
+                        {analyticsResult.clarification || '请在下方补充您的统计口径，明确后再生成图表与报告。'}
+                      </p>
+                    </div>
+                  ) : analyticsResult?.status === 'unavailable' ? (
+                    <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated px-6 text-center">
+                      <LumiMascot state="empty" size={64} />
+                      <p className="mt-3 text-sm font-semibold text-primary">当前统计暂不可用</p>
+                      <p className="mt-1 max-w-md text-xs text-secondary">
+                        数据源或口径条件暂不满足，系统不会填充伪 0 值，请调整口径或稍后重试。
+                      </p>
+                    </div>
+                  ) : analyticsResult?.status === 'empty' ? (
+                    <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated px-6 text-center">
+                      <LumiMascot state="empty" size={64} />
+                      <p className="mt-3 text-sm font-semibold text-primary">当前筛选条件下暂无符合记录</p>
+                      <p className="mt-1 max-w-md text-xs text-secondary">
+                        已按您的授权范围完成统计，当前条件下无匹配记录（与数据缺失/未知区分）。
+                      </p>
+                    </div>
+                  ) : !chartPayload || !chartPayload.rows.length ? (
                     <div className="flex h-[340px] flex-col items-center justify-center rounded-lg bg-elevated">
                       <LumiMascot state={sse.isStreaming ? "thinking" : "empty"} size={64} />
                       <p className="mt-3 text-xs font-medium text-secondary">
@@ -1141,13 +1810,14 @@ export function AnalyticsPage() {
                                     >
                                       {chartPayload.columns.map((col, cIdx) => {
                                         const rawVal = r[col];
-                                        const numVal = Number(rawVal);
-                                        const maxCol = tableStats.maxMap[col];
                                         const isPct = isPercentColumn(col);
+                                        const cell = formatMetricCell(rawVal, isPct);
+                                        const numVal = toKnownNumber(rawVal);
+                                        const maxCol = tableStats.maxMap[col];
                                         const barPct =
                                           cIdx > 0 &&
                                           maxCol &&
-                                          Number.isFinite(numVal) &&
+                                          numVal !== null &&
                                           numVal >= 0
                                             ? isPct
                                               ? Math.min(100, numVal)
@@ -1156,7 +1826,7 @@ export function AnalyticsPage() {
                                         const isPeak =
                                           cIdx > 0 &&
                                           maxCol !== undefined &&
-                                          Number.isFinite(numVal) &&
+                                          numVal !== null &&
                                           numVal === maxCol &&
                                           numVal > 0;
 
@@ -1177,7 +1847,9 @@ export function AnalyticsPage() {
                                                 >
                                                   {String(rIdx + 1).padStart(2, '0')}
                                                 </span>
-                                                <span>{String(rawVal ?? '-')}</span>
+                                                <span className={cn(cell.isUnknown && 'italic text-muted')}>
+                                                  {cell.text}
+                                                </span>
                                               </div>
                                             </td>
                                           );
@@ -1187,25 +1859,26 @@ export function AnalyticsPage() {
                                           <td
                                             key={col}
                                             className="px-4 py-3.5 font-mono text-primary tabular-nums"
+                                            title={cell.isUnknown ? '数据缺失或未知，非数值 0' : undefined}
                                           >
                                             <div className="flex items-center gap-3">
                                               <span
                                                 className={cn(
                                                   'w-12 shrink-0 text-right text-[13px] font-bold',
-                                                  isPeak ? 'text-accent' : 'text-primary',
+                                                  cell.isUnknown
+                                                    ? 'font-sans text-xs font-normal italic text-muted'
+                                                    : isPeak
+                                                      ? 'text-accent'
+                                                      : 'text-primary',
                                                 )}
                                               >
-                                                {String(rawVal ?? '-')}
-                                                {isPct &&
-                                                  Number.isFinite(numVal) &&
-                                                  !String(rawVal).includes('%') &&
-                                                  '%'}
+                                                {cell.text}
                                               </span>
                                               {barPct !== null && (
                                                 <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-subtle">
                                                   <motion.div
                                                     initial={{ width: 0 }}
-                                                    animate={{ width: `${Math.max(barPct, 3)}%` }}
+                                                    animate={{ width: `${barPct === 0 ? 0 : Math.max(barPct, 3)}%` }}
                                                     transition={{
                                                       duration: 0.7,
                                                       delay: 0.08 + rIdx * 0.07,
