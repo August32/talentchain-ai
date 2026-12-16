@@ -8,6 +8,9 @@ from PIL import Image
 
 from app.core.exceptions import AppException, ErrorCode
 
+# Retain the public storage seam for callers; synchronous exports return bytes only.
+from app.services.storage_service import get_storage_provider as get_storage_provider
+
 
 def decode_chart(value):
     if value is None:
