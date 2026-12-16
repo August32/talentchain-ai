@@ -326,3 +326,7 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 
 - 最新完整S605专项10 passed（28.38s）：新增反向仅col_job_models且job_vector证据、模型伪造人才ID越界503。全库ruff通过。root报告E02真实API受控SQLite1通过/首批15联合专项为独立证据，不同运行不合并计数。
 - 追加小修正qualified_pending_count不把明确failed且缺score者当待核实，避免“失败”混入pending统计。真实向量/供应商质量未测，不宣称验收。
+
+### 最终M3词表裁决覆盖前提案
+- root明确不扩MASK_FIELDS基础字段：full_name/highest_education/work_years/profile_tags和岗位结构字段为已批准基础字段，依对象read可用；真正MASK_FIELDS字段才逐page/model reveal。已删除无法配置的岗位403门禁及talent基础字段死门禁；未知字段不笼统默认reveal。Certificate仍敏感详情+当前有效期，assessment仍read+dimension_scores page/model reveal，skills证据仍原治理来源核验。测试移除虚构position field_methods替身，改真实AccessService。
+- JD向量jd_digest统一完整JD SHA256，不再1300前缀（Milvus字段仍64hex兼容原VARCHAR）；旧索引无hash不降级fallback，待重建即缺分。index_job仍embedding原JD，只有投影digest写hash；root负责bootstrap/seed写路径同步。

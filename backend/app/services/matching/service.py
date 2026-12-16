@@ -301,13 +301,6 @@ async def weight_suggestion(ctx, job_id):
         retain_current: bool
 
     frozen_version, frozen_weights = job.row_version, copy.deepcopy(weights)
-    model_fields = (
-        await ctx.access.field_methods("position_matching", "model", e.ObjectRef(dept_id=job.dept_id))
-        if ctx.access
-        else None
-    )
-    if model_fields is not None and model_fields.get("weights") != "reveal":
-        e.fail("岗位权重当前无模型字段授权", ErrorCode.FORBIDDEN)
     result = await ctx.gateway("skill_job_match", "job_matcher").structured(
         "matching_m6_weights",
         {"job_id": job.id, "weights": weights},

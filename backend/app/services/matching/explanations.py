@@ -32,18 +32,6 @@ async def explain(ctx, job_id, candidates, baseline, ids):
                 if await e.allowed(ctx, "assessment", ctx.access.ref(row))
                 else {}
             )
-            archive_methods = await ctx.access.field_methods("talent_archive", "model", ctx.access.ref(row))
-            required_field = {
-                "skill_fit": "profile_tags",
-                "experience_fit": "work_years",
-                "vector_score": "ai_summary",
-            }
-            factors = [
-                f
-                for f in factors
-                if f["key"] not in required_field
-                or archive_methods.get(required_field[f["key"]]) == "reveal"
-            ]
             factors = [
                 f
                 for f in factors

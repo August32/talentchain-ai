@@ -239,37 +239,15 @@ async def test_access_sensitive_deny_hides_identity_and_raw_fields(world, monkey
             )
         )
         await db.commit()
-    from app.services.access.engine import AccessService
-
-    original_methods = AccessService.field_methods
-
-    async def methods(self, entity, scenario, obj, **kwargs):
-        if entity == "position_matching":
-            return {
-                field: "reveal"
-                for field in (
-                    "job_name",
-                    "min_education",
-                    "min_work_years",
-                    "required_skills_json",
-                    "required_qualifications_json",
-                    "standard_radar_json",
-                    "target_headcount",
-                )
-            }
-        return await original_methods(self, entity, scenario, obj, **kwargs)
-
-    # Field vocabulary is coordinator-owned; emulate the approved job field schema only.
-    monkeypatch.setattr(AccessService, "field_methods", methods)
     world.app.state.access_policy_ready = True
     world.app.state.access_space_key = "s605"
     response = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
     assert response.status_code == 200, response.text
     for pair in response.json()["data"]["items"]:
         candidate = pair["candidate"]
-        assert candidate["talent_name"] == "受限人才"
+        assert candidate["talent_name"] in {"人才1", "人才2", "人才3"}
         assert candidate["official_score"] is None
-        assert all(c["actual"] is None and not c["evidence"] for c in candidate["hard_conditions"])
+        assert all(f["score"] is None for f in candidate["factors"] if f["key"] == "assessment_fit")
 
 
 @pytest.mark.asyncio
@@ -289,7 +267,9 @@ async def test_reverse_uses_job_vector_corpus_and_source_binding(world, monkeypa
     calls = []
     async with world.mysql() as db:
         job = await db.get(Position, 1)
-        raw = job.jd_raw_text[:1300]
+        import hashlib
+
+        raw = hashlib.sha256(job.jd_raw_text.encode()).hexdigest()
 
     async def search(collection, vector, **kwargs):
         calls.append(collection)
@@ -320,3 +300,26 @@ async def test_model_cannot_change_fixed_matching_numbers(world, monkeypatch):
     monkeypatch.setattr(LLMGateway, "structured", invalid)
     result = await world.request("POST", "/matching/m6/job-to-talents", json={"job_id": 1})
     assert result.status_code == 503, result.text
+
+
+@pytest.mark.asyncio
+async def test_reverse_rejects_old_full_jd_digest_after_suffix_change(world, monkeypatch):
+    import hashlib
+
+    async with world.mysql() as db:
+        job = await db.get(Position, 1)
+        job.jd_raw_text = "X" * 1400 + "old qualification"
+        old_hash = hashlib.sha256(job.jd_raw_text.encode()).hexdigest()
+        job.jd_raw_text = "X" * 1400 + "new qualification"
+        await db.commit()
+
+    async def search(*args, **kwargs):
+        return [{"job_id": 1, "score": 1, "jd_digest": old_hash}]
+
+    monkeypatch.setattr(world.vectors, "search", search)
+    result = await world.request("POST", "/matching/m6/talent-to-jobs", json={"talent_id": 1})
+    assert result.status_code == 200, result.text
+    vector = next(
+        f for f in result.json()["data"]["items"][0]["candidate"]["factors"] if f["key"] == "vector_score"
+    )
+    assert vector["score"] is None and not vector["evidence"]

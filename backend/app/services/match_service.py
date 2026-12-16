@@ -1,3 +1,4 @@
+import hashlib
 import re
 
 from sqlalchemy import select, update
@@ -69,7 +70,7 @@ async def index_job(ctx, row):
                 "dept_id": row.dept_id,
                 "min_education": row.min_education,
                 "min_work_years": float(row.min_work_years),
-                "jd_digest": row.jd_raw_text[:1300],
+                "jd_digest": hashlib.sha256(row.jd_raw_text.encode()).hexdigest(),
                 "embedding": embedding,
             }
         ],

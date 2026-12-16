@@ -1,5 +1,7 @@
+
 """Deterministic, source-bound matching factors shared by both directions."""
 
+import hashlib
 import json
 import math
 from datetime import UTC, datetime
@@ -62,21 +64,6 @@ async def job(ctx, job_id, write=False):
         ctx, "position_matching", ObjectRef(dept_id=row.dept_id), "edit" if write else "read"
     ):
         fail("岗位不可见", ErrorCode.FORBIDDEN)
-    if ctx.access is not None:
-        methods = await ctx.access.field_methods(
-            "position_matching", "page", ObjectRef(dept_id=row.dept_id)
-        )
-        fields = (
-            "job_name",
-            "min_education",
-            "min_work_years",
-            "required_skills_json",
-            "required_qualifications_json",
-            "standard_radar_json",
-            "target_headcount",
-        )
-        if any(methods.get(field) != "reveal" for field in fields):
-            fail("岗位字段未获当前页面授权", ErrorCode.FORBIDDEN)
     return row
 
 
@@ -156,7 +143,17 @@ async def pair(ctx, position, talent, vector=None):
     )
 
     def revealed(field):
-        return sensitive and (page_methods is None or page_methods.get(field) == "reveal")
+        if field in {"full_name", "highest_education", "work_years", "profile_tags"}:
+            return True
+        if field == "certificates":
+            return sensitive
+        from app.schemas.access import MASK_FIELDS
+
+        return (
+            sensitive
+            and field in MASK_FIELDS["talent_archive"]
+            and (page_methods is None or page_methods.get(field) == "reveal")
+        )
 
     degree_known = revealed("highest_education") and talent.highest_education in EDUCATION[1:]
     years = float(talent.work_years) if talent.work_years is not None else None
@@ -413,24 +410,11 @@ async def freeze(ctx, position, candidates, *, reverse=False):
     preliminary = [await pair(ctx, position, t) for t in candidates]
     eligible = {c["talent_id"] for c in preliminary if c["hard_filter_status"] == "passed"}
     vectors = {}
-    model_fields = None
-    if ctx.access is not None:
-        model_fields = await ctx.access.field_methods(
-            "position_matching", "model", ObjectRef(dept_id=position.dept_id)
-        )
-    can_model_job = model_fields is None or all(
-        model_fields.get(field) == "reveal"
-        for field in ("required_skills_json", "required_qualifications_json")
-    )
+    can_model_job = True
     if reverse and eligible:
         owner = next(t for t in candidates if t.id in eligible)
         payload = {"skills": position.required_skills_json}
         can_model_talent = True
-        if ctx.access is not None:
-            methods = await ctx.access.field_methods("talent_archive", "model", ctx.access.ref(owner))
-            can_model_talent = all(
-                methods.get(f) == "reveal" for f in ("profile_tags", "work_years", "highest_education")
-            )
         if can_model_talent:
             payload = {
                 "highest_education": owner.highest_education,
@@ -449,7 +433,7 @@ async def freeze(ctx, position, candidates, *, reverse=False):
                 value = hit.get("score")
                 if (
                     hit.get("job_id") == position.id
-                    and hit.get("jd_digest") == position.jd_raw_text[:1300]
+                    and hit.get("jd_digest") == hashlib.sha256(position.jd_raw_text.encode()).hexdigest()
                     and type(value) in (float, int)
                     and math.isfinite(value)
                 ):
