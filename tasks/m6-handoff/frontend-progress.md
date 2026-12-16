@@ -88,3 +88,38 @@
 ## 6. 提交记录
 
 - S6-02 独占代码与测试提交 SHA：`2730627`（分支 `codex/m6-frontend`，未推送）
+
+
+---
+
+## 7. S6-02 第二批补齐交付记录（2026-12-16，基于主仓合入 `786cfc1` / `8040c09`）
+
+- **当前 Task**：`S6-02`（补齐技能审核与熟练度、标签图谱映射版本与复核、本人近期上传任务列表恢复）
+- **后续 Task 状态**：`S6-04`、`S6-06` 保持未启动，严格等待主协调在主仓 `README.md` 明确写明 `S6-01/02` 联合验收通过后放行。
+- **独占代码与测试提交 SHA**：`a979efd`（分支 `codex/m6-frontend`，未推送）
+
+### 7.1 修改与新增文件（仅限独占范围）
+- 修改 `frontend/src/pages/talents/evidence.ts`：新增 `normalizeProficiency`、`isValidSkillNodeKey`（仅允许 `skill:` 前缀且非空后缀）、`resolveMappingIfMatchVersion`（首版绑定 `tag.row_version`，已有版本绑定最新 `mapping.row_version`）、`pickApprovedGraphMapping`（仅采用 `review_status === 'approved'` 最高版本）、`verifyTalentSkill` / `normalizeTalentSkills`（同人证据校验、`null` 未评分与 `0` 真实零分区分、审核前不作为事实）、`canReviewSubmittedRecord`（禁止自审）。
+- 修改 `frontend/src/services/talents.ts`：导入已生成类型 `TalentSkillWrite/ReviewRequest/Out/List`、`TagGraphMappingWrite/Out/List`，新增适配器：
+  - `GET /api/v1/talents/tasks`（`listUploadTasks`，返回 `{ items: UploadTaskProgressData[] }`）
+  - `GET/POST /api/v1/talents/{id}/skills`（写入携带 `Idempotency-Key`）、`POST /api/v1/talents/{id}/skills/{skill_id}/review`（携带 `If-Match` 与 `Idempotency-Key`）
+  - `GET/PUT /api/v1/talents/tags/{tag_id}/graph-mapping`（`If-Match` 按首版/已有版本绑定，携带 `Idempotency-Key`）、`POST /api/v1/talents/tags/{tag_id}/graph-mapping/{mapping_id}/review`（`If-Match` 绑定被审核版本）
+- 新增 `frontend/src/pages/talents/TalentSkillsPanel.tsx` 并接入 `frontend/src/pages/talents/TalentProfile.tsx`（新增「技能与审核」页签）：展示技能原始表述、关联标准标签、熟练度（`null` 显示未评分、`0` 显示真实 0 分）、本人来源版本/页码/摘录证据、审核状态、审核历史，支持提交新技能与异人复核（禁止自审、审核前标注不作为正式事实），切号/失权（401/403）/409 冲突重验并清空受限内容。
+- 修改 `frontend/src/pages/talents/SkillTagsDrawer.tsx`：移除原“待契约扩展”占位提示，新增每条标签的「图谱映射」版本历史与复核面板，展示当前已批准采用映射（未批准不采用）、保留旧版本、`skill:` 前缀校验、禁止自审、409 冲突刷新及切号/失权清空。
+- 修改 `frontend/src/pages/talents/TalentsPage.tsx`：保留 `GET /api/v1/talents/tasks/{task_id}` 兼容与 `sessionStorage` 恢复，新增上传抽屉「本人近期解析批次」列表（对接 `GET /api/v1/talents/tasks`），切号/失权立即清空。
+- 扩展测试：
+  - `frontend/tests/talents-m6.test.mjs`：新增 2 项单测（共 6 项，覆盖技能同人证据/真实零分/未评分/审核前非事实、图谱映射 `skill:` 前缀/`If-Match` 版本绑定/仅采已批/禁止自审）。
+  - `frontend/tests/e2e/S6-02/talents.spec.mjs`：保留主仓已复测的 `S6-02-01`、`S6-02-02` 选择器不变，新增 `S6-02-03` 用例（1920×1080、DPR=1、scale=1 断言，覆盖近期上传任务列表、标签图谱映射首版/二版 `If-Match` 与只采已批、技能真实零分/未评分/禁止自审/异人复核与 403 失权清空）。
+
+### 7.2 执行命令与结果
+| 命令 | 结果 | 说明 |
+| --- | --- | --- |
+| `cd frontend; pnpm lint` | **通过** | 0 errors, 0 warnings（全量 Tokens 校验通过） |
+| `cd frontend; pnpm tsc --noEmit` | **通过** | 0 errors |
+| `cd frontend; pnpm test` | **通过** | **26/26 通过**（含 `talents-m6.test.mjs` 6 项） |
+| `cd frontend; pnpm build`（默认 `TEMP` 与 `.standard-local/build-temp`） | **环境阻塞失败** | 主仓拆包已生效（临时文件拆分为 1.4MB / 2.7MB / 3.4MB），但在本机 Worker 终端环境中 `esbuild@0.25.12` 删除临时文件仍报 `Access is denied`；未关闭压缩、未改锁文件或共享配置 |
+| `cd frontend; pnpm exec playwright test` | **因构建阻塞未执行** | `playwright.config.mjs` 的 `webServer` 依赖 `pnpm build`，1920×1080 实测视口与截图（含新增 `S6-02-03`）需主协调在宿主机环境复跑验证 |
+
+### 7.3 Mock 与真实部分边界及提案
+- **真实 API 与 Mock 边界**：`GET/POST /talents/{id}/skills`、`POST /talents/{id}/skills/{skill_id}/review`、`GET/PUT /talents/tags/{tag_id}/graph-mapping`、`POST /talents/tags/{tag_id}/graph-mapping/{mapping_id}/review`、`GET /talents/tasks` 均已按已生成 `types/talentM6.ts` 完成前端适配，后端端点尚在 S6-01 完善与联调中，**不以 Mock 宣称真实端点已接通或完整 M6 完成**。
+- **新增契约提案**：本批无新增字段缺失，全部使用已生成共享类型，无新的契约变更提案。
