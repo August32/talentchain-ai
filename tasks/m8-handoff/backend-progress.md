@@ -14,3 +14,10 @@
 3. chat_service.begin在ask_data装配history前调用独占analytics历史重验器；streaming.persist即使legacy也保存analytics_source。当前仅access非空才保存source。SSEChartDataPayload若忽略额外字段须保留analytics_result附加数据（README允许，但当前类型未显式声明）。
 
 费用0；无外发/服务启停/迁移/push/部署；未推进03/05。当前不是完成交付。
+
+## 第一增量（非S8-01交付完成）
+已实现：结构/梯队当前时点ORM统计，按服务端analytics/page授权集合过滤、字段拒绝、部门/在职(in_service)/后备筛选、程序分母与占比；历史快照缺失返回unavailable，自定义分母先澄清；同会话已完成消息继承显式未覆盖条件；历史来源不符清正文/SQL/图表；同步报告按原口径与当前export授权复算，不一致拒绝，并移除无主磁盘保存。
+
+共享阻塞仍在：SSEChartDataPayload会丢弃analytics_result附加字段，需协调者显式添加；chat_service历史预检及source持久化也需接入（独占入口目前禁止把历史统计喂给旧模型链，chart_payload保存analytics_source兜底）。异步任务仍503，不能在没有共享ledger/worker分支时创建永不处理任务。九宫格/缺口/继任/培养成效暂明确unavailable，未伪造指标。自然语言追问解析尚未完成，结构化scope路径先行。03/05未启动。
+
+验证：TC_STANDARD=m0、UV_PROJECT_ENVIRONMENT=D:/TalentChain-Standard/runtime。backend uv run ruff check .初轮4行长失败，format后通过；新增report import排序失败已--fix，再次全backend ruff通过。uv run pytest tests/standard/S8-01 -q最终9 passed in 0.25s（本地受控依赖，非实库证据）；初轮6 passed。uv run pytest整库仍在执行，已出现失败，未称全绿。保留pytest_asyncio默认loop scope warning。不启动基础设施，不改skip/断言/锁/共享文件，费用0。
