@@ -76,6 +76,6 @@ async def explain(ctx, job_id, candidates, baseline, ids):
         candidate = by_id[focus.talent_id]
         fact = next(f for f in candidate["factors"] if f["key"] == focus.factor)
         candidate["advantages"].append(
-            f"分项核验：{focus.factor}={fact['score']:g}分；{fact['explanation']}"
+            f"分项核验：{e.FACTOR_NAMES[focus.factor]}={fact['score']:g}分；{fact['explanation']}"
         )
         candidate["uncertainty"].append("模型仅选择解释重点，分项与排序由程序复算，继任待人工复核")

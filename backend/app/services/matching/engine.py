@@ -1,4 +1,3 @@
-
 """Deterministic, source-bound matching factors shared by both directions."""
 
 import hashlib
@@ -18,6 +17,13 @@ from app.schemas.talent_m6 import TalentEvidence
 from app.services.access.engine import ObjectRef
 from app.services.tasks.ledger import digest
 from app.services.versions import DEFAULT_WEIGHTS
+
+FACTOR_NAMES = {
+    "skill_fit": "核心技能契合",
+    "experience_fit": "履历年限匹配",
+    "assessment_fit": "测评胜任度",
+    "vector_score": "语义经历相关度",
+}
 
 EDUCATION = ["其他", "大专", "本科", "硕士", "博士"]
 SCOPE = "仅当前授权可见来源；硬条件失败或待核实不排名，缺正权重分项不补零；储备不占在职编制。"
@@ -320,7 +326,7 @@ async def pair(ctx, position, talent, vector=None):
         factors=factors,
         advantages=["已核验技能：" + name for name in sorted(required & owned.keys())],
         shortcomings=["技能待核实：" + name for name in skill_missing],
-        uncertainty=[f["key"] + "缺少当前有效证据" for f in factors if f["score"] is None],
+        uncertainty=[FACTOR_NAMES[f["key"]] + "缺少当前有效证据" for f in factors if f["score"] is None],
     ).model_dump(mode="json")
 
 

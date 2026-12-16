@@ -345,3 +345,7 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - save_draft在冻结返回体前再次fresh事务取当前plan、新源签名与selected投影；scope/source变化409/403，重验If-Match及岗位edit后才提交。保持源行不变但MaskRule改变也能阻断旧投影。
 - 真实AccessService专项：先角色allow assessment.read+page/model dimension_scores reveal创建含85分草稿；修改两场景MaskRule hide与AuthEpoch=2，使用同user新合法JWT读及同键POST重放均403/409，响应无旧85分。未模拟权限引擎或绕过epoch。
 - 本轮S605全12专项通过（30.52s），backend全库ruff通过；没有新开全量，按root指派由主仓最终全量复验。未改共享资产/真实服务/冻结集。
+
+## 最终产品分项文案修补
+- engine统一FACTOR_NAMES四项中文：核心技能契合、履历年限匹配、测评胜任度、语义经历相关度；uncertainty与受限AI选择后优势解释使用该表，不向终端输出skill_fit/vector_score等工程key，契约key/分值/证据不改。
+- 定向专项2 passed / 10 deselected（11.76s），覆盖中文优势/缺据文案、不含原始key、四个契约key保留及原分值/证据断言。对应文件ruff通过，git diff --check通过。按root要求未重跑全量，主仓全量负责最终结果。

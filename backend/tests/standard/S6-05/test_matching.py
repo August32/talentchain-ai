@@ -34,6 +34,9 @@ async def test_new_api_pending_and_simulation_reuses_factors(world):
     assert result.status_code == 200, result.text
     candidates = [p["candidate"] for p in result.json()["data"]["items"]]
     assert candidates and all(c["official_score"] is None for c in candidates)
+    assert any("语义经历相关度缺少当前有效证据" in c["uncertainty"] for c in candidates)
+    assert all("vector_score" not in " ".join(c["uncertainty"]) for c in candidates)
+
     request = {
         "job_id": 1,
         "weights": {"skill_fit": 1, "experience_fit": 0, "assessment_fit": 0, "vector_score": 0},
@@ -196,6 +199,14 @@ async def test_all_supported_factors_persist_and_compare_is_readonly(world, monk
     )
     assert candidate["official_score"] == 40 + 20 + 8 + 18
     assert candidate["official_rank"] == 1
+    from app.services.matching.engine import FACTOR_NAMES
+
+    prose = " ".join(candidate["advantages"] + candidate["shortcomings"] + candidate["uncertainty"])
+    assert "核心技能契合=100分" in prose
+    assert all(key not in prose for key in FACTOR_NAMES)
+    assert {f["key"] for f in candidate["factors"]} == set(FACTOR_NAMES)
+    assert all(f["evidence"] for f in candidate["factors"])
+
     async with world.pg() as db:
         rows = (await db.scalars(select(JobMatchResult))).all()
         assert len(rows) == 1 and rows[0].evidence and rows[0].hard_conditions
