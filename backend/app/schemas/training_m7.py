@@ -47,7 +47,7 @@ class TrainingRetestOut(StrictSnakeModel):
 class TrainingEffectItem(StrictSnakeModel):
     dimension: str
     comparable: bool
-    reason: str
+    reason: str = Field(min_length=1)
     baseline_assessment_id: int | None
     baseline_report_version: int | None
     retest_assessment_id: int | None
@@ -73,6 +73,8 @@ class TrainingEffectItem(StrictSnakeModel):
             raise ValueError("可比项须带完整测评版本与分数")
         if abs(self.delta - (self.retest_score - self.baseline_score)) > 0.001:
             raise ValueError("差值须由前后测分数计算")
+        if self.baseline_paper_version_id != self.retest_paper_version_id:
+            raise ValueError("不同试卷版本必须标记不可比")
         return self
 
 

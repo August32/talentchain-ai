@@ -18,7 +18,10 @@ def effect(**changes):
 def test_effect_requires_versioned_comparable_sources():
     payload = effect()
     assert TrainingEffectItem(**payload).delta == 20
-    for changes in ({"baseline_report_version": None}, {"delta": 50}, {"comparable": False}):
+    for changes in (
+        {"baseline_report_version": None}, {"delta": 50}, {"comparable": False},
+        {"retest_paper_version_id": 8},
+    ):
         with pytest.raises(ValidationError):
             TrainingEffectItem(**{**payload, **changes})
     assert TrainingEffectItem(**{**payload, "comparable": False, "delta": None}).delta is None
