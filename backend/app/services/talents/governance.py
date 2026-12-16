@@ -11,6 +11,7 @@ from app.core.exceptions import AppException, ErrorCode
 from app.models.pgsql_models import AssessmentTask, TrainingPlan
 from app.models.records import utc_now
 from app.models.talent_history import (
+    AnalyticsEvent,
     ArchiveVersion,
     SkillTag,
     TagGraphMapping,
@@ -89,17 +90,27 @@ async def evidence(ctx, row, source):
             fail("来源版本不存在或已改变", ErrorCode.INVALID_PARAMS)
         if ctx.access is not None:
             await ctx.access.authorize(kind, "read", ctx.access.ref(row))
-        from sqlalchemy import inspect
+        if kind == "training":
+            from app.models.talent_history import PlanStep
 
-        body = {c.key: getattr(record, c.key) for c in inspect(model).columns}
-        if ctx.access is not None:
-            body = await ctx.access.mask_values(kind, "page", ctx.access.ref(row), body)
+            courses = (
+                await ctx.pg.scalars(
+                    select(PlanStep.course_version_id).where(PlanStep.plan_id == record.id)
+                )
+            ).all()
+            body = {"status": record.status, "course_version_ids": sorted(set(courses))}
+        else:
+            from sqlalchemy import inspect
+
+            body = {c.key: getattr(record, c.key) for c in inspect(model).columns}
+            if ctx.access is not None:
+                body = await ctx.access.mask_values(kind, "page", ctx.access.ref(row), body)
     if source.excerpt not in json.dumps(body, ensure_ascii=False, default=str):
         fail("引用原文不在当前可见来源中", ErrorCode.INVALID_PARAMS)
 
 
-async def receipt(ctx, path, key, payload):
-    intent = Intent(ctx.access.space if ctx.access else "legacy", ctx.user.user_id, "POST", path, key or "")
+async def receipt(ctx, path, key, payload, method="POST"):
+    intent = Intent(ctx.access.space if ctx.access else "legacy", ctx.user.user_id, method, path, key or "")
     token, stamp = intent.fingerprint(payload)
     old = await ctx.pg.scalar(
         select(TalentMutationReceipt).where(TalentMutationReceipt.intent_hash == token).with_for_update()
@@ -129,6 +140,7 @@ async def skill_view(ctx, row):
     owner = await talent(ctx, row.talent_id)
     source = TalentEvidence.model_validate(row.source_locator)
     await evidence(ctx, owner, source)
+    await proficiency(ctx, row.tag_id, row.original_label, row.proficiency, source)
     reviews = (
         await ctx.pg.scalars(
             select(TalentSkillReview)
@@ -172,15 +184,34 @@ async def list_skills(ctx, talent_id):
     return result
 
 
+async def proficiency(ctx, tag_id, original_label, value, source):
+    if value is None:
+        return
+    skill_tag = await tag(ctx, tag_id)
+    assessment = (
+        await ctx.pg.get(AssessmentTask, source.source_id, populate_existing=True)
+        if source.source_type == "assessment"
+        else None
+    )
+    if assessment and ctx.access is not None:
+        owner = await ctx.talent(assessment.talent_id)
+        methods = await ctx.access.field_methods("assessment", "page", ctx.access.ref(owner))
+        if methods.get("dimension_scores") != "reveal":
+            fail("当前不可读取测评分项", ErrorCode.FORBIDDEN)
+    scores = assessment.dimension_scores if assessment and assessment.status == "completed" else {}
+    values = [(scores or {}).get(name) for name in (skill_tag.canonical_name, original_label)]
+    if source.source_type != "assessment" or not any(
+        type(score) in (int, float) and score == float(value) for score in values
+    ):
+        fail("熟练度仅可引用已完成测评的同名维度分数", ErrorCode.INVALID_PARAMS)
+
+
 async def submit_skill(ctx, talent_id, body, key):
     await hr(ctx)
     owner = await talent(ctx, talent_id, True)
     await tag(ctx, body.tag_id)
     await evidence(ctx, owner, body.evidence)
-    if body.proficiency is not None:
-        numbers = re.findall(r"(?<![0-9.])[0-9]+(?:\.[0-9]+)?(?![0-9.])", body.evidence.excerpt)
-        if not any(float(number) == body.proficiency for number in numbers):
-            fail("熟练度数值必须出现在引用证据中，缺失时请留空", ErrorCode.INVALID_PARAMS)
+    await proficiency(ctx, body.tag_id, body.original_label, body.proficiency, body.evidence)
     token, stamp, old = await receipt(
         ctx, f"/talents/{talent_id}/skills", key, body.model_dump(mode="json")
     )
@@ -212,7 +243,9 @@ async def review_skill(ctx, talent_id, skill_id, body, version, key):
         fail("技能记录不存在", ErrorCode.NOT_FOUND)
     if row.submitted_by == ctx.user.user_id:
         fail("经办人与审核人必须分离", ErrorCode.FORBIDDEN)
-    await evidence(ctx, owner, TalentEvidence.model_validate(row.source_locator))
+    source = TalentEvidence.model_validate(row.source_locator)
+    await evidence(ctx, owner, source)
+    await proficiency(ctx, row.tag_id, row.original_label, row.proficiency, source)
     token, stamp, old = await receipt(
         ctx,
         f"/talents/{talent_id}/skills/{skill_id}/review",
@@ -238,6 +271,8 @@ async def review_skill(ctx, talent_id, skill_id, body, version, key):
                 after_snapshot={**before, "review_status": body.status},
             )
         )
+        await ctx.pg.flush()
+        graph_event(ctx, row, f"talent-skill-review:{row.id}:{row.row_version}")
         await save(ctx, token, stamp, row)
     return await skill_view(ctx, row)
 
@@ -260,9 +295,41 @@ async def list_mappings(ctx, tag_id):
     }
 
 
+async def mapping_target(ctx, node_key):
+    if not re.fullmatch(r"skill:[1-9][0-9]*", node_key):
+        fail("图谱目标必须是技能标识", ErrorCode.INVALID_PARAMS)
+    target_id = int(node_key.split(":")[1])
+    if target_id > 2**53 - 1:
+        fail("图谱目标标识超出范围", ErrorCode.INVALID_PARAMS)
+    return await tag(ctx, target_id)
+
+
+def graph_event(ctx, skill, key):
+    if ctx.access is None:
+        return
+    ctx.pg.add(
+        AnalyticsEvent(
+            event_key=key,
+            action="talent_skill_graph",
+            object_type="talent_skill",
+            object_id=skill.id,
+            source_version=skill.row_version,
+            payload_ref=json.dumps(
+                {
+                    "actor_id": ctx.user.user_id,
+                    "space": ctx.access.space,
+                    "auth_epoch": ctx.user.auth_epoch,
+                },
+                sort_keys=True,
+            ),
+        )
+    )
+
+
 async def submit_mapping(ctx, tag_id, body, version, key):
     await hr(ctx)
     parent = await tag(ctx, tag_id)
+    await mapping_target(ctx, body.node_key)
     latest = await ctx.pg.scalar(
         select(TagGraphMapping)
         .where(TagGraphMapping.tag_id == tag_id)
@@ -271,10 +338,15 @@ async def submit_mapping(ctx, tag_id, body, version, key):
         .with_for_update()
     )
     token, stamp, old = await receipt(
-        ctx, f"/talents/tags/{tag_id}/graph-mapping", key, {"body": body.model_dump(), "if_match": version}
+        ctx,
+        f"/talents/tags/{tag_id}/graph-mapping",
+        key,
+        {"body": body.model_dump(), "if_match": version},
+        method="PUT",
     )
     if old:
         row = await ctx.pg.get(TagGraphMapping, old.result_id)
+        await mapping_target(ctx, row.node_key)
     else:
         check_version(version, latest.row_version if latest else parent.row_version)
         row = TagGraphMapping(
@@ -296,6 +368,7 @@ async def review_mapping(ctx, tag_id, mapping_id, body, version, key):
     row = await ctx.pg.get(TagGraphMapping, mapping_id, with_for_update=True, populate_existing=True)
     if not row or row.tag_id != tag_id:
         fail("图谱映射不存在", ErrorCode.NOT_FOUND)
+    await mapping_target(ctx, row.node_key)
     if row.submitted_by == ctx.user.user_id:
         fail("经办人与审核人必须分离", ErrorCode.FORBIDDEN)
     token, stamp, old = await receipt(
@@ -318,5 +391,14 @@ async def review_mapping(ctx, tag_id, mapping_id, body, version, key):
             fail("审核记录不可覆盖")
         row.review_status, row.reviewer_id = body.status, ctx.user.user_id
         row.reviewed_at, row.review_note = utc_now(), body.note
+        skills = (
+            await ctx.pg.scalars(
+                select(TalentSkill).where(
+                    TalentSkill.tag_id == tag_id, TalentSkill.review_status == "approved"
+                )
+            )
+        ).all()
+        for skill in skills:
+            graph_event(ctx, skill, f"skill-map-review:{row.id}:{skill.id}")
         await save(ctx, token, stamp, row)
     return TagGraphMappingOut.model_validate(row, from_attributes=True).model_dump(mode="json")

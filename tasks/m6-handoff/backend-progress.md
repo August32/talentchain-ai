@@ -252,3 +252,12 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 最终 `uv run --no-sync ruff check .`（backend工作目录）通过；`python ../scripts/talent_contracts.py --check`通过；git diff --check通过。
 - 无手写裸SQL增量；未付费、未外发、未改冻结集、未操作基础设施。真实服务、独立worker与向量/图谱消费待主协调联合验证，S6-03/05继续未启动。
 - 供协调者集成：主要独占提交a6cf56f，a045f2f仅为共享PG0008同步merge；随后小修复包含自动合并漏import纠正、当前HR/epoch复验、旧映射审核拒绝、无证据数值拒绝及任务列表测试。合并后完整任务验收由主协调记录，不能仅凭本专项宣称M6通过。
+
+## 图谱目标与数值来源修正
+- 同步协调者talent_m6.py只读Schema，不纳入Worker提交。mapping_target只接受skill:正整数，<=2**53-1且PG未删SkillTag；submit/review及幂等重放均复验，namespace由协调消费者转换。
+- receipt新增method，mapping PUT按实际PUT绑定Intent。
+- proficiency仅completed测评canonical_name/original_label精确同名dimension_scores，真实0保留；archive/training不生成分数。skill_view/review也复验，字段权限不reveal拒绝。测试7年经验同值不能当7分。
+- training证据只允许status/PlanStep.course_version_id；TrainingPlan无可靠完成时间，未用updated_at冒充；不开放旧自由文本。
+- skill/mapping审核同PG事务写talent_skill_graph事件，JSON payload仅actor_id/space/auth_epoch；legacy无access不排事件。skill键按技能id+新版本；mapping键按mapping.id+skill.id，仅给approved技能排队；重放不重复。
+- 首批治理5项通过17.91s，完整专项含outbox重放测试执行中；ruff全库通过。真实worker与图投影由协调者独占实测。
+- 本轮完整S6-01专项18 passed（47.97s，含目标删除回放/PUT意图/年份拒绝/0分/培训自由文本拒绝/图事件幂等），ruff全库通过；未运行真实模型或外发。全量集成回归由主协调当前流水线负责；本轮仅独占修正，不宣称M6验收。
