@@ -74,3 +74,18 @@ MCP仅四工具，Talent列表基本字段按原授权列表规则开放，phone
 - uv run pytest tests/standard/S8-03 tests/standard/S4-03/test_assistant.py::test_run_graph_checkpoint_owner_and_checks tests/standard/S4-03/test_assistant.py::test_repeat_stops_without_false_done_and_tags_removed tests/standard/S4-03/test_assistant.py::test_memory_delete_fence_and_disable tests/standard/S4-03/test_assistant.py::test_removed_tag_during_delayed_step_never_writes_old_result -q --tb=short -> exit0，8 passed,1 warning in19.48s（vanna/Pydantic弃用警告保留）。
 - git diff --check -> exit0。
 全部本地合成、真实FastAPI/SQLite ORM，既有M4模型链为受控替身；新工具/摘要没有模型调用。Standard真实服务/外部MCP客户端/真实模型质量未测；按协调最新轻量要求未再跑整库，原8失败/34skip不改写。费用0，未启停服务/迁移/push/部署，无遗留进程。S8-03提交后等待协调与S8-04联合门禁，未进入05。
+
+## S8-05 实查与公共接线提案（基线c9d4199）
+已干净fast-forward并读03/04验收、原派单及workflows_m8共享类型。WorkflowVersion仅code/version_no/workflow_ref/test_status/publish_status/snapshot（无row_version），动作expected_version使用version_no并通过数据库锁串行；snapshot保存不可变code/skill/本地binding_hash/definition_hash，状态列独立更新。
+
+拟提供services/workflows/service.py：async execute(ctx, task_id)->None（共享Worker重建原actor/auth_epoch/space Context后调用）；KIND='workflow_m8'，ControlEvent.action同KIND，task.plan绑定workflow_version_id/version_no/body/source_hash/inputs/external_run_id/hash/refs。execute单次发送前提交状态dispatching，开始事件保存external_run_id；异常未知不再POST，只允许reconcile GET。PG ExecutionReceipt按task.task_key唯一，result_ref保存经过严格校验的draft JSON，回放/读run重验来源/权限。公共Worker只需按KIND发布并调用，不允许复用admin的权限代替原actor。
+
+本地绑定方案：SkillComponent.config_json['workflow_bindings'][workflow_ref] = {base_url:'http://127.0.0.1:28088/v1', api_key:<隔离应用key>, workflow_id:<固定历史发布UUID>, code:<三code之一>, definition_hash:<本地DSL SHA256>, deterministic: true}。只允许该本机隔离URL，禁止公网/任意端口/重定向；version snapshot冻结非敏感绑定摘要及key hash，不存密钥。Dify调用使用本地源码已支持的POST /workflows/{workflow_id}/run（固定发布版本）streaming，GET /workflows/run/{external_run_id}对账。无LLM/HTTP/插件节点，三DSL为start-code-end确定性节点，仅处理最小授权payload；输出严格等于平台规则草稿，不接受Dify自造写动作。
+
+共享需协调接公共workers/workflows.py及队列任务路由；本Worker不修改公共Worker/Models/锁或启动服务。旧execute_workflow无绑定上下文时默认拒绝，旧skills/{code}/execute外部Dify拒绝改走版本化流程，内置核心不依赖Dify。
+
+S8-05 DSL已就绪：services/workflows/talent_monthly.yml、department_training.yml、policy_impact.yml（JSON格式合法YAML，start/code/end无LLM/HTTP/插件）。definitions.definition_hash(code)给出绑定SHA256。无需启动我侧服务；协调可导入专用隔离应用、发布后读取固定workflow UUID，按上方workflow_bindings配置。桥接已使用指定workflow_id路径与streaming开始事件保存外部ID。
+
+已实现service.execute(ctx,task_id)固定签名。重要存储说明：ExecutionReceipt.result_ref仅workflow_message:<id>（远小于512），草稿JSON正文存同一PG事务创建的ChatMessage，配套ChatSession绑定workflow_task_id/actor/epoch；run_view每次先重收来源再读正文，现有通用人才聊天读取因无talent_result而失败关闭，不把流程草稿作为普通人才聊天上下文。没有新增模型/迁移。公共Worker只管投递与重建ctx，未知stage不可再次执行POST，需显式reconcile。
+
+首轮轻量3 passed,1 warning in17.66s：真实FastAPI/SQLite/Task/PG回执、Word无关；Dify传输为本地受控替身，覆盖test→publish确认→run幂等/冲突→第二版本测试发布→rollback→旧排队任务固定原ref/一回执→disable拒新run、跨账号、旧任意execute拒绝、嵌套密钥不泄露；另覆盖未知状态不重发→GET对账与三DSL代码节点本地执行。不是三条真实Dify实栈证据。正继续最小来源/错误输出守卫专项。
