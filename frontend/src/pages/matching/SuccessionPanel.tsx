@@ -70,6 +70,8 @@ export function SuccessionPanel({
   const [draftConflictMsg, setDraftConflictMsg] = useState<string | null>(null);
   const [savedDraft, setSavedDraft] = useState<SuccessionDraftOut | null>(null);
   const [reloadingDraft, setReloadingDraft] = useState(false);
+  const [recoveryId, setRecoveryId] = useState<number | null>(null);
+  const recoveryKey = `tc_m6_succession_draft:${user?.id ?? 'none'}:${jobId}`;
 
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
@@ -126,11 +128,15 @@ export function SuccessionPanel({
     setDraftError(null);
     setDraftConflictMsg(null);
     setSavedDraft(null);
+    const stored = Number(localStorage.getItem(recoveryKey));
+    setRecoveryId(Number.isSafeInteger(stored) && stored > 0 ? stored : null);
+    const sequence = seqRef;
     void loadPlan();
     return () => {
+      ++sequence.current;
       abortRef.current?.abort();
     };
-  }, [jobId, loadPlan, user?.id]);
+  }, [jobId, loadPlan, recoveryKey, user?.id]);
 
   const toggleCompareId = (id: number) => {
     setCompareIds((prev) => {
@@ -168,6 +174,7 @@ export function SuccessionPanel({
     if (!draftKey) setDraftKey(key);
 
     setDraftSubmitting(true);
+    const seq = seqRef.current;
     try {
       const created = await matchingM6Api.createSuccessionDraft(
         jobId,
@@ -179,9 +186,13 @@ export function SuccessionPanel({
         plan.job_version,
         key,
       );
+      if (seq !== seqRef.current) return;
       setSavedDraft(created);
+      setRecoveryId(created.id);
+      localStorage.setItem(recoveryKey, String(created.id));
       setDraftKey(null);
     } catch (err) {
+      if (seq !== seqRef.current) return;
       const classified = classifyMatchingError(err);
       if (
         classified.kind === 'forbidden' ||
@@ -198,7 +209,7 @@ export function SuccessionPanel({
       }
       setDraftError(classified.message);
     } finally {
-      setDraftSubmitting(false);
+      if (seq === seqRef.current) setDraftSubmitting(false);
     }
   };
 
@@ -208,16 +219,22 @@ export function SuccessionPanel({
   };
 
   const handleReloadDraft = async () => {
-    if (!savedDraft) return;
+    const id = savedDraft?.id ?? recoveryId;
+    if (!id) return;
+    const seq = seqRef.current;
     setReloadingDraft(true);
     setDraftError(null);
     try {
       const latest = await matchingM6Api.getSuccessionDraft(
         jobId,
-        savedDraft.id,
+        id,
       );
+      if (seq !== seqRef.current) return;
       setSavedDraft(latest);
+      setDraftCandidate(latest.candidate);
+      setDraftReason(latest.reason);
     } catch (err) {
+      if (seq !== seqRef.current) return;
       const classified = classifyMatchingError(err);
       if (
         classified.kind === 'forbidden' ||
@@ -225,10 +242,11 @@ export function SuccessionPanel({
       ) {
         clearRestricted(classified.message);
       } else {
+        setSavedDraft(null);
         setDraftError(classified.message);
       }
     } finally {
-      setReloadingDraft(false);
+      if (seq === seqRef.current) setReloadingDraft(false);
     }
   };
 
@@ -292,6 +310,10 @@ export function SuccessionPanel({
           <Badge tone="neutral">
             证据快照 {plan.snapshot_hash.slice(0, 12)}
           </Badge>
+          {recoveryId && !savedDraft && (
+            <Button variant="secondary" size="sm" disabled={reloadingDraft}
+              onClick={() => void handleReloadDraft()}>找回已保存草稿</Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -302,6 +324,9 @@ export function SuccessionPanel({
           </Button>
         </div>
       </div>
+
+      {draftError && !draftCandidate && <ErrorState title="草稿回读失败" message={draftError}
+        onRetry={() => void handleReloadDraft()} />}
 
       <div className="grid grid-cols-7 gap-2 tabular-nums">
         <div className="rounded-lg border border-border bg-elevated p-2.5">

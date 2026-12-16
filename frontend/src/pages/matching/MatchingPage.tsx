@@ -369,7 +369,7 @@ export function MatchingPage() {
     selectedJob?.current_qualified_count ??
     0;
   const targetHeadcount = selectedJob?.target_headcount ?? 0;
-  const currentGap = Math.max(0, targetHeadcount - qualifiedCount);
+  const currentGap = selectedJobAlert?.shortage_gap ?? 0;
 
   const renderRankingContent = () => {
     if (authRevokedMsg) {

@@ -475,9 +475,9 @@ test('S6-06-01：旧圆环排名保留、待核实/硬条件排除、两版权�
 
   // 点击林致远核验四项分项（含真实 0 分与 null 暂无依据）及局部图
   await page.getByRole('button', { name: /林致远，综合匹配分 88/ }).click();
-  await expect(page.getByText('0 分')).toBeVisible();
-  await expect(page.getByText('暂无依据')).toBeVisible();
-  await expect(page.getByText('局部关系图谱')).toBeVisible();
+  await expect(page.getByText('0 分', { exact: true })).toBeVisible();
+  await expect(page.getByText('暂无依据', { exact: true })).toBeVisible();
+  await expect(page.getByText('局部关系图谱', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // 2. 权重试算对照：AI 建议显式采纳为草稿 + 两版权重名次对照 + 硬条件失败仍不排名
@@ -511,7 +511,7 @@ test('S6-06-01：旧圆环排名保留、待核实/硬条件排除、两版权�
 
   await expect(page.getByText('培养草稿已保存（草稿编号 #801）')).toBeVisible();
   await expect(page.getByText('状态：草稿')).toBeVisible();
-  await expect(page.getByText('未派发')).toBeVisible();
+  await expect(page.getByText('未派发', { exact: true })).toBeVisible();
   expect(draftHeaders[0].ifMatch).toBe('"3"');
   expect(draftHeaders[1].ifMatch).toBe('"4"');
   expect(Boolean(draftHeaders[0].idempotencyKey)).toBe(true);
