@@ -16,13 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 @pytest.mark.skipif(os.getenv("TC_GRAPH_WORKER") != "1", reason="requires coordinator-started Graph")
 async def test_real_graph_worker_process_synthetic_job():
     from neo4j import AsyncGraphDatabase
+    from redis.asyncio import Redis
 
     from app.ai.graph import entity_key
     from app.ai.graph.adapter import GraphAdapter
     from app.ai.milvus_init import STANDARD_SPACE
     from app.core import standard as st
     from app.core.config import get_settings
-    from app.core.database import close_db_and_redis, get_redis
     from app.core.security import CurrentUser
     from app.models.governance import (
         AuthEpoch,
@@ -43,7 +43,8 @@ async def test_real_graph_worker_process_synthetic_job():
     settings = get_settings()
     await st.check(settings)
     my_engine, pg_engine = [create_async_engine(dsn) for dsn in (settings.mysql_dsn, settings.pg_dsn)]
-    cache = get_redis()
+    # This test owns its event loop; never borrow an app singleton from another test.
+    cache = Redis.from_url(settings.redis_url, encoding="utf-8", decode_responses=True)
     label = "graph_test_" + uuid4().hex[:16]
     key = hashlib.sha256(label.encode()).hexdigest()
     ids, task_id, process = {}, None, None
@@ -208,6 +209,6 @@ async def test_real_graph_worker_process_synthetic_job():
                 await cache.xdel(STREAM, mid)
         if created_stream and await cache.xlen(STREAM) == 0:
             await cache.delete(STREAM)
-        await close_db_and_redis()
+        await cache.aclose()
         await my_engine.dispose()
         await pg_engine.dispose()

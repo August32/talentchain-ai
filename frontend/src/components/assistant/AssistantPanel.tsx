@@ -5,6 +5,8 @@ import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
 import { RunChecksPanel } from '@/pages/skills/RunChecksPanel';
 import { Badge, Button, EmptyState, Input } from '@/components/ui';
 import { assistant } from '@/services/assistant';
+import { ApiBusinessError } from '@/services/mockServer';
+import { BUSINESS_ERROR_CODES } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import type { AssistantRunView, MemoryView, AssistantStart } from '@/types/assistant';
 
@@ -114,8 +116,19 @@ export function AssistantPanel() {
     runRevision.current += 1;
     stopStreaming();
     if (run) {
-      const current = await assistant.read(run.id);
-      setRun(await assistant.action(run.id, { action: 'stop' }, current.row_version));
+      const revision = epoch.current;
+      // Stream cleanup can advance the version between the read and the stop.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const current = await assistant.read(run.id);
+        try {
+          const next = await assistant.action(run.id, { action: 'stop' }, current.row_version);
+          if (revision === epoch.current) setRun(next);
+          return;
+        } catch (error) {
+          if (!(error instanceof ApiBusinessError)
+            || error.code !== BUSINESS_ERROR_CODES.VERSION_CONFLICT || attempt === 2) throw error;
+        }
+      }
     }
   }
   if (!allowed) return null;
