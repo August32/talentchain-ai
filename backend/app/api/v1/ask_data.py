@@ -36,8 +36,10 @@ async def reader(ctx=Depends(get_context)):
 
 
 @router.get("/dashboard/metrics", response_model=ApiResponse[AnalyticsResult])
-async def dashboard_metrics(scope: AnalyticsScope = Depends(), ctx=Depends(reader)):
-    raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "驾驶舱统计尚未接入")
+async def dashboard_metrics(request: Request, scope: AnalyticsScope = Depends(), ctx=Depends(reader)):
+    from app.services.analytics import compute
+
+    return ok(request, (await compute(ctx, scope)).model_dump(mode="json"))
 
 
 @router.post("/ask-data/exports", response_model=ApiResponse[TaskReceipt])
@@ -58,15 +60,57 @@ async def download_export(task_id: int, ctx=Depends(reader)):
 async def ask(
     request: Request, body: AnalyticsAskRequest, ctx=Depends(reader), readonly=Depends(get_pg_readonly_db)
 ):
-    if body.scope is not None or body.previous_message_id is not None:
-        raise AppException(ErrorCode.INVALID_PARAMS, "连续统计口径尚未接入，请使用已有问数入口")
+    from app.services.analytics import compute, fingerprint, resolve_scope
+
+    scope = await resolve_scope(ctx, body)
     skill = await ctx.skill("skill_vanna_ask", rate=True)
     gateway = ctx.gateway("skill_vanna_ask", "data_decision", request.state.request_id)
 
     async def produce(history):
-        source = decide(
-            ctx, gateway, readonly, body.question, history, skill.custom_preference_rule
-        )
+        if scope is not None:
+            clarification = getattr(ctx, "analytics_clarification", None)
+            if clarification:
+                from app.services.analytics import result
+
+                value = result(scope, "clarification_required", clarification=clarification)
+            else:
+                value = await compute(ctx, scope)
+            data = value.model_dump(mode="json")
+            ctx.analytics_source = {
+                "version": 1,
+                "resource": "analytics",
+                "kind": "analytics_m8",
+                "scope": data["scope"],
+                "auth_epoch": ctx.user.auth_epoch,
+                "digest": fingerprint(value.model_dump(exclude={"query_id", "data_as_of"})),
+            }
+            yield (
+                "chart_data",
+                {
+                    "generated_sql": "",
+                    "recommended_chart": "table",
+                    "columns": value.columns,
+                    "rows": value.rows,
+                    "analytics_result": data,
+                    "analytics_source": ctx.analytics_source,
+                },
+            )
+            yield (
+                "delta",
+                {
+                    "content": value.clarification
+                    or (
+                        f"当前授权筛选人口共{value.total:g}人。建议结合岗位标准核实结构差异。"
+                        if value.status == "ready"
+                        else "；".join(value.limitations)
+                    )
+                },
+            )
+            return
+        # Do not feed historical statistics to a model before source revalidation.
+        if body.session_id:
+            history = []
+        source = decide(ctx, gateway, readonly, body.question, history, skill.custom_preference_rule)
         try:
             async for item in source:
                 yield item
@@ -135,6 +179,11 @@ async def messages(id: int, request: Request, ctx=Depends(get_context)):
             select(ChatMessage).where(ChatMessage.session_id == id).order_by(ChatMessage.id)
         )
     ).all()
+    if session.session_type == "ask_data":
+        from app.services.analytics import validate_message
+
+        for row in rows:
+            await validate_message(ctx, row)
     if session.session_type == "policy_rag":
         from app.services.kb_service import validate_policy_message
 

@@ -7,7 +7,9 @@ from xml.sax.saxutils import escape
 from PIL import Image
 
 from app.core.exceptions import AppException, ErrorCode
-from app.services.storage_service import get_storage_provider
+
+# Retain the public storage seam for callers; synchronous exports return bytes only.
+from app.services.storage_service import get_storage_provider as get_storage_provider
 
 
 def decode_chart(value):
@@ -98,7 +100,25 @@ async def export_report(ctx, body, message, readonly=None):
     await ctx.recheck_access()
     report_text, chart = message.content, message.chart_payload or {}
     image = None
-    if ctx.access is not None:
+    structured = chart.get("analytics_result")
+    if structured:
+        from app.schemas.analytics_m8 import AnalyticsScope
+        from app.services.analytics import compute, fingerprint, validate_message
+
+        await validate_message(ctx, message)
+        if not message.chart_payload:
+            raise AppException(ErrorCode.FORBIDDEN, "来源或权限已变化，请重新查询")
+        value = await compute(ctx, AnalyticsScope.model_validate(structured["scope"]), action="export")
+        prior = dict(structured)
+        prior.pop("query_id", None)
+        prior.pop("data_as_of", None)
+        if value.status != "ready" or fingerprint(prior) != fingerprint(
+            value.model_dump(mode="json", exclude={"query_id", "data_as_of"})
+        ):
+            raise AppException(ErrorCode.FORBIDDEN, "导出与原统计范围不一致，请重新统计")
+        chart = value.model_dump(mode="json")
+        report_text = f"当前授权筛选人口共{value.total:g}人。" + "；".join(value.limitations)
+    elif ctx.access is not None:
         source = getattr(message, "source_query", None)
         if (
             readonly is None
@@ -153,14 +173,11 @@ async def export_report(ctx, body, message, readonly=None):
         image,
     )
     await ctx.recheck_access()
-    path = await asyncio.to_thread(
-        get_storage_provider().save_bytes, "reports", "talent_report." + body.export_format, raw
-    )
     ctx.audit(
         "export_report",
         "chat_message",
         message.id,
-        {"export_format": body.export_format, "file_path": path},
+        {"export_format": body.export_format},
     )
     await ctx.save()
     await ctx.recheck_access()
