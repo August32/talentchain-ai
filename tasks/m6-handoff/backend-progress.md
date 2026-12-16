@@ -241,3 +241,14 @@ FAILED tests/test_standard_contracts.py::test_lite_operations - AssertionErro...
 - 最新新增冻结解析结果/审批payload到Task.plan.prepared，防止恢复时模型输出漂移或来源快照变化造成不同幂等请求；不在进度响应中返回prepared。
 - 代码改动文件：talents.py、services/talents/imports.py/tags.py/governance.py、tests/standard/S6-01；talent_service.py沿bd14261的durable派发。所有共享Schema/Models/迁移变更均来自协调者merge。
 - 余接线：独立talent worker、PG talent_index消费者、图谱消费者使用approved映射/skills；均由协调者独占。任务列表GET /talents/tasks已加按本人/当前权限过滤的100条上限。
+
+### 最后验证与协调边界
+- a6cf56f为治理/恢复完整独占提交；a045f2f为合入协调者PG0008的merge。合并时同源add/add保留已验证独占实现，共享Models/迁移保留主仓版本；自动合并曾漏恢复talents.py异常类型import，已纠正并ruff通过。
+- PG0008同步后S6-01专项14通过（32.44s）。上传/共享幂等审批联合12通过/1失败（39.70s），失败仍仅旧Context.save注入测试，未改成skip或弱化断言；待协调者共享测试提交后再复跑。
+- Standard真实数据库/独立worker/生产向量由协调者启动验收，本轮不擅自运行实服务测试。全量pytest历史首轮609/24/4及失败修复记录保留，最新全量门禁由协调者集成后运行，不宣称全绿。
+
+## 本轮可集成结果
+- 最终S6-01专项15项全部通过（覆盖本轮导入/治理/任务列表/原件SHA/并发/删源/禁自审/审核幂等/approved别名检索）。
+- 最终 `uv run --no-sync ruff check .`（backend工作目录）通过；`python ../scripts/talent_contracts.py --check`通过；git diff --check通过。
+- 无手写裸SQL增量；未付费、未外发、未改冻结集、未操作基础设施。真实服务、独立worker与向量/图谱消费待主协调联合验证，S6-03/05继续未启动。
+- 供协调者集成：主要独占提交a6cf56f，a045f2f仅为共享PG0008同步merge；随后小修复包含自动合并漏import纠正、当前HR/epoch复验、旧映射审核拒绝、无证据数值拒绝及任务列表测试。合并后完整任务验收由主协调记录，不能仅凭本专项宣称M6通过。

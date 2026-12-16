@@ -257,3 +257,13 @@ async def test_same_task_concurrent_consumers_leave_one_business_result(world, m
         assert error.value.code == ErrorCode.NOT_FOUND
         with pytest.raises(AppException):
             await imports.import_progress(ctx, "tsk_parallel")
+
+@pytest.mark.asyncio
+async def test_import_list_is_durable_and_scoped_to_current_actor(world):
+    async with context(world) as ctx:
+        await imports.create_import(ctx, "tsk_list", [("one.txt", source_file())], {"dept_id": 1}, None)
+    world.redis.data.clear()
+    response = await world.request("GET", "/talents/tasks")
+    assert response.status_code == 200
+    assert [item["task_id"] for item in response.json()["data"]["items"]] == ["tsk_list"]
+    assert (await world.request("GET", "/talents/tasks", role="dept_hr")).json()["data"]["items"] == []

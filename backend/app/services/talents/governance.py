@@ -1,6 +1,7 @@
 """HR reviewed talent skills and versioned graph mappings."""
 
 import json
+import re
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -176,6 +177,10 @@ async def submit_skill(ctx, talent_id, body, key):
     owner = await talent(ctx, talent_id, True)
     await tag(ctx, body.tag_id)
     await evidence(ctx, owner, body.evidence)
+    if body.proficiency is not None:
+        numbers = re.findall(r"(?<![0-9.])[0-9]+(?:\.[0-9]+)?(?![0-9.])", body.evidence.excerpt)
+        if not any(float(number) == body.proficiency for number in numbers):
+            fail("熟练度数值必须出现在引用证据中，缺失时请留空", ErrorCode.INVALID_PARAMS)
     token, stamp, old = await receipt(
         ctx, f"/talents/{talent_id}/skills", key, body.model_dump(mode="json")
     )

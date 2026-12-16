@@ -38,6 +38,11 @@ async def test_skill_review_evidence_owner_and_idempotence(world):
                 excerpt="Python",
             ),
         )
+        with pytest.raises(AppException) as unsupported:
+            await governance.submit_skill(
+                ctx, 1, body.model_copy(update={"proficiency": 99}), "unsupported"
+            )
+        assert unsupported.value.code == ErrorCode.INVALID_PARAMS
         result = await governance.submit_skill(ctx, 1, body, "create1")
         assert result["review_status"] == "pending" and result["proficiency"] is None
         assert (await governance.submit_skill(ctx, 1, body, "create1"))["id"] == result["id"]
