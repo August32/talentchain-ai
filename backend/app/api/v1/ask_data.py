@@ -122,16 +122,9 @@ async def ask(
                             or data["scope"]["dimension"] != "department"
                             or value.columns != ["dept_name", "count", "percentage"]):
                         raise AppException(ErrorCode.FORBIDDEN, "图表与模型的当前授权范围不同")
-                yield "delta", {"content": "模型试验解读（需人工复核，统计以图表及导出复算值为准）：\n"}
-                async for text in gateway.stream(
-                    "analysis", {"question": body.question, "statistics": data,
-                                 "scope_semantics": {
-                                     "department_id": "过滤条件null表示无部门过滤，非记录字段为空",
-                                     "missing_dimensions": "未知分类保留，不得推断被排除",
-                                 }},
-                    mock_text=summary(value)
-                ):
-                    yield "delta", {"content": text}
+                from app.services.analytics.interpretation import interpret
+
+                yield "delta", {"content": await interpret(gateway, value, body.question)}
             else:
                 yield "delta", {"content": summary(value)}
             return

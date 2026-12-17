@@ -5,6 +5,7 @@ An absent/malformed usage receipt raises and retains the durable reservation.
 """
 
 import json
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -65,8 +66,13 @@ class OfficialChatTransport:
         self.receipts.append(dict(model=actual_model, input_tokens=incoming,
                                   output_tokens=outgoing, latency_ms=int((time.monotonic()-began)*1000)))
         # JSON failure remains a billed validation failure, never a free retry.
+        text = content.strip() if isinstance(content, str) else content
+        if isinstance(text, str):
+            fence = re.fullmatch(r"```(?:json)?\s*\n(.*?)\n```", text, re.DOTALL | re.IGNORECASE)
+            if fence:
+                text = fence[1]
         try:
-            data = json.loads(content)
+            data = json.loads(text)
         except (ValueError, TypeError):
             data = content
         return dict(data=data, input_tokens=incoming, output_tokens=outgoing)

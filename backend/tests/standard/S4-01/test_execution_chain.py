@@ -204,6 +204,34 @@ async def test_gateway_uses_durable_execution(world):
     ).value == 3
 
 
+async def test_invalid_draft_is_quarantined_and_cannot_be_replayed_as_valid(world):
+    from sqlalchemy import select
+
+    from app.models.model_execution import ModelDispatch
+
+    payload = dict(question="synthetic", history=[], tools=[], derived=[])
+    async with world.mysql() as db:
+        approval_id, _ = await setup(db, payload, attempts=1)
+    calls = []
+
+    async def transport(*args):
+        calls.append(True)
+        return dict(data={"missing_required_value": True}, input_tokens=2, output_tokens=2)
+
+    execution = RoutedExecution(world.mysql, registry(), {"local": transport}, authority,
+                                2, approval_id, "quarantined")
+    with pytest.raises(AppException, match="草稿已隔离"):
+        await execution.execute("test", "chat", payload, Result.model_validate)
+    async with world.mysql() as db:
+        row = await db.scalar(select(ModelDispatch).where(ModelDispatch.call_key == "quarantined"))
+        assert row.status == "failed" and row.result["review_required"]
+        assert row.result["unvalidated_draft"] == {"missing_required_value": True}
+        assert row.result["validation_errors"][0]["location"] == ["value"]
+    with pytest.raises(AppException):
+        await execution.execute("test", "chat", payload, Result.model_validate)
+    assert calls == [True]
+
+
 async def test_sensitive_timeout_retains_reservation_and_no_cloud(world):
     payload = dict(question="synthetic", history=[], tools=[], derived=[])
     async with world.mysql() as db:

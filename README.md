@@ -9,3 +9,5 @@ Standard 本机面试演示版（2026-12-17），仅合成数据，AI 为有标�
 已做轻量真实应用与四角色浏览器抽验；不是生产验收。真实模型、660质量评测、生产性能与长稳未测。Dify 按需 `start.bat Workflow`，本轮三项真实无模型流程仅产草稿。Lite 标签和原业务 Dify 保留。
 
 已另行执行用户授权的[真实模型小批测试](tasks/real-model-smoke/RESULTS-20261217.md)：10次请求后停止，模型解读/测评仍有未通过项；默认离线演示保持。
+
+[5分钟面试演示脚本](tasks/standard-final-handoff/INTERVIEW.md)。本地冻结版标签：`standard-interview-2026-12-17`；后续本地修复已验证，真实模型测评仍保留未通过结论。

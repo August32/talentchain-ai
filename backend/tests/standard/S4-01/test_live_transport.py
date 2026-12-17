@@ -57,3 +57,17 @@ def test_reject_private_or_redirectable_endpoints():
                 'http://dashscope.aliyuncs.com/compatible-mode/v1']:
         with pytest.raises(ValueError):
             OfficialChatTransport(base_url=url, api_key='synthetic', models=['qwen-plus'])
+
+
+async def test_complete_json_fence_is_decoded_locally_without_another_request():
+    calls = []
+
+    def provider(request):
+        calls.append(True)
+        return httpx.Response(200, json={
+            'model': 'qwen-plus', 'usage': {'prompt_tokens': 20, 'completion_tokens': 12},
+            'choices': [{'message': {'content': '```json\n{"questions":[]}\n```'}}],
+        })
+
+    result = await adapter(provider)('qwen-plus', 'chat', {'prompt': 'synthetic', 'max_tokens': 16})
+    assert result['data'] == {'questions': []} and calls == [True]

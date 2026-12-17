@@ -136,6 +136,7 @@ class RoutedExecution:
         # Durable reservation and dispatch claim committed BEFORE the first transport.
         spent, repairs, uncertain = Decimal(0), 0, False
         result = None
+        invalid_draft = None
         for attempt in range(attempts):
             if self.before_attempt is not None:
                 await self.before_attempt()
@@ -173,7 +174,12 @@ class RoutedExecution:
                 try:
                     result = validate(response["data"])
                     break
-                except (ValueError, TypeError):
+                except (ValueError, TypeError) as exc:
+                    errors = ([{"location": list(e["loc"]), "type": e["type"]}
+                               for e in exc.errors(include_input=False, include_url=False)]
+                              if hasattr(exc, "errors") else [{"type": type(exc).__name__}])
+                    invalid_draft = {"unvalidated_draft": response["data"],
+                                     "validation_errors": errors, "review_required": True}
                     repairs += 1
                     if repairs > 1:
                         break
@@ -193,8 +199,11 @@ class RoutedExecution:
             if not uncertain:
                 await settle(db, batch_id=batch_id, call_key=self.call_key, actual=spent)
             dispatch.status = "completed" if result is not None else "uncertain" if uncertain else "failed"
-            dispatch.result = result.model_dump(mode="json") if hasattr(result, "model_dump") else result
+            dispatch.result = (result.model_dump(mode="json") if hasattr(result, "model_dump")
+                               else result if result is not None else invalid_draft)
             await db.commit()
         if result is None:
-            raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "模型处理未完成，请核对调用回执")
+            message = ("模型结构校验失败，未通过草稿已隔离保留、未派发，请核对调用回执"
+                       if invalid_draft is not None else "模型处理未完成，请核对调用回执")
+            raise AppException(ErrorCode.AI_UPSTREAM_ERROR, message)
         return result

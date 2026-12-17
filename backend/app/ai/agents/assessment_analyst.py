@@ -147,9 +147,15 @@ async def generate_paper(ctx, job, talent, body, preference):
         AssessmentPaper,
         mock_data={"questions": mock_questions},
         preference=preference,
+        max_tokens=min(4096, body.question_count * 500 + 128),
     )
     if len(data.questions) != body.question_count or any(not q.reference_answer for q in data.questions):
         raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "试卷题量或答案结构无效")
+    dimensions = set(job.standard_radar_json or SIX_DIMS)
+    stems = [question.stem.strip() for question in data.questions]
+    if (len(stems) != len(set(stems)) or any(not stem for stem in stems)
+            or any(question.capability_dim not in dimensions for question in data.questions)):
+        raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "试卷题干重复、为空或超出岗位维度，草稿未派发")
     types = {question.question_type for question in data.questions}
     if body.question_count >= 3 and ("scenario" not in types or not types & {"single", "multi"}):
         raise AppException(ErrorCode.AI_UPSTREAM_ERROR, "按岗生成试卷必须同时包含客观题和情景题")

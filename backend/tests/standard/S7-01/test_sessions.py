@@ -626,6 +626,36 @@ async def test_generated_output_missing_required_type_is_rejected(world, monkeyp
         assert await pg.scalar(select(func.count()).select_from(AssessmentTask)) == 0
 
 
+@pytest.mark.parametrize("invalid", ["duplicate_stem", "foreign_dimension"])
+async def test_generated_output_rejects_duplicate_or_unapproved_dimension(world, monkeypatch, invalid):
+    from sqlalchemy import func, select
+
+    from app.ai.llm_gateway import LLMGateway
+
+    original = LLMGateway.structured
+
+    async def malformed(self, scene, data, schema, **kwargs):
+        assert self.mock, "local controlled output only; no paid call"
+        result = await original(self, scene, data, schema, **kwargs)
+        if scene == "assessment_m7_generate":
+            assert kwargs["max_tokens"] < 4096
+            questions = [q.model_dump() for q in result.questions]
+            if invalid == "duplicate_stem":
+                questions[1]["stem"] = questions[0]["stem"]
+            else:
+                questions[0]["capability_dim"] = "未授权的外部维度"
+            return schema.model_validate({"questions": questions})
+        return result
+
+    monkeypatch.setattr(LLMGateway, "structured", malformed)
+    response = await world.request("POST", "/assessments/generate", json={
+        "talent_ids": [1], "job_id": 1, "question_count": 3, "difficulty_level": "L2",
+    })
+    assert response.status_code == 502, response.text
+    async with world.pg() as pg:
+        assert await pg.scalar(select(func.count()).select_from(AssessmentTask)) == 0
+
+
 async def test_legacy_started_unfrozen_session_cannot_resume(world):
     async with world.pg() as db:
         row = AssessmentTask(
