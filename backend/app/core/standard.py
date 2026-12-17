@@ -51,7 +51,7 @@ def targets():
         storage_root=str(STORE),
         jwt_secret_key=d["STD_JWT"],
         seed_demo_data=False,
-        enable_demo_quick_login=False,
+        enable_demo_quick_login=(PRIVATE / "interview-demo.json").is_file(),
         ai_mock_mode="false" if live else "true",
         llm_main_model=MODELS["chat"] if live else "qwen-plus",
         llm_fast_model=MODELS["chat"] if live else "qwen-turbo",

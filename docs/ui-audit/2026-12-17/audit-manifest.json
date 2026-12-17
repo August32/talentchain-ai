@@ -1,0 +1,2067 @@
+{
+  "generatedAt": "2026-12-17T15:50:26.603Z",
+  "viewport": "1920x1080 @ 100%",
+  "mode": "Graph + real (synthetic demo)",
+  "publicShots": [
+    {
+      "title": "登录页（默认态）",
+      "file": "00_login_default.png",
+      "diag": {
+        "url": "/login",
+        "h1": "识才、测才、配才、育才",
+        "alerts": [],
+        "hasErrorTitle": false,
+        "mainScrollHeight": 1080,
+        "viewportHeight": 1080,
+        "textPreview": "启脉智才 AI 数智人才工作台 实时在线 识才、测才、配才、育才 我是青脉小呱，陪你了解人才、匹配岗位、规划成长。 多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话 登录工作台 请使用单位分配的账号登录。 桌面工作台 系统账号 登录密码 进入数字化人才平台 本地测试免查文档，快速切换角色 测试账号（5）",
+        "pageErrors": [],
+        "failedApis": []
+      }
+    },
+    {
+      "title": "登录页（展开 5 账号快捷切换面板）",
+      "file": "00_login_accounts_panel.png",
+      "diag": {
+        "url": "/login",
+        "h1": "识才、测才、配才、育才",
+        "alerts": [],
+        "hasErrorTitle": false,
+        "mainScrollHeight": 1080,
+        "viewportHeight": 1080,
+        "textPreview": "启脉智才 AI 数智人才工作台 实时在线 识才、测才、配才、育才 我是青脉小呱，陪你了解人才、匹配岗位、规划成长。 多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话 登录工作台 请使用单位分配的账号登录。 桌面工作台 系统账号 登录密码 进入数字化人才平台 本地测试免查文档，快速切换角色 测试账号（5） 本地测试账号快捷切换 已自动匹配本机凭据 王敏 HR专员 人力资源专员·王敏 · hr_demo 简历批量解析查重 · 人岗匹配 · 人工审批中心 填入 李总 管理层 分管领导·李总 · exec_demo ",
+        "pageErrors": [],
+        "failedApis": []
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "username": "hr_demo",
+      "displayName": "人力资源专员·王敏",
+      "roleCode": "hr",
+      "dataScope": "all",
+      "deptId": 15,
+      "features": [
+        "access:v1",
+        "assistant:v1",
+        "nav:analytics",
+        "nav:approvals",
+        "nav:assessments",
+        "nav:dashboard",
+        "nav:graph",
+        "nav:knowledge",
+        "nav:matching",
+        "nav:operations",
+        "nav:skills",
+        "nav:talents",
+        "nav:training",
+        "policy:bounded",
+        "reviews:v1",
+        "versions:archive",
+        "versions:course",
+        "versions:policy",
+        "versions:position",
+        "versions:v1",
+        "versions:weights"
+      ],
+      "actions": [
+        "skills:manage"
+      ],
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/talents",
+          "label": "人才档案与画像"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心3"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_01_dashboard.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "晚上好，王敏",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "12月17日星期四 工作台首页 人才驾驶舱 晚上好，王敏 有 3 项审批待核准，3 个岗位需要补充人员。 向小呱问数 在库人才 21 人 其中 L3 及以上 13 人 内部在职 14 人 覆盖 5 个部门 外部储备 7 人 占人才总量 33.3% 岗位缺口 5 人 涉及 3 个岗位 各部门人才分布 查看明细 另有 1 人尚未分配部门，已计入在库总量。 待办与岗位预警 6 审批中心 测评与培训派发确认 提交于 2026-12-17 审批 测评与培训派发确认 提交于 2026-12-16 审批 档案合并确认 提交于 2",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "files": [
+            "01_hr_demo_01_dashboard_tab2_人才驾驶舱.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当前口径分析并导出 人才结构 职级梯队 人才九宫格 岗位缺口 关键继任 培养成效 授权部门 全部授权部门 数字化研发部 数据治理部 政务交付部 AI创新中心 人力资源部 统计对象 内部在职 外部储备 全量人才 分组维度 按部门 按学历 按职级 按月份 起始日期 结束日期 应用时间 指标：人才结构 对象：内部在职 维度：按部门 部门：全部授权部门 数据截至：2026-12-17 15:50 统计合计 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_02_talents.png",
+            "01_hr_demo_02_talents_lower.png"
+          ],
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1655,
+            "viewportHeight": 1080,
+            "textPreview": "在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选池 7 人 查看外部储备人才档案 筛选 L3 及以上人才 13 人 其中 A 级高潜骨干 10 人 筛选 支持按能力与履历智能语义搜人，自动遵循角色权限隔离，列表手机号已默认脱敏保护 语义搜人 批量上传简历 PDF / Word / 图片 高频语义示例： 政企大模型研发骨干 政务数据治理专家 硕士以上 AI 青年高潜 按 Enter 启动小呱语义检索 全部人才 21 在职员工 14 外部储备 7 全部",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "人才档案详情抽屉",
+          "files": [
+            "01_hr_demo_02_talents_detail_drawer.png"
+          ],
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1667,
+            "viewportHeight": 1080,
+            "textPreview": "在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选池 7 人 查看外部储备人才档案 筛选 L3 及以上人才 13 人 其中 A 级高潜骨干 10 人 筛选 支持按能力与履历智能语义搜人，自动遵循角色权限隔离，列表手机号已默认脱敏保护 语义搜人 批量上传简历 PDF / Word / 图片 高频语义示例： 政企大模型研发骨干 政务数据治理专家 硕士以上 AI 青年高潜 按 Enter 启动小呱语义检索 全部人才 21 在职员工 14 外部储备 7 全部",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_03_matching.png",
+            "01_hr_demo_03_matching_lower.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1904,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "files": [
+            "01_hr_demo_03_matching_tab2_权重试算对照.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "files": [
+            "01_hr_demo_03_matching_tab3_继任梯队与培养草稿.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2498,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_04_assessments.png"
+          ],
+          "diag": {
+            "url": "/assessments",
+            "h1": "智能测评",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "智能测评 统筹题库质量、冻结试卷版本、审批派发与评分复核全链路。 测评任务 题库与质量 冻结试卷版本 AI 按岗出卷 全部测评 5 份 草稿待审 1 份 查看 待作答 2 份 已下发的测评任务 查看 已完成 2 份 查看能力报告 查看 测评均分 75.1 分 仅统计已出分的试卷 查看 全部测评 5 待作答 2 已完成 2 草稿待审 1 刷新 大模型全栈工程师·张伟能力测评 待作答 伟 张伟 · 数字化研发部 · L3 6 题 · 30 分钟 进度 2 / 4 50% 生成试卷 审批下发 提交答卷 待完成 生成报告 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_05_training.png",
+            "01_hr_demo_05_training_lower.png"
+          ],
+          "diag": {
+            "url": "/training",
+            "h1": "短板诊断、千人千面培训与成长台账",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2108,
+            "viewportHeight": 1080,
+            "textPreview": "短板诊断、千人千面培训与成长台账 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。 张伟（数字化研发部 · L3） 林清源（AI创新中心 · L5） 陈思远（AI创新中心 · L4） 王海涛（数据治理部 · L4） 赵梦琪（数据治理部 · L3） 周明轩（数字化研发部 · L3） 刘雅楠（数字化研发部 · L3） 孙浩然（数字化研发部 · L2） 吴佳怡（政务交付部 · L2） 郑国栋（政务交付部 · L4） 何晓彤（人力资源部 · L3） 马俊杰（数",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/training/diagnosis/1",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/talents/1/growth-timeline",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/diagnosis/1",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/talents/1/growth-timeline",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_06_analytics.png"
+          ],
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员范围和统计指标。结果可导出为 Word 或 PDF。 青年梯队 各部门 35 岁及以下青年骨干分布 统计各部门35岁及以下本科及以上青年骨干人才分布 学历结构 全单位人才库最高学历层次占比 统计全单位人才库最高学历层次人数占比 六维能力 全员六维能力雷达平均分对比 对比全员六维能力雷达平均分情况 职级趋势 L1 到 L5 能力职级梯队分布趋势 按能力职级 L1 到 L5 统计人才梯队分布趋势 已",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_07_knowledge.png"
+          ],
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 制度问答 知识图谱探索 已授权 2 份文档 · 2 条条款 授权检索制度库 2 份 人力资源部人才引进、查重合并与定级操作细则.txt HR 业务级 1 条条款 2026全员数字化培训与能力认证通用办法.txt 全员公开 1 条条款 制度咨询历史 新对话 在职员工每年必须完成多少学时的数字化与AI培训？ 在职员工每年必须完成多少学时的数字化与AI培训？ 在职员工每年必须完成多少学时的数字化与AI培训？ 青脉小呱 · 企业制度问答 按当前",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "子标签：知识图谱探索",
+          "files": [
+            "01_hr_demo_07_knowledge_tab2_知识图谱探索.png"
+          ],
+          "diag": {
+            "url": "/knowledge?tab=graph",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 制度问答 知识图谱探索 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 30 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_08_graph.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2269,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 清空当前图谱 授权实体检索 30 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开发工程师 岗位 数字化人才发展专员 岗位 张伟 人才 林清源 人才 陈思远 人才 王海涛 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "布局模式：分层放射",
+          "files": [
+            "01_hr_demo_08_graph_radial.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2269,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 清空当前图谱 授权实体检索 30 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开发工程师 岗位 数字化人才发展专员 岗位 张伟 人才 林清源 人才 陈思远 人才 王海涛 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_09_approvals.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 暂无多级审批 配置模板后，新申请将按节点流转；历史单步申请在兼容待办中处理。 选择一项审批 查看受控变更、节点进度和执行结果。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "files": [
+            "01_hr_demo_09_approvals_tab2_收件箱.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 张伟个性化培训计划下发确认 · 未读 依据岗位能力差距配课，待 HR 确认后下发 查看详情 大模型全栈工程师·张伟能力测评下发确认 [已被新申请替代] AI已完成按岗差异化组卷，待HR确认 查看详情 张伟个性化培训计划下发确认 [已被新申请替代] 依据岗位能力差距配课，待 HR 确认后下发 查看详情 张伟个性化培训计划下发确认 [已批准生效] 依据岗位能力差距配课，待 HR 确认后下发 查看详情 大模型全栈工程师·张伟能力测评下",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：单步兼容待办",
+          "files": [
+            "01_hr_demo_09_approvals_tab3_单步兼容待办.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 人机协同与经办复核审批台 AI 敏感写操作挂起把关 + 人工职级调整“经办复核分离”，左侧极速点选、右侧差异核对与原位边改边批。 待核准 3 已批准 3 已驳回 0 已作废 2 全部记录 8 事项类型： 全部三类 职级调整 档案合并 测评/培训派发 当前视图 3 条 · 全站待核准 3 条 审批收件箱 3 项 任务派发 待核准 测评与培训派发确认 请核对受控变更与证据 单号 #10 任务派发 待核准 测评与培训派发确认 请核对受",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_10_skills.png"
+          ],
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1213,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件 8 个 内置能力与扩展流程统一管理 查看 当前启用态技能 8 个 开关切换后全站实时生效 查看 外部扩展工作流 1 个 支持低代码工作流动态挂载 查看 累计智能体调用 112 次 全链路写入 AI 安全审计表 查看 全部技能 8 运行中 8 已停用 0 外部扩展 1 核心规则受系统安全保护，可通过业务偏好按年度人才导向灵活调优 合成解析验收 平台内置能力 累计调用 3 次 已启用 业务偏好配置（按年",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核未启用",
+          "files": [
+            "01_hr_demo_10_skills_tab2_模型路由与复核未启用.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [
+              "当前账号角色无权执行此操作"
+            ],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 真实模型运行配置 状态待核验 仅处理当前合成专用空间。密钥保存在服务端；配置完成不代表供应商能力已实测。 当前账号角色无权执行此操作 模型路由与复核能力未启用 当前环境尚未开放 models:v1 能力标识。为遵守权限与发布边界，前端未发起模型路由或复核接口请求，等待主会话完成联调并开放能力后即可使用。 模型输出核验与复核差异 请选择助手运行记录 统一核查结构模板、数字口径、证据出处与独立模型复核结论；",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/admin/model-runtime",
+                "status": 403,
+                "message": "当前账号角色无权执行此操作"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/admin/model-runtime",
+                "status": 403,
+                "message": "当前账号角色无权执行此操作"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "files": [
+            "01_hr_demo_10_skills_tab3_流程版本与运行.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 流程版本与运行 扩展服务离线不影响核心业务。所有输出仅为草稿，敏感操作仍需独立审批。 刷新流程 流程 版本 测试 / 发布 操作 部门培养草稿 v1 · #2 测试通过 / 已发布 管理 2 制度变更影响 v1 · #3 测试通过 / 已发布 管理 3 人才月报 v1 · #1 测试通过 / 已发布 管理 1 查询运行 登记新流程版本",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "files": [
+            "01_hr_demo_11_operations.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 对象类型 人才档案 岗位模型 匹配权重 制度文件 培训课程 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，查看当前有权访问的历史版本。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "exec_demo",
+      "displayName": "分管领导·李总",
+      "roleCode": "executive",
+      "dataScope": "all",
+      "deptId": null,
+      "features": [
+        "access:grants",
+        "access:v1",
+        "assistant:v1",
+        "nav:admin",
+        "nav:analytics",
+        "nav:approvals",
+        "nav:dashboard",
+        "nav:graph",
+        "nav:knowledge",
+        "nav:matching",
+        "nav:operations",
+        "policy:bounded",
+        "reviews:v1",
+        "versions:policy",
+        "versions:position",
+        "versions:v1",
+        "versions:weights"
+      ],
+      "actions": [
+        "access_grants:approve",
+        "access_grants:revoke"
+      ],
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心3"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        },
+        {
+          "href": "/admin",
+          "label": "组织与安全审计"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_01_dashboard.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "晚上好，李总",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "12月17日星期四 工作台首页 人才驾驶舱 晚上好，李总 有 3 项审批待核准，6 个岗位需要补充人员。 向小呱问数 在库人才 0 人 其中 L3 及以上 0 人 内部在职 0 人 覆盖 0 个部门 外部储备 0 人 占人才总量 — 岗位缺口 19 人 涉及 6 个岗位 各部门人才分布 查看明细 暂无可展示的记录 按档案所属部门统计 待办与岗位预警 9 审批中心 大模型全栈工程师 数字化研发部 · 达标 0 / 5 人 缺 5 人 AI智能体架构师 AI创新中心 · 达标 0 / 4 人 缺 4 人 数据治理高级专",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "files": [
+            "02_exec_demo_01_dashboard_tab2_人才驾驶舱.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当前口径分析并导出 人才结构 职级梯队 人才九宫格 岗位缺口 关键继任 培养成效 授权部门 全部授权部门 统计对象 内部在职 外部储备 全量人才 分组维度 按部门 按学历 按职级 按月份 起始日期 结束日期 应用时间 指标：人才结构 对象：内部在职 维度：按部门 部门：全部授权部门 数据截至：2026-12-17 15:52 统计合计 14 人才结构 统计分母 14 按当前授权范围分母计算 分组条目",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_02_matching.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 6 个岗位有缺口 共缺 19 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 4 席 在职占编 / 目标编制 0 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 4 AI创新中心 · 硕士+ ·",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "files": [
+            "02_exec_demo_02_matching_tab2_权重试算对照.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 6 个岗位有缺口 共缺 19 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 4 席 在职占编 / 目标编制 0 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 4 AI创新中心 · 硕士+ ·",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "files": [
+            "02_exec_demo_02_matching_tab3_继任梯队与培养草稿.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 6 个岗位有缺口 共缺 19 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 4 席 在职占编 / 目标编制 0 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 4 AI创新中心 · 硕士+ ·",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_03_analytics.png"
+          ],
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员范围和统计指标。结果可导出为 Word 或 PDF。 青年梯队 各部门 35 岁及以下青年骨干分布 统计各部门35岁及以下本科及以上青年骨干人才分布 学历结构 全单位人才库最高学历层次占比 统计全单位人才库最高学历层次人数占比 六维能力 全员六维能力雷达平均分对比 对比全员六维能力雷达平均分情况 职级趋势 L1 到 L5 能力职级梯队分布趋势 按能力职级 L1 到 L5 统计人才梯队分布趋势 已",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_04_knowledge.png"
+          ],
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级 + 管理决策级】全量制度条款 制度问答 知识图谱探索 已授权 3 份文档 · 3 条条款 授权检索制度库 3 份 核心数智骨干专项激励与关键岗位梯队决策方案.txt 管理决策级 1 条条款 人力资源部人才引进、查重合并与定级操作细则.txt HR 业务级 1 条条款 2026全员数字化培训与能力认证通用办法.txt 全员公开 1 条条款 制度咨询历史 新对话 暂无历史制度咨询会话 青脉小呱 · 企业制度问答 按当前授权与生效日期精准检索制度原文。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "子标签：知识图谱探索",
+          "files": [
+            "02_exec_demo_04_knowledge_tab2_知识图谱探索.png"
+          ],
+          "diag": {
+            "url": "/knowledge?tab=graph",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级 + 管理决策级】全量制度条款 制度问答 知识图谱探索 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 11 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_05_graph.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1050,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 清空当前图谱 授权实体检索 11 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开发工程师 岗位 数字化人才发展专员 岗位 探索跳数与分层筛选 关系探索跳数（1～3 跳） ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_06_approvals.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 暂无多级审批 配置模板后，新申请将按节点流转；历史单步申请在兼容待办中处理。 选择一项审批 查看受控变更、节点进度和执行结果。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "files": [
+            "02_exec_demo_06_approvals_tab2_收件箱.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 暂无消息 新的待办和执行回执会显示在这里。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：单步兼容待办",
+          "files": [
+            "02_exec_demo_06_approvals_tab3_单步兼容待办.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 人机协同与经办复核审批台 AI 敏感写操作挂起把关 + 人工职级调整“经办复核分离”，左侧极速点选、右侧差异核对与原位边改边批。 待核准 3 已批准 3 已驳回 0 已作废 2 全部记录 8 事项类型： 全部三类 职级调整 档案合并 测评/培训派发 当前视图 3 条 · 全站待核准 3 条 审批收件箱 3 项 任务派发 待核准 测评与培训派发确认 请核对受控变更与证据 单号 #10 任务派发 待核准 测评与培训派发确认 请核对受",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_07_operations.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 对象类型 岗位模型 匹配权重 制度文件 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，查看当前有权访问的历史版本。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "默认视图",
+          "files": [
+            "02_exec_demo_08_admin.png"
+          ],
+          "diag": {
+            "url": "/admin",
+            "h1": "授权管理",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "授权管理 查看当前账号可处理的授权事项。 限时访问授权 限时访问授权与敏感详情边界控制 运维管理员默认不可查看敏感档案详情；须按当前空间对象、字段、用途与期限提交申请，经 HR 负责人或管理层批准后方可在有效期内只读核查。 刷新授权状态 授权审批视角：核查管理员限时访问申请并把关范围与期限 请核对申请人的核查用途、目标档案对象、申请字段与有效时间窗；批准后可随时撤销，且系统严格禁止申请人自审。 限时授权生命周期态势（共 0 条） 全部 (0) 待审批 (0) 生效中 (0) 已到期 (0) 已撤销 (0) 已驳回 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "emp_zhangwei",
+      "displayName": "研发骨干·张伟",
+      "roleCode": "employee",
+      "dataScope": "self",
+      "deptId": 11,
+      "features": [
+        "access:v1",
+        "assistant:v1",
+        "nav:assessments",
+        "nav:dashboard",
+        "nav:graph",
+        "nav:knowledge",
+        "nav:operations",
+        "nav:training",
+        "policy:bounded",
+        "versions:policy",
+        "versions:v1"
+      ],
+      "actions": [],
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_01_dashboard.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "晚上好，张伟",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "12月17日星期四 晚上好，张伟 还有 2 份测评和 2 项培训计划待完成。 向小呱问制度 待完成测评 2 份 查看试卷和答题时限 已完成测评 2 份 查看个人测评报告 在学计划 2 项 含已逾期的计划 已打卡课程 1 门 在学计划共 4 门 我的学习进度 查看明细 按培训计划统计课程打卡情况 学习待办 4 大模型全栈工程师·张伟能力测评 答题限时 30 分钟 测评 2026第四季度AI智能体架构师储备摸底测评 答题限时 30 分钟 测评 张伟岗位能力提升计划 课程打卡进度 0% 学习 张伟·冲击 L4 智能体架构",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_02_assessments.png"
+          ],
+          "diag": {
+            "url": "/assessments",
+            "h1": "我的测评",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "我的测评 开始后由服务端统一计时，刷新可自动续答，未交卷前不展示参考答案。 全部测评 4 份 我的测评记录 查看 待作答 2 份 已下发且仍可作答 查看 已完成 2 份 查看能力报告 查看 测评均分 75.1 分 仅统计已出分的试卷 查看 全部测评 4 待作答 2 已完成 2 刷新 大模型全栈工程师·张伟能力测评 待作答 伟 研发骨干·张伟 30 分钟 尚未开始 0% 收到试卷 开始作答 待完成 提交答卷 生成报告 卷版 #1 · 下发 2026-12-16 开始作答 2026第四季度AI智能体架构师储备摸底测评 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_03_training.png",
+            "03_emp_zhangwei_03_training_lower.png"
+          ],
+          "diag": {
+            "url": "/training",
+            "h1": "我的能力短板赋能与成长轨迹",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1988,
+            "viewportHeight": 1080,
+            "textPreview": "我的能力短板赋能与成长轨迹 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。 岗位对标诊断 张伟 对标岗位《大模型全栈工程师》 管理潜质 缺口 -70 分 当前实测 0 达标线 70 项目协同 缺口 -82 分 当前实测 0 达标线 82 已下发的培训计划与打卡进度 完成全部必修课件阅读打卡后解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账） 2 项计划 张伟岗位能力提升计划 学习进行中 打卡进度 0/2（0%） · 截止 2027-01-0",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_04_knowledge.png"
+          ],
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前仅检索【全员公开】制度条款（自动隔离 HR/决策机密内容） 制度问答 知识图谱探索 已授权 1 份文档 · 1 条条款 授权检索制度库 1 份 2026全员数字化培训与能力认证通用办法.txt 全员公开 1 条条款 制度咨询历史 新对话 暂无历史制度咨询会话 青脉小呱 · 企业制度问答 按当前授权与生效日期精准检索制度原文。每条结论附版本与条款定位，无有效依据时如实说明原因，不编造口径。 职级晋升 技术序列晋升 L4 专家需要满足什么年限与测评成绩门槛？ 测训规范 在线能力测评切屏规",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "子标签：知识图谱探索",
+          "files": [
+            "03_emp_zhangwei_04_knowledge_tab2_知识图谱探索.png"
+          ],
+          "diag": {
+            "url": "/knowledge?tab=graph",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前仅检索【全员公开】制度条款（自动隔离 HR/决策机密内容） 制度问答 知识图谱探索 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 0 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 当前条件下暂无可访问实体 探索跳数与分层筛选 关系探索跳数（1～3 跳） 1 跳 2 跳 3 跳 关系分层显示 全部 仅事实 仅推断 关系类型过滤（不选表示全部） 具备技能 岗位要求技能 参与项目 担任岗位 所属组织",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_05_graph.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 0 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 当前条件下暂无可访问实体 探索跳数与分层筛选 关系探索跳数（1～3 跳） 1 跳 2 跳 3 跳 关系分层显示 全部 仅事实 仅推断 关系类型过滤（不选表示全部） 具备技能 岗位要求技能 参与项目 担任岗位 所属组织 适用制度 适用日期（可选） 探索局部图谱 请先在左侧选择授权实体开始探索 选择人才、岗位、技能、项目或制度后，可展",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "files": [
+            "03_emp_zhangwei_06_operations.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 对象类型 制度文件 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，查看当前有权访问的历史版本。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "admin_demo",
+      "displayName": "系统管理员·陈工",
+      "roleCode": "admin",
+      "dataScope": "all",
+      "deptId": 11,
+      "features": [
+        "access:grants",
+        "access:mask_rules",
+        "access:roles",
+        "access:v1",
+        "admin:operations",
+        "assistant:v1",
+        "audit:v1",
+        "backups",
+        "graph:sync",
+        "models:v1",
+        "nav:admin",
+        "nav:dashboard",
+        "nav:graph",
+        "nav:knowledge",
+        "nav:operations",
+        "nav:skills",
+        "policy:bounded",
+        "quality",
+        "reviews:templates",
+        "simulations",
+        "tasks",
+        "versions:policy",
+        "versions:v1"
+      ],
+      "actions": [
+        "access_grants:apply",
+        "access_grants:revoke",
+        "backups:manage",
+        "graph:rebuild",
+        "health:probe",
+        "mask_rules:manage",
+        "models:manage",
+        "policy:manage",
+        "quality:scan",
+        "roles:manage",
+        "simulations:manage",
+        "skills:manage"
+      ],
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        },
+        {
+          "href": "/admin",
+          "label": "组织与安全审计"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_01_dashboard.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [
+              "数据加载或 AI 服务响应异常当前账号角色无权执行此操作重新尝试"
+            ],
+            "hasErrorTitle": true,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "数据加载或 AI 服务响应异常 当前账号角色无权执行此操作 重新尝试",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_02_knowledge.png"
+          ],
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前拥有全密级制度运维与检索权限 制度问答 知识图谱探索 已授权 3 份文档 · 3 条条款 分级制度与版本管理 授权检索制度库 3 份 核心数智骨干专项激励与关键岗位梯队决策方案.txt 管理决策级 1 条条款 人力资源部人才引进、查重合并与定级操作细则.txt HR 业务级 1 条条款 2026全员数字化培训与能力认证通用办法.txt 全员公开 1 条条款 制度咨询历史 新对话 技术序列晋升 L4 专家需要满足什么年限与测评成绩门槛？ 青脉小呱 · 企业制度问答 按当前授权与生效日期",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "子标签：知识图谱探索",
+          "files": [
+            "04_admin_demo_02_knowledge_tab2_知识图谱探索.png"
+          ],
+          "diag": {
+            "url": "/knowledge?tab=graph",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前拥有全密级制度运维与检索权限 制度问答 知识图谱探索 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 同步水位与重建 授权实体检索 0 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 当前条件下暂无可访问实体 探索跳数与分层筛选 关系探索跳数（1～3 跳） 1 跳 2 跳 3 跳 关系分层显示 全部 仅事实 仅推断 关系类型过滤（不选表示全部） 具备技能 岗位要求技能 参与项目 担任岗位 所属组织 适用制度 适",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_03_graph.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 同步水位与重建 授权实体检索 0 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 当前条件下暂无可访问实体 探索跳数与分层筛选 关系探索跳数（1～3 跳） 1 跳 2 跳 3 跳 关系分层显示 全部 仅事实 仅推断 关系类型过滤（不选表示全部） 具备技能 岗位要求技能 参与项目 担任岗位 所属组织 适用制度 适用日期（可选） 探索局部图谱 请先在左侧选择授权实体开始探索 选择人才、岗位、技能、项",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_04_skills.png"
+          ],
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1213,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 已开放 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件 8 个 内置能力与扩展流程统一管理 查看 当前启用态技能 8 个 开关切换后全站实时生效 查看 外部扩展工作流 1 个 支持低代码工作流动态挂载 查看 累计智能体调用 112 次 全链路写入 AI 安全审计表 查看 全部技能 8 运行中 8 已停用 0 外部扩展 1 核心规则受系统安全保护，可通过业务偏好按年度人才导向灵活调优 接入自定义工作流 合成解析验收 平台内置能力 累计调用 3 次 已启用 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核已开放",
+          "files": [
+            "04_admin_demo_04_skills_tab2_模型路由与复核已开放.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2859,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 已开放 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 真实模型运行配置 真实大模型 仅处理当前合成专用空间。密钥保存在服务端；配置完成不代表供应商能力已实测。 配置：已配置 · 数据策略：仅合成资料 · 向量索引：就绪 文本生成 · qwen-plus 已配置（实际可用性待供应商验证） 向量检索 · text-embedding-v4 已配置（实际可用性待供应商验证） 重排 · gte-rerank-v2 已配置（实际可用性待供应商验证） 图像/OCR ·",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "files": [
+            "04_admin_demo_04_skills_tab3_流程版本与运行.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 已开放 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 流程版本与运行 扩展服务离线不影响核心业务。所有输出仅为草稿，敏感操作仍需独立审批。 刷新流程 流程 版本 测试 / 发布 操作 部门培养草稿 v1 · #2 测试通过 / 已发布 管理 2 制度变更影响 v1 · #3 测试通过 / 已发布 管理 3 人才月报 v1 · #1 测试通过 / 已发布 管理 1 查询运行 登记新流程版本",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_05_operations.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 审计与报告 运行任务 AI评测管理 对象类型 制度文件 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，查看当前有权访问的历史版本。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "子标签：审计与报告",
+          "files": [
+            "04_admin_demo_05_operations_tab2_审计与报告.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 审计与报告 运行任务 AI评测管理 请求追踪与异常报告 查询链路 下载近7天审计报告 按请求标识串联业务与模型记录 原始敏感正文和上游错误内容不会显示在审计链路或报告中。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "子标签：运行任务",
+          "files": [
+            "04_admin_demo_05_operations_tab3_运行任务.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 审计与报告 运行任务 AI评测管理 任务与备份 AI评测管理 任务与备份 查看全单位后台任务，核对执行结果和备份状态。 服务监控 MySQL 正常 PostgreSQL 正常 Redis 正常 任务列表 备份管理 全部状态 排队中 执行中 待审批 已暂停 重试中 已完成 失败 已取消 刷新 立即备份 任务 状态 分项结果 进度 操作 completed#25 已完成 成功 0 失败 0 未执行 1 100% 详情 analytics_expo",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "默认视图",
+          "files": [
+            "04_admin_demo_06_admin.png"
+          ],
+          "diag": {
+            "url": "/admin",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1373,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 AI 累计调用次数 507 次 覆盖全站五大智能助手与制度问答 累计智能计算用量 124,416 字词 输入与输出综合计量统计 平均响应耗时 1213 ms AI 分析处理平均响应时间 异常错误率 6.71% 含超时重试与安全降级监测",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：业务安全审计日志",
+          "files": [
+            "04_admin_demo_06_admin_tab2_业务安全审计日志.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=audit",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1097,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 全部敏感操作动作 账号登录 审批通过 审批驳回 导出分析报告 调整 AI 技能开关 删除人才档案 查询审计轨迹 审计时间 操作人 / 角色 动作类型 目标资源 变更明细 来源 IP 2026-12-17 15:53:22 admin_",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：部门组织与角色账号",
+          "files": [
+            "04_admin_demo_06_admin_tab3_部门组织与角色账号.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=org",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 单位组织部门（5） 组织编制与盘点 新增部门 数字化研发部 编码 DEPT_RND · ID 11 改名同步 AI创新中心 编码 DEPT_AI · ID 12 改名同步 数据治理部 编码 DEPT_DATA · ID 13 改名同步",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：角色与字段脱敏",
+          "files": [
+            "04_admin_demo_06_admin_tab4_角色与字段脱敏.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=roles_mask",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2369,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 角色权限、六类数据范围与动态字段脱敏 显式拒绝优先于允许规则；未授权敏感字段默认隐藏；变更角色或脱敏规则后立即刷新授权代次。 角色与六类范围 动态字段脱敏矩阵 刷新配置 角色总数（预设 / 自定义） 6 （本页含 2 个自定义角色） ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：限时访问授权",
+          "files": [
+            "04_admin_demo_06_admin_tab5_限时访问授权.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=grants",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 限时访问授权与敏感详情边界控制 运维管理员默认不可查看敏感档案详情；须按当前空间对象、字段、用途与期限提交申请，经 HR 负责人或管理层批准后方可在有效期内只读核查。 刷新授权状态 发起限时访问申请 默认受限状态：系统管理员敏感详情默",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：模拟数据管理",
+          "files": [
+            "04_admin_demo_06_admin_tab6_模拟数据管理.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=simulations",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 合成数据来源声明 普通业务页面保持正常业务文案 合成企业模拟运行与空间隔离控制台 在管理后台统一核验合成企业来源、固定随机种子、数据规模、虚拟时间游标与重置空间目标；支持关闭页面后按原运行编号回查。 新建模拟运行 输入历史运行编号可立",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "子标签：数据质量中心",
+          "files": [
+            "04_admin_demo_06_admin_tab7_数据质量中心.png"
+          ],
+          "diag": {
+            "url": "/admin?tab=quality",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [
+              "数据质量异常列表加载失败系统内部服务异常，请稍后重试重新尝试"
+            ],
+            "hasErrorTitle": true,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批模板 · 顺序与会签 组织架构、角色权限与安全审计看板 统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。 AI 运行与用量监控 业务安全审计日志 部门组织与角色账号 角色与字段脱敏 限时访问授权 模拟数据管理 数据质量中心 数据质量中心 当前空间 · sim-anomaly-01 仅生成修复草稿 · 禁止直接修改源数据 六类数据质量巡检、证据下钻与非破坏性修复草稿 覆盖完整性缺失、重复记录、时间冲突、证书过期、孤立记录及索引一致性偏差；跨空间严格隔离，修",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/quality/issues?space=sim-anomaly-01&page=1&page_size=10",
+                "status": 500,
+                "message": "系统内部服务异常，请稍后重试"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "username": "synthetic.demo.hr_reviewer",
+      "displayName": "合成演示·独立HR复核",
+      "roleCode": "hr",
+      "dataScope": "all",
+      "deptId": 15,
+      "features": [
+        "access:v1",
+        "assistant:v1",
+        "nav:analytics",
+        "nav:approvals",
+        "nav:assessments",
+        "nav:dashboard",
+        "nav:graph",
+        "nav:knowledge",
+        "nav:matching",
+        "nav:operations",
+        "nav:skills",
+        "nav:talents",
+        "nav:training",
+        "policy:bounded",
+        "reviews:v1",
+        "versions:archive",
+        "versions:course",
+        "versions:policy",
+        "versions:position",
+        "versions:v1",
+        "versions:weights"
+      ],
+      "actions": [],
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/talents",
+          "label": "人才档案与画像"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心3"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_01_dashboard.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "晚上好，独立HR复核",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "12月17日星期四 工作台首页 人才驾驶舱 晚上好，独立HR复核 有 3 项审批待核准，3 个岗位需要补充人员。 向小呱问数 在库人才 21 人 其中 L3 及以上 13 人 内部在职 14 人 覆盖 5 个部门 外部储备 7 人 占人才总量 33.3% 岗位缺口 5 人 涉及 3 个岗位 各部门人才分布 查看明细 另有 1 人尚未分配部门，已计入在库总量。 待办与岗位预警 6 审批中心 测评与培训派发确认 提交于 2026-12-17 审批 测评与培训派发确认 提交于 2026-12-16 审批 档案合并确认 提",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_01_dashboard_tab2_人才驾驶舱.png"
+          ],
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当前口径分析并导出 人才结构 职级梯队 人才九宫格 岗位缺口 关键继任 培养成效 授权部门 全部授权部门 数字化研发部 数据治理部 政务交付部 AI创新中心 人力资源部 统计对象 内部在职 外部储备 全量人才 分组维度 按部门 按学历 按职级 按月份 起始日期 结束日期 应用时间 指标：人才结构 对象：内部在职 维度：按部门 部门：全部授权部门 数据截至：2026-12-17 15:54 统计合计 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_02_talents.png",
+            "05_synthetic_demo_hr_reviewer_02_talents_lower.png"
+          ],
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1655,
+            "viewportHeight": 1080,
+            "textPreview": "在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选池 7 人 查看外部储备人才档案 筛选 L3 及以上人才 13 人 其中 A 级高潜骨干 10 人 筛选 支持按能力与履历智能语义搜人，自动遵循角色权限隔离，列表手机号已默认脱敏保护 语义搜人 批量上传简历 PDF / Word / 图片 高频语义示例： 政企大模型研发骨干 政务数据治理专家 硕士以上 AI 青年高潜 按 Enter 启动小呱语义检索 全部人才 21 在职员工 14 外部储备 7 全部",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_03_matching.png",
+            "05_synthetic_demo_hr_reviewer_03_matching_lower.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1904,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_03_matching_tab2_权重试算对照.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_03_matching_tab3_继任梯队与培养草稿.png"
+          ],
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2498,
+            "viewportHeight": 1080,
+            "textPreview": "人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 AI 解析新岗位 JD 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位人选 当前岗位 AI智能体架构师 AI创新中心 缺 2 席 在职占编 / 目标编制 2 / 4 人 已达标合格人数 0 人 最低学历 硕士及以上 最低工作年限 4 年+ 必备核心技能 LangGraph LangChain Milvus RAG Python 大模型架构 切换岗位（6） AI智能体架构师 缺 2 AI创",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_04_assessments.png"
+          ],
+          "diag": {
+            "url": "/assessments",
+            "h1": "智能测评",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "智能测评 统筹题库质量、冻结试卷版本、审批派发与评分复核全链路。 测评任务 题库与质量 冻结试卷版本 AI 按岗出卷 全部测评 5 份 草稿待审 1 份 查看 待作答 2 份 已下发的测评任务 查看 已完成 2 份 查看能力报告 查看 测评均分 75.1 分 仅统计已出分的试卷 查看 全部测评 5 待作答 2 已完成 2 草稿待审 1 刷新 大模型全栈工程师·张伟能力测评 待作答 伟 张伟 · 数字化研发部 · L3 6 题 · 30 分钟 进度 2 / 4 50% 生成试卷 审批下发 提交答卷 待完成 生成报告 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_05_training.png",
+            "05_synthetic_demo_hr_reviewer_05_training_lower.png"
+          ],
+          "diag": {
+            "url": "/training",
+            "h1": "短板诊断、千人千面培训与成长台账",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2108,
+            "viewportHeight": 1080,
+            "textPreview": "短板诊断、千人千面培训与成长台账 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。 张伟（数字化研发部 · L3） 林清源（AI创新中心 · L5） 陈思远（AI创新中心 · L4） 王海涛（数据治理部 · L4） 赵梦琪（数据治理部 · L3） 周明轩（数字化研发部 · L3） 刘雅楠（数字化研发部 · L3） 孙浩然（数字化研发部 · L2） 吴佳怡（政务交付部 · L2） 郑国栋（政务交付部 · L4） 何晓彤（人力资源部 · L3） 马俊杰（数",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/training/diagnosis/1",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/talents/1/growth-timeline",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/diagnosis/1",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/talents/1/growth-timeline",
+                "status": 404,
+                "message": "请求的数据不存在或已被删除"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_06_analytics.png"
+          ],
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员范围和统计指标。结果可导出为 Word 或 PDF。 青年梯队 各部门 35 岁及以下青年骨干分布 统计各部门35岁及以下本科及以上青年骨干人才分布 学历结构 全单位人才库最高学历层次占比 统计全单位人才库最高学历层次人数占比 六维能力 全员六维能力雷达平均分对比 对比全员六维能力雷达平均分情况 职级趋势 L1 到 L5 能力职级梯队分布趋势 按能力职级 L1 到 L5 统计人才梯队分布趋势 已",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/steps",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/training/plans/1/effects",
+                "status": 409,
+                "message": "旧培养计划未冻结有效报告和课程，请重新生成并审批"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_07_knowledge.png"
+          ],
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 制度问答 知识图谱探索 已授权 2 份文档 · 2 条条款 授权检索制度库 2 份 人力资源部人才引进、查重合并与定级操作细则.txt HR 业务级 1 条条款 2026全员数字化培训与能力认证通用办法.txt 全员公开 1 条条款 制度咨询历史 新对话 暂无历史制度咨询会话 青脉小呱 · 企业制度问答 按当前授权与生效日期精准检索制度原文。每条结论附版本与条款定位，无有效依据时如实说明原因，不编造口径。 职级晋升 技术序列晋升 L4 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "子标签：知识图谱探索",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_07_knowledge_tab2_知识图谱探索.png"
+          ],
+          "diag": {
+            "url": "/knowledge?tab=graph",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 制度问答 知识图谱探索 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 30 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_08_graph.png"
+          ],
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 2269,
+            "viewportHeight": 1080,
+            "textPreview": "人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 清空当前图谱 授权实体检索 30 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 数字化研发部 组织部门 AI创新中心 组织部门 数据治理部 组织部门 政务交付部 组织部门 人力资源部 组织部门 AI智能体架构师 岗位 大模型全栈工程师 岗位 数据治理高级专家 岗位 政务数智解决方案专家 岗位 前端可视化开发工程师 岗位 数字化人才发展专员 岗位 张伟 人才 林清源 人才 陈思远 人才 王海涛 ",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_09_approvals.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 暂无多级审批 配置模板后，新申请将按节点流转；历史单步申请在兼容待办中处理。 选择一项审批 查看受控变更、节点进度和执行结果。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_09_approvals_tab2_收件箱.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 张伟个性化培训计划下发确认 · 未读 依据岗位能力差距配课，待 HR 确认后下发 查看详情 大模型全栈工程师·张伟能力测评下发确认 [已被新申请替代] AI已完成按岗差异化组卷，待HR确认 查看详情 张伟个性化培训计划下发确认 [已被新申请替代] 依据岗位能力差距配课，待 HR 确认后下发 查看详情 张伟个性化培训计划下发确认 [已批准生效] 依据岗位能力差距配课，待 HR 确认后下发 查看详情 大模型全栈工程师·张伟能力测评下",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：单步兼容待办",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_09_approvals_tab3_单步兼容待办.png"
+          ],
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "审批与收件箱 逐节点核对，审批结果与执行结果分别确认。 多级审批 收件箱 单步兼容待办 人机协同与经办复核审批台 AI 敏感写操作挂起把关 + 人工职级调整“经办复核分离”，左侧极速点选、右侧差异核对与原位边改边批。 待核准 3 已批准 3 已驳回 0 已作废 2 全部记录 8 事项类型： 全部三类 职级调整 档案合并 测评/培训派发 当前视图 3 条 · 全站待核准 3 条 审批收件箱 3 项 任务派发 待核准 测评与培训派发确认 请核对受控变更与证据 单号 #10 任务派发 待核准 测评与培训派发确认 请核对受",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_10_skills.png"
+          ],
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1213,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件 8 个 内置能力与扩展流程统一管理 查看 当前启用态技能 8 个 开关切换后全站实时生效 查看 外部扩展工作流 1 个 支持低代码工作流动态挂载 查看 累计智能体调用 112 次 全链路写入 AI 安全审计表 查看 全部技能 8 运行中 8 已停用 0 外部扩展 1 核心规则受系统安全保护，可通过业务偏好按年度人才导向灵活调优 合成解析验收 平台内置能力 累计调用 3 次 已启用 业务偏好配置（按年",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核未启用",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_10_skills_tab2_模型路由与复核未启用.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [
+              "当前账号角色无权执行此操作"
+            ],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 真实模型运行配置 状态待核验 仅处理当前合成专用空间。密钥保存在服务端；配置完成不代表供应商能力已实测。 当前账号角色无权执行此操作 模型路由与复核能力未启用 当前环境尚未开放 models:v1 能力标识。为遵守权限与发布边界，前端未发起模型路由或复核接口请求，等待主会话完成联调并开放能力后即可使用。 模型输出核验与复核差异 请选择助手运行记录 统一核查结构模板、数字口径、证据出处与独立模型复核结论；",
+            "pageErrors": [],
+            "failedApis": [
+              {
+                "method": "GET",
+                "path": "/api/v1/admin/model-runtime",
+                "status": 403,
+                "message": "当前账号角色无权执行此操作"
+              },
+              {
+                "method": "GET",
+                "path": "/api/v1/admin/model-runtime",
+                "status": 403,
+                "message": "当前账号角色无权执行此操作"
+              }
+            ]
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_10_skills_tab3_流程版本与运行.png"
+          ],
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 流程版本与运行 扩展服务离线不影响核心业务。所有输出仅为草稿，敏感操作仍需独立审批。 刷新流程 流程 版本 测试 / 发布 操作 部门培养草稿 v1 · #2 测试通过 / 已发布 管理 2 制度变更影响 v1 · #3 测试通过 / 已发布 管理 3 人才月报 v1 · #1 测试通过 / 已发布 管理 1 查询运行",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "files": [
+            "05_synthetic_demo_hr_reviewer_11_operations.png"
+          ],
+          "diag": {
+            "url": "/operations",
+            "h1": "版本追溯与审计",
+            "alerts": [],
+            "hasErrorTitle": false,
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "textPreview": "版本追溯与审计 按当前权限核对历史；恢复保留原版并生成新版本。 版本比较 对象类型 人才档案 岗位模型 匹配权重 制度文件 培训课程 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，查看当前有权访问的历史版本。",
+            "pageErrors": [],
+            "failedApis": []
+          }
+        }
+      ]
+    }
+  ]
+}

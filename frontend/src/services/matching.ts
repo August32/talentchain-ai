@@ -149,10 +149,15 @@ export function classifyMatchingError(err: unknown): ClassifiedMatchingError {
       code === BUSINESS_ERROR_CODES.INTERNAL_ERROR ||
       (status !== undefined && status >= 500)
     ) {
+      const explicitQuotaMsg =
+        err.message &&
+        /上限|预算|停止|未配置|冻结/.test(err.message)
+          ? err.message
+          : null;
       return {
         kind: 'service_unavailable',
         code,
-        message: '匹配或建议服务暂不可用，请稍后重试。',
+        message: explicitQuotaMsg ?? '匹配或建议服务暂不可用，请稍后重试。',
       };
     }
     return {

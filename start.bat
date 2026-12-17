@@ -2,7 +2,7 @@
 setlocal
 title TalentChain AI 2026 - Launcher
 set "TC_RUN_AI=real"
-set "TC_RUN_MODE=Core"
+set "TC_RUN_MODE=Graph"
 if /I "%~1"=="Demo" (
     set "TC_RUN_AI=demo"
 ) else if not "%~1"=="" (

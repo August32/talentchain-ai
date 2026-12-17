@@ -422,7 +422,7 @@ async def source_signature(ctx, position, candidates):
     )
 
 
-async def freeze(ctx, position, candidates, *, reverse=False):
+async def freeze(ctx, position, candidates, *, reverse=False, explain_focus=True):
     from app.services.talent_service import digest as archive_digest
 
     baseline = await source_signature(ctx, position, candidates)
@@ -499,7 +499,8 @@ async def freeze(ctx, position, candidates, *, reverse=False):
         fail()
     official = await weights(ctx, position)
     result = [await pair(ctx, position, t, vectors.get(t.id)) for t in current]
-    from app.services.matching.explanations import explain
+    if explain_focus:
+        from app.services.matching.explanations import explain
 
-    await explain(ctx, job_id, result, baseline, ids)
+        await explain(ctx, job_id, result, baseline, ids)
     return rank(result, official), official, baseline

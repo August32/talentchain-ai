@@ -121,9 +121,15 @@ class RoutedExecution:
                 .scalars()
                 .all()
             )
-            limits = [s["batch_call_limit"] for s in [scope, *claims] if "batch_call_limit" in s]
+            limits = [
+                s["batch_call_limit"]
+                for s in [scope, *claims]
+                if s.get("batch_call_limit") is not None
+            ]
             # An explicitly managed ceiling amendment preserves immutable per-call
             # approvals and every consumed attempt; it never changes money/expiry.
+            # Setting call_limit to None removes the call-count cap while keeping
+            # the monetary budget ceiling and expiry strictly enforced.
             amendment = await db.scalar(
                 select(ControlEvent).where(
                     ControlEvent.event_key == f"model-call-ceiling:{approval.batch_id}",
@@ -133,9 +139,10 @@ class RoutedExecution:
                 )
             )
             if amendment is not None:
-                limits = [json.loads(amendment.payload_ref)["call_limit"]]
+                amended_limit = json.loads(amendment.payload_ref).get("call_limit")
+                limits = [] if amended_limit is None else [amended_limit]
             if limits:
-                if any(type(n) is not int or not 1 <= n <= 100 for n in limits):
+                if any(type(n) is not int or n < 1 for n in limits):
                     blocked("批次外部调用上限无效")
                 used = sum(s.get("attempts", 3) for s in claims)
                 if used + attempts > min(limits):

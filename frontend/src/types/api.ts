@@ -108,6 +108,7 @@ export interface DemoAccountItem {
   display_name: string;
   role_code: UserRole;
   role_label: string;
+  password_hint?: string | null;
 }
 
 export interface DemoAccountsData {

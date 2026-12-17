@@ -41,6 +41,7 @@ export function TrainingEffectsSection({
   const [effects, setEffects] = useState<TrainingEffectsOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [legacyNotice, setLegacyNotice] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   const seqRef = useRef(0);
@@ -63,6 +64,7 @@ export function TrainingEffectsSection({
     const targetEpoch = authEpoch;
     setLoading(true);
     setErrorMsg(null);
+    setLegacyNotice(null);
     setUnavailable(false);
     try {
       const data = await trainingM7Api.getEffects(targetPlanId);
@@ -107,6 +109,14 @@ export function TrainingEffectsSection({
       } else if (classified.kind === 'not_found') {
         setEffects(null);
         setUnavailable(true);
+      } else if (
+        classified.kind === 'conflict' &&
+        classified.message.includes('旧培养计划')
+      ) {
+        setEffects(null);
+        setLegacyNotice(
+          '历史旧版培养计划未冻结基线报告与复测对照口径，请查看新版培养计划的逐维对照结果。',
+        );
       } else {
         setErrorMsg(classified.message);
       }
@@ -160,6 +170,10 @@ export function TrainingEffectsSection({
 
       {loading ? (
         <SkeletonBlock className="h-16 w-full rounded-lg" />
+      ) : legacyNotice ? (
+        <p className="rounded-lg border border-border bg-elevated px-3 py-2 text-xs text-secondary">
+          {legacyNotice}
+        </p>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadEffects()} />
       ) : unavailable ? (

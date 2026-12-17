@@ -46,7 +46,12 @@ export function GraphSyncDrawer({
       setItems(Array.isArray(res.items) ? res.items : []);
     } catch (err) {
       setItems([]);
-      setErrorMsg(classifyGraphError(err).message);
+      const classified = classifyGraphError(err);
+      setErrorMsg(
+        classified.kind === 'forbidden'
+          ? '当前账号缺少运维读取权限，请切换系统管理员账号查看图谱同步水位。'
+          : classified.message,
+      );
     } finally {
       setLoading(false);
     }

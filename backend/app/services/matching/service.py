@@ -116,13 +116,15 @@ async def compare(ctx, body):
     }
 
 
-async def succession(ctx, job_id, top_k=3, *, rate=True, record=True):
+async def succession(ctx, job_id, top_k=3, *, rate=True, record=True, explain_focus=True):
     await e.authorize(ctx)
     await ctx.skill("skill_job_match", rate=rate, record=record)
     job = await e.job(ctx, job_id)
     all_visible = await e.people(ctx)
     internals = [t for t in all_visible if t.person_status == "in_service"]
-    candidates, weights, checksum = await e.freeze(ctx, job, internals)
+    candidates, weights, checksum = await e.freeze(
+        ctx, job, internals, explain_focus=explain_focus
+    )
     all_visible = await e.people(ctx)
     incumbents = [t for t in all_visible if t.job_id == job.id]
     actual = sum(t.person_status == "in_service" for t in incumbents)

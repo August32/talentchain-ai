@@ -2,6 +2,7 @@
 
 import json
 import re
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -29,16 +30,22 @@ class GraphAuthority:
     def __init__(self, ctx):
         self.ctx = ctx
 
-    async def resolve(self, kind, object_id, version=None, as_of=None):
+    async def resolve(self, kind, object_id, version=None, as_of=None, *, sessions=None):
         ctx = self.ctx
         if ctx.access is None:
             raise AppException(ErrorCode.FORBIDDEN)
         at = aware(as_of or datetime.now(UTC))
-        async with (
-            AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False) as my,
-            AsyncSession(bind=ctx.pg.bind, expire_on_commit=False) as pg,
-        ):
-            access = await AccessService(my, pg, ctx.user, ctx.access.space).refresh()
+        async with AsyncExitStack() as stack:
+            if sessions is not None:
+                my, pg, access = sessions
+            else:
+                my = await stack.enter_async_context(
+                    AsyncSession(bind=ctx.mysql.bind, expire_on_commit=False)
+                )
+                pg = await stack.enter_async_context(
+                    AsyncSession(bind=ctx.pg.bind, expire_on_commit=False)
+                )
+                access = await AccessService(my, pg, ctx.user, ctx.access.space).refresh()
             models = {
                 "talent": (TalentArchive, pg, "talent_archive", "full_name"),
                 "position": (Position, my, "position_matching", "job_name"),
@@ -234,8 +241,8 @@ class GraphAuthority:
                 snippet=snippet,
             )
 
-    async def node(self, kind, object_id, as_of=None):
-        evidence = await self.resolve(kind, object_id, as_of=as_of)
+    async def node(self, kind, object_id, as_of=None, *, sessions=None):
+        evidence = await self.resolve(kind, object_id, as_of=as_of, sessions=sessions)
         if evidence is None:
             return None
         return dict(

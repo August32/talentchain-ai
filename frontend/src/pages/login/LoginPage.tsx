@@ -3,6 +3,7 @@ import {
   KeyRound,
   Lock,
   Sparkles,
+  TextCursorInput,
   UserCheck,
   UsersRound,
 } from 'lucide-react';
@@ -17,7 +18,6 @@ import { Badge, Button, Input, SkeletonBlock } from '@/components/ui';
 
 import {
   FloatingPanelBody,
-  FloatingPanelButton,
   FloatingPanelCloseButton,
   FloatingPanelContent,
   FloatingPanelFooter,
@@ -32,7 +32,7 @@ import {
   useAuthStore,
 } from '@/stores/authStore';
 import { useResumeUploadStore } from '@/stores/resumeUploadStore';
-import type { DemoAccountsData, UserRole } from '@/types';
+import type { DemoAccountItem, DemoAccountsData, UserRole } from '@/types';
 
 const ROLE_BRIEF: Record<UserRole, string> = {
   hr: '简历批量解析查重 · 人岗匹配 · 人工审批中心',
@@ -40,6 +40,13 @@ const ROLE_BRIEF: Record<UserRole, string> = {
   employee: '限时在线能力测评 · 短板课件打卡 · 成长轨迹台账',
   admin: '组织架构与角色权限 · 知识库维护 · AI 技能与安全审计',
 };
+
+function resolveRoleBrief(account: DemoAccountItem): string {
+  if (account.username === 'synthetic.demo.hr_reviewer') {
+    return '独立复核 HR 视角 · 跨人审批校验 · 隔离确认流程';
+  }
+  return ROLE_BRIEF[account.role_code];
+}
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -57,6 +64,8 @@ export function LoginPage() {
   const [quickLoadingUser, setQuickLoadingUser] = useState<string | null>(null);
   const [hoveredRole, setHoveredRole] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [filledHint, setFilledHint] = useState<string | null>(null);
+  const [demoPanelOpen, setDemoPanelOpen] = useState(false);
 
   const [demoData, setDemoData] = useState<DemoAccountsData | null>(null);
   const [loadingDemos, setLoadingDemos] = useState(true);
@@ -91,6 +100,7 @@ export function LoginPage() {
 
   const performLogin = async (u: string, p: string, isQuick = false) => {
     setErrorMsg(null);
+    setFilledHint(null);
     if (isQuick) {
       setQuickLoadingUser(u);
     } else {
@@ -162,6 +172,28 @@ export function LoginPage() {
     }
     void performLogin(username, password, false);
   };
+
+  const resolveAccountPassword = (acc: DemoAccountItem): string =>
+    acc.password_hint || demoData?.default_password_hint || 'Talent@2026';
+
+  const handleFillAccount = (acc: DemoAccountItem) => {
+    setUsername(acc.username);
+    setPassword(resolveAccountPassword(acc));
+    setErrorMsg(null);
+    setFilledHint(
+      `已填入「${acc.role_label} · ${acc.username}」登录信息，点击上方按钮即可登录。`,
+    );
+    setDemoPanelOpen(false);
+  };
+
+  const hasIndependentCredential = Boolean(
+    demoData?.accounts.some(
+      (acc) =>
+        acc.password_hint &&
+        demoData.default_password_hint &&
+        acc.password_hint !== demoData.default_password_hint,
+    ),
+  );
 
   const lumiState: LumiState =
     submitting || quickLoadingUser
@@ -253,7 +285,10 @@ export function LoginPage() {
                   <Input
                     id="login-username"
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      if (filledHint) setFilledHint(null);
+                    }}
                     placeholder="请输入账号名，如 hr_demo"
                     className="h-11 pl-10 text-[13.5px]"
                     autoComplete="username"
@@ -274,13 +309,25 @@ export function LoginPage() {
                     id="login-password"
                     type="password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (filledHint) setFilledHint(null);
+                    }}
                     placeholder="请输入密码"
                     className="h-11 pl-10 text-[13.5px]"
                     autoComplete="current-password"
                   />
                 </div>
               </div>
+
+              {filledHint && !errorMsg && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-border-accent bg-accent-subtle/60 px-3.5 py-2 text-xs font-medium text-accent"
+                >
+                  {filledHint}
+                </div>
+              )}
 
               {errorMsg && (
                 <div
@@ -302,7 +349,7 @@ export function LoginPage() {
               </Button>
             </form>
 
-            {/* 收纳式四角色测试账号（基于 Cult UI FloatingPanel 原生组件） */}
+            {/* 收纳式本地测试账号（基于 Cult UI FloatingPanel 原生组件） */}
             {loadingDemos ? (
               <div className="mt-7 flex justify-end border-t border-border pt-5">
                 <SkeletonBlock className="h-9 w-44 rounded-lg" />
@@ -312,80 +359,121 @@ export function LoginPage() {
               demoData.accounts.length > 0 && (
                 <div className="mt-7 flex items-center justify-between gap-3 border-t border-border pt-5">
                   <span className="text-xs text-muted">
-                    快速体验不同角色视角？
+                    本地测试免查文档，快速切换角色
                   </span>
 
-                  <FloatingPanelRoot>
-                    <FloatingPanelTrigger title="四角色体验测试账号">
+                  <FloatingPanelRoot
+                    open={demoPanelOpen}
+                    onOpenChange={setDemoPanelOpen}
+                  >
+                    <FloatingPanelTrigger title="本地测试账号快捷切换">
                       <span className="inline-flex items-center gap-1.5">
                         <UsersRound
                           className="h-3.5 w-3.5 text-accent"
                           aria-hidden="true"
                         />
-                        <span>体验测试账号</span>
+                        <span>测试账号（{demoData.accounts.length}）</span>
                       </span>
                     </FloatingPanelTrigger>
 
                     <FloatingPanelContent
                       align="top-right"
-                      className="w-[436px]"
+                      className="w-[488px]"
                       headerExtra={
                         <span className="rounded-sm bg-surface px-2 py-0.5 font-mono text-[10.5px] text-muted">
-                          默认密码：{demoData.default_password_hint || 'Talent@2026'}
+                          {hasIndependentCredential
+                            ? '已自动匹配本机凭据'
+                            : `默认密码：${demoData.default_password_hint || 'Talent@2026'}`}
                         </span>
                       }
                     >
                       <FloatingPanelBody>
                         <div className="grid grid-cols-2 gap-2.5">
-                          {demoData.accounts.map((acc) => {
+                          {demoData.accounts.map((acc, idx) => {
                             const isThisLoading =
                               quickLoadingUser === acc.username;
+                            const isBusy =
+                              submitting || quickLoadingUser !== null;
+                            const isFullRow =
+                              demoData.accounts.length % 2 === 1 &&
+                              idx === demoData.accounts.length - 1;
+                            const isCurrentFilled =
+                              username.trim() === acc.username;
                             return (
-                              <FloatingPanelButton
+                              <div
                                 key={acc.username}
-                                disabled={
-                                  submitting || quickLoadingUser !== null
-                                }
-                                onMouseEnter={() =>
-                                  setHoveredRole(acc.role_label)
-                                }
-                                onMouseLeave={() => setHoveredRole(null)}
-                                onClick={() =>
-                                  void performLogin(
-                                    acc.username,
-                                    demoData.default_password_hint ||
-                                      'Talent@2026',
-                                    true,
-                                  )
-                                }
-                                className="group flex-col items-stretch"
+                                className={`group relative rounded-lg border transition-colors ${
+                                  isFullRow ? 'col-span-2' : ''
+                                } ${
+                                  isCurrentFilled
+                                    ? 'border-border-accent bg-accent-subtle/50'
+                                    : 'border-border bg-elevated/75 hover:border-border-accent hover:bg-accent-subtle/40'
+                                }`}
                               >
-                                <div className="flex items-center justify-between gap-1.5">
-                                  <div className="flex min-w-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onMouseEnter={() =>
+                                    setHoveredRole(acc.role_label)
+                                  }
+                                  onMouseLeave={() => setHoveredRole(null)}
+                                  onClick={() =>
+                                    void performLogin(
+                                      acc.username,
+                                      resolveAccountPassword(acc),
+                                      true,
+                                    )
+                                  }
+                                  className="flex w-full cursor-pointer flex-col items-stretch gap-1.5 rounded-lg px-3 py-2.5 pr-16 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  <div className="flex items-center gap-2">
                                     <PersonaAvatar
                                       name={acc.display_name}
                                       role={acc.role_code}
                                       size="sm"
                                     />
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-semibold text-primary group-hover:text-accent">
-                                        {acc.role_label}
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="truncate text-xs font-semibold text-primary group-hover:text-accent">
+                                          {acc.role_label}
+                                        </span>
+                                        {!isThisLoading && (
+                                          <ArrowUpRight className="h-3 w-3 shrink-0 text-accent opacity-0 transition-opacity group-hover:opacity-100" />
+                                        )}
                                       </div>
-                                      <div className="truncate text-[10.5px] text-muted">
-                                        {isThisLoading
-                                          ? '登录中...'
-                                          : acc.display_name}
+                                      <div className="flex items-center gap-1.5 text-[10.5px] text-muted">
+                                        <span className="truncate">
+                                          {isThisLoading
+                                            ? '正在登录…'
+                                            : acc.display_name}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="truncate font-mono">
+                                          {acc.username}
+                                        </span>
                                       </div>
                                     </div>
                                   </div>
-                                  {!isThisLoading && (
-                                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-accent opacity-0 transition-opacity group-hover:opacity-100" />
-                                  )}
-                                </div>
-                                <span className="line-clamp-2 text-[10.5px] leading-snug text-secondary">
-                                  {ROLE_BRIEF[acc.role_code]}
-                                </span>
-                              </FloatingPanelButton>
+                                  <span className="line-clamp-2 text-[10.5px] leading-snug text-secondary">
+                                    {resolveRoleBrief(acc)}
+                                  </span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleFillAccount(acc)}
+                                  title="仅回填账号和密码到登录框"
+                                  aria-label={`回填 ${acc.role_label} 账号和密码`}
+                                  className="absolute top-2 right-2 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[10.5px] font-medium text-secondary transition-colors hover:border-border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <TextCursorInput
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  <span>填入</span>
+                                </button>
+                              </div>
                             );
                           })}
                         </div>
@@ -394,7 +482,7 @@ export function LoginPage() {
                       <FloatingPanelFooter>
                         <FloatingPanelCloseButton label="收起" />
                         <span className="text-[11px] text-muted">
-                          点击任意角色一键登录工作台
+                          点卡片一键直登 · 点「填入」仅回填表单
                         </span>
                       </FloatingPanelFooter>
                     </FloatingPanelContent>

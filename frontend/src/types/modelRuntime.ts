@@ -5,7 +5,7 @@ export interface RuntimeBudget {
   budget: string;
   spent: string;
   reserved: string;
-  call_limit: number;
+  call_limit: number | null;
   calls_claimed: number;
 }
 export interface RuntimeCapability {

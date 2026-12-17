@@ -78,9 +78,8 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
   const canViewSync =
     canRebuild ||
     hasCapabilityFeature(capabilities, 'graph:sync') ||
-    hasCapabilityFeature(capabilities, 'tasks') ||
-    user?.role_code === 'hr' ||
-    user?.role_code === 'admin';
+    (!hasCapabilityFeature(capabilities, 'access:v1') &&
+      user?.role_code === 'admin');
 
   // Entity search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -440,7 +439,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                 <span>授权实体检索</span>
               </div>
               <span className="rounded-full bg-surface/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-on-inverse tabular-nums">
-                {entities.length} 项
+                {loadingEntities ? '加载中…' : `${entities.length} 项`}
               </span>
             </div>
 
@@ -490,6 +489,10 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
             <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
               {loadingEntities ? (
                 <div aria-label="正在加载授权实体" className="space-y-2">
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] text-on-inverse/75">
+                    <RefreshCw className="h-3 w-3 animate-spin" />
+                    <span>正在加载授权实体…</span>
+                  </div>
                   <SkeletonBlock className="h-10 w-full rounded-lg opacity-30" />
                   <SkeletonBlock className="h-10 w-full rounded-lg opacity-30" />
                 </div>
@@ -693,6 +696,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                 selectedEdgeKey={selectedEdgeKey}
                 onSelectEdge={(edge) => setSelectedEdgeKey(edge.key)}
                 onRetry={() => void exploreEntityPaths(selectedEntity)}
+                focusKey={selectedEntity.key}
               />
             )}
           </div>

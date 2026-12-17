@@ -191,7 +191,7 @@ async def shortages(ctx):
     ids = [job.id for job in jobs]
     alerts = []
     for job_id in ids:
-        plan = await succession(ctx, job_id)
+        plan = await succession(ctx, job_id, explain_focus=False)
         row = await position(ctx, job_id)
         dept = await ctx.mysql.get(Department, row.dept_id)
         backups = []

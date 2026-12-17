@@ -52,24 +52,38 @@ function useFloatingPanel() {
 export interface FloatingPanelRootProps {
   children: React.ReactNode;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function FloatingPanelRoot({
   children,
   className,
+  open,
+  onOpenChange,
 }: FloatingPanelRootProps) {
   const uniqueId = useId();
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [triggerRect, setTriggerRect] = useState<DOMRect | null>(null);
   const [title, setTitle] = useState('');
 
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+
+  const setOpenState = (next: boolean) => {
+    if (!isControlled) {
+      setInternalOpen(next);
+    }
+    onOpenChange?.(next);
+  };
+
   const openFloatingPanel = (rect: DOMRect) => {
     setTriggerRect(rect);
-    setIsOpen(true);
+    setOpenState(true);
   };
 
   const closeFloatingPanel = () => {
-    setIsOpen(false);
+    setOpenState(false);
   };
 
   return (
@@ -102,7 +116,7 @@ export function FloatingPanelTrigger({
   className,
   title,
 }: FloatingPanelTriggerProps) {
-  const { isOpen, openFloatingPanel, uniqueId, setTitle } = useFloatingPanel();
+  const { isOpen, openFloatingPanel, setTitle } = useFloatingPanel();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const handleClick = () => {
@@ -116,7 +130,6 @@ export function FloatingPanelTrigger({
     <motion.button
       ref={triggerRef}
       type="button"
-      layoutId={`floating-panel-trigger-${uniqueId}`}
       className={cn(
         'inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-elevated px-3 text-primary shadow-xs transition-colors hover:border-border-accent hover:bg-surface',
         className,
@@ -127,17 +140,9 @@ export function FloatingPanelTrigger({
       aria-haspopup="dialog"
       aria-expanded={isOpen}
     >
-      <motion.div
-        layoutId={`floating-panel-label-container-${uniqueId}`}
-        className="flex items-center gap-2"
-      >
-        <motion.span
-          layoutId={`floating-panel-label-${uniqueId}`}
-          className="text-xs font-semibold"
-        >
-          {children}
-        </motion.span>
-      </motion.div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold">{children}</span>
+      </div>
     </motion.button>
   );
 }
@@ -216,7 +221,6 @@ export function FloatingPanelContent({
           />
           <motion.div
             ref={contentRef}
-            layoutId={`floating-panel-${uniqueId}`}
             className={cn(
               'fixed z-50 overflow-hidden rounded-xl border border-border-accent bg-surface shadow-overlay outline-none',
               className,
@@ -249,19 +253,15 @@ function FloatingPanelTitle({
   const { uniqueId } = useFloatingPanel();
 
   return (
-    <motion.div
-      layoutId={`floating-panel-label-container-${uniqueId}`}
-      className="flex items-center justify-between gap-2 border-b border-border bg-elevated/60 px-4 py-2.5"
-    >
-      <motion.div
-        layoutId={`floating-panel-label-${uniqueId}`}
+    <div className="flex items-center justify-between gap-2 border-b border-border bg-elevated/80 px-4 py-3">
+      <div
         className="text-xs font-semibold text-primary"
         id={`floating-panel-title-${uniqueId}`}
       >
         {children}
-      </motion.div>
+      </div>
       {extra}
-    </motion.div>
+    </div>
   );
 }
 

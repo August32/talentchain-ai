@@ -64,6 +64,7 @@ export function TrainingStepsSection({
   const [steps, setSteps] = useState<TrainingStepOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [legacyNotice, setLegacyNotice] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   // Per-step selected learning_record_id (preserved on 409 conflict!)
@@ -106,6 +107,7 @@ export function TrainingStepsSection({
     const targetEpoch = authEpoch;
     setLoading(true);
     setErrorMsg(null);
+    setLegacyNotice(null);
     setUnavailable(false);
     try {
       const items = await trainingM7Api.listSteps(targetPlanId);
@@ -161,6 +163,14 @@ export function TrainingStepsSection({
       } else if (classified.kind === 'not_found') {
         setSteps([]);
         setUnavailable(true);
+      } else if (
+        classified.kind === 'conflict' &&
+        classified.message.includes('旧培养计划')
+      ) {
+        setSteps([]);
+        setLegacyNotice(
+          '历史旧版培养计划未冻结新版阶段任务与复测口径，可继续查看上方课程打卡，或查看新版培养计划。',
+        );
       } else {
         setErrorMsg(classified.message);
       }
@@ -387,6 +397,10 @@ export function TrainingStepsSection({
 
       {loading ? (
         <SkeletonBlock className="h-16 w-full rounded-lg" />
+      ) : legacyNotice ? (
+        <p className="rounded-lg border border-border bg-elevated px-3 py-2 text-xs text-secondary">
+          {legacyNotice}
+        </p>
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadSteps()} />
       ) : unavailable ? (

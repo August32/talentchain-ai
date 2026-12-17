@@ -17,8 +17,8 @@ test('真实配置先等待预算，批准与停止均显式确认；未确认�
   if(p==='/admin/model-routes')return ok({items:[],endpoints:[],total:0,page:1,page_size:100,can_manage:true});
   if(p==='/admin/model-runtime')return ok(status());
   if(p==='/admin/model-runtime/budgets'){
-   mutations.push(p);expect(route.request().postDataJSON()).toEqual({budget:'2.50',call_limit:100,confirmed:true});
-   budget={batch_id:2,status:'approved',budget:'2.50',spent:'0',reserved:'0',call_limit:100,calls_claimed:0};return ok(status());
+   mutations.push(p);expect(route.request().postDataJSON()).toEqual({budget:'2.50',call_limit:null,confirmed:true});
+   budget={batch_id:2,status:'approved',budget:'2.50',spent:'0',reserved:'0',call_limit:null,calls_claimed:0};return ok(status());
   }
   if(p==='/admin/model-runtime/stop'){mutations.push(p);expect(route.request().postDataJSON()).toEqual({confirmed:true});budget.status='stopped';return ok(status());}
   return ok({items:[],total:0});

@@ -17,12 +17,15 @@ export interface EChartBoxProps {
   option: EChartsOption;
   className?: string;
   height?: number | string;
+  onChartClick?: (params: Record<string, unknown>) => void;
 }
 
 export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
-  function EChartBox({ option, className, height = 320 }, ref) {
+  function EChartBox({ option, className, height = 320, onChartClick }, ref) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const chartRef = useRef<ECharts | null>(null);
+    const clickHandlerRef = useRef(onChartClick);
+    clickHandlerRef.current = onChartClick;
 
     useImperativeHandle(ref, () => ({
       getSnapshotBase64: () => {
@@ -45,6 +48,11 @@ export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
       }
       const instance = echarts.init(el, undefined, { renderer: 'canvas' });
       chartRef.current = instance;
+      instance.on('click', (params: unknown) => {
+        if (params && typeof params === 'object') {
+          clickHandlerRef.current?.(params as Record<string, unknown>);
+        }
+      });
 
       let lastWidth = el.clientWidth;
       let lastHeight = el.clientHeight;

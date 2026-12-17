@@ -13,6 +13,7 @@ class DemoAccountItem(StrictSnakeModel):
     display_name: str
     role_code: UserRole
     role_label: str
+    password_hint: str | None = None
 
 
 class DemoAccountsData(StrictSnakeModel):

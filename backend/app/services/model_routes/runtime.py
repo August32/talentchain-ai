@@ -6,6 +6,7 @@ have no cloud authorization here. Business services still reconstruct/mask their
 """
 
 import json
+from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -24,6 +25,8 @@ from app.services.model_routes.provider_capabilities import OfficialCapabilityTr
 from app.services.model_routes.routing import AuthorizedInputs, Registry, blocked
 
 POINTER = "real-model-runtime-active"
+_EMBEDDING_CACHE: OrderedDict[tuple[int, str, str], list[list[float]]] = OrderedDict()
+_EMBEDDING_CACHE_MAX = 256
 RESOURCES = {
     "skill_resume_parse": "talent_archive",
     "skill_semantic_search": "talent_archive",
@@ -79,7 +82,8 @@ def budget_state(batch, limits, count):
         return batch.status
     if datetime.fromisoformat(limits["expires_at"]) <= datetime.now(UTC):
         return "expired"
-    if count >= limits["call_limit"] or batch.spent + batch.reserved >= batch.budget:
+    limit = limits.get("call_limit")
+    if (limit is not None and count >= limit) or batch.spent + batch.reserved >= batch.budget:
         return "exhausted"
     return "approved"
 
@@ -110,7 +114,7 @@ async def status(ctx):
             budget=str(batch.budget),
             spent=str(batch.spent),
             reserved=str(batch.reserved),
-            call_limit=scope["call_limit"],
+            call_limit=scope.get("call_limit"),
             calls_claimed=count,
         )
     ready = configured()
@@ -290,6 +294,12 @@ class RuntimeExecution:
             if expiry <= datetime.now(UTC):
                 blocked("调用预算已到期，请重新批准；不会自动续费")
             endpoint, model = "runtime_" + capability, MODELS[capability]
+            embed_cache_key = (batch.id, model, original)
+            if capability == "embedding" and batch.spent + batch.reserved < batch.budget:
+                cached_vectors = _EMBEDDING_CACHE.get(embed_cache_key)
+                if cached_vectors is not None:
+                    _EMBEDDING_CACHE.move_to_end(embed_cache_key)
+                    return validate([list(vec) for vec in cached_vectors])
             route = await db.scalar(
                 select(ModelRoute).where(ModelRoute.endpoint_ref == endpoint, ModelRoute.scenario == scene)
             )
@@ -331,7 +341,11 @@ class RuntimeExecution:
                         capability=capability,
                         data_class="internal",
                         attempts=1,
-                        batch_call_limit=limits["call_limit"],
+                        **(
+                            {"batch_call_limit": limits["call_limit"]}
+                            if limits.get("call_limit") is not None
+                            else {}
+                        ),
                         input_limit=incoming,
                         input_byte_limit=2_000_000 if capability == "vision" else 64000,
                         output_limit=outgoing,
@@ -373,7 +387,13 @@ class RuntimeExecution:
         )
         executor.before_attempt, executor.retry_claim = self.before_attempt, self.retry_claim
         try:
-            return await executor.execute(scene, capability, payload, validate)
+            result = await executor.execute(scene, capability, payload, validate)
+            if capability == "embedding":
+                _EMBEDDING_CACHE[embed_cache_key] = [list(vec) for vec in result]
+                _EMBEDDING_CACHE.move_to_end(embed_cache_key)
+                while len(_EMBEDDING_CACHE) > _EMBEDDING_CACHE_MAX:
+                    _EMBEDDING_CACHE.popitem(last=False)
+            return result
         finally:
             self.token_usage = executor.token_usage
 

@@ -165,6 +165,78 @@ async def test_normal_executor_uses_durable_budget_and_replay(world, monkeypatch
             "training_m7_plan", "chat", {**payload, "prompt": "third"}, Answer.model_validate
         )
         assert calls == [True, True, True]
+        await db.rollback()
+        unlimited = await world.request(
+            "POST",
+            "/admin/model-runtime/call-limit",
+            role="admin",
+            json={"batch_id": batch_id, "call_limit": None, "confirmed": True},
+        )
+        assert unlimited.status_code == 200, unlimited.text
+        u_value = unlimited.json()["data"]["budget"]
+        assert u_value["call_limit"] is None and u_value["status"] == "approved"
+        await executor.execute(
+            "training_m7_plan", "chat", {**payload, "prompt": "fourth"}, Answer.model_validate
+        )
+        assert calls == [True, True, True, True]
+
+
+async def test_runtime_embedding_cache_reuses_identical_payload(world, monkeypatch, operations_policy):
+    from app.core import standard
+
+    runtime._EMBEDDING_CACHE.clear()
+    async with world.mysql() as db:
+        await operations_policy(db, 1)
+        await db.commit()
+    world.app.state.access_space_key = "synthetic-runtime"
+    world.app.state.access_policy_ready = True
+    monkeypatch.setattr(runtime, "configured", lambda: True)
+    monkeypatch.setattr(runtime, "mode", lambda: "real")
+    monkeypatch.setattr(runtime, "policy", lambda: {"approved_users": ["synthetic-test"]})
+    monkeypatch.setattr(runtime, "credentials", lambda: {"base_url": "synthetic", "api_key": "fake"})
+    monkeypatch.setattr(standard, "validate", lambda *args: None)
+    world.client.headers["Idempotency-Key"] = "unlimited-embed-cache-fixture"
+    approved = await world.request(
+        "POST",
+        "/admin/model-runtime/budgets",
+        role="admin",
+        json={"budget": "2.50", "call_limit": None, "confirmed": True},
+    )
+    assert approved.status_code == 200 and approved.json()["data"]["budget"]["call_limit"] is None
+    embed_calls = []
+
+    def cap_transport(**kwargs):
+        async def send(*args):
+            embed_calls.append(True)
+            return dict(data=[[0.1, 0.2, 0.3]], input_tokens=4, output_tokens=0)
+
+        return send
+
+    monkeypatch.setattr(runtime, "OfficialCapabilityTransport", cap_transport)
+    async with world.mysql() as db:
+        ctx1 = SimpleNamespace(
+            mysql=db,
+            user=SimpleNamespace(user_id=2, username="synthetic-test"),
+            request_id="embed-req-1",
+            recheck_access=AsyncMock(),
+            access=SimpleNamespace(refresh=AsyncMock(), any_authorized=AsyncMock(return_value=True)),
+        )
+        ctx2 = SimpleNamespace(
+            mysql=db,
+            user=SimpleNamespace(user_id=2, username="synthetic-test"),
+            request_id="embed-req-2",
+            recheck_access=AsyncMock(),
+            access=SimpleNamespace(refresh=AsyncMock(), any_authorized=AsyncMock(return_value=True)),
+        )
+        first = await runtime.RuntimeExecution(ctx1, "skill_job_match").execute(
+            "embedding", "embedding", {"texts": ["same-jd"]}, lambda v: v
+        )
+        second = await runtime.RuntimeExecution(ctx2, "skill_job_match").execute(
+            "embedding", "embedding", {"texts": ["same-jd"]}, lambda v: v
+        )
+        assert first == [[0.1, 0.2, 0.3]] and second == [[0.1, 0.2, 0.3]]
+        assert len(embed_calls) == 1
+        assert ctx2.recheck_access.await_count == 1
 
 
 def test_policy_real_projection_names_and_metadata_are_separate(monkeypatch):

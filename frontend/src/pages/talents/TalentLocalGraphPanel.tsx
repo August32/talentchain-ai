@@ -203,6 +203,8 @@ export function TalentLocalGraphPanel({
           selectedEdgeKey={selectedEdge?.key ?? null}
           onSelectEdge={setSelectedEdge}
           onRetry={() => void loadGraph()}
+          focusKey={`talent:${activeTarget.id}`}
+          compact
         />
       ) : null}
 

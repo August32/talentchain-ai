@@ -36,6 +36,8 @@ import {
 } from '@/services/matching';
 import { useAuthStore } from '@/stores/authStore';
 
+const successionPlanCache = new Map<string, SuccessionPlan>();
+
 export function SuccessionPanel({
   jobId,
   jobName,
@@ -78,49 +80,71 @@ export function SuccessionPanel({
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
 
-  const clearRestricted = useCallback((message: string) => {
-    setPlan(null);
-    setCompareIds([]);
-    setCompareOpen(false);
-    setGraphTarget(null);
-    setDraftCandidate(null);
-    setSavedDraft(null);
-    setAuthRevokedMsg(message);
-  }, []);
+  const cacheKey = `${user?.id ?? 'anon'}:${jobId}`;
 
-  const loadPlan = useCallback(async () => {
-    const seq = ++seqRef.current;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
-
-    setLoading(true);
-    setErrorMsg(null);
-    setAuthRevokedMsg(null);
-    try {
-      const res = await matchingM6Api.getSuccessionPlan(
-        jobId,
-        { top_k: 10 },
-        ac.signal,
-      );
-      if (seq !== seqRef.current || ac.signal.aborted) return;
-      setPlan(res);
-    } catch (err) {
-      if (ac.signal.aborted || seq !== seqRef.current) return;
-      const classified = classifyMatchingError(err);
-      if (
-        classified.kind === 'forbidden' ||
-        classified.kind === 'unauthorized'
-      ) {
-        clearRestricted(classified.message);
-      } else {
-        setPlan(null);
-        setErrorMsg(classified.message);
+  const clearRestricted = useCallback(
+    (message: string) => {
+      const prefix = `${user?.id ?? 'anon'}:`;
+      for (const k of successionPlanCache.keys()) {
+        if (k.startsWith(prefix)) successionPlanCache.delete(k);
       }
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [clearRestricted, jobId]);
+      setPlan(null);
+      setCompareIds([]);
+      setCompareOpen(false);
+      setGraphTarget(null);
+      setDraftCandidate(null);
+      setSavedDraft(null);
+      setAuthRevokedMsg(message);
+    },
+    [user?.id],
+  );
+
+  const loadPlan = useCallback(
+    async (forceRefresh = false) => {
+      const seq = ++seqRef.current;
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      setErrorMsg(null);
+      setAuthRevokedMsg(null);
+      if (!forceRefresh) {
+        const cached = successionPlanCache.get(cacheKey);
+        if (cached) {
+          setPlan(cached);
+          setLoading(false);
+          return;
+        }
+      }
+
+      setLoading(true);
+      try {
+        const res = await matchingM6Api.getSuccessionPlan(
+          jobId,
+          { top_k: 10 },
+          ac.signal,
+        );
+        if (seq !== seqRef.current || ac.signal.aborted) return;
+        successionPlanCache.set(cacheKey, res);
+        setPlan(res);
+      } catch (err) {
+        if (ac.signal.aborted || seq !== seqRef.current) return;
+        const classified = classifyMatchingError(err);
+        if (
+          classified.kind === 'forbidden' ||
+          classified.kind === 'unauthorized'
+        ) {
+          clearRestricted(classified.message);
+        } else {
+          setPlan(null);
+          setErrorMsg(classified.message);
+        }
+      } finally {
+        if (seq === seqRef.current) setLoading(false);
+      }
+    },
+    [cacheKey, clearRestricted, jobId],
+  );
 
   useEffect(() => {
     setCompareIds([]);
@@ -217,7 +241,7 @@ export function SuccessionPanel({
 
   const handleRefreshAfterConflict = async () => {
     setDraftConflictMsg(null);
-    await loadPlan();
+    await loadPlan(true);
   };
 
   const handleReloadDraft = async () => {
@@ -282,7 +306,7 @@ export function SuccessionPanel({
         <ErrorState
           title="加载继任梯队失败"
           message={errorMsg}
-          onRetry={() => void loadPlan()}
+          onRetry={() => void loadPlan(true)}
         />
       </div>
     );
@@ -303,9 +327,16 @@ export function SuccessionPanel({
     <div className="space-y-4 p-5 text-xs">
       {/* 1. 授权口径与岗位编制汇总（储备不占编制，qualified_count 单列） */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-accent bg-accent-subtle/40 px-4 py-2.5 text-secondary">
-        <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 shrink-0 text-accent" />
-          <span>{plan.scope_note || '当前授权可见范围继任分析'}</span>
+        <div className="flex items-start gap-2">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          <div className="space-y-0.5">
+            <div className="font-medium text-primary">
+              面向内部后备梯队培养：核算编制空缺与达标数、识别内部可培养人选，并起草不自动生效的培养建议草稿。
+            </div>
+            <div className="text-[11px] text-secondary">
+              {plan.scope_note || '当前授权可见范围继任分析'}
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums">
           <Badge tone="neutral">岗位版本 v{plan.job_version}</Badge>
@@ -319,7 +350,7 @@ export function SuccessionPanel({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => void loadPlan()}
+            onClick={() => void loadPlan(true)}
           >
             <RefreshCw className="h-3 w-3" />
             刷新继任证据

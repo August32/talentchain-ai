@@ -1,6 +1,6 @@
 # Local interview launcher. Production defaults and user processes are not modified.
 param([ValidateSet('start','stop','status','restart')][string]$Action='start',
-      [ValidateSet('Core','Graph','Workflow')][string]$Mode='Core',
+      [ValidateSet('Core','Graph','Workflow')][string]$Mode='Graph',
       [ValidateSet('real','demo')][string]$AI='real')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
@@ -33,14 +33,20 @@ if ($Action -in @('stop','restart')) {
     $records=@()
     $Action='start'
 }
-# Reopening the existing healthy Core instance requires no infrastructure changes.
-if ($Mode -eq 'Core' -and $records.Count -gt 0) {
+# Reopening an existing healthy Core/Graph instance requires no infrastructure changes.
+if ($Mode -in @('Core','Graph') -and $records.Count -gt 0) {
+    $expected=@('backend','frontend','worker-tasks','worker-reviews','worker-analytics','worker-talents')
+    if ($Mode -eq 'Graph') { $expected += 'worker-graph' }
     $matching=$true
-    foreach ($name in @('backend','frontend','worker-tasks','worker-reviews','worker-analytics','worker-talents')) {
+    foreach ($name in $expected) {
         $record=$records | Where-Object {$_.name -eq $name} | Select-Object -First 1
         if (-not $record -or -not (Owned $record)) { $matching=$false; break }
         $oldScript=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($record.encoded))
         if (-not $oldScript.Contains("TC_AI_MODE='$AI'")) { $matching=$false; break }
+    }
+    if ($matching -and $Mode -eq 'Graph') {
+        $neo=Get-NetTCPConnection -LocalPort 27687 -State Listen -ErrorAction SilentlyContinue
+        if (-not $neo) { $matching=$false }
     }
     if ($matching) {
         try {

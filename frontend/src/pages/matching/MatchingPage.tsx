@@ -80,7 +80,9 @@ export function MatchingPage() {
   const [alerts, setAlerts] = useState<PositionShortageAlertOut[]>([]);
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [alertsLoading, setAlertsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [alertsError, setAlertsError] = useState<string | null>(null);
 
   // Bidirectional matching mode & right-panel sub-tab
   const [mode, setMode] = useState<'job-to-talents' | 'talent-to-jobs'>(
@@ -106,6 +108,9 @@ export function MatchingPage() {
   const [authRevokedMsg, setAuthRevokedMsg] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
   const celebrateTimerRef = useRef<number | null>(null);
+  const matchCacheRef = useRef<
+    Map<string, { items: MatchPair[]; scopeNote: string }>
+  >(new Map());
 
   // Explainable match report drawer
   const [activePair, setActivePair] = useState<MatchPair | null>(null);
@@ -138,21 +143,45 @@ export function MatchingPage() {
     };
   }, []);
 
+  const loadShortageAlerts = useCallback(async () => {
+    setAlertsLoading(true);
+    setAlertsError(null);
+    try {
+      const items = await matchingApi.getShortageAlerts();
+      setAlerts(items);
+    } catch (err) {
+      setAlerts([]);
+      const classified = classifyMatchingError(err);
+      if (
+        classified.kind === 'forbidden' ||
+        classified.kind === 'unauthorized'
+      ) {
+        setMatchPairs([]);
+        setActivePair(null);
+        setAuthRevokedMsg(classified.message);
+      } else {
+        setAlertsError(classified.message);
+      }
+    } finally {
+      setAlertsLoading(false);
+    }
+  }, []);
+
   const loadBaseData = useCallback(async () => {
     request.current++;
     setLoading(true);
     setErrorMsg(null);
+    setAlertsError(null);
     setAuthRevokedMsg(null);
+    void loadShortageAlerts();
     try {
-      const [deptRes, posRes, alertRes, talentRes] = await Promise.all([
+      const [deptRes, posRes, talentRes] = await Promise.all([
         authOrgApi.listDepartments(),
         matchingApi.listPositions(),
-        matchingApi.getShortageAlerts(),
         loadTalents(),
       ]);
       setDepartments(deptRes);
       setPositions(posRes);
-      setAlerts(alertRes);
       setTalents(talentRes);
 
       setSelectedJobId(
@@ -178,85 +207,121 @@ export function MatchingPage() {
     } finally {
       setLoading(false);
     }
-  }, [requestedJob]);
+  }, [loadShortageAlerts, requestedJob]);
 
   useEffect(() => {
+    matchCacheRef.current.clear();
     setMatchPairs([]);
     setActivePair(null);
     void loadBaseData();
   }, [loadBaseData, user?.id]);
 
-  const runMatching = useCallback(async () => {
-    const version = ++request.current;
-    abortRef.current?.abort();
-    const ac = new AbortController();
-    abortRef.current = ac;
+  const runMatching = useCallback(
+    async (forceRefresh = false) => {
+      const version = ++request.current;
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
 
-    setMatchPairs([]);
-    setScopeNote('');
-    setMatchLoading(false);
-    setMatchError(null);
-    setAuthRevokedMsg(null);
-    if (mode === 'job-to-talents' && !selectedJobId) return;
-    if (mode === 'talent-to-jobs' && !selectedTalentId) return;
-
-    setMatchLoading(true);
-    try {
-      if (mode === 'job-to-talents' && selectedJobId) {
-        const res = await matchingM6Api.matchJobToTalents(
-          {
-            job_id: selectedJobId,
-            include_in_service: includeInService,
-            include_candidates: includeCandidates,
-            top_k: 12,
-          },
-          ac.signal,
-        );
-        if (version !== request.current || ac.signal.aborted) return;
-        setMatchPairs(res.items ?? []);
-        setScopeNote(res.scope_note ?? '');
-        if ((res.items ?? []).some((i) => isRankableCandidate(i.candidate))) {
-          triggerCelebrate();
-        }
-      } else if (mode === 'talent-to-jobs' && selectedTalentId) {
-        const res = await matchingM6Api.matchTalentToJobs(
-          {
-            talent_id: selectedTalentId,
-            top_k: 8,
-          },
-          ac.signal,
-        );
-        if (version !== request.current || ac.signal.aborted) return;
-        setMatchPairs(res.items ?? []);
-        setScopeNote(res.scope_note ?? '');
-        if ((res.items ?? []).some((i) => isRankableCandidate(i.candidate))) {
-          triggerCelebrate();
-        }
-      }
-    } catch (err) {
-      if (version !== request.current || ac.signal.aborted) return;
-      const classified = classifyMatchingError(err);
-      if (
-        classified.kind === 'forbidden' ||
-        classified.kind === 'unauthorized'
-      ) {
+      setMatchError(null);
+      setAuthRevokedMsg(null);
+      if (mode === 'job-to-talents' && !selectedJobId) {
         setMatchPairs([]);
-        setActivePair(null);
-        setAuthRevokedMsg(classified.message);
-      } else {
-        setMatchError(classified.message);
+        setScopeNote('');
+        setMatchLoading(false);
+        return;
       }
-    } finally {
-      if (version === request.current) setMatchLoading(false);
-    }
-  }, [
-    includeCandidates,
-    includeInService,
-    mode,
-    selectedJobId,
-    selectedTalentId,
-    triggerCelebrate,
-  ]);
+      if (mode === 'talent-to-jobs' && !selectedTalentId) {
+        setMatchPairs([]);
+        setScopeNote('');
+        setMatchLoading(false);
+        return;
+      }
+
+      const cacheKey =
+        mode === 'job-to-talents'
+          ? `${user?.id ?? 'anon'}:job:${selectedJobId}:${includeInService}:${includeCandidates}`
+          : `${user?.id ?? 'anon'}:talent:${selectedTalentId}`;
+
+      if (!forceRefresh) {
+        const cached = matchCacheRef.current.get(cacheKey);
+        if (cached) {
+          setMatchPairs(cached.items);
+          setScopeNote(cached.scopeNote);
+          setMatchLoading(false);
+          return;
+        }
+      }
+
+      setMatchPairs([]);
+      setScopeNote('');
+      setMatchLoading(true);
+      try {
+        if (mode === 'job-to-talents' && selectedJobId) {
+          const res = await matchingM6Api.matchJobToTalents(
+            {
+              job_id: selectedJobId,
+              include_in_service: includeInService,
+              include_candidates: includeCandidates,
+              top_k: 50,
+            },
+            ac.signal,
+          );
+          if (version !== request.current || ac.signal.aborted) return;
+          const items = res.items ?? [];
+          const note = res.scope_note ?? '';
+          matchCacheRef.current.set(cacheKey, { items, scopeNote: note });
+          setMatchPairs(items);
+          setScopeNote(note);
+          if (items.some((i) => isRankableCandidate(i.candidate))) {
+            triggerCelebrate();
+          }
+        } else if (mode === 'talent-to-jobs' && selectedTalentId) {
+          const res = await matchingM6Api.matchTalentToJobs(
+            {
+              talent_id: selectedTalentId,
+              top_k: 20,
+            },
+            ac.signal,
+          );
+          if (version !== request.current || ac.signal.aborted) return;
+          const items = res.items ?? [];
+          const note = res.scope_note ?? '';
+          matchCacheRef.current.set(cacheKey, { items, scopeNote: note });
+          setMatchPairs(items);
+          setScopeNote(note);
+          if (items.some((i) => isRankableCandidate(i.candidate))) {
+            triggerCelebrate();
+          }
+        }
+      } catch (err) {
+        if (version !== request.current || ac.signal.aborted) return;
+        const classified = classifyMatchingError(err);
+        if (
+          classified.kind === 'forbidden' ||
+          classified.kind === 'unauthorized'
+        ) {
+          matchCacheRef.current.clear();
+          setMatchPairs([]);
+          setActivePair(null);
+          setAuthRevokedMsg(classified.message);
+        } else {
+          setMatchError(classified.message);
+        }
+      } finally {
+        if (version === request.current) setMatchLoading(false);
+      }
+    },
+    [
+      includeCandidates,
+      includeInService,
+      mode,
+      selectedJobId,
+      selectedTalentId,
+      triggerCelebrate,
+      user?.id,
+    ],
+  );
 
   useEffect(() => {
     if (!loading && !errorMsg) {
@@ -319,6 +384,7 @@ export function MatchingPage() {
       setJdModalOpen(false);
       setJdJobName('');
       setJdRawText('');
+      matchCacheRef.current.clear();
       await loadBaseData();
       setSelectedJobId(created.id);
       setMode('job-to-talents');
@@ -359,6 +425,27 @@ export function MatchingPage() {
     return 'idle';
   }, [authRevokedMsg, celebrating, matchError, matchLoading, matchPairs.length]);
 
+  const inServiceCountByJobName = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of talents) {
+      if (t.person_status === 'in_service' && t.job_name) {
+        counts[t.job_name] = (counts[t.job_name] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [talents]);
+
+  const computeVacancyGap = useCallback(
+    (pos: PositionOut) => {
+      const al = alertByJobId[pos.id];
+      if (al) return al.shortage_gap;
+      if (!alertsLoading && !alertsError) return 0;
+      const inService = inServiceCountByJobName[pos.job_name] ?? 0;
+      return Math.max(0, pos.target_headcount - inService);
+    },
+    [alertByJobId, alertsError, alertsLoading, inServiceCountByJobName],
+  );
+
   const filteredTalents = talents.filter((t) =>
     [t.full_name, t.dept_name].some((v) =>
       v?.toLowerCase().includes(search.trim().toLowerCase()),
@@ -369,7 +456,10 @@ export function MatchingPage() {
     selectedJob?.current_qualified_count ??
     0;
   const targetHeadcount = selectedJob?.target_headcount ?? 0;
-  const currentGap = selectedJobAlert?.shortage_gap ?? 0;
+  const currentGap = selectedJob ? computeVacancyGap(selectedJob) : 0;
+  const currentInServiceCount = selectedJob
+    ? Math.max(0, targetHeadcount - currentGap)
+    : 0;
 
   const renderRankingContent = () => {
     if (authRevokedMsg) {
@@ -596,6 +686,34 @@ export function MatchingPage() {
         <SkeletonBlock className="h-24 w-full rounded-xl" />
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void loadBaseData()} />
+      ) : alertsLoading && mode === 'job-to-talents' ? (
+        <div
+          aria-label="正在加载岗位缺口预警"
+          className="flex items-center gap-2.5 rounded-xl border border-border bg-surface px-5 py-3 text-xs text-secondary shadow-island"
+        >
+          <RefreshCw className="h-3.5 w-3.5 animate-spin text-accent" />
+          <span>正在异步计算关键岗位缺口预警，下方岗位列表已可直接使用…</span>
+        </div>
+      ) : alertsError && mode === 'job-to-talents' ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-status-warning/30 bg-status-warning-bg px-4 py-2.5 text-xs text-status-warning"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              岗位缺口预警暂不可用（{alertsError}），不影响下方正常人岗匹配。
+            </span>
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadShortageAlerts()}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            重试预警
+          </Button>
+        </div>
       ) : (
         alerts.length > 0 &&
         mode === 'job-to-talents' && (
@@ -697,13 +815,13 @@ export function MatchingPage() {
               <div className="sidebar-user-card mt-4 rounded-lg p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span style={{ color: 'var(--sidebar-text-secondary)' }}>
-                    达标人数 / 目标编制
+                    在职占编 / 目标编制
                   </span>
                   <span
                     className="font-mono font-bold tabular-nums"
                     style={{ color: 'var(--sidebar-text)' }}
                   >
-                    {qualifiedCount} / {targetHeadcount} 人
+                    {currentInServiceCount} / {targetHeadcount} 人
                   </span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-status-danger/55">
@@ -713,10 +831,18 @@ export function MatchingPage() {
                       width:
                         Math.min(
                           100,
-                          (qualifiedCount * 100) / Math.max(targetHeadcount, 1),
+                          (currentInServiceCount * 100) /
+                            Math.max(targetHeadcount, 1),
                         ) + '%',
                     }}
                   />
+                </div>
+                <div
+                  className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums"
+                  style={{ color: 'var(--sidebar-text-muted)' }}
+                >
+                  <span>已达标合格人数</span>
+                  <span>{qualifiedCount} 人</span>
                 </div>
               </div>
 
@@ -878,12 +1004,7 @@ export function MatchingPage() {
                 ? positions.map((pos) => {
                     const active = pos.id === selectedJobId;
                     const al = alertByJobId[pos.id];
-                    const gap =
-                      al?.shortage_gap ??
-                      Math.max(
-                        0,
-                        pos.target_headcount - pos.current_qualified_count,
-                      );
+                    const gap = computeVacancyGap(pos);
                     return (
                       <button
                         key={pos.id}
@@ -1056,7 +1177,7 @@ export function MatchingPage() {
                 variant="secondary"
                 size="sm"
                 loading={matchLoading}
-                onClick={() => void runMatching()}
+                onClick={() => void runMatching(true)}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 重新匹配

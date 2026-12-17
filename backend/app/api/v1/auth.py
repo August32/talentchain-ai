@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -25,15 +28,52 @@ from app.services.org_service import delete_department, department_update, profi
 
 router = APIRouter()
 
+_DEMO_ACCOUNT_ORDER = (
+    "hr_demo",
+    "exec_demo",
+    "emp_zhangwei",
+    "admin_demo",
+    "synthetic.demo.hr_reviewer",
+)
+_LOCAL_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+_STANDARD_DEMO_MANIFEST = Path("D:/TalentChain-Standard/private/interview-demo.json")
+
+
+def _load_local_demo_passwords(request: Request, enabled: bool, app_env: str) -> dict[str, str]:
+    if not enabled or app_env != "standard":
+        return {}
+    host = request.client.host if request.client else ""
+    if host not in _LOCAL_LOOPBACK_HOSTS or not _STANDARD_DEMO_MANIFEST.is_file():
+        return {}
+    try:
+        payload = json.loads(_STANDARD_DEMO_MANIFEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(payload, dict) or payload.get("namespace") != "synthetic.demo":
+        return {}
+    accounts = payload.get("accounts")
+    if not isinstance(accounts, dict):
+        return {}
+    return {
+        entry["username"]: entry["password"]
+        for entry in accounts.values()
+        if isinstance(entry, dict)
+        and isinstance(entry.get("username"), str)
+        and isinstance(entry.get("password"), str)
+        and entry["username"]
+        and entry["password"]
+    }
+
 
 @router.get("/auth/demo-accounts", responses=r.documented(r.auth.DemoAccountsData))
 async def demos(request: Request, db=Depends(get_mysql_db)):
-    enabled = get_settings().enable_demo_quick_login
+    settings = get_settings()
+    enabled = settings.enable_demo_quick_login
     rows = (
         (
             await db.scalars(
                 select(User).where(
-                    User.username.in_(["admin_demo", "exec_demo", "hr_demo", "emp_zhangwei"]),
+                    User.username.in_(_DEMO_ACCOUNT_ORDER),
                     User.is_active == 1,
                     User.deleted_at.is_(None),
                 )
@@ -42,6 +82,9 @@ async def demos(request: Request, db=Depends(get_mysql_db)):
         if enabled
         else []
     )
+    order_map = {name: idx for idx, name in enumerate(_DEMO_ACCOUNT_ORDER)}
+    rows = sorted(rows, key=lambda u: order_map.get(u.username, len(order_map)))
+    local_passwords = _load_local_demo_passwords(request, enabled, settings.app_env)
     return ok(
         request,
         {
@@ -51,12 +94,20 @@ async def demos(request: Request, db=Depends(get_mysql_db)):
                     "username": u.username,
                     "display_name": u.display_name,
                     "role_code": u.role_code,
-                    "role_label": {
-                        "admin": "系统管理员",
-                        "executive": "管理层",
-                        "hr": "HR专员",
-                        "employee": "员工",
-                    }[u.role_code],
+                    "role_label": (
+                        "独立复核HR"
+                        if u.username == "synthetic.demo.hr_reviewer"
+                        else {
+                            "admin": "系统管理员",
+                            "executive": "管理层",
+                            "hr": "HR专员",
+                            "employee": "员工",
+                        }[u.role_code]
+                    ),
+                    "password_hint": local_passwords.get(
+                        u.username,
+                        "Talent@2026" if u.username != "synthetic.demo.hr_reviewer" else None,
+                    ),
                 }
                 for u in rows
             ],

@@ -11,7 +11,7 @@ class RuntimeBudget(StrictSnakeModel):
     budget: str
     spent: str
     reserved: str
-    call_limit: int
+    call_limit: int | None
     calls_claimed: int
 
 
@@ -42,7 +42,7 @@ class ModelRuntimeStatus(StrictSnakeModel):
 
 class RuntimeBudgetCreate(StrictSnakeModel):
     budget: Literal["2.50", "5.00"]
-    call_limit: int = Field(strict=True, ge=1, le=100)
+    call_limit: int | None = Field(default=None, strict=True, ge=1)
     confirmed: Literal[True]
 
 
@@ -52,5 +52,5 @@ class RuntimeStop(StrictSnakeModel):
 
 class RuntimeCallLimit(StrictSnakeModel):
     batch_id: int = Field(strict=True, ge=1)
-    call_limit: int = Field(strict=True, ge=1, le=100)
+    call_limit: int | None = Field(default=None, strict=True, ge=1)
     confirmed: Literal[True]
