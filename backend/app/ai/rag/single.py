@@ -20,6 +20,16 @@ def rewrite(question, history):
     return question
 
 
+def quote_sources(sources):
+    # A source may contain multiple lines; bind every emitted line to its citation.
+    return "\n".join(
+        f"{line.strip()} [来源{index}]"
+        for index, source in enumerate(sources, 1)
+        for line in source.snippet.splitlines()
+        if line.strip()
+    )
+
+
 class SingleRound:
     def __init__(self, gateway, trace=None, retrieval_round=1, before_call=None):
         self.gateway = gateway
@@ -134,6 +144,6 @@ class SingleRound:
         sources = [c["source"].model_copy(update={"score": score}) for c, score in selected]
         return PolicyResult(
             outcome="answered",
-            answer="\n".join(f"{s.snippet} [来源{i}]" for i, s in enumerate(sources, 1)),
+            answer=quote_sources(sources),
             sources=sources,
         )

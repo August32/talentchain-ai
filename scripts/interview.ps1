@@ -70,7 +70,7 @@ foreach ($entry in @(@('backend',8000),@('frontend',5173))) {
 }
 Launch 'backend' (Join-Path $repo 'backend') "& '$python' -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 Launch 'frontend' (Join-Path $repo 'frontend') '& pnpm dev --host 127.0.0.1 --port 5173 --strictPort'
-foreach ($module in @('tasks','reviews','analytics')) {
+foreach ($module in @('tasks','reviews','analytics','talents')) {
     Launch "worker-$module" (Join-Path $repo 'backend') "& '$python' -m app.workers.$module"
 }
 if ($Mode -eq 'Workflow') { Launch 'worker-workflows' (Join-Path $repo 'backend') "& '$python' -m app.workers.workflows" }

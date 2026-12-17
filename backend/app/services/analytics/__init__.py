@@ -93,7 +93,9 @@ async def resolve_scope(ctx, body):
                     except ValueError:
                         ctx.analytics_clarification = "闰日同期存在歧义，请明确起止日期"
         elif not changes:
-            ctx.analytics_clarification = "请明确要变更的时间、人口、指标或分组条件"
+            preserve = any(word in text for word in ("沿用上一问口径", "保持原口径", "口径不变"))
+            if not preserve:
+                ctx.analytics_clarification = "请明确要变更的时间、人口、指标或分组条件"
         return AnalyticsScope.model_validate({**prior, **changes})
     return None
 

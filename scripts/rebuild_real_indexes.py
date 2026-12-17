@@ -179,6 +179,8 @@ async def rebuild(progress_path):
         save(progress_path, state)
         await ctx.mysql.rollback()
         await ctx.pg.rollback()
+        # Rollback expires ORM authorization bindings; reload before the next source.
+        await ctx.access.refresh()
 
     async def vectors(ctx, name, rows, text_key, skill):
         for offset in range(0, len(rows), 10):

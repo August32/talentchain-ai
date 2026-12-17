@@ -17,14 +17,15 @@ try {
  await page.locator('form button[type="submit"]').click();await page.waitForURL(u=>!u.pathname.includes('login'));
  await page.goto('http://127.0.0.1:5173/skills?tab=models');
  const panel=page.getByRole('region',{name:'真实模型运行配置'}).or(page.locator('section[aria-label="真实模型运行配置"]')).first();
- await expect(panel).toContainText('真实大模型 · 等待预算批准');
- await expect(panel).toContainText('尚未批准日常调用预算');
+ await expect(panel).toContainText('真实大模型');
+ await expect(panel).toContainText('预算批次 2');
+ await expect(panel).toContainText('2.500000');
  await expect(panel).toContainText('qwen-plus');await expect(panel).toContainText('text-embedding-v4');
- await expect(panel).toContainText('需要重建');
+ await expect(panel).toContainText('向量索引：就绪');
  await page.waitForLoadState('networkidle');
  expect(budgetWrites).toHaveLength(0);expect(errors).toHaveLength(0);
  const out=path.join(root,'.standard-local/real-runtime');mkdirSync(out,{recursive:true});
- await page.screenshot({path:path.join(out,'runtime-ready-awaiting-budget.png')});
- writeFileSync(path.join(out,'browser.json'),JSON.stringify({realLocalAPI:true,viewport:[1920,1080],dpr:1,mode:'real',budgetWrites:budgetWrites.length,pageErrors:errors.length}));
+ await page.screenshot({path:path.join(out,'runtime-active-250-ready.png')});
+ writeFileSync(path.join(out,'browser-active-250.json'),JSON.stringify({realLocalAPI:true,viewport:[1920,1080],dpr:1,mode:'real',budgetWrites:budgetWrites.length,pageErrors:errors.length}));
  console.log(JSON.stringify({realLocalAPI:true,mode:'real',budgetWrites:0,pageErrors:0}));
 }finally{await browser.close();}

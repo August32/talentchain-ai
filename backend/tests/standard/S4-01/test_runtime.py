@@ -36,7 +36,7 @@ async def test_explicit_future_budget_stop_and_replay_do_not_renew(world, monkey
     monkeypatch.setattr(runtime, "configured", lambda: True)
     monkeypatch.setattr(runtime, "mode", lambda: "real")
     world.client.headers["Idempotency-Key"] = "local-fixture-budget-only"
-    body = {"budget": "5.00", "call_limit": 30, "confirmed": True}
+    body = {"budget": "2.50", "call_limit": 30, "confirmed": True}
     missing = await world.request(
         "POST", "/admin/model-runtime/budgets", role="admin", json={**body, "confirmed": False}
     )
@@ -44,6 +44,7 @@ async def test_explicit_future_budget_stop_and_replay_do_not_renew(world, monkey
     created = await world.request("POST", "/admin/model-runtime/budgets", role="admin", json=body)
     assert created.status_code == 200, created.text
     assert created.json()["data"]["budget"]["calls_claimed"] == 0
+    assert created.json()["data"]["budget"]["budget"] == "2.50"
     stopped = await world.request(
         "POST", "/admin/model-runtime/stop", role="admin", json={"confirmed": True}
     )
@@ -136,7 +137,8 @@ async def test_normal_executor_uses_durable_budget_and_replay(world, monkeypatch
             access=SimpleNamespace(refresh=AsyncMock(), any_authorized=AsyncMock(return_value=True)),
         )
         executor = runtime.RuntimeExecution(ctx, "skill_training_plan")
-        payload = {"prompt": "synthetic", "max_tokens": 8}
+        payload = {"prompt": "synthetic", "max_tokens": 8,
+                   "derived_source": Answer(value=1)}
         first = await executor.execute("training_m7_plan", "chat", payload, Answer.model_validate)
         repeated = await executor.execute("training_m7_plan", "chat", payload, Answer.model_validate)
         assert first.value == repeated.value == 7 and calls == [True]

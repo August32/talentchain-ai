@@ -9,6 +9,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -227,6 +228,8 @@ class RuntimeExecution:
             blocked("真实模型配置或完整数据源授权尚未就绪；不会返回模拟结果")
         if capability not in MODELS:
             blocked("未配置该模型能力")
+        # Freeze all nested Pydantic source records before approval and transport.
+        payload = jsonable_encoder(payload)
         original = digest(payload)
 
         async def authority(value):

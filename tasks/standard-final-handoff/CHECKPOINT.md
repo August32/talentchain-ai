@@ -23,3 +23,7 @@
 ## 用户更正交付目标：常规真实大模型版本
 
 用户明确不要默认模拟版，并选择“先完成真实接入，暂不产生新费用”。start.bat已默认real，Demo仅显式备选；常规Context/Worker接M4持久执行，管理员状态/预算确认/停止界面完成，四能力独立官方传输与价格。无预算真实请求明确失败不假成功。真实向量及policy同步元数据隔离，显式重建CLI已准备但未执行。24后端专项、Ruff、生成TS漂移、前端lint/tsc/53单测/build通过（分轮证据），真Edge最终检查budgetWrites0/pageErrors0。当前Core运行real，配置已读、runtime budget null、index requires_rebuild；旧batch1仍stopped、总10次，spent0.012725+reserved0.033792不变。详情tasks/real-runtime/README.md。不可自动开户/重建/付费或宣称未实测能力全验收。
+
+## 用户2.50元授权已实际执行
+
+新batch2上限2.50元/30次；真实索引及扫描OCR/解析/档案44索引applied、问数追问/Word24、制度引用、测评5/审批9、培养6/审批10通过，草稿未派发。当前real+index ready、budget approved/25名额占用/剩5次，known0.011079+unknown0.025600=保守0.036679元，24小时有效不续费。旧batch1仍stopped。原索引ORM/同口径/来源序列化/多行引用/上传自锁均修复留证，见tasks/real-runtime/ACCEPTANCE-250-20261217.md。停止自动收费测试，把余量留给用户，不自动开户。

@@ -7,7 +7,7 @@ contradiction detection or permit model-generated facts without source support.
 import re
 from dataclasses import dataclass, field
 
-from app.ai.rag.single import SingleRound, rewrite
+from app.ai.rag.single import SingleRound, quote_sources, rewrite
 from app.core.exceptions import AppException, ErrorCode
 from app.schemas.knowledge import PolicyResult
 
@@ -158,7 +158,7 @@ async def run_policy(question, history, chunks, gateway, retrieve, *, bounded=Fa
         sources = sorted(merged.values(), key=lambda s: -s.score)[:5]
         combined = PolicyResult(
             outcome="answered" if sources else "no_evidence",
-            answer="\n".join(f"{s.snippet} [来源{i}]" for i, s in enumerate(sources, 1))
+            answer=quote_sources(sources)
             if sources
             else first.answer,
             sources=sources,

@@ -17,8 +17,8 @@ test('真实配置先等待预算，批准与停止均显式确认；未确认�
   if(p==='/admin/model-routes')return ok({items:[],endpoints:[],total:0,page:1,page_size:100,can_manage:true});
   if(p==='/admin/model-runtime')return ok(status());
   if(p==='/admin/model-runtime/budgets'){
-   mutations.push(p);expect(route.request().postDataJSON()).toEqual({budget:'5.00',call_limit:30,confirmed:true});
-   budget={batch_id:2,status:'approved',budget:'5.00',spent:'0',reserved:'0',call_limit:30,calls_claimed:0};return ok(status());
+   mutations.push(p);expect(route.request().postDataJSON()).toEqual({budget:'2.50',call_limit:30,confirmed:true});
+   budget={batch_id:2,status:'approved',budget:'2.50',spent:'0',reserved:'0',call_limit:30,calls_claimed:0};return ok(status());
   }
   if(p==='/admin/model-runtime/stop'){mutations.push(p);expect(route.request().postDataJSON()).toEqual({confirmed:true});budget.status='stopped';return ok(status());}
   return ok({items:[],total:0});
@@ -27,10 +27,10 @@ test('真实配置先等待预算，批准与停止均显式确认；未确认�
  const panel=page.getByLabel('真实模型运行配置');
  await expect(panel).toContainText('等待预算批准');
  await expect(panel).toContainText('需要重建');expect(mutations).toEqual([]);
- await panel.getByRole('button',{name:'批准5元预算并启用'}).click();
+ await panel.getByRole('button',{name:'批准2.5元预算并启用'}).click();
  await expect(page.getByRole('dialog')).toContainText('不自动续费');expect(mutations).toEqual([]);
  await page.getByRole('button',{name:'取消',exact:true}).click();expect(mutations).toEqual([]);
- await panel.getByRole('button',{name:'批准5元预算并启用'}).click();
+ await panel.getByRole('button',{name:'批准2.5元预算并启用'}).click();
  await page.getByRole('dialog').getByRole('button',{name:'确认',exact:true}).click();
  await expect(panel).toContainText('批次 2');
  await panel.getByRole('button',{name:'停止真实调用'}).click();

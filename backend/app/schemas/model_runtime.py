@@ -41,7 +41,7 @@ class ModelRuntimeStatus(StrictSnakeModel):
 
 
 class RuntimeBudgetCreate(StrictSnakeModel):
-    budget: Literal["5.00"]
+    budget: Literal["2.50", "5.00"]
     call_limit: int = Field(strict=True, ge=1, le=30)
     confirmed: Literal[True]
 

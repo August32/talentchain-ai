@@ -219,3 +219,12 @@ async def test_empty_bounded_result_retains_explicit_refusal_text():
     )
     assert result.result.outcome == "no_evidence"
     assert result.result.answer and not result.support
+
+
+def test_multiline_source_keeps_citation_on_each_supported_line():
+    from app.ai.rag.single import quote_sources
+
+    item = source("multiline", "每年完成24学时培训。\n未经审批不得调级。")
+    answer, support, rejected = verify_answer(quote_sources([item]), [item])
+    assert "24学时" in answer and "不得调级" in answer
+    assert not rejected and len(support) == 2

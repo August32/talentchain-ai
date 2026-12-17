@@ -46,7 +46,7 @@ class OfficialChatTransport:
         if payload.get('response_format') == {'type': 'json_object'}:
             body['response_format'] = {'type': 'json_object'}
         began = time.monotonic()
-        async with httpx.AsyncClient(transport=self.transport, timeout=30, trust_env=False,
+        async with httpx.AsyncClient(transport=self.transport, timeout=60, trust_env=False,
                                     follow_redirects=False) as client:
             response = await client.post(self.url + '/chat/completions', json=body,
                                          headers={'Authorization': 'Bearer ' + self.key})

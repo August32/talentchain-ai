@@ -124,6 +124,9 @@ async def test_scope_inherits_denominator_population_department(monkeypatch):
         ("改按学历和部门", "department", True),
         ("去年同期呢", "department", True),
         ("再分析一下", "department", True),
+        ("沿用上一问口径，说明占比和未知项。", "department", False),
+        ("保持原口径", "department", False),
+        ("口径不变", "department", False),
     ],
 )
 async def test_natural_followup_changes_only_unambiguous_conditions(

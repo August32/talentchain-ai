@@ -24,7 +24,9 @@ async def authorize_import(ctx, defaults):
     if not actor or actor.deleted_at or not actor.is_active or epoch != ctx.user.auth_epoch:
         raise AppException(ErrorCode.FORBIDDEN)
     if ctx.access is not None:
-        await ctx.access.refresh(write=True)
+        # Shared actor/epoch barrier permits recheck_access on its independent
+        # connection; the import task/receipt rows provide mutation serialization.
+        await ctx.access.refresh()
         if ctx.access.admin:
             raise AppException(ErrorCode.FORBIDDEN)
         await ctx.access.authorize("talent_archive", "edit", ObjectRef(dept_id=defaults.get("dept_id")))
@@ -142,7 +144,9 @@ async def _file(ctx, task, index):
         return {"filename": file["filename"], **item}
     defaults = dict(task.plan["defaults"])
     if ctx.access is not None:
-        await ctx.access.refresh(write=True)
+        # Shared actor/epoch barrier permits recheck_access on its independent
+        # connection; the import task/receipt rows provide mutation serialization.
+        await ctx.access.refresh()
         await ctx.access.authorize("talent_archive", "edit", ObjectRef(dept_id=defaults.get("dept_id")))
     prepared = task.plan.get("prepared", {}).get(str(index))
     if prepared is None:
