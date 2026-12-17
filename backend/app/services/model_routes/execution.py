@@ -107,6 +107,21 @@ class RoutedExecution:
                 currency=next(iter(currencies)),
                 amount=maximum * attempts,
             )
+            # reserve holds the batch row lock through commit. Count all durable
+            # dispatch attempt allowances under that same lock, including failed
+            # and uncertain calls; settling money must never replenish call slots.
+            claims = (await db.execute(
+                select(ModelExecutionApproval.scope)
+                .join(ModelDispatch, ModelDispatch.approval_id == ModelExecutionApproval.id)
+                .where(ModelExecutionApproval.batch_id == approval.batch_id)
+            )).scalars().all()
+            limits = [s["batch_call_limit"] for s in [scope, *claims] if "batch_call_limit" in s]
+            if limits:
+                if any(type(n) is not int or not 1 <= n <= 30 for n in limits):
+                    blocked("批次外部调用上限无效")
+                used = sum(s.get("attempts", 3) for s in claims)
+                if used + attempts > min(limits):
+                    blocked("批次外部调用次数已达批准上限")
             db.add(
                 ModelDispatch(
                     call_key=self.call_key, approval_id=approval.id, status="started", result=None

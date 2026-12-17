@@ -38,3 +38,5 @@
 复验脚本：`scripts/interview_browser.mjs` 四角色核心页面；`interview_ui_checks.mjs` 三角色真实功能；`interview_evaluation.py` 会新增评测运行；`interview_api.py` / `interview_workflow_samples.py` 会新增合成任务，非普通启动步骤。所有真实演示应保持本地，不公网发送业务材料。
 
 当前无待批准契约变更提案；没有push/公网部署/付费调用，Lite及旧Dify业务实例未改。仅保留Core与正常应用进程，独立Workflow已停且留卷。
+
+后续5元/30次真实模型小测已授权但被Standard独立凭据/已核价端点阻断，尚未外发；离线面试版仍可用。见[独立小测记录](../real-model-smoke/README.md)，不要把新增传输Mock测试当作真实模型通过。

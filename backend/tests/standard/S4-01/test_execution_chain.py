@@ -114,6 +114,32 @@ async def authority(payload):
     return AuthorizedInputs(("public", "internal", "sensitive", "sensitive"), True)
 
 
+async def test_batch_call_slots_survive_money_settlement_and_new_executor(world):
+    payload = dict(question="synthetic", history=[], tools=[], derived=[])
+    async with world.mysql() as db:
+        approval_id, _ = await setup(db, payload, attempts=2)
+        approval = await db.get(ModelExecutionApproval, approval_id)
+        approval.scope = {**approval.scope, "batch_call_limit": 3}
+        await db.commit()
+    calls = []
+
+    async def transport(*args):
+        calls.append(True)
+        return dict(data={"value": 1}, input_tokens=1, output_tokens=1)
+
+    def execution(key):
+        return RoutedExecution(
+            world.mysql, registry(), {"local": transport}, authority, 2, approval_id, key
+        )
+
+    await execution("count-first").execute("test", "chat", payload, Result.model_validate)
+    # Two slots stay charged even when the first attempt succeeded and money settled.
+    with pytest.raises(AppException, match="调用次数"):
+        await execution("count-second").execute("test", "chat", payload, Result.model_validate)
+    await execution("count-first").execute("test", "chat", payload, Result.model_validate)
+    assert len(calls) == 1
+
+
 async def test_execution_repair_budget_and_replay(world):
     payload = dict(question="synthetic", history=[], tools=[], derived=[])
     async with world.mysql() as db:
