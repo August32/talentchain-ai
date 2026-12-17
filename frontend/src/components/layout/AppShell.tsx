@@ -171,6 +171,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     setBackendMode,
   } = useAuthStore();
 
+  const [aiLabel, setAiLabel] = useState('AI状态待核验');
+  useEffect(() => {
+    const update = (event: Event) => {
+      const value = (event as CustomEvent<{mode:string;configured:boolean;budget?:{status:string}|null}>).detail;
+      setAiLabel(value.mode==='demo'?'模拟演示 · 非真实模型':!value.configured?'真实大模型 · 配置未就绪':value.budget?.status==='approved'?'真实大模型':'真实大模型 · 等待预算批准');
+    };
+    window.addEventListener('model-runtime-changed', update);
+    return () => window.removeEventListener('model-runtime-changed', update);
+  }, []);
   const [bellOpen, setBellOpen] = useState(false);
   const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -260,15 +269,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Probe health and load Standard capabilities when infrastructure metadata is present
   useEffect(() => {
     if (!token || !user) return;
-    const currentState = useAuthStore.getState();
-    if (
-      currentState.backendMode === 'live' &&
-      currentState.capabilitiesStatus === 'ready' &&
-      currentState.capabilities !== null
-    ) {
-      return;
-    }
     let cancelled = false;
+    setAiLabel('AI状态待核验');
     const syncHealthAndCapabilities = async () => {
       let supportsStandardCapabilities = false;
       try {
@@ -277,7 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           const ct = res.headers.get('content-type') ?? '';
           if (ct.includes('application/json')) {
             const parsed = (await res.json()) as {
-              data?: { infrastructure?: unknown };
+              data?: { infrastructure?: unknown; ai_mode?: string; ai_runtime?: {mode?:string;configured?:boolean;budget_status?:string} };
             };
             if (parsed?.data && 'infrastructure' in parsed.data) {
               supportsStandardCapabilities = true;
@@ -286,6 +288,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               if (supportsStandardCapabilities) {
                 setCapabilitiesStatus('loading', null);
               }
+              const runtime=parsed.data?.ai_runtime;
+              setAiLabel(runtime?.mode==='demo'||parsed.data?.ai_mode==='mock'?'模拟演示 · 非真实模型':runtime?.mode==='real'?(runtime.configured?(runtime.budget_status==='approved'?'真实大模型':'真实大模型 · 等待预算批准'):'真实大模型 · 配置未就绪'):'AI状态待核验');
               setBackendMode('live');
             }
           }
@@ -693,7 +697,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <Link to="/dashboard" className="text-muted hover:text-accent">启脉智才</Link>
-            <Badge>本地合成演示 · AI为离线规则输出</Badge>
+            <Badge>合成资料 · {aiLabel}</Badge>
             <span className="text-border-strong">/</span>
             <span className="truncate font-semibold text-primary">
               {activeNav?.label ?? '业务总览'}

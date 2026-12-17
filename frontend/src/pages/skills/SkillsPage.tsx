@@ -32,6 +32,7 @@ import { skillsHitlAdminApi } from '@/services/api';
 import { MODELS_CAPABILITY_FEATURE } from '@/services/models';
 import { hasCapabilityFeature, useAuthStore } from '@/stores/authStore';
 import type { SkillComponentOut } from '@/types';
+import { ModelRuntimePanel } from './ModelRuntimePanel';
 import { ModelGovernancePanel } from './ModelGovernancePanel';
 import { WorkflowPanel } from './WorkflowPanel';
 
@@ -326,7 +327,7 @@ export function SkillsPage() {
       </div>
 
       {activeSection === 'workflows' ? <WorkflowPanel skills={skills} /> : activeSection === 'models' ? (
-        <ModelGovernancePanel />
+        <div className="space-y-4"><ModelRuntimePanel /><ModelGovernancePanel /></div>
       ) : (
         <>
           {/* 1. 顶部 4 栏交互式技能中台 KPI 带 */}
