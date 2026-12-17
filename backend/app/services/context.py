@@ -136,6 +136,8 @@ class Context:
             if self.model_execution_factory
             else None,
         )
+        if gateway.execution is not None and getattr(gateway.execution, "live", False):
+            gateway.mock = False  # Explicit server-installed, per-request approved executor only.
         gateway.assistant_memory = getattr(self, "assistant_memory", [])
         gateway.assistant_preferences = getattr(self, "assistant_preferences", {})
         gateway.before_call = getattr(self, "assistant_active_check", None)
@@ -220,7 +222,8 @@ async def get_context(
 
         ctx.policy_projection_namespace = STANDARD_SPACE
     ctx.model_execution_factory = (
-        getattr(request.app.state, "model_execution_factory", None) if request else None
+        getattr(request.state, "model_execution_factory",
+                getattr(request.app.state, "model_execution_factory", None)) if request else None
     )
     ctx.request_id = getattr(request.state, "request_id", None) if request is not None else None
     try:

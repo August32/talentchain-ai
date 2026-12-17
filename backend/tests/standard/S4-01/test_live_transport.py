@@ -27,9 +27,11 @@ async def test_usage_and_disabled_paid_features():
         })
 
     transport = adapter(provider)
-    result = await transport('qwen-plus', 'chat', {'prompt': 'synthetic', 'max_tokens': 16})
+    result = await transport('qwen-plus', 'chat', {'prompt': 'synthetic', 'max_tokens': 16,
+                                                   'response_format': {'type': 'json_object'}})
     assert result == dict(data={'value': 1}, input_tokens=20, output_tokens=5)
     assert len(sent) == 1 and not sent[0]['enable_search'] and not sent[0]['enable_thinking']
+    assert sent[0]['response_format'] == {'type': 'json_object'}
     assert transport.receipts[0]['model'] == 'qwen-plus-2025-12-01'
 
 

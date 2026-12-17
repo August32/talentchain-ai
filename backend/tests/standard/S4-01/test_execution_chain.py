@@ -172,6 +172,7 @@ async def test_gateway_uses_durable_execution(world):
     payload = {
         "data": {"synthetic": True},
         "images": None,
+        "response_format": {"type": "json_object"},
         "preference": None,
         "prompt": render_prompt(
             "structured", {"synthetic": True, "output_schema": Result.model_json_schema()}

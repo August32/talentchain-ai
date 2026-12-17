@@ -218,6 +218,7 @@ class LLMGateway:
                     {
                         "data": data,
                         "images": images,
+                        "response_format": {"type": "json_object"},
                         "preference": preference,
                         "prompt": render_prompt(
                             scene, {**data, "output_schema": schema.model_json_schema()}, preference

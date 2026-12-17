@@ -42,6 +42,8 @@ class OfficialChatTransport:
         body = dict(model=model, messages=[dict(role='user', content=prompt)],
                     max_tokens=maximum, stream=False, enable_thinking=False,
                     enable_search=False)
+        if payload.get('response_format') == {'type': 'json_object'}:
+            body['response_format'] = {'type': 'json_object'}
         began = time.monotonic()
         async with httpx.AsyncClient(transport=self.transport, timeout=30, trust_env=False,
                                     follow_redirects=False) as client:

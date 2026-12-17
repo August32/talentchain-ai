@@ -110,7 +110,30 @@ async def ask(
             )
             from app.services.analytics import summary
 
-            yield "delta", {"content": summary(value)}
+            if gateway.execution is not None and not gateway.mock and value.status == "ready":
+                # Live interpretation is optional and must use the same authorized
+                # program-recomputed statistics as chart/export. The normal demo
+                # keeps its deterministic summary without provider configuration.
+                if ctx.access is not None:
+                    page_ids, _ = await ctx.access.analytics_projection("page")
+                    model_ids, _ = await ctx.access.analytics_projection("model")
+                    if (set(page_ids) != set(model_ids)
+                            or data["scope"]["metric"] != "structure"
+                            or data["scope"]["dimension"] != "department"
+                            or value.columns != ["dept_name", "count", "percentage"]):
+                        raise AppException(ErrorCode.FORBIDDEN, "图表与模型的当前授权范围不同")
+                yield "delta", {"content": "模型试验解读（需人工复核，统计以图表及导出复算值为准）：\n"}
+                async for text in gateway.stream(
+                    "analysis", {"question": body.question, "statistics": data,
+                                 "scope_semantics": {
+                                     "department_id": "过滤条件null表示无部门过滤，非记录字段为空",
+                                     "missing_dimensions": "未知分类保留，不得推断被排除",
+                                 }},
+                    mock_text=summary(value)
+                ):
+                    yield "delta", {"content": text}
+            else:
+                yield "delta", {"content": summary(value)}
             return
         # Do not feed historical statistics to a model before source revalidation.
         if body.session_id:
