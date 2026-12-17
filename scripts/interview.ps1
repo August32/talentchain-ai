@@ -33,10 +33,31 @@ if ($Action -in @('stop','restart')) {
     $records=@()
     $Action='start'
 }
+# Reopening the existing healthy Core instance requires no infrastructure changes.
+if ($Mode -eq 'Core' -and $records.Count -gt 0) {
+    $matching=$true
+    foreach ($name in @('backend','frontend','worker-tasks','worker-reviews','worker-analytics','worker-talents')) {
+        $record=$records | Where-Object {$_.name -eq $name} | Select-Object -First 1
+        if (-not $record -or -not (Owned $record)) { $matching=$false; break }
+        $oldScript=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($record.encoded))
+        if (-not $oldScript.Contains("TC_AI_MODE='$AI'")) { $matching=$false; break }
+    }
+    if ($matching) {
+        try {
+            $health=Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/health' -TimeoutSec 3
+            $frontend=Invoke-WebRequest 'http://127.0.0.1:5173' -UseBasicParsing -TimeoutSec 3
+            if ($health.code -eq 0 -and $frontend.StatusCode -eq 200) {
+                Write-Output 'Already running and ready: http://127.0.0.1:5173'
+                exit 0
+            }
+        } catch { Write-Output 'Existing processes need a readiness check; continuing startup.' }
+    }
+}
 if (-not (Test-Path -LiteralPath $python)) { throw 'Standard Python is not installed.' }
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { throw 'pnpm is not installed.' }
 if (-not (Test-Path (Join-Path $repo 'frontend/node_modules'))) { throw 'Install frozen frontend dependencies first.' }
 $env:TC_AI_MODE=$AI
+Write-Output '[1/3] Checking resources and starting Standard infrastructure...'
 & (Join-Path $PSScriptRoot 'standard.ps1') up $Mode
 if ($LASTEXITCODE) { throw 'Standard infrastructure did not pass admission.' }
 $env:TC_AI_MODE=$AI
@@ -44,6 +65,7 @@ $env:TC_STANDARD='m0'
 $env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'
 $env:ACCESS_POLICY_ENABLED='true'
 # Do not run migrations/seed implicitly. Coordinator provisions and verifies once.
+Write-Output '[2/3] Checking database migrations...'
 $ready=& $python -c "import asyncio,sys; sys.path.insert(0,r'$repo/backend'); from app.core.config import get_settings; from app.core.readiness import migration_status; print(asyncio.run(migration_status(get_settings())))"
 Write-Output $ready
 if ($LASTEXITCODE -or $ready -match "'ready': False") { throw 'Migration readiness failed; no automatic migration attempted.' }
@@ -75,11 +97,16 @@ foreach ($module in @('tasks','reviews','analytics','talents')) {
 }
 if ($Mode -eq 'Workflow') { Launch 'worker-workflows' (Join-Path $repo 'backend') "& '$python' -m app.workers.workflows" }
 if ($Mode -eq 'Graph') { Launch 'worker-graph' (Join-Path $repo 'backend') "& '$python' -m app.workers.graph" }
+Write-Output '[3/3] Waiting for backend and frontend readiness...'
 $deadline=(Get-Date).AddSeconds(60)
 do {
     try {
         $response=Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/health' -TimeoutSec 3
-        if ($response.code -eq 0) { Write-Output "Open http://127.0.0.1:5173 (AI mode: $AI; no startup model charges)"; exit 0 }
+        $frontend=Invoke-WebRequest 'http://127.0.0.1:5173' -UseBasicParsing -TimeoutSec 3
+        if ($response.code -eq 0 -and $frontend.StatusCode -eq 200) {
+            Write-Output "Open http://127.0.0.1:5173 (AI mode: $AI; no startup model charges)"
+            exit 0
+        }
     } catch { Start-Sleep -Seconds 1 }
 } while ((Get-Date) -lt $deadline)
 throw "Backend did not become healthy. Inspect $stateDir"
