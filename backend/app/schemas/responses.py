@@ -21,6 +21,7 @@ class Items[T](StrictSnakeModel):
 
 
 class Health(StrictSnakeModel):
+    ai_runtime: dict[str, str | bool] | None = None
     service: str
     status: str
     ai_mode: str

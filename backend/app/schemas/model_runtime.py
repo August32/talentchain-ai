@@ -1,0 +1,50 @@
+from typing import Literal
+
+from pydantic import Field
+
+from app.schemas.common import StrictSnakeModel
+
+
+class RuntimeBudget(StrictSnakeModel):
+    batch_id: int | None
+    status: str
+    budget: str
+    spent: str
+    reserved: str
+    call_limit: int
+    calls_claimed: int
+
+
+class RuntimeModels(StrictSnakeModel):
+    chat: str
+    embedding: str
+    rerank: str
+    vision: str
+
+
+class RuntimeCapability(StrictSnakeModel):
+    capability: Literal["chat", "embedding", "rerank", "vision"]
+    configured: bool
+    model: str
+    reason: str | None
+
+
+class ModelRuntimeStatus(StrictSnakeModel):
+    mode: Literal["real", "demo"]
+    configured: bool
+    budget: RuntimeBudget | None
+    models: RuntimeModels
+    capabilities: list[RuntimeCapability]
+    source_policy: Literal["synthetic_only", "unconfigured"]
+    index_status: Literal["requires_rebuild", "ready"]
+    can_manage: bool
+
+
+class RuntimeBudgetCreate(StrictSnakeModel):
+    budget: Literal["5.00"]
+    call_limit: int = Field(strict=True, ge=1, le=30)
+    confirmed: Literal[True]
+
+
+class RuntimeStop(StrictSnakeModel):
+    confirmed: Literal[True]

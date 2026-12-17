@@ -210,6 +210,8 @@ async def process_upload(parent, task_id, files, defaults, preference, explicit_
         ):
             ctx = Context(mysql, pg, parent.user)
             ctx.model_execution_factory = parent.model_execution_factory
+            ctx.model_task_key = task_id
+            ctx.request_id = parent.request_id
             if parent.access is not None:
                 from app.services.access.engine import AccessService
 

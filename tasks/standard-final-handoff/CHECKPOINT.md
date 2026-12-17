@@ -19,3 +19,7 @@
 ## 本地最终收口与冻结
 
 用户继续后完成两项无收费修复：统计模型只选已验证事实ID，文本数字由程序生成；测评缩短输出、重复/维度校验、严格JSON围栏本地解包，未验证草稿隔离保留且禁止当成功重放。37项联合+2项边界分轮通过、Ruff通过。Core重启后mock/离线SSE/frontend200，账本仍stopped、10次、0.012725已知+0.033792未知预留。真实供应商没有再次复验，原失败不改写。INTERVIEW.md为5分钟演示材料；本地冻结标签standard-interview-2026-12-17，不push、不发布。后续不自动再开收费批次或新阶段。
+
+## 用户更正交付目标：常规真实大模型版本
+
+用户明确不要默认模拟版，并选择“先完成真实接入，暂不产生新费用”。start.bat已默认real，Demo仅显式备选；常规Context/Worker接M4持久执行，管理员状态/预算确认/停止界面完成，四能力独立官方传输与价格。无预算真实请求明确失败不假成功。真实向量及policy同步元数据隔离，显式重建CLI已准备但未执行。24后端专项、Ruff、生成TS漂移、前端lint/tsc/53单测/build通过（分轮证据），真Edge最终检查budgetWrites0/pageErrors0。当前Core运行real，配置已读、runtime budget null、index requires_rebuild；旧batch1仍stopped、总10次，spent0.012725+reserved0.033792不变。详情tasks/real-runtime/README.md。不可自动开户/重建/付费或宣称未实测能力全验收。

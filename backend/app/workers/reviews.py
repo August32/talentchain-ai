@@ -50,6 +50,7 @@ async def execute(mysql, pgsql, task_id, *, fault=None):
             exp=int(datetime.now(UTC).timestamp()) + 300,
         )
         ctx = Context(db, pg, identity)
+        ctx.model_task_key = task.task_key
         ctx.request_id = task.plan.get("request_id")
         ctx.access = AccessService(db, pg, identity, task.plan["space"])
         await ctx.access.refresh()

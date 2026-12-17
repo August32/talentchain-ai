@@ -33,6 +33,9 @@ async def succession_source(ctx, job_id, succession_id, *, owner=False):
         isolated = Context(mysql, pg, ctx.user)
         isolated.redis, isolated.vectors = ctx.redis, ctx.vectors
         isolated.model_execution_factory = ctx.model_execution_factory
+        isolated.request_id = ctx.request_id
+        isolated.model_call_key = getattr(ctx, "model_call_key", None)
+        isolated.model_task_key = getattr(ctx, "model_task_key", None)
         if ctx.access is not None:
             isolated.access = AccessService(mysql, pg, ctx.user, ctx.access.space)
             await isolated.access.refresh()

@@ -7,6 +7,7 @@ No credential discovery, remote image URLs, redirects, retries or mock fallback.
 """
 
 import base64
+import hashlib
 import io
 import json
 import math
@@ -16,6 +17,26 @@ from urllib.parse import urlsplit
 
 import httpx
 from PIL import Image
+
+
+def prepare_ocr_images(images):
+    """Bound scan resolution locally before its exact derived payload is approved."""
+    if len(images) != 1 or not isinstance(images[0], str) or len(images[0]) > 12_000_000:
+        raise ValueError("One bounded inline scan required")
+    value = images[0]
+    if not re.match(r"^data:image/(png|jpeg);base64,", value):
+        raise ValueError("Remote image fetching is prohibited")
+    raw = base64.b64decode(value.split(",", 1)[1], validate=True)
+    source = hashlib.sha256(raw).hexdigest()
+    with Image.open(io.BytesIO(raw)) as picture:
+        if picture.width * picture.height > 20_000_000:
+            raise ValueError("Scan exceeds local pixel bound")
+        if max(picture.size) <= 1024:
+            return images, [source]
+        picture.thumbnail((1024, 1024))
+        output = io.BytesIO()
+        picture.convert("RGB").save(output, format="JPEG", quality=85)
+    return ["data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()], [source]
 
 
 class OfficialCapabilityTransport:

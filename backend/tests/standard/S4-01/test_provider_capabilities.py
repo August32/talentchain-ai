@@ -136,3 +136,18 @@ async def test_limits_reject_before_any_request():
             )
     with pytest.raises(ValueError, match="49152"):
         adapter("vision", forbidden)
+
+
+def test_scan_is_resized_locally_before_payload_approval():
+    from app.services.model_routes.provider_capabilities import prepare_ocr_images
+
+    picture = Image.new("RGB", (1600, 1200), "white")
+    buffer = io.BytesIO()
+    picture.save(buffer, format="PNG")
+    original = "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+    images, sources = prepare_ocr_images([original])
+    assert len(sources) == 1 and len(sources[0]) == 64
+    with Image.open(io.BytesIO(base64.b64decode(images[0].split(",", 1)[1]))) as resized:
+        assert max(resized.size) == 1024
+    with pytest.raises(ValueError):
+        prepare_ocr_images(["https://private.invalid/image.png"])

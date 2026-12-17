@@ -15,6 +15,7 @@ from app.api.v1 import (
     kb,
     mcp,
     model_routes,
+    model_runtime,
     quality,
     reviews,
     simulations,
@@ -37,6 +38,7 @@ router.include_router(quality.router)
 router.include_router(reviews.router)
 router.include_router(versions.router)
 router.include_router(model_routes.router)
+router.include_router(model_runtime.router)
 router.include_router(assistant.router)
 router.include_router(mcp.router)
 router.include_router(evaluation.router)

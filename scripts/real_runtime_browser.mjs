@@ -1,0 +1,30 @@
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const require=createRequire(path.join(root,'frontend/package.json'));
+const {chromium,expect}=require('@playwright/test');
+const account=JSON.parse(readFileSync('D:/TalentChain-Standard/private/interview-demo.json','utf8')).accounts.admin;
+const browser=await chromium.launch({channel:'msedge',headless:true});
+try {
+ const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+ const budgetWrites=[];const errors=[];
+ page.on('request',r=>{if(r.method()!=='GET'&&r.url().includes('/admin/model-runtime'))budgetWrites.push(r.url().split('/api/v1')[1]);});
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:5173/login');
+ await page.locator('#login-username').fill(account.username);await page.locator('#login-password').fill(account.password);
+ await page.locator('form button[type="submit"]').click();await page.waitForURL(u=>!u.pathname.includes('login'));
+ await page.goto('http://127.0.0.1:5173/skills?tab=models');
+ const panel=page.getByRole('region',{name:'真实模型运行配置'}).or(page.locator('section[aria-label="真实模型运行配置"]')).first();
+ await expect(panel).toContainText('真实大模型 · 等待预算批准');
+ await expect(panel).toContainText('尚未批准日常调用预算');
+ await expect(panel).toContainText('qwen-plus');await expect(panel).toContainText('text-embedding-v4');
+ await expect(panel).toContainText('需要重建');
+ await page.waitForLoadState('networkidle');
+ expect(budgetWrites).toHaveLength(0);expect(errors).toHaveLength(0);
+ const out=path.join(root,'.standard-local/real-runtime');mkdirSync(out,{recursive:true});
+ await page.screenshot({path:path.join(out,'runtime-ready-awaiting-budget.png')});
+ writeFileSync(path.join(out,'browser.json'),JSON.stringify({realLocalAPI:true,viewport:[1920,1080],dpr:1,mode:'real',budgetWrites:budgetWrites.length,pageErrors:errors.length}));
+ console.log(JSON.stringify({realLocalAPI:true,mode:'real',budgetWrites:0,pageErrors:0}));
+}finally{await browser.close();}

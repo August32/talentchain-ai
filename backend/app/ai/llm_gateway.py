@@ -39,7 +39,8 @@ class LLMGateway:
         execution=None,
     ):
         self.settings = settings or get_settings()
-        self.env = dotenv_values(Path(__file__).resolve().parents[3] / ".env")
+        self.env = ({} if os.getenv("TC_STANDARD") == "m0"
+                    else dotenv_values(Path(__file__).resolve().parents[3] / ".env"))
         self.key = self.config("OPENAI_API_KEY") or self.settings.dashscope_api_key.strip()
         self.rerank_base = self.config("RERANK_BASE_URL") or self.settings.resolved_dashscope_api_base
         self.rerank_key = self.config("RERANK_API_KEY") or self.settings.dashscope_api_key.strip()
@@ -212,12 +213,18 @@ class LLMGateway:
             if self.mock:
                 return schema.model_validate(mock_data)
             if self.execution is not None:
+                image_sources = []
+                if images:
+                    from app.services.model_routes.provider_capabilities import prepare_ocr_images
+
+                    images, image_sources = prepare_ocr_images(images)
                 return await self.execution.execute(
                     scene,
                     "vision" if images else "chat",
                     {
                         "data": data,
                         "images": images,
+                        **({"image_source_digests": image_sources} if image_sources else {}),
                         "response_format": {"type": "json_object"},
                         "preference": preference,
                         "prompt": render_prompt(

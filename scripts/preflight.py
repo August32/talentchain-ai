@@ -2,6 +2,7 @@
 
 import ctypes
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -80,7 +81,8 @@ def check(mode):
                 sock.bind(("127.0.0.1", port))
             except OSError:
                 errors.append(f"{name}: local port {port} unavailable")
-    print("Model: isolated mock only. Real model and business worker not ready.")
+    print("AI: real mode requires explicit budget; startup never sends model requests."
+          if os.getenv("TC_AI_MODE") == "real" else "AI: explicit mock/demo mode.")
     if errors:
         raise SystemExit("\n".join(errors))
 

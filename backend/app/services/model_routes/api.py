@@ -117,13 +117,38 @@ async def probe_route(ctx, id, body, idempotency_key, path):
         ctx.model_call_key = intent.fingerprint({"route_id": id, "body": body.model_dump(mode="json")})[0]
         execution = ctx.model_execution_factory(ctx, "model_probe", row.scenario)
         if execution is not None:
-            approval = await ctx.mysql.get(ModelExecutionApproval, execution.approval_id)
-            if approval is not None and approval.batch_id == body.budget_batch_id:
+            approval_id = getattr(execution, "approval_id", None)
+            approval = await ctx.mysql.get(ModelExecutionApproval, approval_id) if approval_id else None
+            authorized = approval is not None and approval.batch_id == body.budget_batch_id
+            if not authorized:
+                from app.services.model_routes.runtime import RuntimeExecution, active
+
+                if isinstance(execution, RuntimeExecution):
+                    pointer, batch, _ = await active(ctx.mysql)
+                    authorized = bool(
+                        pointer
+                        and batch
+                        and batch.status == "approved"
+                        and batch.id == body.budget_batch_id
+                    )
+            if authorized:
                 try:
+                    if row.capability == "vision":
+                        return ModelProbeResult(
+                            route_id=id,
+                            mode="live",
+                            status="blocked",
+                            message="OCR须用已批准的合成图片单独测试，未发起调用",
+                        )
+                    payload = {"prompt": render_prompt("model_probe", {}), "max_tokens": 8}
+                    if row.capability == "embedding":
+                        payload = {"texts": ["synthetic connectivity probe"]}
+                    elif row.capability == "rerank":
+                        payload = {"question": "synthetic", "chunks": [{"chunk_text": "synthetic text"}]}
                     await execution.execute(
                         row.scenario,
                         row.capability,
-                        {"prompt": render_prompt("model_probe", {}), "max_tokens": 8},
+                        payload,
                         lambda result: (
                             result if result else (_ for _ in ()).throw(ValueError("empty probe"))
                         ),

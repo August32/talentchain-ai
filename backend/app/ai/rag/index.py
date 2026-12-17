@@ -16,6 +16,12 @@ from app.models.governance import FileObject, PolicyChunk, PolicyVersion, SyncSt
 from app.models.mysql_models import KBDocument
 
 TARGET = "policy_vectors"
+
+
+def target():
+    from app.core.model_runtime_config import MODELS, mode
+
+    return TARGET + ":" + MODELS["embedding"] if mode() == "real" else TARGET
 SYNTHETIC_MODEL = "synthetic:deterministic_text_vector:1024:v1"
 
 
@@ -48,7 +54,9 @@ def namespace(ctx):
 
 
 def manifest(version, chunks, space, model):
-    collection = physical_collection("col_policy_chunks", 1, space)
+    from app.services.model_routes.indexes import collection as real_collection
+
+    collection = real_collection(physical_collection("col_policy_chunks", 1, space))
     from app.schemas.policy_index import IndexedPolicyChunk, PolicyIndexManifest
 
     value = PolicyIndexManifest(
@@ -67,6 +75,10 @@ class PolicyVectorIndex:
 
     async def call(self, method, **kwargs):
         def run():
+            from app.services.model_routes.indexes import collection
+
+            if "collection_name" in kwargs:
+                kwargs["collection_name"] = collection(kwargs["collection_name"])
             client = standard.vector(get_settings())
             try:
                 return getattr(client, method)(**kwargs, timeout=30)
@@ -147,7 +159,7 @@ async def state(db, version_id, lock=False):
     return await db.scalar(
         select(SyncState)
         .where(
-            SyncState.target == TARGET,
+            SyncState.target == target(),
             SyncState.generation == 1,
             SyncState.object_type == "policy_version",
             SyncState.object_id == version_id,
@@ -155,7 +167,7 @@ async def state(db, version_id, lock=False):
         .with_for_update()
         if lock
         else select(SyncState).where(
-            SyncState.target == TARGET,
+            SyncState.target == target(),
             SyncState.generation == 1,
             SyncState.object_type == "policy_version",
             SyncState.object_id == version_id,
@@ -183,7 +195,7 @@ async def rebuild_policy_index(ctx, version_id, adapter=None, expected_version=N
             raise AppException(ErrorCode.VERSION_CONFLICT, "制度索引正在构建")
         if row is None:
             row = SyncState(
-                target=TARGET,
+                target=target(),
                 generation=1,
                 object_type="policy_version",
                 object_id=version_id,

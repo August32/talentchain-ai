@@ -43,6 +43,10 @@ class Context:
         self.ai_rate_checked = False
         self.request_id = None
         self.model_execution_factory = None
+        if get_settings().ai_mock_mode == "false":
+            from app.services.model_routes.runtime import factory
+
+            self.model_execution_factory = factory
 
     async def change_scope(self, resource, object_id, changes, version):
         from uuid import uuid4
@@ -138,6 +142,8 @@ class Context:
         )
         if gateway.execution is not None and getattr(gateway.execution, "live", False):
             gateway.mock = False  # Explicit server-installed, per-request approved executor only.
+        if not gateway.mock:
+            gateway.policy_embedding_pin = gateway.settings.embedding_model
         gateway.assistant_memory = getattr(self, "assistant_memory", [])
         gateway.assistant_preferences = getattr(self, "assistant_preferences", {})
         gateway.before_call = getattr(self, "assistant_active_check", None)
@@ -221,11 +227,17 @@ async def get_context(
         from app.ai.milvus_init import STANDARD_SPACE
 
         ctx.policy_projection_namespace = STANDARD_SPACE
-    ctx.model_execution_factory = (
-        getattr(request.state, "model_execution_factory",
-                getattr(request.app.state, "model_execution_factory", None)) if request else None
-    )
+    if request is not None:
+        installed = getattr(request.state, "model_execution_factory",
+                            getattr(request.app.state, "model_execution_factory", None))
+        if installed is not None:
+            ctx.model_execution_factory = installed
     ctx.request_id = getattr(request.state, "request_id", None) if request is not None else None
+    if request is not None and request.headers.get("Idempotency-Key"):
+        from app.services.model_routes.execution import digest
+
+        ctx.model_call_key = digest([user.user_id, request.method, request.url.path,
+                                     request.headers["Idempotency-Key"]])
     try:
         if request is not None and getattr(request.app.state, "access_policy_ready", False):
             from app.services.access.engine import AccessService

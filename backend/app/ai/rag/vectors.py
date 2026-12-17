@@ -9,6 +9,10 @@ from app.core.config import get_settings
 class VectorStore:
     async def call(self, method, **kwargs):
         def run():
+            from app.services.model_routes.indexes import collection
+
+            if "collection_name" in kwargs:
+                kwargs["collection_name"] = collection(kwargs["collection_name"])
             s = get_settings()
             client = get_milvus_client(s.milvus_host, s.milvus_port, s.milvus_db_name)
             try:

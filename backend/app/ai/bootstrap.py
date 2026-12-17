@@ -35,6 +35,13 @@ async def embed_rows(gateway, vectors, collection, rows, text_field):
 
 async def bootstrap_ai():
     gateway = LLMGateway(agent_type="bootstrap", skill_code="skill_semantic_search")
+    if not gateway.mock:
+        # Startup never spends money or stamps synthetic vectors as provider results.
+        await workflow_service.initialize()
+        from app.services.model_routes.indexes import initialize
+
+        await initialize()  # Empty isolated collections only; no provider request.
+        return
     redis, vectors = get_redis(), get_vectors()
     version = hashlib.sha256(
         json.dumps(

@@ -123,6 +123,8 @@ async def explain_match(ctx, job, talent, preference, vector_score=None, *, cand
                 mock_data=fallback_data,
             )
         except AppException:
+            if not gateway.mock:
+                raise  # A real-mode budget/provider failure is never a simulated success.
             result = MatchExplanation.model_validate(fallback_data)
         return {"report": result.model_dump()}
 

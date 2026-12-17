@@ -1,6 +1,7 @@
 # Local interview launcher. Production defaults and user processes are not modified.
 param([ValidateSet('start','stop','status','restart')][string]$Action='start',
-      [ValidateSet('Core','Graph','Workflow')][string]$Mode='Core')
+      [ValidateSet('Core','Graph','Workflow')][string]$Mode='Core',
+      [ValidateSet('real','demo')][string]$AI='real')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $stateDir=Join-Path $repo '.standard-local/interview'
@@ -35,8 +36,10 @@ if ($Action -in @('stop','restart')) {
 if (-not (Test-Path -LiteralPath $python)) { throw 'Standard Python is not installed.' }
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { throw 'pnpm is not installed.' }
 if (-not (Test-Path (Join-Path $repo 'frontend/node_modules'))) { throw 'Install frozen frontend dependencies first.' }
+$env:TC_AI_MODE=$AI
 & (Join-Path $PSScriptRoot 'standard.ps1') up $Mode
 if ($LASTEXITCODE) { throw 'Standard infrastructure did not pass admission.' }
+$env:TC_AI_MODE=$AI
 $env:TC_STANDARD='m0'
 $env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'
 $env:ACCESS_POLICY_ENABLED='true'
@@ -46,9 +49,15 @@ Write-Output $ready
 if ($LASTEXITCODE -or $ready -match "'ready': False") { throw 'Migration readiness failed; no automatic migration attempted.' }
 function Launch($name,$directory,$command) {
     $old=$records | Where-Object {$_.name -eq $name} | Select-Object -First 1
-    if ($old -and (Owned $old)) { return }
+    if ($old -and (Owned $old)) {
+        $oldScript=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($old.encoded))
+        if (-not $oldScript.Contains("TC_AI_MODE='$AI'")) {
+            throw "Existing app uses another AI mode. Stop it first, then start the selected mode."
+        }
+        return
+    }
     $marker=[guid]::NewGuid().ToString('N')
-    $script="`$env:TC_STANDARD='m0'; `$env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'; `$env:ACCESS_POLICY_ENABLED='true'; Set-Location -LiteralPath '$directory'; # $marker`n$command"
+    $script="`$env:TC_AI_MODE='$AI'; `$env:TC_STANDARD='m0'; `$env:UV_PROJECT_ENVIRONMENT='D:/TalentChain-Standard/runtime'; `$env:ACCESS_POLICY_ENABLED='true'; Set-Location -LiteralPath '$directory'; # $marker`n$command"
     $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
     $launched=Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$encoded) -RedirectStandardOutput (Join-Path $stateDir "$name.out.log") -RedirectStandardError (Join-Path $stateDir "$name.err.log")
     $script:records=@($script:records | Where-Object {$_.name -ne $name}) + [pscustomobject]@{name=$name;pid=$launched.Id;encoded=$encoded}
@@ -70,7 +79,7 @@ $deadline=(Get-Date).AddSeconds(60)
 do {
     try {
         $response=Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/health' -TimeoutSec 3
-        if ($response.code -eq 0) { Write-Output 'Open http://127.0.0.1:5173 (local mock AI demo)'; exit 0 }
+        if ($response.code -eq 0) { Write-Output "Open http://127.0.0.1:5173 (AI mode: $AI; no startup model charges)"; exit 0 }
     } catch { Start-Sleep -Seconds 1 }
 } while ((Get-Date) -lt $deadline)
 throw "Backend did not become healthy. Inspect $stateDir"

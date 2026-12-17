@@ -55,6 +55,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         # Both relational markers and migrations were checked before engine creation.
         _app.state.access_space_key = "m0"
         _app.state.access_policy_ready = False
+        if settings.ai_mock_mode == "false":
+            from app.services.model_routes.runtime import registry
+
+            _app.state.model_endpoint_registry = registry()
         if settings.access_policy_enabled:
             from app.services.access.presets import verify_initialized_space
 
@@ -67,6 +71,33 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         _app.state.access_policy_ready = False
         await close_db_and_redis()
         logger.info("%s shutdown cleanly.", settings.app_name)
+
+
+async def runtime_health(mysql):
+    from sqlalchemy import func, select
+
+    from app.core.model_runtime_config import MODELS, mode, policy
+    from app.models.model_execution import ModelDispatch, ModelExecutionApproval
+    from app.services.model_routes.runtime import active, budget_state, configured
+
+    _, batch, limits = await active(mysql)
+    state = "awaiting_approval"
+    if batch:
+        count = await mysql.scalar(
+            select(func.count())
+            .select_from(ModelDispatch)
+            .join(ModelExecutionApproval, ModelExecutionApproval.id == ModelDispatch.approval_id)
+            .where(ModelExecutionApproval.batch_id == batch.id)
+        )
+        state = budget_state(batch, limits, count)
+    return {
+        "mode": mode(),
+        "configured": configured(),
+        "budget_status": state,
+        "index_status": "ready"
+        if policy().get("index_model") == MODELS["embedding"]
+        else "requires_rebuild",
+    }
 
 
 def create_app() -> FastAPI:
@@ -112,6 +143,7 @@ def create_app() -> FastAPI:
                 "ai_mode": "mock" if ai_mock else "real",
                 "llm_main_model": settings.llm_main_model,
                 "infrastructure": infra,
+                "ai_runtime": await runtime_health(mysql),
             },
         )
 

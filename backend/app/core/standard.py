@@ -34,6 +34,9 @@ def secrets():
 
 def targets():
     d = secrets()
+    from app.core.model_runtime_config import MODELS, mode
+
+    live = mode() == "real"
     return dict(
         app_env="standard",
         dify_default_base_url="http://127.0.0.1:28088/v1",
@@ -49,7 +52,11 @@ def targets():
         jwt_secret_key=d["STD_JWT"],
         seed_demo_data=False,
         enable_demo_quick_login=False,
-        ai_mock_mode="true",
+        ai_mock_mode="false" if live else "true",
+        llm_main_model=MODELS["chat"] if live else "qwen-plus",
+        llm_fast_model=MODELS["chat"] if live else "qwen-turbo",
+        embedding_model=MODELS["embedding"] if live else "text-embedding-v3",
+        llm_vision_model=MODELS["vision"] if live else "qwen-vl-max",
     )
 
 

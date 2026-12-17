@@ -84,7 +84,7 @@ class RoutedExecution:
             if not candidates:
                 blocked("批准范围内没有合规端点")
             if len(json.dumps(payload, ensure_ascii=False, default=str).encode()) > scope.get(
-                "input_limit", 0
+                "input_byte_limit", scope.get("input_limit", 0)
             ):
                 blocked("完整输入超出批准Token保守上界")
             requested_output = payload.get("max_tokens", 0)

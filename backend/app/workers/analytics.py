@@ -73,6 +73,7 @@ async def tick():
                 exp=int(utc_now().timestamp()) + 3600,
             )
             ctx = Context(mysql, pg, identity)
+            ctx.model_task_key = task.task_key
             if task.plan.get("access_enabled") or get_settings().access_policy_enabled:
                 ctx.access = AccessService(mysql, pg, identity, "m0")
                 await ctx.access.refresh()

@@ -35,6 +35,7 @@ async def resolve(mysql, pgsql, task_id):
             auth_epoch=task.auth_epoch, jti="internal-talent-worker", exp=int(time.time()) + 300,
         )
         ctx = Context(db, pg, identity)
+        ctx.model_task_key = task.task_key
         space = task.plan.get("space")
         if space != "legacy":
             if space != "m0":
