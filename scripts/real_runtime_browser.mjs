@@ -20,6 +20,7 @@ try {
  await expect(panel).toContainText('真实大模型');
  await expect(panel).toContainText('预算批次 2');
  await expect(panel).toContainText('2.500000');
+ await expect(panel).toContainText('/100 次');
  await expect(panel).toContainText('qwen-plus');await expect(panel).toContainText('text-embedding-v4');
  await expect(panel).toContainText('向量索引：就绪');
  await page.waitForLoadState('networkidle');

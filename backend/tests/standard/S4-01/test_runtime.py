@@ -137,8 +137,7 @@ async def test_normal_executor_uses_durable_budget_and_replay(world, monkeypatch
             access=SimpleNamespace(refresh=AsyncMock(), any_authorized=AsyncMock(return_value=True)),
         )
         executor = runtime.RuntimeExecution(ctx, "skill_training_plan")
-        payload = {"prompt": "synthetic", "max_tokens": 8,
-                   "derived_source": Answer(value=1)}
+        payload = {"prompt": "synthetic", "max_tokens": 8, "derived_source": Answer(value=1)}
         first = await executor.execute("training_m7_plan", "chat", payload, Answer.model_validate)
         repeated = await executor.execute("training_m7_plan", "chat", payload, Answer.model_validate)
         assert first.value == repeated.value == 7 and calls == [True]
@@ -150,6 +149,22 @@ async def test_normal_executor_uses_durable_budget_and_replay(world, monkeypatch
                 "training_m7_plan", "chat", {**payload, "prompt": "third"}, Answer.model_validate
             )
         assert calls == [True, True]
+        await db.rollback()
+        batch_id = approved.json()["data"]["budget"]["batch_id"]
+        changed = await world.request(
+            "POST",
+            "/admin/model-runtime/call-limit",
+            role="admin",
+            json={"batch_id": batch_id, "call_limit": 100, "confirmed": True},
+        )
+        assert changed.status_code == 200, changed.text
+        value = changed.json()["data"]["budget"]
+        assert value["call_limit"] == 100 and value["calls_claimed"] == 2
+        assert value["budget"] == "5.000000" and value["status"] == "approved"
+        await executor.execute(
+            "training_m7_plan", "chat", {**payload, "prompt": "third"}, Answer.model_validate
+        )
+        assert calls == [True, True, True]
 
 
 def test_policy_real_projection_names_and_metadata_are_separate(monkeypatch):

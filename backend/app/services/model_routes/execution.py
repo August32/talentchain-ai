@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import AppException, ErrorCode
-from app.models.governance import BudgetBatch, ModelRoute
+from app.models.governance import BudgetBatch, ControlEvent, ModelRoute
 from app.models.model_execution import ModelDispatch, ModelExecutionApproval
 from app.schemas.model_routes import ModelRouteOut
 from app.services.model_routes.budget import reserve, settle
@@ -110,14 +110,32 @@ class RoutedExecution:
             # reserve holds the batch row lock through commit. Count all durable
             # dispatch attempt allowances under that same lock, including failed
             # and uncertain calls; settling money must never replenish call slots.
-            claims = (await db.execute(
-                select(ModelExecutionApproval.scope)
-                .join(ModelDispatch, ModelDispatch.approval_id == ModelExecutionApproval.id)
-                .where(ModelExecutionApproval.batch_id == approval.batch_id)
-            )).scalars().all()
+            claims = (
+                (
+                    await db.execute(
+                        select(ModelExecutionApproval.scope)
+                        .join(ModelDispatch, ModelDispatch.approval_id == ModelExecutionApproval.id)
+                        .where(ModelExecutionApproval.batch_id == approval.batch_id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
             limits = [s["batch_call_limit"] for s in [scope, *claims] if "batch_call_limit" in s]
+            # An explicitly managed ceiling amendment preserves immutable per-call
+            # approvals and every consumed attempt; it never changes money/expiry.
+            amendment = await db.scalar(
+                select(ControlEvent).where(
+                    ControlEvent.event_key == f"model-call-ceiling:{approval.batch_id}",
+                    ControlEvent.action == "model_call_ceiling",
+                    ControlEvent.status == "approved",
+                    ControlEvent.object_id == approval.batch_id,
+                )
+            )
+            if amendment is not None:
+                limits = [json.loads(amendment.payload_ref)["call_limit"]]
             if limits:
-                if any(type(n) is not int or not 1 <= n <= 30 for n in limits):
+                if any(type(n) is not int or not 1 <= n <= 100 for n in limits):
                     blocked("批次外部调用上限无效")
                 used = sum(s.get("attempts", 3) for s in claims)
                 if used + attempts > min(limits):
@@ -175,11 +193,19 @@ class RoutedExecution:
                     result = validate(response["data"])
                     break
                 except (ValueError, TypeError) as exc:
-                    errors = ([{"location": list(e["loc"]), "type": e["type"]}
-                               for e in exc.errors(include_input=False, include_url=False)]
-                              if hasattr(exc, "errors") else [{"type": type(exc).__name__}])
-                    invalid_draft = {"unvalidated_draft": response["data"],
-                                     "validation_errors": errors, "review_required": True}
+                    errors = (
+                        [
+                            {"location": list(e["loc"]), "type": e["type"]}
+                            for e in exc.errors(include_input=False, include_url=False)
+                        ]
+                        if hasattr(exc, "errors")
+                        else [{"type": type(exc).__name__}]
+                    )
+                    invalid_draft = {
+                        "unvalidated_draft": response["data"],
+                        "validation_errors": errors,
+                        "review_required": True,
+                    }
                     repairs += 1
                     if repairs > 1:
                         break
@@ -199,11 +225,19 @@ class RoutedExecution:
             if not uncertain:
                 await settle(db, batch_id=batch_id, call_key=self.call_key, actual=spent)
             dispatch.status = "completed" if result is not None else "uncertain" if uncertain else "failed"
-            dispatch.result = (result.model_dump(mode="json") if hasattr(result, "model_dump")
-                               else result if result is not None else invalid_draft)
+            dispatch.result = (
+                result.model_dump(mode="json")
+                if hasattr(result, "model_dump")
+                else result
+                if result is not None
+                else invalid_draft
+            )
             await db.commit()
         if result is None:
-            message = ("模型结构校验失败，未通过草稿已隔离保留、未派发，请核对调用回执"
-                       if invalid_draft is not None else "模型处理未完成，请核对调用回执")
+            message = (
+                "模型结构校验失败，未通过草稿已隔离保留、未派发，请核对调用回执"
+                if invalid_draft is not None
+                else "模型处理未完成，请核对调用回执"
+            )
             raise AppException(ErrorCode.AI_UPSTREAM_ERROR, message)
         return result

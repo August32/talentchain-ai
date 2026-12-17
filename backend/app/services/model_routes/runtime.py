@@ -214,6 +214,38 @@ async def stop(ctx):
     return await status(ctx)
 
 
+async def change_call_limit(ctx, body):
+    await ctx.access.refresh()
+    await ctx.access.authorize("operations", "manage")
+    await ctx.recheck_access()
+    pointer, batch, limits = await active(ctx.mysql, lock=True)
+    if batch is None or batch.id != body.batch_id:
+        raise AppException(ErrorCode.VERSION_CONFLICT, "当前预算批次不匹配")
+    # Lock the same budget row as dispatch/reserve; never reset consumed calls.
+    await ctx.mysql.get(BudgetBatch, batch.id, with_for_update=True)
+    event_key = f"model-call-ceiling:{batch.id}"
+    amendment = await ctx.mysql.scalar(select(ControlEvent).where(ControlEvent.event_key == event_key))
+    payload = json.dumps({"call_limit": body.call_limit, "actor_id": ctx.user.user_id})
+    if amendment is None:
+        ctx.mysql.add(
+            ControlEvent(
+                event_key=event_key,
+                action="model_call_ceiling",
+                object_type="budget_batch",
+                object_id=batch.id,
+                source_version=1,
+                payload_ref=payload,
+                status="approved",
+            )
+        )
+    else:
+        amendment.payload_ref = payload
+    pointer.payload_ref = json.dumps({**limits, "call_limit": body.call_limit})
+    ctx.audit("change_call_limit", "model_budget", batch.id)
+    await ctx.mysql.commit()
+    return await status(ctx)
+
+
 class RuntimeExecution:
     live = True
 

@@ -35,7 +35,7 @@ export function ModelRuntimePanel() {
    {data.can_manage&&<div className="flex gap-3"><Button disabled={busy||!data.configured||data.mode!=='real'||data.budget?.status==='approved'} onClick={()=>setConfirm('approve')}>批准2.5元预算并启用</Button><Button variant="secondary" disabled={busy||!data.budget||data.budget.status==='stopped'} onClick={()=>setConfirm('stop')}>停止真实调用</Button></div>}
   </>}
   <ModalDialog open={confirm!==null} onClose={()=>{if(!busy)setConfirm(null);}} title={confirm==='approve'?'确认批准真实模型费用':'确认停止真实调用'} footer={<><Button variant="secondary" disabled={busy} onClick={()=>setConfirm(null)}>取消</Button><Button disabled={busy} onClick={()=>void action()}>{busy?'正在处理…':'确认'}</Button></>}>
-   <p>{confirm==='approve'?'此操作将批准未来真实供应商调用：最多2.50元、30次（含重试、向量、重排与OCR），先达到任一即停止，不自动续费。供应商最终账单可能滞后；仅发送合成资料。':'停止后禁止新的真实调用，已发送但结果未知的请求继续保留费用预留，不会盲目重发。'}</p>
+   <p>{confirm==='approve'?'此操作将批准未来真实供应商调用：最多2.50元、100次（含重试、向量、重排与OCR），先达到任一即停止，不自动续费。供应商最终账单可能滞后；仅发送合成资料。':'停止后禁止新的真实调用，已发送但结果未知的请求继续保留费用预留，不会盲目重发。'}</p>
   </ModalDialog>
  </section>;
 }
