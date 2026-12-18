@@ -406,6 +406,7 @@ interface AuthStoreState {
   unreadCount: number;
   pendingApprovalCount: number;
   backendMode: BackendConnectionMode;
+  hasModelRuntime: boolean;
   setSession: (token: string, user: UserProfileOut) => void;
   updateUser: (user: UserProfileOut) => void;
   setCapabilities: (capabilities: Capabilities | null) => void;
@@ -418,6 +419,7 @@ interface AuthStoreState {
   setUnreadCount: (count: number) => void;
   setPendingApprovalCount: (count: number) => void;
   setBackendMode: (mode: BackendConnectionMode) => void;
+  setHasModelRuntime: (enabled: boolean) => void;
 }
 
 const initial = loadPersistedAuth();
@@ -431,8 +433,9 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
   sessionNonce: 1,
   sidebarCollapsed: initial.sidebarCollapsed,
   unreadCount: initial.user?.unread_notification_count ?? 0,
-  pendingApprovalCount: 2,
+  pendingApprovalCount: 0,
   backendMode: 'checking',
+  hasModelRuntime: false,
 
   setSession: (token, user) => {
     const prevUser = get().user;
@@ -520,4 +523,6 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     set({ pendingApprovalCount: Math.max(0, count) }),
 
   setBackendMode: (mode) => set({ backendMode: mode }),
+
+  setHasModelRuntime: (enabled) => set({ hasModelRuntime: enabled }),
 }));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -9,21 +9,7 @@ import {
 } from 'react-router-dom';
 import { AppShell, ForbiddenPage } from '@/components/layout/AppShell';
 import { ErrorState, SkeletonBlock } from '@/components/ui';
-import { DashboardPage } from '@/pages/dashboard/DashboardPage';
-import { AdminPage } from '@/pages/admin/AdminPage';
-import { AnalyticsPage } from '@/pages/analytics/AnalyticsPage';
-import { ApprovalsPage } from '@/pages/approvals/ApprovalsPage';
-import { ReviewWorkspace } from '@/pages/approvals/ReviewWorkspace';
-import { AssessmentsPage } from '@/pages/assessments/AssessmentsPage';
-import { KnowledgePage } from '@/pages/knowledge/KnowledgePage';
-import { GraphPage } from '@/pages/graph/GraphPage';
-import { LoginPage } from '@/pages/login/LoginPage';
-import { MatchingPage } from '@/pages/matching/MatchingPage';
-import { OperationsPage } from '@/pages/operations/OperationsPage';
-import { VersionAuditWorkspace } from '@/pages/operations/VersionAuditWorkspace';
-import { SkillsPage } from '@/pages/skills/SkillsPage';
-import { TalentsPage } from '@/pages/talents/TalentsPage';
-import { TrainingPage } from '@/pages/training/TrainingPage';
+import { routeLoaders } from '@/services/routePrefetch';
 import {
   APP_NAV_ITEMS,
   NAV_FEATURE_BY_PATH,
@@ -34,9 +20,58 @@ import {
 } from '@/stores/authStore';
 import { ACCESS_CONTRACT } from '@/types';
 
+const LoginPage = lazy(() => routeLoaders['/login']().then((m) => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => routeLoaders['/dashboard']().then((m) => ({ default: m.DashboardPage })));
+const TalentsPage = lazy(() => routeLoaders['/talents']().then((m) => ({ default: m.TalentsPage })));
+const MatchingPage = lazy(() => routeLoaders['/matching']().then((m) => ({ default: m.MatchingPage })));
+const AssessmentsPage = lazy(() => routeLoaders['/assessments']().then((m) => ({ default: m.AssessmentsPage })));
+const TrainingPage = lazy(() => routeLoaders['/training']().then((m) => ({ default: m.TrainingPage })));
+const AnalyticsPage = lazy(() => routeLoaders['/analytics']().then((m) => ({ default: m.AnalyticsPage })));
+const KnowledgePage = lazy(() => routeLoaders['/knowledge']().then((m) => ({ default: m.KnowledgePage })));
+const GraphPage = lazy(() => routeLoaders['/graph']().then((m) => ({ default: m.GraphPage })));
+const ApprovalsPage = lazy(() => routeLoaders['/approvals']().then((m) => ({ default: m.ApprovalsPage })));
+const ReviewWorkspace = lazy(() => routeLoaders['/approvals-review']().then((m) => ({ default: m.ReviewWorkspace })));
+const SkillsPage = lazy(() => routeLoaders['/skills']().then((m) => ({ default: m.SkillsPage })));
+const AdminPage = lazy(() => routeLoaders['/admin']().then((m) => ({ default: m.AdminPage })));
+const OperationsPage = lazy(() => routeLoaders['/operations']().then((m) => ({ default: m.OperationsPage })));
+const VersionAuditWorkspace = lazy(() =>
+  routeLoaders['/operations-audit']().then((m) => ({ default: m.VersionAuditWorkspace })),
+);
+
+function LoginRoute() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
+      <LoginPage />
+    </Suspense>
+  );
+}
+
+function RouteFallback() {
+  return (
+    <div className="space-y-4 py-2" aria-busy="true" aria-label="正在加载工作台模块">
+      <div className="flex items-center justify-between gap-4">
+        <SkeletonBlock className="h-7 w-56" />
+        <SkeletonBlock className="h-9 w-36" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <SkeletonBlock className="h-28" />
+        <SkeletonBlock className="h-28" />
+        <SkeletonBlock className="h-28" />
+        <SkeletonBlock className="h-28" />
+      </div>
+      <SkeletonBlock className="h-72" />
+    </div>
+  );
+}
+
 function ProtectedWorkspaceLayout() {
   const location = useLocation();
-  const { token, user, capabilities, capabilitiesStatus, backendMode, sessionNonce } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const capabilitiesStatus = useAuthStore((s) => s.capabilitiesStatus);
+  const backendMode = useAuthStore((s) => s.backendMode);
+  const sessionNonce = useAuthStore((s) => s.sessionNonce);
   const pending = Boolean(token && user && (backendMode === 'checking' || capabilitiesStatus === 'loading'));
   const [timedOut, setTimedOut] = useState(false);
 
@@ -71,7 +106,7 @@ function ProtectedWorkspaceLayout() {
             message="请恢复服务连接后重试，当前页面数据尚未加载。"
             onRetry={() => window.location.reload()}
           />
-        ) : <SkeletonBlock className="h-32" />}
+        ) : <RouteFallback />}
       </AppShell>
     );
   }
@@ -85,13 +120,17 @@ function ProtectedWorkspaceLayout() {
 
   return (
     <AppShell>
-      <Outlet />
+      <Suspense fallback={<RouteFallback />}>
+        <Outlet />
+      </Suspense>
     </AppShell>
   );
 }
 
 function RootRedirect() {
-  const { token, user, capabilities } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const capabilities = useAuthStore((s) => s.capabilities);
   if (!token || !user || !Object.hasOwn(ROLE_DISPLAY_META, user.role_code)) {
     return <Navigate to="/login" replace />;
   }
@@ -102,7 +141,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<LoginRoute />} />
         <Route path="/" element={<RootRedirect />} />
 
         <Route element={<ProtectedWorkspaceLayout />}>
@@ -133,5 +172,5 @@ function ApprovalEntry() {
 
 function OperationsEntry() {
   const enabled = useAuthStore(s => s.capabilities?.features.some(f => ['versions:v1', 'audit:v1'].includes(f)));
-  return enabled ? <VersionAuditWorkspace legacy={<OperationsPage />} /> : <OperationsPage />;
+  return enabled ? <VersionAuditWorkspace legacy={<OperationsPage embedded />} /> : <OperationsPage />;
 }

@@ -1,5 +1,5 @@
 import { apiRequest } from '@/services/apiClient';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import { BUSINESS_ERROR_CODES, type TaskReceipt } from '@/types';
 import type {
   GraphCorrection,
@@ -54,8 +54,12 @@ const ENTITY_KIND_LABELS: Record<string, string> = {
   certificate: '资格证书',
   assessment: '能力测评',
   training: '培训课程',
+  course: '培训课程',
   policy: '企业制度',
+  policy_version: '企业制度',
+  policy_chunk: '制度条款',
   level: '职级序列',
+  level_history: '职级记录',
 };
 
 const SOURCE_TYPE_LABELS: Record<string, string> = {

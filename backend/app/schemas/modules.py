@@ -245,6 +245,7 @@ class TrainingPlanOut(StrictSnakeModel):
     due_date: datetime | None = None
     status: TrainingStatus
     created_at: datetime
+    legacy_unfrozen: bool = False
 
 
 class CourseCheckinRequest(StrictSnakeModel):

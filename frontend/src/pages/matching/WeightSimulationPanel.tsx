@@ -268,28 +268,79 @@ export function WeightSimulationPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-3">
-          {MATCH_FACTOR_ORDER.map((key) => (
-            <div key={key}>
-              <label className="mb-1 block font-medium text-secondary">
-                {MATCH_FACTOR_LABELS[key]}
-              </label>
-              <Input
-                aria-label={`试算权重 ${MATCH_FACTOR_LABELS[key]}`}
-                type="number"
-                step="0.05"
-                min="0"
-                max="1"
-                value={inputs[key]}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setInputs((prev) => ({ ...prev, [key]: val }));
-                  setAdoptedNotice(null);
-                }}
-                className="h-8 font-mono text-xs tabular-nums"
-              />
-            </div>
-          ))}
+        {/* 实时四维权重占比堆叠条 */}
+        <div className="space-y-1.5">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-subtle">
+            {MATCH_FACTOR_ORDER.map((key, idx) => {
+              const raw = Number(inputs[key]);
+              const pct =
+                Number.isFinite(raw) && raw > 0
+                  ? Math.min(100, (raw / Math.max(weightCheck.sum || 1, 1)) * 100)
+                  : 0;
+              const segColors = [
+                'bg-accent',
+                'bg-accent-cyan',
+                'bg-status-success',
+                'bg-status-warning',
+              ];
+              return (
+                <div
+                  key={key}
+                  style={{ width: `${pct}%` }}
+                  title={`${MATCH_FACTOR_LABELS[key]}：${Math.round((Number.isFinite(raw) ? raw : 0) * 100)}%`}
+                  className={`${segColors[idx % segColors.length]} h-full transition-all duration-200`}
+                />
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-4 gap-3 pt-1">
+            {MATCH_FACTOR_ORDER.map((key) => {
+              const numVal = Number(inputs[key]);
+              const sliderVal = Number.isFinite(numVal)
+                ? Math.max(0, Math.min(1, numVal))
+                : 0;
+              return (
+                <div key={key} className="rounded-lg border border-border bg-surface p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between gap-1">
+                    <label className="font-medium text-secondary">
+                      {MATCH_FACTOR_LABELS[key]}
+                    </label>
+                    <span className="font-mono text-[11px] font-semibold text-accent tabular-nums">
+                      {Math.round(sliderVal * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    aria-label={`${MATCH_FACTOR_LABELS[key]}滑块`}
+                    value={sliderVal}
+                    onChange={(e) => {
+                      const val = Number(e.target.value).toFixed(2);
+                      setInputs((prev) => ({ ...prev, [key]: val }));
+                      setAdoptedNotice(null);
+                    }}
+                    className="mb-2 h-1.5 w-full cursor-pointer accent-accent"
+                  />
+                  <Input
+                    aria-label={`试算权重 ${MATCH_FACTOR_LABELS[key]}`}
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="1"
+                    value={inputs[key]}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setInputs((prev) => ({ ...prev, [key]: val }));
+                      setAdoptedNotice(null);
+                    }}
+                    className="h-8 font-mono text-xs tabular-nums"
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">

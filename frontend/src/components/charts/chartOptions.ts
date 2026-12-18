@@ -1,7 +1,20 @@
-import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
+import { echarts } from '@/components/charts/echartsCore';
 import { getChartColorPalette, readCssToken } from '@/components/ui';
 import type { RecommendedChartType, SSEChartDataPayload } from '@/types';
+
+function isPercentMetric(name: string): boolean {
+  return /(%|占比|比例|率|ratio|percent|pct)/i.test(name);
+}
+
+function formatMetricValue(val: number, isPct: boolean): string {
+  if (!Number.isFinite(val)) return '-';
+  if (isPct) {
+    return `${Number(val.toFixed(1))}%`;
+  }
+  if (Number.isInteger(val)) return String(val);
+  return String(Number(val.toFixed(1)));
+}
 
 function buildOpticalTooltip(trigger: 'item' | 'axis') {
   return {
@@ -71,7 +84,7 @@ export function buildCapabilityRadarOption(
   }
 
   return {
-    animationDuration: 520,
+    animationDuration: 360,
     animationEasing: 'cubicOut',
     tooltip: buildOpticalTooltip('item'),
     legend: standardScores
@@ -147,7 +160,7 @@ export function buildAskDataChartOption(
       : totalVal.toFixed(1);
     return {
       animation: true,
-      animationDuration: 1050,
+      animationDuration: 380,
       animationEasing: 'cubicOut',
       color: palette,
       title: {
@@ -185,9 +198,9 @@ export function buildAskDataChartOption(
           center: ['50%', '43%'],
           avoidLabelOverlap: true,
           animationType: 'expansion',
-          animationDuration: 1050,
+          animationDuration: 380,
           animationEasing: 'cubicOut',
-          animationDelay: (idx: number) => idx * 100,
+          animationDelay: (idx: number) => idx * 30,
           itemStyle: {
             borderColor: surfaceBg,
             borderWidth: 3,
@@ -224,7 +237,7 @@ export function buildAskDataChartOption(
     const maxVal = Math.max(10, ...vals) * 1.15;
     return {
       animation: true,
-      animationDuration: 980,
+      animationDuration: 360,
       animationEasing: 'cubicOut',
       tooltip: buildOpticalTooltip('item'),
       radar: {
@@ -247,7 +260,7 @@ export function buildAskDataChartOption(
       series: [
         {
           type: 'radar',
-          animationDuration: 980,
+          animationDuration: 360,
           animationEasing: 'cubicOut',
           data: [
             {
@@ -274,17 +287,33 @@ export function buildAskDataChartOption(
 
   const activeMetrics = metricCols.length > 0 ? metricCols : [labelCol];
   const singleMetric = activeMetrics.length === 1;
+  const pctFlags = activeMetrics.map((m) => isPercentMetric(m));
+  const hasMixedUnits =
+    activeMetrics.length >= 2 && pctFlags.some(Boolean) && pctFlags.some((f) => !f);
   const firstVals = rows.map((r) => Number(r[activeMetrics[0]] ?? 0));
   const maxSingleVal = singleMetric ? Math.max(...firstVals) : -Infinity;
   const showAvgLine = singleMetric && firstVals.length >= 2;
 
+  const baseYAxis = {
+    type: 'value' as const,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    splitLine: { lineStyle: { color: gridLine, type: 'dashed' as const } },
+    axisLabel: { color: textSecondary, fontSize: 11.5, margin: 10 },
+  };
+
   return {
     animation: true,
-    animationDuration: 960,
+    animationDuration: 360,
     animationEasing: 'cubicOut',
     color: palette,
     tooltip: {
       ...buildOpticalTooltip('axis'),
+      valueFormatter: (value: unknown) => {
+        const num = Number(value);
+        if (!Number.isFinite(num)) return String(value ?? '-');
+        return Number.isInteger(num) ? String(num) : num.toFixed(1);
+      },
       axisPointer: {
         type: chartType === 'bar' ? 'shadow' : 'line',
         shadowStyle: { color: readCssToken('--accent-subtle'), opacity: 0.55 },
@@ -305,7 +334,7 @@ export function buildAskDataChartOption(
     grid: {
       top: activeMetrics.length > 1 ? 42 : 34,
       left: 12,
-      right: showAvgLine ? 48 : 16,
+      right: hasMixedUnits ? 16 : showAvgLine ? 48 : 16,
       bottom: 12,
       containLabel: true,
     },
@@ -322,58 +351,95 @@ export function buildAskDataChartOption(
         hideOverlap: true,
       },
     },
-    yAxis: {
-      type: 'value',
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: gridLine, type: 'dashed' } },
-      axisLabel: { color: textSecondary, fontSize: 11.5, margin: 10 },
-    },
+    yAxis: hasMixedUnits
+      ? [
+          { ...baseYAxis, minInterval: 1 },
+          {
+            ...baseYAxis,
+            min: 0,
+            max: 100,
+            splitLine: { show: false },
+            axisLabel: {
+              color: textSecondary,
+              fontSize: 11,
+              margin: 10,
+              formatter: '{value}%',
+            },
+          },
+        ]
+      : pctFlags[0]
+        ? {
+            ...baseYAxis,
+            axisLabel: {
+              color: textSecondary,
+              fontSize: 11.5,
+              margin: 10,
+              formatter: '{value}%',
+            },
+          }
+        : baseYAxis,
     series: activeMetrics.map((mCol, idx) => {
       const seriesColor = palette[idx % Math.max(1, palette.length)];
-      if (chartType === 'line') {
+      const isPct = pctFlags[idx];
+      const useLineSeries = chartType === 'line' || (hasMixedUnits && isPct);
+      const yAxisIndex = hasMixedUnits && isPct ? 1 : 0;
+
+      if (useLineSeries) {
         return {
           name: mCol,
           type: 'line',
+          yAxisIndex,
           smooth: 0.35,
           symbol: 'circle',
-          symbolSize: 9,
-          animationDuration: 1100,
+          symbolSize: hasMixedUnits ? 7 : 9,
+          animationDuration: 380,
           animationEasing: 'cubicOut',
-          label: singleMetric
-            ? {
-                show: true,
-                position: 'top',
-                distance: 8,
-                color: textPrimary,
-                fontSize: 11.5,
-                fontWeight: 600,
-                fontFamily: fontMono,
-              }
-            : undefined,
+          label:
+            singleMetric || (hasMixedUnits && rows.length <= 8)
+              ? {
+                  show: true,
+                  position: 'top',
+                  distance: hasMixedUnits ? 8 : 6,
+                  color: textPrimary,
+                  backgroundColor: hasMixedUnits ? surfaceBg : undefined,
+                  borderColor: hasMixedUnits ? gridLine : undefined,
+                  borderWidth: hasMixedUnits ? 1 : 0,
+                  borderRadius: hasMixedUnits ? 4 : 0,
+                  padding: hasMixedUnits ? [2, 5] : 0,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  fontFamily: fontMono,
+                  formatter: (p: { value?: unknown }) =>
+                    formatMetricValue(Number(p.value ?? 0), isPct),
+                }
+              : undefined,
           itemStyle: {
             color: seriesColor,
             borderColor: surfaceBg,
-            borderWidth: 2.5,
+            borderWidth: 2,
           },
           lineStyle: {
             color: seriesColor,
-            width: 2.8,
+            width: hasMixedUnits ? 2.2 : 2.8,
+            type: hasMixedUnits ? 'dashed' : 'solid',
           },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: seriesColor },
-              { offset: 1, color: surfaceBg },
-            ]),
-            opacity: 0.22,
-          },
+          areaStyle: hasMixedUnits
+            ? undefined
+            : {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: seriesColor },
+                  { offset: 1, color: surfaceBg },
+                ]),
+                opacity: 0.2,
+              },
           markLine: showAvgLine
             ? {
                 symbol: ['none', 'none'],
                 silent: true,
                 lineStyle: { color: markLineColor, type: 'dashed', width: 1.4 },
                 label: {
-                  formatter: '均值 {c}',
+                  formatter: (p: { value?: unknown }) =>
+                    `均值 ${formatMetricValue(Number(p.value ?? 0), isPct)}`,
                   color: markLineColor,
                   backgroundColor: markLineBg,
                   padding: [3, 6],
@@ -384,42 +450,48 @@ export function buildAskDataChartOption(
                 data: [{ type: 'average', name: '均值' }],
               }
             : undefined,
-          data: rows.map((r) => Number(r[mCol] ?? 0)),
+          data: rows.map((r) => Number(Number(r[mCol] ?? 0).toFixed(1))),
         };
       }
 
       return {
         name: mCol,
         type: 'bar',
-        barMaxWidth: 44,
-        showBackground: singleMetric,
-        backgroundStyle: singleMetric
-          ? {
-              color: barTrack,
-              borderRadius: [8, 8, 4, 4],
-            }
-          : undefined,
-        animationDuration: 960,
+        yAxisIndex,
+        barMaxWidth: 42,
+        showBackground: singleMetric || hasMixedUnits,
+        backgroundStyle:
+          singleMetric || hasMixedUnits
+            ? {
+                color: barTrack,
+                borderRadius: [8, 8, 4, 4],
+              }
+            : undefined,
+        animationDuration: 360,
         animationEasing: 'cubicOut',
-        animationDelay: (dataIdx: number) => dataIdx * 120,
-        label: singleMetric || (activeMetrics.length === 2 && rows.length <= 8)
-          ? {
-              show: true,
-              position: 'top',
-              distance: 8,
-              color: textPrimary,
-              fontSize: 12.5,
-              fontWeight: 700,
-              fontFamily: fontMono,
-            }
-          : undefined,
+        animationDelay: (dataIdx: number) => Math.min(dataIdx * 28, 180),
+        label:
+          singleMetric || (activeMetrics.length === 2 && rows.length <= 8)
+            ? {
+                show: true,
+                position: 'top',
+                distance: 6,
+                color: textPrimary,
+                fontSize: 12,
+                fontWeight: 700,
+                fontFamily: fontMono,
+                formatter: (p: { value?: unknown }) =>
+                  formatMetricValue(Number(p.value ?? 0), isPct),
+              }
+            : undefined,
         markLine: showAvgLine
           ? {
               symbol: ['none', 'none'],
               silent: true,
               lineStyle: { color: markLineColor, type: 'dashed', width: 1.4 },
               label: {
-                formatter: '均值 {c}',
+                formatter: (p: { value?: unknown }) =>
+                  `均值 ${formatMetricValue(Number(p.value ?? 0), isPct)}`,
                 color: markLineColor,
                 backgroundColor: markLineBg,
                 padding: [3, 6],
@@ -434,22 +506,23 @@ export function buildAskDataChartOption(
           borderRadius: [8, 8, 2, 2],
         },
         data: rows.map((r) => {
-          const val = Number(r[mCol] ?? 0);
+          const val = Number(Number(r[mCol] ?? 0).toFixed(1));
           const isTop = singleMetric && val === maxSingleVal && val > 0;
           return {
             value: val,
-            itemStyle: singleMetric
-              ? {
-                  borderRadius: [8, 8, 2, 2],
-                  color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                    { offset: 0, color: isTop ? barHiTop : barTop },
-                    { offset: 1, color: isTop ? barHiBottom : barBottom },
-                  ]),
-                }
-              : {
-                  borderRadius: [8, 8, 2, 2],
-                  color: seriesColor,
-                },
+            itemStyle:
+              singleMetric || hasMixedUnits
+                ? {
+                    borderRadius: [8, 8, 2, 2],
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                      { offset: 0, color: isTop ? barHiTop : barTop },
+                      { offset: 1, color: isTop ? barHiBottom : barBottom },
+                    ]),
+                  }
+                : {
+                    borderRadius: [8, 8, 2, 2],
+                    color: seriesColor,
+                  },
           };
         }),
       };

@@ -19,12 +19,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { GraphPage } from '@/pages/graph/GraphPage';
-import {
-  FormattedMarkdownText,
-  ThinkingStepBar,
-} from '@/components/ai/SSEComponents';
+import { AiStepLoader } from '@/components/ai/AiComposerDock';
+import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import {
@@ -77,31 +75,64 @@ const ROLE_SCOPE_LABEL: Record<UserRole, string> = {
   admin: '当前拥有全密级制度运维与检索权限',
 };
 
-const QUICK_POLICY_QUESTIONS = [
+interface QuickPolicyItem {
+  tag: string;
+  question: string;
+  roles: UserRole[];
+}
+
+const QUICK_POLICY_QUESTIONS: QuickPolicyItem[] = [
   {
     tag: '职级晋升',
     question: '技术序列晋升 L4 专家需要满足什么年限与测评成绩门槛？',
+    roles: ['employee', 'hr', 'executive', 'admin'],
   },
   {
     tag: '测训规范',
     question: '在线能力测评切屏规则与培训打卡结业标准是什么？',
+    roles: ['employee', 'hr', 'executive', 'admin'],
+  },
+  {
+    tag: '学时考核',
+    question: '数字化人才培养年度学时要求与结业考核通过标准是什么？',
+    roles: ['employee', 'hr'],
+  },
+  {
+    tag: '岗位竞聘',
+    question: '内部岗位轮岗与晋升评审需要满足哪些基本申报条件？',
+    roles: ['employee', 'hr'],
   },
   {
     tag: '专项激励',
     question: '高管与关键岗位核心骨干专项激励奖金标准是什么？',
+    roles: ['executive', 'admin'],
   },
   {
-    tag: '员工交通',
-    question: '公司员工免费班车发车时间表是什么？',
+    tag: '制度治理',
+    question: '制度修订与废止版本的生效日期口径如何界定？',
+    roles: ['executive', 'admin'],
   },
 ];
 
+function formatPolicyDocTitle(title: string): string {
+  return title.replace(/\.(txt|pdf|docx|doc|md)$/i, '');
+}
+
 export function KnowledgePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'graph' ? 'graph' : 'policy';
   const user = useAuthStore((s) => s.user);
   const capabilities = useAuthStore((s) => s.capabilities);
   const sessionNonce = useAuthStore((s) => s.sessionNonce);
+
+  const visibleQuickQuestions = useMemo(() => {
+    const role = user?.role_code ?? 'employee';
+    return QUICK_POLICY_QUESTIONS.filter((item) => item.roles.includes(role)).slice(0, 4);
+  }, [user?.role_code]);
+
+  const canAccessGraph =
+    !hasCapabilityFeature(capabilities, 'access:v1') ||
+    hasCapabilityFeature(capabilities, 'nav:graph');
 
   const canManageDocs =
     hasCapabilityAction(capabilities, 'policy:manage') ||
@@ -131,6 +162,11 @@ export function KnowledgePage() {
   const [asOfDate, setAsOfDate] = useState('');
   const [dockFocused, setDockFocused] = useState(false);
   const sse = useUnifiedSSE();
+
+  useEffect(() => {
+    const q = searchParams.get('q')?.trim();
+    if (q) setQuestion(q);
+  }, [searchParams]);
 
   useEffect(() => {
     const area = conversation.current;
@@ -403,47 +439,20 @@ export function KnowledgePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="tablist"
-            aria-label="知识库与图谱视图切换"
-            className="inline-flex items-center rounded-lg border border-border bg-elevated p-0.5 text-xs"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'policy'}
-              onClick={() => setSearchParams({})}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors',
-                activeTab === 'policy'
-                  ? 'bg-surface text-accent shadow-xs'
-                  : 'text-secondary hover:text-primary',
-              )}
-            >
-              <BookOpenCheck className="h-3.5 w-3.5" />
-              制度问答
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'graph'}
-              onClick={() => setSearchParams({ tab: 'graph' })}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors',
-                activeTab === 'graph'
-                  ? 'bg-surface text-accent shadow-xs'
-                  : 'text-secondary hover:text-primary',
-              )}
-            >
-              <Compass className="h-3.5 w-3.5" />
-              知识图谱探索
-            </button>
-          </div>
           {activeTab === 'policy' && (
             <Badge tone="accent" className="font-mono tabular-nums">
               <ShieldCheck className="h-3.5 w-3.5" />
               已授权 {docs.length} 份文档 · {totalChunks} 条条款
             </Badge>
+          )}
+          {activeTab === 'policy' && canAccessGraph && (
+            <Link
+              to="/graph"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-elevated px-3 text-xs font-medium text-secondary transition-colors hover:border-border-accent hover:bg-accent-subtle hover:text-accent"
+            >
+              <Compass className="h-3.5 w-3.5 text-accent" />
+              关系图谱探索
+            </Link>
           )}
           {activeTab === 'policy' && canManageDocs && (
             <Button
@@ -460,30 +469,30 @@ export function KnowledgePage() {
       {activeTab === 'graph' ? (
         <GraphPage embedded />
       ) : (
-      /* 2. 3:9 Perplexity × Hex 溯源问答工作空间 */
+      /* 2. 3:9 瓷白浮岛制度溯源问答工作空间（消除双深蓝夹击） */
       <div className="grid grid-cols-12 items-start gap-4">
-        {/* 左 3 列：深曜石授权制度库锚点 + 历史会话 */}
+        {/* 左 3 列：瓷白光学授权制度库 + 历史会话 */}
         <aside className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-3">
-          {/* 深曜石制度库概览卡 */}
-          <div className="sidebar-obsidian rounded-xl border p-4">
+          {/* 瓷白制度库概览卡 */}
+          <div className="rounded-xl border border-border border-t-2 border-t-accent bg-surface p-4 shadow-island">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-on-inverse">
-                <BookOpenCheck className="h-3.5 w-3.5 text-accent-cyan" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <BookOpenCheck className="h-3.5 w-3.5 text-accent" />
                 <span>授权检索制度库</span>
               </div>
-              <span className="rounded-full bg-surface/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-on-inverse tabular-nums">
+              <Badge tone="accent" className="font-mono text-[10.5px] tabular-nums">
                 {docs.length} 份
-              </span>
+              </Badge>
             </div>
 
-            <div className="mt-3 max-h-[240px] space-y-2 overflow-y-auto pr-0.5">
+            <div className="mt-3 max-h-[260px] space-y-2 overflow-y-auto pr-0.5">
               {loadingSidebar ? (
                 <div className="space-y-2" aria-label="正在加载授权制度库">
-                  <SkeletonBlock className="h-12 w-full rounded-lg opacity-30" />
-                  <SkeletonBlock className="h-12 w-full rounded-lg opacity-30" />
+                  <SkeletonBlock className="h-12 w-full rounded-lg" />
+                  <SkeletonBlock className="h-12 w-full rounded-lg" />
                 </div>
               ) : sidebarError ? (
-                <div className="sidebar-user-card space-y-2 rounded-lg p-3 text-xs text-on-inverse">
+                <div className="space-y-2 rounded-lg border border-border bg-elevated p-3 text-xs text-secondary">
                   <div className="leading-snug">{sidebarError}</div>
                   <Button
                     variant="secondary"
@@ -496,7 +505,7 @@ export function KnowledgePage() {
                   </Button>
                 </div>
               ) : docs.length === 0 ? (
-                <div className="sidebar-user-card rounded-lg p-3 text-center text-[11px] text-on-inverse/65">
+                <div className="rounded-lg border border-border bg-elevated p-3 text-center text-[11px] text-muted">
                   当前角色暂无可检索制度文档
                 </div>
               ) : (
@@ -505,16 +514,16 @@ export function KnowledgePage() {
                   return (
                     <div
                       key={doc.id}
-                      className="sidebar-user-card rounded-lg p-2.5 text-xs"
+                      className="rounded-lg border border-border bg-elevated/70 p-2.5 text-xs transition-colors hover:border-border-accent"
                     >
-                      <div className="line-clamp-2 leading-snug font-medium text-on-inverse">
-                        {doc.doc_title}
+                      <div className="line-clamp-2 leading-snug font-medium text-primary">
+                        {formatPolicyDocTitle(doc.doc_title)}
                       </div>
                       <div className="mt-1.5 flex items-center justify-between gap-1.5">
                         <Badge tone={vm.tone} className="px-2 py-0 text-[10px]">
                           {vm.short}
                         </Badge>
-                        <span className="font-mono text-[10.5px] text-on-inverse/65 tabular-nums">
+                        <span className="font-mono text-[10.5px] text-muted tabular-nums">
                           {doc.chunk_count} 条条款
                         </span>
                       </div>
@@ -615,12 +624,12 @@ export function KnowledgePage() {
                 </p>
 
                 <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {QUICK_POLICY_QUESTIONS.map((item) => (
+                  {visibleQuickQuestions.map((item) => (
                     <button
                       key={item.question}
                       type="button"
                       onClick={() => void handleSendQuestion(item.question)}
-                      className="kpi-card-hover group flex cursor-pointer flex-col items-start rounded-xl border border-border bg-elevated p-3.5 text-left"
+                      className="bento-optical-card group flex cursor-pointer flex-col items-start rounded-xl border border-border bg-elevated p-3.5 text-left"
                     >
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="h-3 w-3 text-accent" />
@@ -727,7 +736,7 @@ export function KnowledgePage() {
                         青脉小呱正在检索授权制度原文并生成溯源结论...
                       </span>
                     </div>
-                    <ThinkingStepBar
+                    <AiStepLoader
                       currentStep={sse.currentStep}
                       stepHistory={sse.stepHistory}
                       isStreaming={sse.isStreaming}
@@ -798,7 +807,7 @@ export function KnowledgePage() {
 
               {messages.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_POLICY_QUESTIONS.slice(0, 2).map((item) => (
+                  {visibleQuickQuestions.slice(0, 2).map((item) => (
                     <button
                       key={item.question}
                       type="button"

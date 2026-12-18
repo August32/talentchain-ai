@@ -206,14 +206,22 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-canvas px-6 py-6 text-primary">
-      <div className="mx-auto grid w-full max-w-[1040px] grid-cols-12 items-stretch overflow-hidden rounded-xl border border-border bg-surface shadow-island">
-
+      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-12 items-stretch overflow-hidden rounded-2xl border border-border bg-surface shadow-float">
         <motion.section
           initial={reducedMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="relative col-span-12 flex flex-col justify-between overflow-hidden bg-linear-to-br from-accent-subtle via-elevated to-accent-cyan/15 p-8 lg:col-span-6"
+          className="liquid-glass-stage relative col-span-12 flex flex-col justify-between p-8 lg:col-span-6"
         >
+          <span
+            aria-hidden="true"
+            className="liquid-orb liquid-orb-sky -top-12 -left-10 h-56 w-56"
+          />
+          <span
+            aria-hidden="true"
+            className="liquid-orb liquid-orb-teal right-0 bottom-8 h-52 w-52"
+          />
+
           {/* 顶部精致品牌锁组 */}
           <div className="relative z-10 space-y-5">
             <div className="flex items-center justify-between gap-2">
@@ -231,18 +239,44 @@ export function LoginPage() {
               <FlowingStatusPill mode={backendMode} />
             </div>
 
-            <div className="flex flex-col items-center gap-3 py-5 text-center">
-              <LumiMascot state={lumiState} size={196} />
-              <h1 className="text-2xl font-semibold tracking-tight text-primary">识才、测才、配才、育才</h1>
-              <p className="text-sm leading-relaxed text-secondary" aria-live="polite">
-                {submitting || quickLoadingUser ? '正在核验身份，准备工作台…'
-                  : hoveredRole ? '切换到' + hoveredRole + '视角'
-                  : '我是青脉小呱，陪你了解人才、匹配岗位、规划成长。'}
+            <div className="flex flex-col items-center gap-3 py-3 text-center">
+              <LumiMascot state={lumiState} size={184} />
+              <h1 className="text-2xl font-semibold tracking-tight text-primary">
+                识才、测才、配才、育才
+              </h1>
+              <p className="max-w-sm text-sm leading-relaxed text-secondary" aria-live="polite">
+                {submitting || quickLoadingUser
+                  ? '正在核验身份，准备工作台…'
+                  : hoveredRole
+                    ? '切换到' + hoveredRole + '视角'
+                    : '我是青脉小呱，陪你了解人才、匹配岗位、规划成长。'}
               </p>
+            </div>
+
+            {/* 液态玻璃四维核心能力卡片 */}
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { title: '精准识才', desc: '多源简历解析 · 六维数字画像' },
+                { title: '人岗智配', desc: '权重可调模拟 · 断层缺口预警' },
+                { title: '测训闭环', desc: '限时能力测评 · 靶向课件成长' },
+                { title: '问数问策', desc: '口径权威统计 · 制度原文溯源' },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="liquid-glass-well rounded-xl px-3.5 py-2.5 text-left"
+                >
+                  <div className="text-xs font-semibold text-primary">
+                    {card.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-secondary">
+                    {card.desc}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="border-border relative z-10 mt-5 flex items-center justify-center border-t pt-3 text-[11px] text-secondary">
+          <div className="liquid-glass-divider relative z-10 mt-5 flex items-center justify-center border-t pt-3 text-[11px] text-secondary">
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-accent" />
               多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话
@@ -378,7 +412,7 @@ export function LoginPage() {
 
                     <FloatingPanelContent
                       align="top-right"
-                      className="w-[488px]"
+                      className="w-[568px]"
                       headerExtra={
                         <span className="rounded-sm bg-surface px-2 py-0.5 font-mono text-[10.5px] text-muted">
                           {hasIndependentCredential
@@ -402,14 +436,69 @@ export function LoginPage() {
                             return (
                               <div
                                 key={acc.username}
-                                className={`group relative rounded-lg border transition-colors ${
+                                className={`group relative flex flex-col justify-between rounded-xl border transition-colors ${
                                   isFullRow ? 'col-span-2' : ''
                                 } ${
                                   isCurrentFilled
-                                    ? 'border-border-accent bg-accent-subtle/50'
+                                    ? 'border-border-accent bg-accent-subtle/55'
                                     : 'border-border bg-elevated/75 hover:border-border-accent hover:bg-accent-subtle/40'
                                 }`}
                               >
+                                <div className="flex items-start justify-between gap-2 px-3 pt-2.5">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onMouseEnter={() =>
+                                      setHoveredRole(acc.role_label)
+                                    }
+                                    onMouseLeave={() => setHoveredRole(null)}
+                                    onClick={() =>
+                                      void performLogin(
+                                        acc.username,
+                                        resolveAccountPassword(acc),
+                                        true,
+                                      )
+                                    }
+                                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    <PersonaAvatar
+                                      name={acc.display_name}
+                                      role={acc.role_code}
+                                      size="sm"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1">
+                                        <span className="text-xs font-semibold text-primary group-hover:text-accent">
+                                          {acc.role_label}
+                                        </span>
+                                        {!isThisLoading && (
+                                          <ArrowUpRight className="h-3 w-3 shrink-0 text-accent opacity-0 transition-opacity group-hover:opacity-100" />
+                                        )}
+                                      </div>
+                                      <div className="mt-0.5 text-[11px] text-muted">
+                                        {isThisLoading
+                                          ? '正在登录…'
+                                          : acc.display_name}
+                                      </div>
+                                    </div>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleFillAccount(acc)}
+                                    title="仅回填账号和密码到登录框"
+                                    aria-label={`回填 ${acc.role_label} 账号和密码`}
+                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[10.5px] font-medium text-secondary transition-colors hover:border-border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    <TextCursorInput
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    <span>填入</span>
+                                  </button>
+                                </div>
+
                                 <button
                                   type="button"
                                   disabled={isBusy}
@@ -424,54 +513,14 @@ export function LoginPage() {
                                       true,
                                     )
                                   }
-                                  className="flex w-full cursor-pointer flex-col items-stretch gap-1.5 rounded-lg px-3 py-2.5 pr-16 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                                  className="mt-1.5 flex w-full cursor-pointer flex-col gap-1 px-3 pb-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
                                 >
-                                  <div className="flex items-center gap-2">
-                                    <PersonaAvatar
-                                      name={acc.display_name}
-                                      role={acc.role_code}
-                                      size="sm"
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="truncate text-xs font-semibold text-primary group-hover:text-accent">
-                                          {acc.role_label}
-                                        </span>
-                                        {!isThisLoading && (
-                                          <ArrowUpRight className="h-3 w-3 shrink-0 text-accent opacity-0 transition-opacity group-hover:opacity-100" />
-                                        )}
-                                      </div>
-                                      <div className="flex items-center gap-1.5 text-[10.5px] text-muted">
-                                        <span className="truncate">
-                                          {isThisLoading
-                                            ? '正在登录…'
-                                            : acc.display_name}
-                                        </span>
-                                        <span aria-hidden="true">·</span>
-                                        <span className="truncate font-mono">
-                                          {acc.username}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <span className="line-clamp-2 text-[10.5px] leading-snug text-secondary">
+                                  <span className="font-mono text-[10.5px] text-muted">
+                                    {acc.username}
+                                  </span>
+                                  <span className="text-[11px] leading-snug text-secondary">
                                     {resolveRoleBrief(acc)}
                                   </span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleFillAccount(acc)}
-                                  title="仅回填账号和密码到登录框"
-                                  aria-label={`回填 ${acc.role_label} 账号和密码`}
-                                  className="absolute top-2 right-2 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[10.5px] font-medium text-secondary transition-colors hover:border-border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  <TextCursorInput
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  <span>填入</span>
                                 </button>
                               </div>
                             );

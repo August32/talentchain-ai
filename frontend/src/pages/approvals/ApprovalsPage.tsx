@@ -28,7 +28,11 @@ import {
   cn,
 } from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
-import { useAuthStore } from '@/stores/authStore';
+import {
+  hasCapabilityAction,
+  hasCapabilityFeature,
+  useAuthStore,
+} from '@/stores/authStore';
 import type {
   ApprovalStatus,
   ApprovalType,
@@ -521,7 +525,7 @@ function checkManualSeparationLock(
     return {
       isManualLevel: true,
       blockedReason:
-        '政企内控分权规范：人工发起的职级晋升/调整须由【管理决策层（exec_demo）】或【系统管理员（admin_demo）】复核审批，HR 专员仅可跟进进度。',
+        '政企内控分权规范：人工发起的职级晋升/调整须由【管理决策层】或【系统管理员】复核审批，HR 专员仅可跟进进度。',
     };
   }
   return { isManualLevel: true, blockedReason: null };
@@ -529,6 +533,10 @@ function checkManualSeparationLock(
 
 export function ApprovalsPage() {
   const currentUser = useAuthStore((s) => s.user);
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const canApproveLegacy =
+    !hasCapabilityFeature(capabilities, 'access:v1') ||
+    hasCapabilityAction(capabilities, 'approval:approve');
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
   const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
 
@@ -546,9 +554,7 @@ export function ApprovalsPage() {
   const [enableInlineEdit, setEnableInlineEdit] = useState(false);
   const [diffOnlyChanges, setDiffOnlyChanges] = useState(false);
   const [editedAfter, setEditedAfter] = useState<Record<string, unknown>>({});
-  const [reviewComment, setReviewComment] = useState(
-    '核对无误，同意正式生效',
-  );
+  const [reviewComment, setReviewComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
@@ -637,10 +643,39 @@ export function ApprovalsPage() {
     setEnableInlineEdit(false);
     setDiffOnlyChanges(false);
     setActionError(null);
-    setReviewComment('核对无误，同意正式生效');
+    setReviewComment('');
     const { rawAfterObj } = extractApprovalDiff(activeItem);
     setEditedAfter(structuredClone(rawAfterObj));
   }, [activeItem]);
+
+  // E3 SplitInbox keyboard stepping: J / K moves through triage queue
+  useEffect(() => {
+    if (items.length <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'j' && key !== 'k') return;
+      e.preventDefault();
+      const idx = items.findIndex((it) => it.id === activeItem?.id);
+      const nextIdx =
+        key === 'j'
+          ? Math.min(items.length - 1, Math.max(0, idx) + 1)
+          : Math.max(0, (idx < 0 ? 0 : idx) - 1);
+      setSelectedId(items[nextIdx].id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeItem?.id, items]);
 
   const syncNotificationsAfterAction = useCallback(async () => {
     try {
@@ -811,7 +846,7 @@ export function ApprovalsPage() {
               )}
             </div>
             <p className="mt-0.5 text-xs text-secondary">
-              AI 敏感写操作挂起把关 + 人工职级调整“经办复核分离”，左侧极速点选、右侧差异核对与原位边改边批。
+              AI 敏感写操作挂起把关与人工职级「经办复核分离」，左侧快速点选、右侧差异核对与原位边改边批。
             </p>
           </div>
 
@@ -949,7 +984,7 @@ export function ApprovalsPage() {
                 <span>审批收件箱</span>
               </div>
               <span className="font-mono text-[11px] text-muted tabular-nums">
-                {items.length} 项
+                {items.length} 项 · J/K 切换
               </span>
             </div>
 
@@ -1035,6 +1070,20 @@ export function ApprovalsPage() {
                                 经办复核分离
                               </Badge>
                             )}
+                            {(() => {
+                              const p = (item.draft_payload ?? {}) as Record<string, unknown>;
+                              const targetName =
+                                typeof p.full_name === 'string' && p.full_name.trim()
+                                  ? p.full_name.trim()
+                                  : typeof p.plan_title === 'string' && p.plan_title.trim()
+                                    ? p.plan_title.trim()
+                                    : null;
+                              return targetName ? (
+                                <span className="max-w-[140px] truncate rounded bg-elevated px-1.5 py-0.5 text-[10.5px] font-medium text-secondary">
+                                  {targetName}
+                                </span>
+                              ) : null;
+                            })()}
                             <span className="truncate font-mono text-[10.5px] text-muted">
                               单号 #{item.id}
                             </span>
@@ -1058,8 +1107,8 @@ export function ApprovalsPage() {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 className="overflow-hidden rounded-xl border border-border bg-surface shadow-island"
               >
-                {/* 深曜石研判锚点头 */}
-                <div className="sidebar-obsidian px-5 py-4">
+                {/* 清透瓷白研判锚点头 */}
+                <div className="border-b border-border bg-elevated/80 px-5 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1074,12 +1123,12 @@ export function ApprovalsPage() {
                         )}
                       </div>
 
-                      <h2 className="mt-2 text-lg font-semibold tracking-tight text-on-inverse">
+                      <h2 className="mt-2 text-lg font-semibold tracking-tight text-primary">
                         {activeItem.title}
                       </h2>
 
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-on-inverse/70">
-                        <span className="font-mono">单号 #{activeItem.id}</span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                        <span className="font-mono tabular-nums">单号 #{activeItem.id}</span>
                         <span>·</span>
                         <span>
                           {activeItem.status === 'pending'
@@ -1089,13 +1138,13 @@ export function ApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="sidebar-user-card flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2">
-                      <LumiMascot state={lumiState} size={36} />
-                      <div className="text-[11px] leading-snug text-on-inverse/85">
-                        <div className="font-semibold text-on-inverse">
-                          青脉小呱 · 人工把关护栏
+                    <div className="flex shrink-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 shadow-xs">
+                      <LumiMascot state={lumiState} size={34} />
+                      <div className="text-[11px] leading-snug">
+                        <div className="font-semibold text-primary">
+                          人工把关护栏
                         </div>
-                        <div className="text-on-inverse/65">
+                        <div className="text-muted">
                           {activeItem.status === 'pending'
                             ? '流程暂停待确认'
                             : '已完成归档留痕'}
@@ -1105,8 +1154,8 @@ export function ApprovalsPage() {
                   </div>
 
                   {/* AI 推理说明 / 提报说明 */}
-                  <div className="sidebar-user-card mt-3.5 rounded-lg px-3.5 py-2.5 text-xs leading-relaxed text-on-inverse/90">
-                    <span className="font-semibold text-on-inverse">
+                  <div className="mt-3.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-xs leading-relaxed text-secondary">
+                    <span className="font-semibold text-primary">
                       {activeSeparation.isManualLevel
                         ? '提报与内控说明：'
                         : 'AI 研判依据：'}
@@ -1126,6 +1175,7 @@ export function ApprovalsPage() {
 
                   {/* 边改边批开关条 */}
                   {activeItem.status === 'pending' &&
+                    canApproveLegacy &&
                     !activeSeparation.blockedReason && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-elevated px-4 py-2.5">
                         <div className="flex items-center gap-2 text-xs font-medium text-primary">
@@ -1290,7 +1340,13 @@ export function ApprovalsPage() {
                           只读快照
                         </Badge>
                       </div>
-                      {renderKVEntries(activeBefore)}
+                      {renderKVEntries(
+                        activeBefore,
+                        undefined,
+                        !canApproveLegacy
+                          ? '依据当前角色脱敏策略，前置基线详情仅对复核审批权限账号可见'
+                          : '暂无前置快照字段',
+                      )}
                     </div>
 
                     <div
@@ -1314,7 +1370,13 @@ export function ApprovalsPage() {
                       </div>
 
                       {!enableInlineEdit ? (
-                        renderKVEntries(activeAfter, changedKeys)
+                        renderKVEntries(
+                          activeAfter,
+                          changedKeys,
+                          !canApproveLegacy
+                            ? '依据当前角色脱敏策略，变更后草案详情仅对复核审批权限账号可见'
+                            : '暂无变更后快照字段',
+                        )
                       ) : (
                         <div className="space-y-3">
                           {Object.entries(editedAfter)
@@ -1574,17 +1636,41 @@ export function ApprovalsPage() {
                   {actionError && <ErrorState message={actionError} />}
 
                   {/* 待核准单据的底栏审批操作坞 */}
-                  {activeItem.status === 'pending' && (
+                  {activeItem.status === 'pending' && !canApproveLegacy && (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-border bg-elevated px-4 py-3 text-xs leading-relaxed text-secondary">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                      <span>
+                        当前账号仅具审批进度只读查看权限，无法执行批准或驳回操作；具体复核生效由授权审批角色完成。
+                      </span>
+                    </div>
+                  )}
+                  {activeItem.status === 'pending' && canApproveLegacy && (
                     <div className="space-y-3 rounded-xl border border-border bg-elevated p-4">
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-secondary">
-                          复核意见（批准或驳回均实时写入安全审计日志）
-                        </label>
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-xs font-medium text-secondary">
+                            复核意见（批准或驳回均实时写入安全审计日志）
+                          </label>
+                          {!activeSeparation.blockedReason && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {['核对无误，同意正式生效', '信息完整，准予执行'].map((preset) => (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() => setReviewComment(preset)}
+                                  className="cursor-pointer rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] text-secondary transition-colors hover:border-border-accent hover:text-accent"
+                                >
+                                  {preset}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                         <Input
                           value={reviewComment}
                           disabled={Boolean(activeSeparation.blockedReason)}
                           onChange={(e) => setReviewComment(e.target.value)}
-                          placeholder="输入核对意见或驳回原因..."
+                          placeholder="请核对上方字段后填写复核依据，或点击右侧快捷意见..."
                         />
                       </div>
 

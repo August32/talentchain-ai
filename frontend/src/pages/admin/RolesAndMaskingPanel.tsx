@@ -28,6 +28,7 @@ import {
   Input,
   Select,
   SkeletonBlock,
+  StickyTableWrap,
   cn,
 } from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
@@ -1210,164 +1211,51 @@ export function RolesAndMaskingPanel({
                   />
                 </div>
               ) : (
-                <div className="divide-y divide-border p-4">
-                  {draftRules.map((rule, idx) => {
-                    const scopeMeta = SIX_SCOPE_OPTIONS.find(
-                      (s) => s.value === rule.scope_type,
-                    );
-                    const allowedActions = getAllowedActionsForResource(rule.resource);
-                    const isDeny = rule.effect === 'deny';
-                    return (
-                      <div
-                        key={rule.localId}
-                        className={cn(
-                          'space-y-3 py-3.5 first:pt-0 last:pb-0',
-                          isDeny && 'rounded-lg bg-status-danger-bg/35 px-3',
+                <StickyTableWrap
+                  maxHeightClass="max-h-[440px]"
+                  className="rounded-none border-0 shadow-none"
+                >
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-elevated/95 backdrop-blur-xs">
+                      <tr className="border-b border-border font-semibold text-secondary">
+                        <th className="w-10 px-3 py-2.5 text-center">#</th>
+                        <th className="px-3 py-2.5 whitespace-nowrap">规则效果</th>
+                        <th className="px-3 py-2.5 whitespace-nowrap">业务模块</th>
+                        <th className="px-3 py-2.5 whitespace-nowrap">操作动作</th>
+                        <th className="px-3 py-2.5 whitespace-nowrap">六类数据范围</th>
+                        {canManageRoles && (
+                          <th className="w-14 px-3 py-2.5 text-right whitespace-nowrap">操作</th>
                         )}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-muted tabular-nums">
-                              #{idx + 1}
-                            </span>
-                            <Badge tone={isDeny ? 'danger' : 'success'}>
-                              {isDeny ? '显式拒绝（优先）' : '允许放行'}
-                            </Badge>
-                            <span className="text-xs font-semibold text-primary">
-                              {formatResourceLabel(rule.resource)} ·{' '}
-                              {formatActionLabel(rule.action)}
-                            </span>
-                            <Badge tone="neutral">{formatScopeLabel(rule.scope_type)}</Badge>
-                          </div>
-
-                          {canManageRoles && (
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={!isDeny}
-                                aria-label={`切换规则 ${idx + 1} 允许或显式拒绝`}
-                                onClick={() =>
-                                  handleUpdateDraftRule(rule.localId, {
-                                    effect: isDeny ? 'allow' : 'deny',
-                                  })
-                                }
-                                className={cn(
-                                  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                                  isDeny
-                                    ? 'border-border bg-status-danger-bg text-status-danger'
-                                    : 'border-border bg-status-success-bg text-status-success',
-                                )}
-                              >
-                                {isDeny ? '已设为拒绝' : '已设为允许'}
-                              </button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`删除规则 ${idx + 1}`}
-                                onClick={() => handleRemoveDraftRule(rule.localId)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-12 gap-2.5">
-                          <label className="col-span-4 min-w-0 text-xs text-secondary">
-                            <span className="mb-1 block font-medium">业务模块</span>
-                            <Select
-                              disabled={!canManageRoles}
-                              className="h-8 w-full text-xs"
-                              value={rule.resource}
-                              onChange={(e) =>
-                                handleUpdateDraftRule(rule.localId, {
-                                  resource: e.target.value as AccessResource,
-                                })
-                              }
-                            >
-                              {RESOURCE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-
-                          <label className="col-span-4 min-w-0 text-xs text-secondary">
-                            <span className="mb-1 block font-medium">操作动作</span>
-                            <Select
-                              disabled={!canManageRoles}
-                              className="h-8 w-full text-xs"
-                              value={rule.action}
-                              onChange={(e) =>
-                                handleUpdateDraftRule(rule.localId, {
-                                  action: e.target.value as AccessAction,
-                                })
-                              }
-                            >
-                              {allowedActions.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-
-                          <label className="col-span-4 min-w-0 text-xs text-secondary">
-                            <span className="mb-1 block font-medium">六类数据范围</span>
-                            <Select
-                              disabled={!canManageRoles}
-                              className="h-8 w-full text-xs"
-                              value={rule.scope_type}
-                              onChange={(e) =>
-                                handleUpdateDraftRule(rule.localId, {
-                                  scope_type: e.target.value as StandardScope,
-                                })
-                              }
-                            >
-                              {SIX_SCOPE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </label>
-                        </div>
-
-                        <div className="text-[11px] text-muted">{scopeMeta?.hint}</div>
-
-                        {scopeMeta?.requiresTargets && (
-                          <AccessChoicePicker
-                            kind={scopeMeta.requiresTargets}
-                            mode={dataMode}
-                            disabled={!canManageRoles}
-                            selectedIds={rule.targets
-                              .filter((t) => t.object_type === scopeMeta.requiresTargets)
-                              .map((t) => t.object_id)}
-                            labelMap={
-                              scopeMeta.requiresTargets === 'department'
-                                ? deptLabels
-                                : projectLabels
-                            }
-                            onLabelsLoaded={(loaded) =>
-                              mergeChoiceLabels(scopeMeta.requiresTargets!, loaded)
-                            }
-                            onChange={(nextIds) =>
-                              handleUpdateDraftRule(rule.localId, {
-                                targets: nextIds.map((id) => ({
-                                  object_type: scopeMeta.requiresTargets!,
-                                  object_id: id,
-                                })),
-                              })
-                            }
-                            ariaLabel={`规则 ${idx + 1} 目标${scopeMeta.requiresTargets === 'department' ? '部门' : '项目'}选择`}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {draftRules.map((rule, idx) => {
+                        const scopeMeta = SIX_SCOPE_OPTIONS.find(
+                          (s) => s.value === rule.scope_type,
+                        );
+                        const allowedActions = getAllowedActionsForResource(rule.resource);
+                        const isDeny = rule.effect === 'deny';
+                        return (
+                          <FragmentRow
+                            key={rule.localId}
+                            rule={rule}
+                            idx={idx}
+                            isDeny={isDeny}
+                            scopeMeta={scopeMeta}
+                            allowedActions={allowedActions}
+                            canManageRoles={canManageRoles}
+                            dataMode={dataMode}
+                            deptLabels={deptLabels}
+                            projectLabels={projectLabels}
+                            onUpdate={handleUpdateDraftRule}
+                            onRemove={handleRemoveDraftRule}
+                            onLabelsLoaded={mergeChoiceLabels}
                           />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </StickyTableWrap>
               )}
             </section>
           </div>
@@ -1918,5 +1806,154 @@ export function RolesAndMaskingPanel({
         )}
       </SlideOverDrawer>
     </div>
+  );
+}
+
+function FragmentRow({
+  rule,
+  idx,
+  isDeny,
+  scopeMeta,
+  allowedActions,
+  canManageRoles,
+  dataMode,
+  deptLabels,
+  projectLabels,
+  onUpdate,
+  onRemove,
+  onLabelsLoaded,
+}: {
+  rule: DraftRuleRow;
+  idx: number;
+  isDeny: boolean;
+  scopeMeta: (typeof SIX_SCOPE_OPTIONS)[number] | undefined;
+  allowedActions: ReturnType<typeof getAllowedActionsForResource>;
+  canManageRoles: boolean;
+  dataMode: AccessDataMode;
+  deptLabels: Record<number, string>;
+  projectLabels: Record<number, string>;
+  onUpdate: (localId: string, patch: Partial<DraftRuleRow>) => void;
+  onRemove: (localId: string) => void;
+  onLabelsLoaded: (kind: 'department' | 'project', loaded: AccessChoice[]) => void;
+}) {
+  return (
+    <>
+      <tr className={cn('transition-colors', isDeny ? 'bg-status-danger-bg/35' : 'hover:bg-elevated/60')}>
+        <td className="px-3 py-2.5 text-center font-mono text-muted tabular-nums">
+          #{idx + 1}
+        </td>
+        <td className="px-3 py-2.5 whitespace-nowrap">
+          {canManageRoles ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!isDeny}
+              aria-label={`切换规则 ${idx + 1} 允许或显式拒绝`}
+              onClick={() => onUpdate(rule.localId, { effect: isDeny ? 'allow' : 'deny' })}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
+                isDeny
+                  ? 'border-border bg-status-danger-bg text-status-danger'
+                  : 'border-border bg-status-success-bg text-status-success',
+              )}
+            >
+              {isDeny ? '显式拒绝' : '允许放行'}
+            </button>
+          ) : (
+            <Badge tone={isDeny ? 'danger' : 'success'}>
+              {isDeny ? '显式拒绝' : '允许放行'}
+            </Badge>
+          )}
+        </td>
+        <td className="px-3 py-2.5">
+          <Select
+            aria-label={`规则 ${idx + 1} 业务模块`}
+            disabled={!canManageRoles}
+            className="h-8 w-full min-w-28 text-xs"
+            value={rule.resource}
+            onChange={(e) => onUpdate(rule.localId, { resource: e.target.value as AccessResource })}
+          >
+            {RESOURCE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
+        </td>
+        <td className="px-3 py-2.5">
+          <Select
+            aria-label={`规则 ${idx + 1} 操作动作`}
+            disabled={!canManageRoles}
+            className="h-8 w-full min-w-24 text-xs"
+            value={rule.action}
+            onChange={(e) => onUpdate(rule.localId, { action: e.target.value as AccessAction })}
+          >
+            {allowedActions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
+        </td>
+        <td className="px-3 py-2.5">
+          <Select
+            aria-label={`规则 ${idx + 1} 六类数据范围`}
+            disabled={!canManageRoles}
+            className="h-8 w-full min-w-28 text-xs"
+            value={rule.scope_type}
+            onChange={(e) => onUpdate(rule.localId, { scope_type: e.target.value as StandardScope })}
+          >
+            {SIX_SCOPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
+        </td>
+        {canManageRoles && (
+          <td className="px-3 py-2.5 text-right">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`删除规则 ${idx + 1}`}
+              onClick={() => onRemove(rule.localId)}
+            >
+              <Trash2 className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+            </Button>
+          </td>
+        )}
+      </tr>
+      {scopeMeta?.requiresTargets && (
+        <tr className="bg-elevated/40">
+          <td colSpan={canManageRoles ? 6 : 5} className="px-4 py-3">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] text-secondary">
+              <span className="font-medium">
+                {formatResourceLabel(rule.resource)} · {formatActionLabel(rule.action)} — {formatScopeLabel(rule.scope_type)}
+              </span>
+              <span className="text-muted">{scopeMeta.hint}</span>
+            </div>
+            <AccessChoicePicker
+              kind={scopeMeta.requiresTargets}
+              mode={dataMode}
+              disabled={!canManageRoles}
+              selectedIds={rule.targets
+                .filter((t) => t.object_type === scopeMeta.requiresTargets)
+                .map((t) => t.object_id)}
+              labelMap={scopeMeta.requiresTargets === 'department' ? deptLabels : projectLabels}
+              onLabelsLoaded={(loaded) => onLabelsLoaded(scopeMeta.requiresTargets!, loaded)}
+              onChange={(nextIds) =>
+                onUpdate(rule.localId, {
+                  targets: nextIds.map((id) => ({
+                    object_type: scopeMeta.requiresTargets!,
+                    object_id: id,
+                  })),
+                })
+              }
+              ariaLabel={`规则 ${idx + 1} 目标${scopeMeta.requiresTargets === 'department' ? '部门' : '项目'}选择`}
+            />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

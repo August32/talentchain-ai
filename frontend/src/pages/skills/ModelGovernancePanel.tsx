@@ -695,7 +695,7 @@ export function ModelGovernancePanel() {
         <div className="rounded-xl border border-border bg-surface p-8 shadow-island">
           <EmptyState
             title="模型路由与复核能力未启用"
-            description="当前环境尚未开放 models:v1 能力标识。为遵守权限与发布边界，前端未发起模型路由或复核接口请求，等待主会话完成联调并开放能力后即可使用。"
+            description="当前环境尚未开放模型路由治理功能。受权限与发布边界约束，当前仅展示配置说明，请联系系统管理员完成能力开放后使用。"
             icon={<Lock className="h-5 w-5" aria-hidden="true" />}
           />
         </div>

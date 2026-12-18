@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Award, Building2, BriefcaseBusiness, ChartNoAxesColumn, GitBranch, History, GraduationCap, FolderKanban, Layers } from 'lucide-react';
 import { LumiMascot } from '@/components/brand/LumiMascot';
+import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import { Badge, ErrorState, SkeletonBlock } from '@/components/ui';
@@ -166,7 +167,13 @@ export function TalentProfile({ person }: { person: TalentDetailOut }) {
   const [page, setPage] = useState('overview');
   return <Tabs.Root value={page} onValueChange={setPage} className="space-y-4">
     <div className="flex items-center gap-4 rounded-xl border border-border bg-linear-to-r from-accent-subtle to-surface px-4 py-3">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-xl font-semibold text-on-accent">{person.full_name.slice(-1)}</span>
+      <PersonaAvatar
+        name={person.full_name}
+        jobName={person.job_name}
+        personStatus={person.person_status}
+        size="md"
+        className="h-12 w-12 rounded-full text-sm"
+      />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3"><h3 className="truncate text-xl font-semibold text-primary">{person.full_name}</h3>
           <Badge tone={internal ? 'success' : 'neutral'}>{internal ? '内部在职' : '外部储备'}</Badge></div>
@@ -179,10 +186,10 @@ export function TalentProfile({ person }: { person: TalentDetailOut }) {
       {[['潜力',person.potential_grade],['工作年限',person.work_years + ' 年'],['学历',person.highest_education]].map(([key,value]) =>
         <div key={key} className="min-w-16 border-l border-border pl-4"><div className="text-xs text-secondary">{key}</div><div className="mt-1 text-base font-semibold text-primary">{value || '—'}</div></div>)}
     </div>
-    <Tabs.List aria-label="人才画像" className="flex w-fit gap-1 rounded-lg bg-elevated p-1">
+    <Tabs.List aria-label="人才画像" className="tabs-optical-track flex w-fit gap-1 rounded-xl p-1">
       {pages.map(([value,label,Icon]) => <Tabs.Trigger key={value} value={value}
-        className="flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-secondary hover:text-accent focus-visible:ring-2 focus-visible:ring-accent data-[state=active]:bg-surface data-[state=active]:text-accent data-[state=active]:shadow-xs">
-        <Icon className="h-4 w-4"/>{label}
+        className="flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium text-secondary transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-accent data-[state=active]:bg-surface data-[state=active]:text-accent data-[state=active]:shadow-xs">
+        <Icon className="h-3.5 w-3.5"/>{label}
       </Tabs.Trigger>)}
     </Tabs.List>
     <Tabs.Content value="overview"><Overview person={person}/></Tabs.Content>

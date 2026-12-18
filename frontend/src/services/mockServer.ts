@@ -92,17 +92,8 @@ import {
   toUserProfile,
 } from './mockSeedData';
 
-export class ApiBusinessError extends Error {
-  readonly code: number;
-  readonly status: number;
-
-  constructor(code: number, message: string, status = 400) {
-    super(message);
-    this.name = 'ApiBusinessError';
-    this.code = code;
-    this.status = status;
-  }
-}
+import { ApiBusinessError } from './errors';
+export { ApiBusinessError };
 
 const EDUCATION_RANK: Record<EducationLevel, number> = {
   其他: 1,

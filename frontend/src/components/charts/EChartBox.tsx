@@ -1,11 +1,12 @@
-import * as echarts from 'echarts';
-import type { ECharts, EChartsOption } from 'echarts';
+import type { EChartsOption } from 'echarts';
 import {
   forwardRef,
+  memo,
   useEffect,
   useImperativeHandle,
   useRef,
 } from 'react';
+import { echarts, type ECharts } from '@/components/charts/echartsCore';
 import { cn, getChartColorPalette, readCssToken } from '@/components/ui';
 
 export interface EChartBoxHandle {
@@ -20,8 +21,11 @@ export interface EChartBoxProps {
   onChartClick?: (params: Record<string, unknown>) => void;
 }
 
-export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
-  function EChartBox({ option, className, height = 320, onChartClick }, ref) {
+export const EChartBox = memo(
+  forwardRef<EChartBoxHandle, EChartBoxProps>(function EChartBox(
+    { option, className, height = 320, onChartClick },
+    ref,
+  ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const chartRef = useRef<ECharts | null>(null);
     const clickHandlerRef = useRef(onChartClick);
@@ -129,5 +133,5 @@ export const EChartBox = forwardRef<EChartBoxHandle, EChartBoxProps>(
         className={cn('w-full min-w-0', className)}
       />
     );
-  },
+  }),
 );

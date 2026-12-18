@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -40,7 +41,7 @@ const CARD_EST_HEIGHT = 248;
  * - 悬停 180ms：通过 Portal 优雅浮出人才快览名片（六维均分、AI 调级建议、核心技能与一键打开画像），
  *   自动避开视口边缘，零 overflow 裁剪与零硬编码色值。
  */
-export function TalentIdentityCell({
+export const TalentIdentityCell = memo(function TalentIdentityCell({
   talent,
   avgScore,
   onOpenDetail,
@@ -141,7 +142,7 @@ export function TalentIdentityCell({
         onMouseLeave={scheduleClose}
         className="group/id inline-flex min-w-[168px] items-center gap-2.5 py-0.5"
       >
-        {/* 圆形状态角标头像 */}
+        {/* 圆形光学头像（严格遵守 DESIGN.md 禁叠加小绿点规范） */}
         <div className="relative shrink-0">
           <PersonaAvatar
             name={talent.full_name}
@@ -149,13 +150,6 @@ export function TalentIdentityCell({
             personStatus={talent.person_status}
             size="md"
             className="rounded-full ring-2 ring-transparent transition-all duration-150 group-hover/id:ring-accent/25"
-          />
-          <span
-            title={isInService ? '在职员工' : '外部储备'}
-            className={cn(
-              'absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
-              isInService ? 'bg-status-success' : 'bg-accent',
-            )}
           />
         </div>
 
@@ -244,12 +238,6 @@ export function TalentIdentityCell({
                       personStatus={talent.person_status}
                       size="md"
                       className="h-10 w-10 rounded-full text-xs"
-                    />
-                    <span
-                      className={cn(
-                        'absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-surface',
-                        isInService ? 'bg-status-success' : 'bg-accent',
-                      )}
                     />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -352,4 +340,4 @@ export function TalentIdentityCell({
         )}
     </>
   );
-}
+});

@@ -5,7 +5,7 @@
  */
 
 import { apiRequest } from '@/services/apiClient';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import {
   ACCESS_CONTRACT,
   type AccessAction,

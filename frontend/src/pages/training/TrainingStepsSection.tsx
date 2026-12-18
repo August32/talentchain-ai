@@ -455,7 +455,7 @@ export function TrainingStepsSection({
 
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-secondary tabular-nums">
                       {step.due_at && (
-                        <span>服务端截止：{step.due_at.slice(0, 10)}</span>
+                        <span>截止日期：{step.due_at.slice(0, 10)}</span>
                       )}
                       {step.baseline_id !== null && (
                         <span>基线测评 {step.baseline_id}</span>

@@ -23,7 +23,7 @@ import { Link } from 'react-router-dom';
 import { LumiMascot } from '@/components/brand/LumiMascot';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildAskDataChartOption } from '@/components/charts/chartOptions';
-import { Badge, Button, SkeletonBlock, cn } from '@/components/ui';
+import { AnimatedTabs, Badge, Button, SkeletonBlock, cn } from '@/components/ui';
 import {
   DEFAULT_DASHBOARD_SCOPE,
   DIMENSION_OPTIONS,
@@ -41,7 +41,7 @@ import {
 } from '@/pages/analytics/m8Helpers';
 import { presentReport } from '@/pages/analytics/presentation';
 import { analyticsM8Api } from '@/services/analytics';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import type { RecommendedChartType } from '@/types';
 import type { AnalyticsResult, AnalyticsScope } from '@/types/analyticsM8';
 import type { AuthorizedDepartment } from './overview';
@@ -247,32 +247,17 @@ export function TalentCockpitView({
           </div>
         </div>
 
-        {/* 六大统计指标切换 */}
-        <div
-          role="tablist"
-          aria-label="驾驶舱指标选择"
-          className="mt-3 flex flex-wrap items-center gap-2"
-        >
-          {METRIC_OPTIONS.map((item) => {
-            const active = scope.metric === item.value;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setScope((prev) => ({ ...prev, metric: item.value }))}
-                className={cn(
-                  'cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? 'border-border-accent bg-accent-subtle text-accent'
-                    : 'border-border bg-elevated text-secondary hover:bg-surface hover:text-primary',
-                )}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        {/* 六大统计指标切换（B3 AnimatedTabs 光学弹簧切签） */}
+        <div className="mt-3">
+          <AnimatedTabs
+            ariaLabel="驾驶舱指标选择"
+            value={scope.metric}
+            onChange={(metric) => setScope((prev) => ({ ...prev, metric }))}
+            tabs={METRIC_OPTIONS.map((item) => ({
+              id: item.value,
+              label: item.label,
+            }))}
+          />
         </div>
 
         {/* 部门 / 维度 / 对象 / 时间区间下钻控制 */}
@@ -514,13 +499,13 @@ export function TalentCockpitView({
         </section>
       ) : (
         <>
-          {/* 核心统计汇总卡（严格区分未知与 0） */}
+          {/* 核心统计汇总卡（C3 Bento 风格，严格区分未知与 0） */}
           <div className="grid grid-cols-12 gap-3">
-            <div className={cn(panel, 'col-span-4 px-4 py-3')}>
-              <div className="text-xs text-secondary">统计合计</div>
+            <div className={cn(panel, 'bento-optical-card col-span-4 px-4 py-3.5')}>
+              <div className="text-xs font-medium text-secondary">统计合计</div>
               <div
                 className={cn(
-                  'mt-1 font-mono text-2xl font-semibold tabular-nums',
+                  'mt-1.5 font-mono text-2xl font-bold tabular-nums',
                   totalCell.isUnknown ? 'text-muted' : 'text-primary',
                 )}
                 title={totalCell.isUnknown ? '数据缺失或未知，非数值 0' : undefined}
@@ -531,11 +516,11 @@ export function TalentCockpitView({
                 {totalCell.isUnknown ? '暂无可用合计值（非 0）' : METRIC_LABELS[activeScope.metric]}
               </div>
             </div>
-            <div className={cn(panel, 'col-span-4 px-4 py-3')}>
-              <div className="text-xs text-secondary">统计分母</div>
+            <div className={cn(panel, 'bento-optical-card col-span-4 px-4 py-3.5')}>
+              <div className="text-xs font-medium text-secondary">口径分母</div>
               <div
                 className={cn(
-                  'mt-1 font-mono text-2xl font-semibold tabular-nums',
+                  'mt-1.5 font-mono text-2xl font-bold tabular-nums',
                   denomCell.isUnknown ? 'text-muted' : 'text-primary',
                 )}
                 title={denomCell.isUnknown ? '数据缺失或未知，非数值 0' : undefined}
@@ -543,16 +528,16 @@ export function TalentCockpitView({
                 {denomCell.text}
               </div>
               <div className="mt-1 text-xs text-muted">
-                {activeScope.denominator || '按当前授权范围分母计算'}
+                {activeScope.denominator || '按当前授权范围基数计算'}
               </div>
             </div>
-            <div className={cn(panel, 'col-span-4 px-4 py-3')}>
-              <div className="text-xs text-secondary">分组条目数</div>
-              <div className="mt-1 font-mono text-2xl font-semibold text-primary tabular-nums">
+            <div className={cn(panel, 'bento-optical-card col-span-4 px-4 py-3.5')}>
+              <div className="text-xs font-medium text-secondary">覆盖分组</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-primary tabular-nums">
                 {presented?.payload.rows.length ?? 0}
               </div>
               <div className="mt-1 text-xs text-muted">
-                切换图表类型在本地即时重绘，不触发额外计算
+                支持柱状图、饼图、折线图、雷达图与明细表即时切换
               </div>
             </div>
           </div>
@@ -566,7 +551,7 @@ export function TalentCockpitView({
                 </h3>
                 <Badge tone="success">口径一致</Badge>
               </div>
-              <div className="inline-flex rounded-lg border border-border bg-subtle p-1">
+              <div className="tabs-optical-track inline-flex rounded-xl p-1">
                 {CHART_TABS.map((tab) => {
                   const Icon = tab.icon;
                   const active = chartType === tab.type;
@@ -576,9 +561,9 @@ export function TalentCockpitView({
                       type="button"
                       onClick={() => setChartType(tab.type)}
                       className={cn(
-                        'inline-flex cursor-pointer items-center gap-1 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+                        'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
                         active
-                          ? 'bg-surface text-accent shadow-xs'
+                          ? 'tabs-optical-pill text-accent'
                           : 'text-secondary hover:text-primary',
                       )}
                     >
@@ -592,15 +577,22 @@ export function TalentCockpitView({
 
             {chartType !== 'table' && chartOption ? (
               <EChartBox
-                key={`cockpit-${chartType}-${result.query_id}`}
                 height="20rem"
                 option={chartOption}
               />
             ) : null}
 
-            {/* 明细表：明确区分未知与 0，并支持部门行下钻 */}
-            {presented && presented.payload.rows.length > 0 && (
-              <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+            {/* 明细表：明确区分未知与 0，且仅存在可下钻部门时显示下钻操作列 */}
+            {presented && presented.payload.rows.length > 0 && (() => {
+              const showDrillCol =
+                activeScope.dimension === 'department' &&
+                !activeScope.department_id &&
+                presented.payload.rows.some((row) => {
+                  const labelVal = String((row as Record<string, unknown>)[presented.payload.columns[0]] ?? '');
+                  return departments.some((d) => d.dept_name === labelVal);
+                });
+              return (
+              <div className="mt-4 overflow-x-auto rounded-xl border border-border">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-border bg-elevated font-semibold text-secondary">
@@ -609,7 +601,7 @@ export function TalentCockpitView({
                           {col}
                         </th>
                       ))}
-                      {activeScope.dimension === 'department' && !activeScope.department_id && (
+                      {showDrillCol && (
                         <th className="px-3 py-2.5 text-right">下钻操作</th>
                       )}
                     </tr>
@@ -638,7 +630,7 @@ export function TalentCockpitView({
                               </td>
                             );
                           })}
-                          {activeScope.dimension === 'department' && !activeScope.department_id && (
+                          {showDrillCol && (
                             <td className="px-3 py-2.5 text-right">
                               {matchedDept ? (
                                 <button
@@ -660,7 +652,8 @@ export function TalentCockpitView({
                   </tbody>
                 </table>
               </div>
-            )}
+              );
+            })()}
 
             {/* 统计限制与口径说明 */}
             {result.limitations && result.limitations.length > 0 && (

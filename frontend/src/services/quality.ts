@@ -1,7 +1,7 @@
 import type { TaskDetails, TaskReceipt } from '@/types';
 import { apiRequest } from './apiClient';
 import { checkIds } from './contracts';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 export type QualityCategory =
   | 'completeness'
@@ -74,6 +74,7 @@ export interface QualityIssueItem {
 
 export interface QualitySummary {
   space: string;
+  initialized?: boolean;
   total: number;
   open_count: number;
   draft_count: number;
@@ -451,6 +452,7 @@ export function normalizeQualityIssuesPage(
   const total = asNumber(obj.total, items.length);
   const summary: QualitySummary = {
     space: asString(summaryRaw.space, fallbackSpace),
+    initialized: summaryRaw.initialized === false ? false : undefined,
     total: asNumber(summaryRaw.total, total),
     open_count: asNumber(
       summaryRaw.open_count,
@@ -991,7 +993,7 @@ export const qualityApi = {
     }
     const raw = await apiRequest<unknown>('/quality/issues', {
       query: {
-        space: query.space,
+        space: query.space || undefined,
         category: query.category || undefined,
         status: query.status || undefined,
         severity: query.severity || undefined,
@@ -1001,7 +1003,7 @@ export const qualityApi = {
       },
       signal: options.signal,
     });
-    return normalizeQualityIssuesPage(raw, query.space);
+    return normalizeQualityIssuesPage(raw, query.space || '');
   },
 
   async triggerScan(

@@ -12,7 +12,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { apiRequest, buildApiPath, sessionSignal } from './apiClient';
 import { checkIds } from './contracts';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 export function generateExportIdempotencyKey(prefix = 'analytics-export'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

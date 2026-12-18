@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Building2,
@@ -15,10 +15,11 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Workflow,
   X,
 } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ModalDialog } from '@/components/ai/SSEComponents';
 import { ApprovalTemplatesPanel } from '@/pages/approvals/ReviewWorkspace';
@@ -26,13 +27,16 @@ import { OrgReviewDrawer } from '@/pages/talents/OrgReviewWorkspace';
 import { PersonaAvatar } from '@/components/brand/PersonaAvatar';
 import {
   Badge,
+  BentoStatsCard,
   Button,
   EmptyState,
   ErrorState,
+  GroupedSideRail,
   Input,
   Select,
   SkeletonBlock,
-  cn,
+  StickyTableWrap,
+  type GroupedSideRailSection,
 } from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -55,6 +59,7 @@ type AdminTab =
   | 'ai_monitor'
   | 'roles_mask'
   | 'grants'
+  | 'templates'
   | 'simulations'
   | 'quality';
 
@@ -64,9 +69,63 @@ const VALID_ADMIN_TABS = new Set<AdminTab>([
   'org',
   'roles_mask',
   'grants',
+  'templates',
   'simulations',
   'quality',
 ]);
+
+const AI_AGENT_LABELS: Record<string, string> = {
+  archive_parser: '简历解析与画像',
+  job_matcher: '智能人岗匹配',
+  assessment_analyst: '能力测评与研判',
+  training_coach: '个性化培训推荐',
+  data_decision: '自然语言问数',
+  policy_rag: '企业制度问答',
+  assistant: '全局智能助手',
+};
+
+const AI_STATUS_META: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' }> = {
+  success: { label: '正常完成', tone: 'success' },
+  fallback: { label: '备用切换', tone: 'warning' },
+  error: { label: '执行异常', tone: 'danger' },
+};
+
+const AUDIT_ACTION_META: Record<string, { label: string; tone: 'accent' | 'success' | 'warning' | 'danger' | 'neutral' }> = {
+  login: { label: '账号登录', tone: 'success' },
+  logout: { label: '退出登录', tone: 'neutral' },
+  access_denied: { label: '越权访问拒绝', tone: 'danger' },
+  approve_hitl: { label: '审批通过', tone: 'success' },
+  reject_hitl: { label: '审批驳回', tone: 'danger' },
+  export_report: { label: '导出分析报告', tone: 'accent' },
+  toggle_skill: { label: '技能配置变更', tone: 'warning' },
+  delete_archive: { label: '删除人才档案', tone: 'danger' },
+  quality_scan: { label: '数据质量扫描', tone: 'accent' },
+  quality_draft: { label: '质量修复草稿', tone: 'warning' },
+};
+
+const AUDIT_RESOURCE_LABELS: Record<string, string> = {
+  user: '系统账号',
+  talent: '人才档案',
+  talent_archive: '人才档案',
+  department: '组织部门',
+  approval: '审批单',
+  skill: 'AI 技能',
+  policy: '制度文档',
+  quality: '数据质量',
+  quality_issue: '质量异常',
+  role: '角色权限',
+  access_grant: '限时授权',
+  http_access: '受控业务接口',
+};
+
+function formatAuditDetail(detail: Record<string, unknown> | null | undefined): string {
+  if (!detail || Object.keys(detail).length === 0) return '—';
+  const entries = Object.entries(detail)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .slice(0, 4)
+    .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`);
+  return entries.length > 0 ? entries.join(' · ') : '—';
+}
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: '系统管理员',
@@ -89,16 +148,16 @@ export function AdminPage() {
   const sessionNonce = useAuthStore((s) => s.sessionNonce);
   const storeCapabilities = useAuthStore((s) => s.capabilities);
   const setStoreCapabilities = useAuthStore((s) => s.setCapabilities);
-  const [client] = useState(() => new QueryClient());
   const caps = useQuery({
-    queryKey: ['capabilities', sessionNonce],
+    queryKey: ['admin-capabilities', sessionNonce],
     queryFn: async () => {
       const result = await authOrgApi.capabilities();
       setStoreCapabilities(result);
       return result;
     },
     retry: false,
-  }, client);
+    staleTime: 30_000,
+  });
   const effectiveCaps = caps.data ?? storeCapabilities;
   const qualityEnabled = Boolean(
     effectiveCaps?.features.includes('quality') &&
@@ -327,17 +386,59 @@ export function AdminPage() {
   };
 
   const summary = aiPageData?.summary;
-  const formattedErrorRate = summary
-    ? `${(summary.error_rate > 0 && summary.error_rate <= 1
-        ? summary.error_rate * 100
-        : summary.error_rate
-      ).toFixed(2)}%`
-    : '-';
+  const errorRatePercent = summary
+    ? summary.error_rate > 0 && summary.error_rate <= 1
+      ? summary.error_rate * 100
+      : summary.error_rate
+    : 0;
+  const formattedErrorRate = summary ? `${errorRatePercent.toFixed(2)}%` : '-';
+  const errorRateTone: 'success' | 'warning' | 'danger' =
+    errorRatePercent > 3 ? 'danger' : errorRatePercent > 0 ? 'warning' : 'success';
+  const templatesEnabled = Boolean(effectiveCaps?.features.includes('reviews:templates'));
+
+  const railSections = useMemo<GroupedSideRailSection<AdminTab>[]>(() => {
+    const sections: GroupedSideRailSection<AdminTab>[] = [];
+    if (operationsEnabled) {
+      sections.push({
+        group: '运行监控与审计',
+        items: [
+          { id: 'ai_monitor', label: 'AI 运行与用量监控', description: '调用量、耗时与错误率', icon: Cpu },
+          { id: 'audit', label: '业务安全审计日志', description: '敏感操作与越权拦截', icon: ShieldCheck },
+        ],
+      });
+    }
+    const authItems: GroupedSideRailSection<AdminTab>['items'] = [];
+    if (operationsEnabled) {
+      authItems.push({ id: 'org', label: '部门组织与角色账号', description: '部门维护与账号管理', icon: Building2 });
+    }
+    if (rolesMaskEnabled) {
+      authItems.push({ id: 'roles_mask', label: '角色与字段脱敏', description: '六类范围与脱敏矩阵', icon: KeyRound });
+    }
+    if (grantsEnabled) {
+      authItems.push({ id: 'grants', label: '限时访问授权', description: '敏感详情临时审批', icon: Clock });
+    }
+    if (templatesEnabled) {
+      authItems.push({ id: 'templates', label: '审批模板配置', description: '顺序节点与会签策略', icon: Workflow });
+    }
+    if (authItems.length > 0) {
+      sections.push({ group: '组织与权限治理', items: authItems });
+    }
+    const dataItems: GroupedSideRailSection<AdminTab>['items'] = [];
+    if (simulationsEnabled) {
+      dataItems.push({ id: 'simulations', label: '模拟数据管理', description: '空间隔离与时间游标', icon: FlaskConical });
+    }
+    if (qualityEnabled) {
+      dataItems.push({ id: 'quality', label: '数据质量中心', description: '六类异常与修复草稿', icon: Database });
+    }
+    if (dataItems.length > 0) {
+      sections.push({ group: '数据与演练沙箱', items: dataItems });
+    }
+    return sections;
+  }, [grantsEnabled, operationsEnabled, qualityEnabled, rolesMaskEnabled, simulationsEnabled, templatesEnabled]);
 
   return (
     <div className="min-w-0 space-y-3.5">
-      {effectiveCaps?.features.includes('reviews:templates') && <ApprovalTemplatesPanel />}
-      {/* 1. 顶部控制岛 + 高对比光学钴蓝弹簧视图切换 */}
+      {/* 1. 顶部精简页头岛 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-5 py-3.5 shadow-island">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold tracking-tight text-primary">
@@ -345,90 +446,24 @@ export function AdminPage() {
           </h1>
           <p className="mt-0.5 text-xs text-secondary">
             {operationsEnabled
-              ? '统一管理组织部门架构（改名自动同步全站人才档案）、角色可见范围，并实时监控 AI 使用情况与操作安全审计。'
+              ? '统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。'
               : '查看当前账号可处理的授权事项。'}
           </p>
         </div>
-
-        <LayoutGroup id="admin-section-tabs">
-          <div className="inline-flex flex-wrap rounded-lg border border-border bg-subtle p-1">
-            {[
-              {
-                id: 'ai_monitor' as const,
-                label: 'AI 运行与用量监控',
-                icon: Cpu,
-              },
-              {
-                id: 'audit' as const,
-                label: '业务安全审计日志',
-                icon: ShieldCheck,
-              },
-              {
-                id: 'org' as const,
-                label: '部门组织与角色账号',
-                icon: Building2,
-              },
-              {
-                id: 'roles_mask' as const,
-                label: '角色与字段脱敏',
-                icon: KeyRound,
-              },
-              {
-                id: 'grants' as const,
-                label: '限时访问授权',
-                icon: Clock,
-              },
-              {
-                id: 'simulations' as const,
-                label: '模拟数据管理',
-                icon: FlaskConical,
-              },
-              {
-                id: 'quality' as const,
-                label: '数据质量中心',
-                icon: Database,
-              },
-            ].map((t) => {
-              if (!operationsEnabled && restrictedTabs.includes(t.id)) return null;
-              if (t.id === 'roles_mask' && !rolesMaskEnabled) return null;
-              if (t.id === 'grants' && !grantsEnabled) return null;
-              if (t.id === 'quality' && !qualityEnabled) return null;
-              if (t.id === 'simulations' && !simulationsEnabled) return null;
-              const Icon = t.icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    'relative flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors duration-150',
-                    active
-                      ? 'text-on-accent'
-                      : 'text-secondary hover:text-primary',
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="admin-section-pill"
-                      transition={{
-                        type: 'spring',
-                        stiffness: 320,
-                        damping: 23,
-                        mass: 0.9,
-                      }}
-                      aria-hidden="true"
-                      className="btn-optical-primary pointer-events-none absolute inset-0 rounded-sm"
-                    />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
       </div>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
+        {railSections.length > 0 && (
+          <GroupedSideRail
+            sections={railSections}
+            value={(tab ?? railSections[0]?.items[0]?.id ?? 'ai_monitor') as AdminTab}
+            onChange={setTab}
+            ariaLabel="系统治理分组导航"
+            className="lg:sticky lg:top-0"
+          />
+        )}
+
+        <div className="min-w-0 space-y-3.5">
 
       <AnimatePresence>
         {orgNotice && (
@@ -496,8 +531,11 @@ export function AdminPage() {
           />
         ))}
 
+      {/* Tab 8: 多级审批模板 */}
+      {tab === 'templates' && (templatesEnabled ? <ApprovalTemplatesPanel standalone /> : <ErrorState message="当前账号未开放审批模板维护权限" />)}
+
       {/* Tab 5: 数据质量中心 */}
-      {tab === 'quality' && (qualityEnabled ? <DataQualityPanel /> : <ErrorState message="当前环境或账号未开放质量中心" />)}
+      {tab === 'quality' && (qualityEnabled ? <DataQualityPanel onNavigateSimulations={simulationsEnabled ? () => setTab('simulations') : undefined} /> : <ErrorState message="当前环境或账号未开放质量中心" />)}
 
       {/* Tab 4: 合成数据与模拟运行管理 */}
       {tab === 'simulations' && (caps.isPending ? <SkeletonBlock className="h-32" /> :
@@ -507,90 +545,44 @@ export function AdminPage() {
       {/* Tab 1: AI 调用与 Token 审计监控看板 */}
       {tab === 'ai_monitor' && (
         <div className="space-y-3.5">
-          {/* 顶部 4 栏高管遥测读数带 */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              {
-                label: 'AI 累计调用次数',
-                value: summary ? summary.total_calls.toLocaleString() : '-',
-                unit: '次',
-                sub: '覆盖全站五大智能助手与制度问答',
-                icon: Activity,
-                tone: 'accent' as const,
-              },
-              {
-                label: '累计智能计算用量',
-                value: summary ? summary.total_tokens.toLocaleString() : '-',
-                unit: '字词',
-                sub: '输入与输出综合计量统计',
-                icon: Sparkles,
-                tone: 'neutral' as const,
-              },
-              {
-                label: '平均响应耗时',
-                value: summary ? String(summary.avg_latency_ms) : '-',
-                unit: 'ms',
-                sub: 'AI 分析处理平均响应时间',
-                icon: Clock,
-                tone: 'warning' as const,
-              },
-              {
-                label: '异常错误率',
-                value: formattedErrorRate,
-                unit: '',
-                sub: '含超时重试与安全降级监测',
-                icon: ShieldAlert,
-                tone: 'success' as const,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="kpi-card-hover group relative flex items-start justify-between gap-3 overflow-hidden rounded-xl border border-border bg-surface px-4 py-3.5 shadow-island"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'pointer-events-none absolute inset-x-4 top-0 h-[2.5px] origin-center scale-x-0 rounded-b-full opacity-0 transition-all duration-300 ease-out group-hover:scale-x-100 group-hover:opacity-80',
-                      item.tone === 'accent' && 'bg-accent',
-                      item.tone === 'success' && 'bg-status-success',
-                      item.tone === 'warning' && 'bg-status-warning',
-                      item.tone === 'neutral' && 'bg-inverse',
-                    )}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-muted">
-                      {item.label}
-                    </div>
-                    <div className="mt-1 flex items-baseline gap-1 font-mono text-2xl font-bold tracking-tight text-primary tabular-nums">
-                      <span>{item.value}</span>
-                      {item.unit && (
-                        <span className="font-sans text-xs font-normal text-muted">
-                          {item.unit}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 truncate text-[11.5px] text-secondary">
-                      {item.sub}
-                    </div>
-                  </div>
-                  <span
-                    className={cn(
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6',
-                      item.tone === 'accent' && 'bg-accent-subtle text-accent',
-                      item.tone === 'success' &&
-                        'bg-status-success-bg text-status-success',
-                      item.tone === 'warning' &&
-                        'bg-status-warning-bg text-status-warning',
-                      item.tone === 'neutral' && 'bg-subtle text-secondary',
-                    )}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-              );
-            })}
+          {/* 顶部 4 栏 C3 Bento 遥测读数带 */}
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <BentoStatsCard
+              label="AI 累计调用次数"
+              value={summary ? summary.total_calls.toLocaleString() : '-'}
+              unit="次"
+              hint="覆盖全站五大智能助手与制度问答"
+              icon={Activity}
+              tone="accent"
+            />
+            <BentoStatsCard
+              label="累计智能计算用量"
+              value={summary ? summary.total_tokens.toLocaleString() : '-'}
+              unit="字词"
+              hint="输入与输出综合计量统计"
+              icon={Sparkles}
+              tone="neutral"
+            />
+            <BentoStatsCard
+              label="平均响应耗时"
+              value={summary ? String(summary.avg_latency_ms) : '-'}
+              unit="ms"
+              hint="AI 分析处理平均响应时间"
+              icon={Clock}
+              tone="warning"
+            />
+            <BentoStatsCard
+              label="异常错误率"
+              value={formattedErrorRate}
+              hint={
+                errorRatePercent > 3
+                  ? '超出 3% 健康阈值，建议核查异常明细'
+                  : '含超时重试与安全降级监测'
+              }
+              badge={errorRatePercent > 3 ? '需关注' : errorRatePercent > 0 ? '轻微波动' : '健康'}
+              icon={ShieldAlert}
+              tone={errorRateTone}
+            />
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
@@ -659,50 +651,46 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {aiPageData.items.map((log) => (
-                      <tr
-                        key={log.id}
-                        className="transition-colors hover:bg-elevated"
-                      >
-                        <td className="px-4 py-3 font-mono whitespace-nowrap text-muted tabular-nums">
-                          {log.created_at.slice(0, 19).replace('T', ' ')}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-primary">
-                            {log.agent_type}
-                          </div>
-                          <div className="font-mono text-[11px] text-muted">
-                            {log.skill_code}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="rounded-md bg-elevated px-2 py-0.5 font-mono text-[11px] text-secondary">
-                            {log.model_name}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-mono text-primary tabular-nums">
-                          {log.prompt_tokens}{' '}
-                          <span className="text-muted">/</span>{' '}
-                          {log.completion_tokens}
-                        </td>
-                        <td className="px-4 py-3 font-mono font-semibold text-primary tabular-nums">
-                          {log.latency_ms} ms
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge
-                            tone={
-                              log.status === 'success'
-                                ? 'success'
-                                : log.status === 'fallback'
-                                  ? 'warning'
-                                  : 'danger'
-                            }
-                          >
-                            {log.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
+                    {aiPageData.items.map((log) => {
+                      const stMeta = AI_STATUS_META[log.status] ?? {
+                        label: log.status,
+                        tone: 'danger' as const,
+                      };
+                      return (
+                        <tr
+                          key={log.id}
+                          className="transition-colors hover:bg-elevated"
+                        >
+                          <td className="px-4 py-3 font-mono whitespace-nowrap text-muted tabular-nums">
+                            {log.created_at.slice(0, 19).replace('T', ' ')}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-semibold text-primary">
+                              {AI_AGENT_LABELS[log.agent_type] ?? log.agent_type}
+                            </div>
+                            <div className="font-mono text-[11px] text-muted">
+                              {log.skill_code}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="rounded-md bg-elevated px-2 py-0.5 font-mono text-[11px] text-secondary">
+                              {log.model_name}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-primary tabular-nums">
+                            {log.prompt_tokens}{' '}
+                            <span className="text-muted">/</span>{' '}
+                            {log.completion_tokens}
+                          </td>
+                          <td className="px-4 py-3 font-mono font-semibold text-primary tabular-nums">
+                            {log.latency_ms} ms
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge tone={stMeta.tone}>{stMeta.label}</Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -760,10 +748,10 @@ export function AdminPage() {
               />
             </div>
           ) : (
-            <div className="w-full overflow-x-auto">
+            <StickyTableWrap maxHeightClass="max-h-[560px]" className="rounded-none border-0 shadow-none">
               <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border bg-elevated/60 font-semibold text-secondary">
+                <thead className="sticky top-0 z-10 bg-elevated/95 backdrop-blur-xs">
+                  <tr className="border-b border-border font-semibold text-secondary">
                     <th className="px-4 py-3 whitespace-nowrap">审计时间</th>
                     <th className="px-4 py-3 whitespace-nowrap">操作人 / 角色</th>
                     <th className="px-4 py-3 whitespace-nowrap">动作类型</th>
@@ -773,41 +761,62 @@ export function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {auditLogs.map((log) => (
-                    <tr
-                      key={log.id}
-                      className="transition-colors hover:bg-elevated"
-                    >
-                      <td className="px-4 py-3 font-mono whitespace-nowrap text-muted tabular-nums">
-                        {log.created_at.slice(0, 19).replace('T', ' ')}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="font-semibold text-primary">
-                          {log.username}
-                        </span>{' '}
-                        <Badge tone="neutral" className="text-[10.5px]">
-                          {log.role_code}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge tone="accent" className="font-mono text-[11px]">
-                          {log.action}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-secondary">
-                        {log.resource_type}#{log.resource_id ?? '-'}
-                      </td>
-                      <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-secondary">
-                        {JSON.stringify(log.detail_json ?? {})}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-muted tabular-nums">
-                        {log.ip_address ?? '-'}
-                      </td>
-                    </tr>
-                  ))}
+                  {auditLogs.map((log) => {
+                    const actionMeta = AUDIT_ACTION_META[log.action] ?? {
+                      label: log.action,
+                      tone: log.action.includes('deny') || log.action.includes('delete')
+                        ? ('danger' as const)
+                        : ('accent' as const),
+                    };
+                    const resLabel =
+                      AUDIT_RESOURCE_LABELS[log.resource_type] ?? log.resource_type;
+                    return (
+                      <tr
+                        key={log.id}
+                        className="transition-colors hover:bg-elevated"
+                      >
+                        <td className="px-4 py-3 font-mono whitespace-nowrap text-muted tabular-nums">
+                          {log.created_at.slice(0, 19).replace('T', ' ')}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="font-semibold text-primary">
+                            {log.username}
+                          </span>{' '}
+                          <Badge
+                            tone={ROLE_BADGE_TONES[log.role_code as UserRole] ?? 'neutral'}
+                            className="text-[10.5px]"
+                          >
+                            {ROLE_LABELS[log.role_code as UserRole] ?? log.role_code}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <Badge tone={actionMeta.tone} className="text-[11px]">
+                            {actionMeta.label}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-secondary">
+                          <span>{resLabel}</span>
+                          {log.resource_id != null && (
+                            <span className="ml-1 font-mono text-muted tabular-nums">
+                              #{log.resource_id}
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          title={JSON.stringify(log.detail_json ?? {})}
+                          className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-secondary"
+                        >
+                          {formatAuditDetail(log.detail_json)}
+                        </td>
+                        <td className="px-4 py-3 font-mono whitespace-nowrap text-muted tabular-nums">
+                          {log.ip_address || '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            </div>
+            </StickyTableWrap>
           )}
         </div>
       )}
@@ -1132,6 +1141,8 @@ export function AdminPage() {
         open={orgReviewOpen}
         onClose={() => setOrgReviewOpen(false)}
       />
+        </div>
+      </div>
     </div>
   );
 }

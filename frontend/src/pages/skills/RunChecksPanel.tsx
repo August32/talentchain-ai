@@ -26,7 +26,7 @@ import {
   isAbortError,
   modelsApi,
 } from '@/services/models';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import type { ModelCheckItem, RunChecksView } from '@/types/modelRoutes';
 
 export interface RunChecksPanelProps {
@@ -262,7 +262,7 @@ export function RunChecksPanel({
       {!enabled ? (
         <EmptyState
           title="复核能力尚未启用"
-          description="当前会话未开放模型治理能力（models:v1），暂不发起核验查询请求。"
+          description="当前会话未开放模型治理能力，暂不发起核验查询请求。"
           icon={<FileSearch className="h-5 w-5" aria-hidden="true" />}
         />
       ) : loading ? (

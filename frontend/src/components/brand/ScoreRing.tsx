@@ -1,5 +1,4 @@
-import { motion } from 'motion/react';
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { cn } from '@/components/ui/utils';
 
 export interface ScoreRingProps {
@@ -12,9 +11,9 @@ export interface ScoreRingProps {
 }
 
 /**
- * 光学钴蓝渐变圆环得分指示器（100% CSS 语义变量 + SVG 路径绘制入场动画）
+ * 光学钴蓝渐变圆环得分指示器（100% CSS 语义变量 + 轻量 CSS stroke 过渡）
  */
-export function ScoreRing({
+export const ScoreRing = memo(function ScoreRing({
   score,
   size = 64,
   strokeWidth = 5.5,
@@ -62,7 +61,7 @@ export function ScoreRing({
           stroke="var(--bg-subtle)"
           strokeWidth={strokeWidth}
         />
-        <motion.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -71,9 +70,8 @@ export function ScoreRing({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: targetOffset }}
-          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+          strokeDashoffset={targetOffset}
+          className="transition-[stroke-dashoffset] duration-500 ease-out"
         />
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -98,4 +96,4 @@ export function ScoreRing({
       </div>
     </div>
   );
-}
+});

@@ -14,7 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EChartBox, type EChartBoxHandle } from '@/components/charts/EChartBox';
 import { Badge, Button, cn, readCssToken } from '@/components/ui';
 import {
@@ -149,7 +149,7 @@ function computeRadialPositions(
   return positions;
 }
 
-export function LocalGraphCanvas({
+export const LocalGraphCanvas = memo(function LocalGraphCanvas({
   data,
   layerFilter,
   selectedEdgeKey,
@@ -263,6 +263,7 @@ export function LocalGraphCanvas({
     void viewResetSeed;
     const surfaceBg = readCssToken('--bg-surface');
     const textPrimary = readCssToken('--text-primary');
+    const textSecondary = readCssToken('--text-secondary');
     const accentPrimary = readCssToken('--accent-primary');
     const warningColor = readCssToken('--status-warning');
     const borderDefault = readCssToken('--border-default');
@@ -351,7 +352,6 @@ export function LocalGraphCanvas({
 
     const graphLinks = visibleEdges.map((edge) => {
       const isInference = edge.layer === 'inference';
-      const isSelected = edge.key === selectedEdgeKey;
       const conf = formatConfidencePercent(edge.confidence);
       const relationText = formatRelationKindLabel(edge.kind);
       const startLabel = nodeMap.get(edge.start)?.label ?? edge.start;
@@ -383,21 +383,21 @@ export function LocalGraphCanvas({
         },
         lineStyle: {
           color: isInference ? warningColor : accentPrimary,
-          width: isSelected ? 3 : 1.6,
+          width: 1.6,
           type: isInference ? ('dashed' as const) : ('solid' as const),
           curveness,
-          opacity: isSelected ? 1 : 0.45,
+          opacity: 0.48,
         },
         label: {
-          show: showEdgeLabels || isSelected,
+          show: showEdgeLabels,
+          position: 'middle' as const,
+          distance: 3,
           formatter: relationText,
           fontSize: 10,
-          color: isInference ? warningColor : textPrimary,
-          backgroundColor: surfaceBg,
-          borderColor: isSelected ? borderAccent : borderDefault,
-          borderWidth: 1,
-          borderRadius: 999,
-          padding: [2, 6],
+          fontWeight: 500,
+          color: isInference ? warningColor : textSecondary,
+          textBorderColor: surfaceBg,
+          textBorderWidth: 3.5,
         },
       };
     });
@@ -442,8 +442,15 @@ export function LocalGraphCanvas({
               : undefined,
           edgeSymbol: ['none', 'arrow'],
           edgeSymbolSize: [0, 8],
-          labelLayout: {
-            moveOverlap: 'shiftY',
+          edgeLabel: {
+            show: showEdgeLabels,
+            position: 'middle',
+            distance: 3,
+            fontSize: 10,
+            fontWeight: 500,
+            color: textSecondary,
+            textBorderColor: surfaceBg,
+            textBorderWidth: 3.5,
           },
           data: graphNodes,
           links: graphLinks,
@@ -456,6 +463,11 @@ export function LocalGraphCanvas({
             },
             edgeLabel: {
               show: true,
+              fontSize: 11,
+              fontWeight: 600,
+              color: accentPrimary,
+              textBorderColor: surfaceBg,
+              textBorderWidth: 4,
             },
           },
           blur: {
@@ -468,6 +480,9 @@ export function LocalGraphCanvas({
             label: {
               opacity: 0.28,
             },
+            edgeLabel: {
+              opacity: 0.12,
+            },
           },
         },
       ],
@@ -477,12 +492,28 @@ export function LocalGraphCanvas({
     layoutMode,
     nodeMap,
     resolvedFocusKey,
-    selectedEdgeKey,
     showEdgeLabels,
     viewResetSeed,
     visibleEdges,
     visibleNodes,
   ]);
+
+  // 点击连线时仅用 dispatchAction 高亮，不重建 chartOption、不打断力导向与缩放视角
+  useEffect(() => {
+    const inst = chartBoxRef.current?.getInstance();
+    if (!inst) return;
+    inst.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+    if (!selectedEdgeKey) return;
+    const edgeIdx = visibleEdges.findIndex((e) => e.key === selectedEdgeKey);
+    if (edgeIdx >= 0) {
+      inst.dispatchAction({
+        type: 'highlight',
+        seriesIndex: 0,
+        dataType: 'edge',
+        dataIndex: edgeIdx,
+      });
+    }
+  }, [selectedEdgeKey, visibleEdges]);
 
   const factCount = useMemo(
     () => data.edges.filter((e) => e.layer === 'fact').length,
@@ -572,7 +603,7 @@ export function LocalGraphCanvas({
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5 font-semibold text-primary">
                 <GitBranch className="h-3.5 w-3.5 text-accent" />
-                <span>局部关系图谱</span>
+                <span>关系图谱画布</span>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-secondary">
                 <span className="inline-flex items-center gap-1">
@@ -697,14 +728,14 @@ export function LocalGraphCanvas({
             <EChartBox
               ref={chartBoxRef}
               option={chartOption}
-              height={compact ? 420 : 460}
+              height={compact ? 420 : 520}
               onChartClick={handleChartClick}
             />
           </div>
         </div>
       )}
 
-      {/* 3. 逐边关系与原始依据核验清单（每条边必含来源，事实与推断严格分层） */}
+      {/* 3. 逐边关系与原始依据核验清单（限制视口高度可滚，避免 2200px+ 长页堆叠） */}
       {visibleEdges.length > 0 && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -717,7 +748,7 @@ export function LocalGraphCanvas({
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
             {visibleEdges.map((edge) => {
               const startNode = nodeMap.get(edge.start);
               const endNode = nodeMap.get(edge.end);
@@ -790,4 +821,4 @@ export function LocalGraphCanvas({
       )}
     </div>
   );
-}
+});

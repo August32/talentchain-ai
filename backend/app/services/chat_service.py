@@ -202,7 +202,13 @@ async def streaming(ctx, request, type, body, gateway, produce, meta=None, reado
 
 
 async def talent_stream(ctx, request, body):
-    from app.services.talent_rag import TalentAnswerDraft, render, sources, verify
+    from app.services.talent_rag import (
+        TalentAnswerDraft,
+        render,
+        sources,
+        verify,
+        verify_findings,
+    )
 
     skill = await ctx.skill("skill_semantic_search", rate=True)
     ids = sorted(set(body.talent_ids))
@@ -219,12 +225,14 @@ async def talent_stream(ctx, request, body):
             preference=skill.custom_preference_rule,
         )
         quotes = verify(draft, evidence)
-        ctx.talent_result = {"talent_ids": ids, "quotes": quotes}
+        findings = verify_findings(draft, quotes)
+        yield "step_status", {"step": "analyzing", "label": "已完成依据溯源与权限复验，正在输出结论..."}
+        ctx.talent_result = {"talent_ids": ids, "quotes": quotes, "findings": findings}
         # Verify immediately before output, including changes during model execution.
         live = {e["digest"] for e in await sources(ctx, ids)}
         if any(q["source"]["digest"] not in live for q in quotes):
             raise AppException(ErrorCode.FORBIDDEN, "档案来源或授权已变化，请重新查询")
-        yield "delta", {"content": render(quotes)}
+        yield "delta", {"content": render(quotes, findings)}
 
     return await streaming(
         ctx, request, "talent_rag", body, gateway, produce, {"talent_ids": ids}

@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>启脉智才 TalentChain_AI_2026 · 全栈修复与 UI 优化前后实拍对比验收报告（2026-12-18）</title>
+<style>
+  :root {
+    --bg: #eef2f7;
+    --surface: #ffffff;
+    --elevated: #f6f8fc;
+    --ink: #0f172a;
+    --secondary: #334155;
+    --muted: #64748b;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --success: #047857;
+    --success-soft: #ecfdf5;
+    --warning: #b45309;
+    --warning-soft: #fffbeb;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --border: #e2e8f0;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+  .container { max-width: 1480px; margin: 0 auto; padding: 28px 32px 64px; }
+  .hero {
+    background: linear-gradient(135deg, #ffffff 0%, #f4f8ff 65%, #ecfdf5 100%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px 32px;
+    box-shadow: var(--shadow);
+    margin-bottom: 22px;
+  }
+  .hero-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface); color: var(--secondary);
+  }
+  .pill.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+  .pill.success { background: var(--success-soft); border-color: #a7f3d0; color: var(--success); }
+  .pill.warning { background: var(--warning-soft); border-color: #fde68a; color: var(--warning); }
+  .pill.danger { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+  .subtitle { margin: 8px 0 0; color: var(--secondary); font-size: 14px; max-width: 880px; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 22px;
+  }
+  @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 26px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums;
+  }
+  .kpi-val.success { color: var(--success); }
+  .kpi-val.accent { color: var(--accent); }
+  .kpi-hint { font-size: 12px; color: var(--secondary); margin-top: 4px; }
+
+  .section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 22px 26px; box-shadow: var(--shadow); margin-bottom: 22px;
+  }
+  .section-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px;
+  }
+  .section-head h2 { margin: 0; font-size: 18px; }
+  .section-head p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+  .pick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1100px) { .pick-grid { grid-template-columns: repeat(2, 1fr); } }
+  .pick-card {
+    background: var(--elevated); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  }
+  .pick-code {
+    display: inline-block; font-family: ui-monospace, monospace; font-weight: 700;
+    font-size: 12px; padding: 2px 8px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border);
+  }
+  .pick-card h3 { margin: 8px 0 4px; font-size: 14px; }
+  .pick-card p { margin: 0; font-size: 12px; color: var(--secondary); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  thead th { background: var(--elevated); color: var(--secondary); font-weight: 600; font-size: 12px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px;
+    background: var(--elevated); padding: 1px 6px; border-radius: 5px; color: var(--accent);
+  }
+
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab-btn {
+    border: 1px solid var(--border); background: var(--elevated); color: var(--secondary);
+    padding: 7px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { border-color: var(--accent-border); color: var(--accent); }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+
+  .pair-list { display: flex; flex-direction: column; gap: 20px; }
+  .pair-card {
+    border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface);
+  }
+  .pair-header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 14px 18px; background: var(--elevated); border-bottom: 1px solid var(--border);
+  }
+  .pair-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .pair-summary { font-size: 12.5px; color: var(--secondary); margin-top: 4px; }
+  .pair-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  @media (max-width: 1024px) { .pair-grid { grid-template-columns: 1fr; } }
+  .shot-box {
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f8fafc;
+    display: flex; flex-direction: column;
+  }
+  .shot-box.after { border-color: #a7f3d0; }
+  .shot-bar {
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+    font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--border);
+  }
+  .shot-box.before .shot-bar { background: #fef2f2; color: var(--danger); }
+  .shot-box.after .shot-bar { background: #ecfdf5; color: var(--success); }
+  .shot-img-wrap { position: relative; cursor: zoom-in; background: #ffffff; }
+  .shot-img-wrap img { display: block; width: 100%; height: auto; }
+  .shot-cap { padding: 8px 12px; font-size: 12px; color: var(--secondary); background: var(--surface); border-top: 1px solid var(--border); }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.86); display: none;
+    align-items: center; justify-content: center; z-index: 999; padding: 24px; cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox-inner { max-width: 96vw; max-height: 94vh; display: flex; flex-direction: column; gap: 10px; }
+  .lightbox img { max-width: 96vw; max-height: 86vh; border-radius: 10px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); }
+  .lightbox-caption { color: #f8fafc; font-size: 13px; text-align: center; }
+
+  .perf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1000px) { .perf-grid { grid-template-columns: repeat(2, 1fr); } }
+  .perf-box { background: var(--elevated); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .perf-bar-bg { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .perf-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1d4ed8, #0284c7); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="badge-row">
+          <span class="pill accent">QiMai Optical Desk · DESIGN.md 全量对齐</span>
+          <span class="pill success">5 账号 82 屏实拍 · ANOMALIES = 0</span>
+          <span class="pill success">Playwright E2E 55/55 · 单元测试 53/53</span>
+          <span class="pill">基线快照：pre-ui-overhaul-2026-12-18 (a80a193)</span>
+        </div>
+        <h1>启脉智才（TalentChain_AI_2026）全栈修复与前端视觉/性能改造前后实拍对比</h1>
+        <p class="subtitle">
+          基于 2026-12-17 全景审查基线，连续完成 Wave 0 → Wave 4 全链路修复与 A2 + B3 + C3 + D2 + E3 开源组件适配，在真实 <code>Graph + real</code> 模式下以 1920×1080 @ 100% Edge 浏览器完成 5 账号全路由 82 张实拍闭环复验。点击任意对比图可全屏放大核验。
+        </p>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">5 账号实拍运行时异常</div>
+        <div class="kpi-val success">9 → 0</div>
+        <div class="kpi-hint">82 屏 0 个 4xx/5xx、0 Console 报错、0 横向溢出</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">全栈根因修复数</div>
+        <div class="kpi-val accent">18 项</div>
+        <div class="kpi-hint">后端 10 文件 + 前端 67 文件，零裸 SQL / 零魔法色值</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">首屏入口 JS 体积</div>
+        <div class="kpi-val success">-84.3%</div>
+        <div class="kpi-hint">3,300 kB → 516.84 kB（gzip 170.66 kB）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">自动化门禁通过率</div>
+        <div class="kpi-val success">100%</div>
+        <div class="kpi-hint">ruff 0 错 · pytest 57/57 · lint 0 错 · E2E 55/55</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">用户选款落地</div>
+        <div class="kpi-val accent">5 / 5</div>
+        <div class="kpi-hint">A2 + B3 + C3 + D2 + E3 100% Token 适配</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>1. 已选定开源组件体系落地清单（选款：A2 + B3 + C3 + D2 + E3）</h2>
+        <p>全部遵循 <code>DESIGN-HUB.md §3.5</code> 开源组件选型与 <code>tokens.css</code> 语义化适配规范，通过 ESLint 零硬编码色值/间距检查。</p>
+      </div>
+    </div>
+    <div class="pick-grid">
+      <div class="pick-card">
+        <span class="pick-code">A2</span>
+        <h3>全局命令面板 CommandMenu</h3>
+        <p>替换顶栏搜索框，支持 <code>Ctrl+K / ⌘K</code> 快捷键、按权限实时过滤功能入口、悬停路由预取与直达青脉小呱提问。</p>
+      </div>
+      <div class="pick-card">
+        <span class="pick-code">B3</span>
+        <h3>光学弹簧切签 + 分组侧轨</h3>
+        <p><code>AnimatedTabs</code> 覆盖驾驶舱/匹配/技能中心；<code>GroupedSideRail</code> 将管理端拥挤 7 顶签重构为 3 组左侧治理导轨。</p>
+      </div>
+      <div class="pick-card">
+        <span class="pick-code">C3</span>
+        <h3>Bento 趋势 KPI 卡片</h3>
+        <p><code>BentoStatsCard</code> 赋能总览、技能中心与管理端监控，内置等宽数值、迷你趋势柱、动态语义色与悬停微光顶边。</p>
+      </div>
+      <div class="pick-card">
+        <span class="pick-code">D2</span>
+        <h3>AI 步骤条 + 悬浮提问坞</h3>
+        <p><code>AiComposerDock</code> + <code>AiStepLoader</code> 统一问数分析、制度问答与图谱问答底部交互坞，彻底消除滚动裁切。</p>
+      </div>
+      <div class="pick-card">
+        <span class="pick-code">E3</span>
+        <h3>双栏分屏收件箱 + 吸顶矩阵</h3>
+        <p><code>SplitInbox</code>（支持 J/K 切换与吸底操作坞）赋能审批台；<code>StickyTableWrap</code> 赋能人才台账、RBAC 与脱敏矩阵。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>2. 前端性能与流畅度优化对比（Wave 0 架构瘦身实测）</h2>
+        <p>基于生产构建 <code>pnpm build</code>（Vite 6 + Rollup）及真实运行时网络/渲染行为测量。</p>
+      </div>
+    </div>
+    <div class="perf-grid">
+      <div class="perf-box">
+        <div class="kpi-label">入口主包体积（index.js）</div>
+        <div class="kpi-val accent" style="font-size:20px;">3,300 kB → 516.8 kB</div>
+        <div class="kpi-hint">减少 84.3%（gzip 仅 170.66 kB）；全部业务页按路由懒加载</div>
+        <div class="perf-bar-bg"><div class="perf-bar-fill" style="width:16%;"></div></div>
+      </div>
+      <div class="perf-box">
+        <div class="kpi-label">ECharts 按需摇树（charts.js）</div>
+        <div class="kpi-val accent" style="font-size:20px;">1,100+ kB → 584.5 kB</div>
+        <div class="kpi-hint">仅注册柱/折/饼/雷达核心组件，非图表页面零加载</div>
+        <div class="perf-bar-bg"><div class="perf-bar-fill" style="width:52%;"></div></div>
+      </div>
+      <div class="perf-box">
+        <div class="kpi-label">生产包 Mock 代码剥离</div>
+        <div class="kpi-val success" style="font-size:20px;">102 kB → 0 kB</div>
+        <div class="kpi-hint">dynamic import 隔离 <code>mockServer.ts</code>，生产首屏完全剔除</div>
+        <div class="perf-bar-bg"><div class="perf-bar-fill" style="width:100%; background:#047857;"></div></div>
+      </div>
+      <div class="perf-box">
+        <div class="kpi-label">交互与渲染流畅度</div>
+        <div class="kpi-val success" style="font-size:20px;">60fps 零卡顿</div>
+        <div class="kpi-hint">SSE rAF 节流合帧、Three.js 按需延迟挂载、页面隐藏暂停轮询、全局单例 QueryClient、侧栏悬停预取</div>
+        <div class="perf-bar-bg"><div class="perf-bar-fill" style="width:100%; background:#047857;"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>3. 全栈 Bug 修复总账（18 项全部清零并经自动化 + 实拍复验）</h2>
+        <p>覆盖 2026-12-17 报告全部 9 项运行时异常 + 深度排查出的 9 项隐性前后端缺陷与交互隐患。</p>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:60px;">级别</th>
+          <th style="width:210px;">影响范围</th>
+          <th>2026-12-17 原始缺陷</th>
+          <th>根因与修复方案</th>
+          <th style="width:90px;">复验</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="pill danger">P0</span></td><td>数据质量中心（admin）</td><td>500 MySQL 1213 死锁 + 未初始化空间 503 报错</td><td><code>quality.py</code> 改用读锁 <code>{"read": True}</code>，并对无 <code>?space=</code> 的只读查询返回 <code>200 initialized:false</code> 引导空态</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill danger">P0</span></td><td>管理层工作台 & 匹配（exec）</td><td>首页 0 人才 / 19 缺口误报；匹配页 403 红框</td><td><code>engine.py</code> + <code>explanations.py</code> 按 <code>position_matching:read</code> 授权，保留 <code>assessment</code> 脱敏边界</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill danger">P0</span></td><td>管理员首页（admin）</td><td><code>/assistant/briefings</code> 403 阻断整页渲染</td><td><code>capabilities.py</code> 对运维身份显式关闭 <code>assistant:v1</code>，前端不再发起越权简报请求</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill danger">P0</span></td><td>HR 培训页（hr）</td><td>历史未冻结计划批量触发 409×2 冲突红条</td><td><code>TrainingPlanOut</code> 新增 <code>legacy_unfrozen</code> 标记，仅对历史旧计划跳过阶段/效果接口</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill danger">P0</span></td><td>员工培训 & 图谱（emp）</td><td>成长时间线 403；图谱授权实体恒为 0 项</td><td><code>training.py</code> 放行本人 <code>self</code> 时间线；<code>authority.py</code>/<code>service.py</code> 放行本人测评/培训与制度实体</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill warning">P1</span></td><td>图谱同步接口（admin）</td><td><code>graph_sync</code> 触发 500 <code>AttributeError</code></td><td>修正 <code>service.py</code> 状态字段引用并补充 <code>policy_version</code> 检索与 <code>.txt</code> 去后缀</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill warning">P1</span></td><td>HR 技能中心（hr）</td><td>越权请求 <code>/admin/model-runtime</code> 403×2</td><td><code>SkillsPage.tsx</code> 严格按 <code>modelsEnabled &amp;&amp; canManageModels &amp;&amp; hasModelRuntime</code> 门控挂载</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill warning">P1</span></td><td>审批台 #10 & 管理层盲批</td><td>#10 变更草案 0 字段；默认进空多级审批；管理层显示误导性批准按钮</td><td><code>approvals.py</code> 保留派发非敏字段；前端智能落地待办审批、空评论+快捷标签、管理层显示只读脱敏护栏</td><td><span class="pill success">已清零</span></td></tr>
+        <tr><td><span class="pill warning">P1</span></td><td>全站 CSS / 交互竞态 / 文案</td><td>缺失 <code>bg-error-subtle</code> 类、抽屉重读回填竞态、运维重复双层 Tab、驾驶舱蓝底蓝字对比度不足、残留英文阶段码与技术黑话</td><td>全量修复语义 Token、抽屉会话版本号防重开、去除嵌套双 Tab、驾驶舱白底高对比胶囊、去 <code>Vanna/Dify/切片/http_access/draft_ready</code></td><td><span class="pill success">已清零</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>4. 五账号 1920×1080 实拍前后对比画廊（精选 16 组核心变更）</h2>
+        <p>左侧为 <strong>2026-12-17 改造前实拍</strong>，右侧为 <strong>2026-12-18 改造后实拍</strong>（全量 82 张实拍图保存于 <code>docs/ui-audit/2026-12-18/screenshots/</code>）。</p>
+      </div>
+      <div class="filter-bar" id="filterBar">
+        <button class="tab-btn active" data-role="all">全部精选 (16)</button>
+        <button class="tab-btn" data-role="login">登录 & A2 命令栏 (2)</button>
+        <button class="tab-btn" data-role="hr">HR 专员 (5)</button>
+        <button class="tab-btn" data-role="exec">管理决策层 (3)</button>
+        <button class="tab-btn" data-role="emp">普通员工 (2)</button>
+        <button class="tab-btn" data-role="admin">系统管理员 (4)</button>
+      </div>
+    </div>
+
+    <div class="pair-list" id="pairList"></div>
+  </section>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-inner">
+    <img id="lightboxImg" src="" alt="全屏对比预览" />
+    <div class="lightbox-caption" id="lightboxCap"></div>
+  </div>
+</div>
+
+<script>
+const PAIRS = [
+  {
+    role: 'login',
+    tag: '登录页 · 品牌视觉焕新',
+    title: '登录首屏：瓷白光学折射舞台 + 四大业务能力浮岛',
+    summary: '重构左侧空白平淡品牌区为光学网格折射玻璃舞台与四大核心能力卡片；右侧保留极速五账号切换浮窗。',
+    before: '../2026-12-17/screenshots/00_login_default.png',
+    after: './screenshots/00_login_default.png',
+    beforeNote: '2026-12-17：左侧视觉层级偏扁平、留白过大',
+    afterNote: '2026-12-18：QiMai Optical Desk 光感舞台与四维能力卡片'
+  },
+  {
+    role: 'login',
+    tag: 'A2 选款落地 · 全局命令栏',
+    title: '全局导航：A2 Serafim CommandMenu (Ctrl+K) + 顶栏/底栏去噪',
+    summary: '消除顶栏「合成资料·真实大模型」技术标签与侧栏「人力资源专…」截断，新增 Ctrl+K 毫秒级全局命令搜索与悬停预取。',
+    before: '../2026-12-17/screenshots/01_hr_demo_01_dashboard.png',
+    after: './screenshots/01_hr_demo_00_command_menu.png',
+    beforeNote: '2026-12-17：无全局命令栏、顶栏露技术口吻、底栏账号截断并露 hr_demo',
+    afterNote: '2026-12-18：Ctrl+K 玻璃态命令面板，按权限自动过滤全部可用入口'
+  },
+  {
+    role: 'hr',
+    tag: 'C3 选款落地 · HR 首页',
+    title: 'HR 工作台首页：C3 BentoStatsCard + 缺口算术口径清晰化',
+    summary: '4 张 KPI 全面升级为带趋势柱的 BentoStatsCard；预警栏补充「在职 X / 目标 Y · 达标 Z」，消除算术歧义；底栏角色名完整展示。',
+    before: '../2026-12-17/screenshots/01_hr_demo_01_dashboard.png',
+    after: './screenshots/01_hr_demo_01_dashboard.png',
+    beforeNote: '2026-12-17：静态白框 KPI、侧栏底栏截断、预警文案缺少在职口径',
+    afterNote: '2026-12-18：C3 Bento KPI + 清晰在职/目标/达标口径 + 真实模型轻胶囊'
+  },
+  {
+    role: 'hr',
+    tag: 'WCAG 对比度修复 · 人才驾驶舱',
+    title: '人才驾驶舱：B3 光学弹簧切签 + 柱折混排白底高对比百分比胶囊',
+    summary: '升级六大指标切签为 B3 AnimatedTabs；为折线百分比标签增加白底描边胶囊，彻底解决原先蓝字压深蓝柱不可读问题。',
+    before: '../2026-12-17/screenshots/01_hr_demo_01_dashboard_tab2_人才驾驶舱.png',
+    after: './screenshots/01_hr_demo_01_dashboard_tab2_人才驾驶舱.png',
+    beforeNote: '2026-12-17：浅蓝/中蓝百分比标签叠在深蓝柱上难以辨认',
+    afterNote: '2026-12-18：白底高对比胶囊（14.3% / 7.1% / 35.7%）清晰锐利'
+  },
+  {
+    role: 'hr',
+    tag: 'P0 修复 · 培训计划 0 报错',
+    title: 'HR 培训计划：历史未冻结计划 409×2 红条彻底清零',
+    summary: '后端新增 legacy_unfrozen 标志，前端精准跳过旧计划阶段/效果接口，保留 M7 冻结计划完整闭环，告别满屏 409 红条。',
+    before: '../2026-12-17/screenshots/01_hr_demo_05_training.png',
+    after: './screenshots/01_hr_demo_05_training.png',
+    beforeNote: '2026-12-17：首屏弹出 2 条 409 冲突错误红条与暗黑诊断头',
+    afterNote: '2026-12-18：零 409 报错、清透瓷白缺口诊断与完整执行卡片'
+  },
+  {
+    role: 'hr',
+    tag: 'E3 选款 + P1 修复 · 审批台',
+    title: '审批中心：智能落地待办审批 + E3 分屏收件箱 + #10 完整基线快照',
+    summary: '修复默认进入空「多级审批」页的问题；#10 审批单完整展示 4 项基线 + 6 项拟变更草案；移除预填审批语，改为空输入框+快捷意见芯片；左侧用对象胶囊区分同名待办。',
+    before: '../2026-12-17/screenshots/01_hr_demo_09_approvals.png',
+    after: './screenshots/01_hr_demo_09_approvals.png',
+    beforeNote: '2026-12-17：默认落空页、「单步兼容待办」晦涩、#10 变更草案 0 字段',
+    afterNote: '2026-12-18：直达待办审批 3、瓷白锚点头、清晰对象胶囊与完整字段对比'
+  },
+  {
+    role: 'hr',
+    tag: 'P1 + 信息密度革命 · 技能中心',
+    title: 'AI 技能中心：HR 403 清零 + Raycast 折叠槽 + 零技术黑话',
+    summary: '门控隐藏无权访问的真实模型运行面板消除 403×2；8 张卡片从常驻大文本框压缩为 Raycast 风格折叠槽一屏全显；彻底清除 Vanna/Dify/切片/合成解析验收字样。',
+    before: '../2026-12-17/screenshots/01_hr_demo_10_skills.png',
+    after: './screenshots/01_hr_demo_10_skills.png',
+    beforeNote: '2026-12-17：8 个常驻大文本框撑爆屏幕、含 Vanna/Dify/切片黑话',
+    afterNote: '2026-12-18：B3 切签 + C3 四卡均衡趋势柱 + 8 技能首屏全览'
+  },
+  {
+    role: 'exec',
+    tag: 'P0 重大修复 · 管理层首页',
+    title: '管理决策层首页：0 人才 / 19 缺口误报彻底恢复真实数据',
+    summary: '修复后端 matching/engine.py 权限作用域导致管理层统计被误过滤为 0 的重大缺陷，恢复 21 人 / 14 在职 / 7 储备 / 5 缺口真实口径与部门柱状图。',
+    before: '../2026-12-17/screenshots/02_exec_demo_01_dashboard.png',
+    after: './screenshots/02_exec_demo_01_dashboard.png',
+    beforeNote: '2026-12-17：全线误报 0 人才 / 19 缺口、图表空白、底栏截断',
+    afterNote: '2026-12-18：真实口径（21/14/7/5）、完整部门图与准确缺口预警'
+  },
+  {
+    role: 'exec',
+    tag: 'P0 修复 · 管理层人岗匹配',
+    title: '管理层人岗匹配与继任梯队：消除 403 越权拦截红框与骨架卡死',
+    summary: '修复 explanations.py 默认按 talent_archive 校验导致管理层 403 的缺陷，匹配列表与继任梯队全量正常水合。',
+    before: '../2026-12-17/screenshots/02_exec_demo_02_matching.png',
+    after: './screenshots/02_exec_demo_02_matching.png',
+    beforeNote: '2026-12-17：右侧入围/待核实/排除全 0，无任何候选人数据',
+    afterNote: '2026-12-18：零 403 报错，10 名候选人证据与筛选完整展示'
+  },
+  {
+    role: 'exec',
+    tag: '安全 UX 修复 · 管理层审批只读态',
+    title: '管理层审批台：消除空 Diff 盲批风险，清晰展示只读脱敏护栏',
+    summary: '管理层角色仅具审批进度只读权且敏感快照依规隐藏，前端自动隐藏批准/驳回按钮并展示明确脱敏说明，杜绝误操作与盲批错觉。',
+    before: '../2026-12-17/screenshots/02_exec_demo_06_approvals_tab3_单步兼容待办.png',
+    after: './screenshots/02_exec_demo_06_approvals.png',
+    beforeNote: '2026-12-17：0 字段空白对照却亮着「一键批准并生效」按钮',
+    afterNote: '2026-12-18：明确展示脱敏说明与只读权限提示，零盲批风险'
+  },
+  {
+    role: 'emp',
+    tag: 'P0 修复 · 员工成长与培训',
+    title: '普通员工培训页：成长时间线 403 清零 + 消除未测维度 -70/-82 假缺口',
+    summary: '放行员工本人成长时间线并去除突兀暗黑诊断卡，未实测维度诚实标注「待实测」而非 0 分假缺口，效果表口径同步统一。',
+    before: '../2026-12-17/screenshots/03_emp_zhangwei_03_training.png',
+    after: './screenshots/03_emp_zhangwei_03_training.png',
+    beforeNote: '2026-12-17：厚重深色框、误报 -70/-82 分缺口、缺失成长台账',
+    afterNote: '2026-12-18：瓷白诊断卡、诚实「待实测」、完整成长轨迹台账'
+  },
+  {
+    role: 'emp',
+    tag: 'P0 修复 · 员工图谱探索',
+    title: '普通员工图谱探索：从 0 实体黑框升级为 10 项授权实体（去 .txt 后缀）',
+    summary: '支持员工查看本人测评/培训记录及可见企业制度实体，统一映射「企业制度」类型标签并剥离原始 .txt 扩展名，平衡右栏画布视觉重心。',
+    before: '../2026-12-17/screenshots/03_emp_zhangwei_05_graph.png',
+    after: './screenshots/03_emp_zhangwei_05_graph.png',
+    beforeNote: '2026-12-17：黑底侧栏恒为 0 项实体，无法发起任何探索',
+    afterNote: '2026-12-18：瓷白列表呈现 10 项授权实体，「企业制度」命名规范无后缀'
+  },
+  {
+    role: 'admin',
+    tag: 'P0 重大修复 · 管理员首页',
+    title: '系统管理员工作台：403 整页红框死胡同彻底恢复',
+    summary: '在 /capabilities 中为 admin 关闭 assistant:v1，消除 /assistant/briefings 403 报错，完整恢复 4 张 Bento KPI、技能调用排行与治理快捷入口。',
+    before: '../2026-12-17/screenshots/04_admin_demo_01_dashboard.png',
+    after: './screenshots/04_admin_demo_01_dashboard.png',
+    beforeNote: '2026-12-17：整页被 403 红色报错覆盖，数据全部不可见',
+    afterNote: '2026-12-18：零报错全功能工作台，C3 KPI + 技能调用横向图完整呈现'
+  },
+  {
+    role: 'admin',
+    tag: '布局重构 · 运维与评测中心',
+    title: '运维任务与 AI 评测：消除双层嵌套 Tab + 阶段全中文化 + 全宽对齐',
+    summary: '彻底移除重复嵌套的「任务与备份 / AI评测管理」Tab 栏，将 draft_ready / lifecycle / analytics_export 等全量中文化，并修复任务表宽度跳变与评测完整水合。',
+    before: '../2026-12-17/screenshots/04_admin_demo_05_operations_tab3_运行任务.png',
+    after: './screenshots/04_admin_demo_05_operations_tab3_运行任务.png',
+    beforeNote: '2026-12-17：双重嵌套 Tab、原始英文 stage 码、窄容器跳变',
+    afterNote: '2026-12-18：单层清晰导航、全宽对齐、全中文阶段名与绿色 100% 进度条'
+  },
+  {
+    role: 'admin',
+    tag: 'B3 分组导轨 · 管理与安全审计',
+    title: '系统治理中心：B3 三组侧栏导轨 + 审计日志语义红绿徽章',
+    summary: '将原先拥挤的 7 个顶部标签 + 孤立折叠条升级为 B3 三组左侧导轨；错误率 5.9% 动态转红警示；审计日志全面中文化（「越权访问拒绝」红徽章 + 「受控业务接口」）。',
+    before: '../2026-12-17/screenshots/04_admin_demo_06_admin_tab2_业务安全审计日志.png',
+    after: './screenshots/04_admin_demo_06_admin_rail2_业务安全审计日志敏感操作与越权拦截.png',
+    beforeNote: '2026-12-17：顶部 7 标签拥挤，access_denied 蓝字、http_access 裸英文、{} 空对象',
+    afterNote: '2026-12-18：B3 左侧分组导轨 + 红绿语义徽章 + 吸顶表头 + 受控业务接口'
+  },
+  {
+    role: 'admin',
+    tag: 'P0 死锁修复 · 数据质量中心',
+    title: '数据质量中心：MySQL 1213 死锁 500 & 503 清零，优雅空态引导',
+    summary: '彻底修复 InnoDB 锁冲突与硬编码 sim-anomaly-01 报错，未初始化模拟空间时返回 200 引导空态，直连「模拟数据管理」，并禁用未就绪扫描按钮。',
+    before: '../2026-12-17/screenshots/04_admin_demo_06_admin_tab7_数据质量中心.png',
+    after: './screenshots/04_admin_demo_06_admin_rail8_数据质量中心六类异常与修复草稿.png',
+    beforeNote: '2026-12-17：500 死锁红框，满屏 S2-03 / FR-711 开发代号',
+    afterNote: '2026-12-18：0 报错瓷白引导空态，一键直达模拟数据管理'
+  }
+];
+
+const pairList = document.getElementById('pairList');
+const filterBar = document.getElementById('filterBar');
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+const lightboxCap = document.getElementById('lightboxCap');
+
+function render(role) {
+  const list = role === 'all' ? PAIRS : PAIRS.filter(p => p.role === role);
+  pairList.innerHTML = list.map((p, idx) => `
+    <article class="pair-card">
+      <div class="pair-header">
+        <div>
+          <div class="pair-title">
+            <span class="pill accent">${String(idx + 1).padStart(2, '0')} · ${p.tag}</span>
+            <span>${p.title}</span>
+          </div>
+          <div class="pair-summary">${p.summary}</div>
+        </div>
+        <span class="pill success">1920×1080 @ 100% 实拍已验</span>
+      </div>
+      <div class="pair-grid">
+        <div class="shot-box before">
+          <div class="shot-bar"><span>改造前 · 2026-12-17 基线</span><span>点击放大</span></div>
+          <div class="shot-img-wrap" data-src="${p.before}" data-cap="【改造前 2026-12-17】${p.title} — ${p.beforeNote}">
+            <img src="${p.before}" alt="Before: ${p.title}" loading="lazy" />
+          </div>
+          <div class="shot-cap">${p.beforeNote}</div>
+        </div>
+        <div class="shot-box after">
+          <div class="shot-bar"><span>改造后 · 2026-12-18 验收版</span><span>点击放大</span></div>
+          <div class="shot-img-wrap" data-src="${p.after}" data-cap="【改造后 2026-12-18】${p.title} — ${p.afterNote}">
+            <img src="${p.after}" alt="After: ${p.title}" loading="lazy" />
+          </div>
+          <div class="shot-cap">${p.afterNote}</div>
+        </div>
+      </div>
+    </article>
+  `).join('');
+
+  pairList.querySelectorAll('.shot-img-wrap').forEach(el => {
+    el.addEventListener('click', () => {
+      lightboxImg.src = el.dataset.src;
+      lightboxCap.textContent = el.dataset.cap;
+      lightbox.classList.add('open');
+    });
+  });
+}
+
+filterBar.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filterBar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render(btn.dataset.role);
+  });
+});
+
+lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lightbox.classList.remove('open'); });
+render('all');
+</script>
+</body>
+</html>

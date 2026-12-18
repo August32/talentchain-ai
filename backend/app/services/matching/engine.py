@@ -101,8 +101,14 @@ async def people(ctx, include_in_service=True, include_candidates=True):
     result = []
     for row in rows:
         obj = ObjectRef(row.user_id, row.dept_id, row.id)
-        if await allowed(ctx, "talent_archive", obj) and await allowed(ctx, "position_matching", obj):
+        if not await allowed(ctx, "position_matching", obj):
+            continue
+        if ctx.access is None or await allowed(ctx, "talent_archive", obj):
             result.append(row)
+        elif not ctx.access.admin:
+            archive_effects, _ = await ctx.access.effects("talent_archive", "read", obj)
+            if not archive_effects:
+                result.append(row)
     return result
 
 
@@ -156,7 +162,9 @@ async def pair(ctx, position, talent, vector=None):
         ctx, "talent_archive", ctx.access.ref(talent), "read_sensitive_detail"
     )
     page_methods = (
-        await ctx.access.field_methods("talent_archive", "page", ctx.access.ref(talent))
+        await ctx.access.field_methods(
+            "talent_archive", "page", ctx.access.ref(talent), authority_resource="position_matching"
+        )
         if ctx.access
         else None
     )

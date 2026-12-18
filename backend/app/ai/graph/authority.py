@@ -106,7 +106,13 @@ class GraphAuthority:
                 if owner is None or owner.deleted_at or access.admin:
                     return None
                 ref = access.ref(owner)
-                await access.authorize("talent_archive", "read", ref)
+                is_self_owned = (
+                    kind in ("assessment", "training")
+                    and owner.user_id is not None
+                    and owner.user_id == getattr(access.user, "id", None)
+                )
+                if not is_self_owned:
+                    await access.authorize("talent_archive", "read", ref)
                 current_version = getattr(item, "row_version", 1)
                 locator = {"table": model.__tablename__, "id": object_id}
                 if kind == "experience":
@@ -130,7 +136,7 @@ class GraphAuthority:
                     locator["field"] = "valid_from,expires_on"
                 elif kind in ("assessment", "training"):
                     await access.authorize(kind, "read", ref)
-                    label = "测评记录" if kind == "assessment" else "培训记录"
+                    label = f"测评记录 #{object_id}" if kind == "assessment" else f"培训记录 #{object_id}"
                     snippet = str(item.status)
                     locator["field"] = "status"
                 else:
@@ -178,7 +184,9 @@ class GraphAuthority:
                 ):
                     return None
                 current_version = chunk.rule_version if chunk else item.version_no
-                label = item.snapshot.get("doc_title", doc.doc_title)
+                raw_label = str(item.snapshot.get("doc_title", doc.doc_title) or "")
+                cleaned_label = re.sub(r"\.(txt|md|pdf|docx)$", "", raw_label, flags=re.IGNORECASE).strip()
+                label = cleaned_label or raw_label
                 snippet = chunk.body if chunk else label
                 locator = chunk.locator if chunk else {"policy_version_id": item.id}
             elif kind in models:

@@ -216,36 +216,70 @@
   box-shadow: 0 0 0 1.5px var(--avatar-pip-ring);
 }
 
-/* ── 渐变流动在线状态胶囊 ── */
+/* ── 在线状态胶囊（静态精密光学渐变 + GPU 合成脉冲点，零 CPU 60fps 重绘） ── */
 .live-pill-flow {
   background: var(--live-flow-grad);
-  background-size: 240% 100%;
   border: 1px solid var(--live-flow-border);
-  animation: statusFlow 5.5s linear infinite;
 }
 .preview-pill-flow {
   background: var(--preview-flow-grad);
-  background-size: 240% 100%;
   border: 1px solid var(--preview-flow-border);
-  animation: statusFlow 6.5s linear infinite;
 }
 .live-pill-sheen::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    var(--brand-rim) 50%,
-    transparent 80%
-  );
-  transform: translateX(-120%);
-  animation: statusSheen 4.2s ease-in-out infinite;
-  pointer-events: none;
+  content: none;
 }
 .live-ping-halo {
   background-color: var(--live-ping-ring);
-  animation: livePing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: livePing 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+/* ── 选款组件语义材质（A2 Command / B3 Animated Tabs / C3 Bento / D2 AI Composer / E3 Matrix） ── */
+.bento-optical-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 200ms var(--ease-spring), box-shadow 200ms var(--ease-spring), border-color 180ms ease;
+}
+.bento-optical-card::before {
+  content: '';
+  position: absolute;
+  inset-inline: 16px;
+  top: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--accent-primary), var(--accent-cyan), transparent);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+.bento-optical-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-float);
+  border-color: var(--border-accent);
+}
+.bento-optical-card:hover::before {
+  opacity: 0.9;
+}
+.tabs-optical-track {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.tabs-optical-pill {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-accent);
+  box-shadow: var(--shadow-island);
+}
+.kbd-optical {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 -1px 0 var(--border-default);
+  color: var(--text-muted);
+}
+.cmd-dialog-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-accent);
+  box-shadow: var(--shadow-overlay);
 }
 
 @keyframes statusFlow {

@@ -61,7 +61,7 @@ import { useAuthStore } from '@/stores/authStore';
 import type { Capabilities } from '@/types';
 import { checkIds } from './contracts';
 import { apiRequest, sessionSignal } from './apiClient';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 function unwrapItems<T>(payload: T[] | { items?: T[] }): T[] {
   if (Array.isArray(payload)) {
@@ -145,12 +145,14 @@ export interface TalentListFilters {
 }
 
 export const talentApi = {
-  summary: () => apiRequest<TalentSummary>('/talents/summary'),
-  list: (filters: TalentListFilters = {}) =>
+  summary: (signal?: AbortSignal) => apiRequest<TalentSummary>('/talents/summary', { signal }),
+  list: (filters: TalentListFilters = {}, signal?: AbortSignal) =>
     apiRequest<PaginatedData<TalentListItemOut>>('/talents', {
       query: { ...filters },
+      signal,
     }),
-  getDetail: (id: number) => apiRequest<TalentDetailOut>(`/talents/${id}`),
+  getDetail: (id: number, signal?: AbortSignal) =>
+    apiRequest<TalentDetailOut>(`/talents/${id}`, { signal }),
   update: (id: number, body: TalentUpdateRequest) =>
     apiRequest<TalentDetailOut>(`/talents/${id}`, { method: 'PUT', body }),
   remove: (id: number) =>
@@ -162,13 +164,14 @@ export const talentApi = {
     }),
   getUploadTask: (taskId: string) =>
     apiRequest<UploadTaskProgressData>(`/talents/tasks/${taskId}`),
-  semanticSearch: (body: SemanticSearchRequest) =>
+  semanticSearch: (body: SemanticSearchRequest, signal?: AbortSignal) =>
     apiRequest<SemanticSearchData>('/talents/semantic-search', {
       method: 'POST',
       body,
+      signal,
     }),
-  getGrowthTimeline: (talentId: number) =>
-    apiRequest<GrowthTimelineData>(`/talents/${talentId}/growth-timeline`),
+  getGrowthTimeline: (talentId: number, signal?: AbortSignal) =>
+    apiRequest<GrowthTimelineData>(`/talents/${talentId}/growth-timeline`, { signal }),
 };
 
 export const matchingApi = {
@@ -246,18 +249,19 @@ export const trainingApi = {
     apiRequest<{deleted:boolean}>(`/training/courses/${id}`, {
       method: 'DELETE',
     }),
-  getDiagnosis: (talentId: number) =>
-    apiRequest<CapabilityDiagnosisData>(`/training/diagnosis/${talentId}`),
+  getDiagnosis: (talentId: number, signal?: AbortSignal) =>
+    apiRequest<CapabilityDiagnosisData>(`/training/diagnosis/${talentId}`, { signal }),
   generatePlan: (talentId: number) =>
     apiRequest<{ approval_id: number; plan: TrainingPlanOut }>('/training/plans/generate', {
       method: 'POST',
       body: { talent_id: talentId },
     }),
-  listPlans: (talentId?: number) =>
+  listPlans: (talentId?: number, signal?: AbortSignal) =>
     apiRequest<TrainingPlanOut[] | { items: TrainingPlanOut[] }>(
       '/training/plans',
       {
         query: talentId ? { talent_id: talentId } : undefined,
+        signal,
       },
     ).then(unwrapItems),
   checkinCourse: (planId: number, body: CourseCheckinRequest) =>

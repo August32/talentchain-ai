@@ -24,18 +24,34 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SlideOverDrawer } from '@/components/ai/SSEComponents';
 import { BrandLogo } from '@/components/brand/BrandLogo';
-import { AssistantPanel } from '@/components/assistant/AssistantPanel';
 import {
   FlowingStatusPill,
   TactileBellButton,
 } from '@/components/brand/OpticalHeaderWidgets';
-import { Badge, Button, cn, EmptyState, SkeletonBlock } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  CommandMenu,
+  EmptyState,
+  SkeletonBlock,
+  cn,
+  type CommandActionItem,
+} from '@/components/ui';
 import { authOrgApi, skillsHitlAdminApi } from '@/services/api';
-import { TemporaryAccessGrantsPanel } from '@/pages/admin/TemporaryAccessGrantsPanel';
+import { prefetchRouteChunk } from '@/services/routePrefetch';
 import {
   canAccessRouteWithCapabilities,
   hasCapabilityAction,
@@ -50,6 +66,32 @@ import {
 } from '@/stores/authStore';
 import { useResumeUploadStore } from '@/stores/resumeUploadStore';
 import type { HITLApprovalOut, NotificationOut, NotifyType } from '@/types';
+
+const LazyAssistantPanel = lazy(() =>
+  import('@/components/assistant/AssistantPanel').then((m) => ({
+    default: m.AssistantPanel,
+  })),
+);
+
+const LazyTemporaryAccessGrantsPanel = lazy(() =>
+  import('@/pages/admin/TemporaryAccessGrantsPanel').then((m) => ({
+    default: m.TemporaryAccessGrantsPanel,
+  })),
+);
+
+const NAV_ICON_MAP: Record<NavItemConfig['iconName'], typeof LayoutDashboard> = {
+  'layout-dashboard': LayoutDashboard,
+  users: Users,
+  'git-compare': GitCompare,
+  'clipboard-check': ClipboardCheck,
+  'graduation-cap': GraduationCap,
+  'bar-chart-3': BarChart3,
+  'book-open-check': BookOpenCheck,
+  'shield-check': ShieldCheck,
+  blocks: Blocks,
+  'settings-2': Settings2,
+  activity: Activity,
+};
 
 function renderNavIcon(name: NavItemConfig['iconName']) {
   const cls = 'h-4 w-4 shrink-0';
@@ -151,31 +193,32 @@ function formatShortTime(iso: string): string {
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    token,
-    user,
-    capabilities,
-    capabilitiesStatus,
-    capabilitiesError,
-    sessionNonce,
-    sidebarCollapsed,
-    unreadCount,
-    pendingApprovalCount,
-    backendMode,
-    toggleSidebar,
-    clearSession,
-    setCapabilities,
-    setCapabilitiesStatus,
-    setUnreadCount,
-    setPendingApprovalCount,
-    setBackendMode,
-  } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+  const user = useAuthStore((s) => s.user);
+  const capabilities = useAuthStore((s) => s.capabilities);
+  const capabilitiesStatus = useAuthStore((s) => s.capabilitiesStatus);
+  const capabilitiesError = useAuthStore((s) => s.capabilitiesError);
+  const sessionNonce = useAuthStore((s) => s.sessionNonce);
+  const sidebarCollapsed = useAuthStore((s) => s.sidebarCollapsed);
+  const unreadCount = useAuthStore((s) => s.unreadCount);
+  const pendingApprovalCount = useAuthStore((s) => s.pendingApprovalCount);
+  const backendMode = useAuthStore((s) => s.backendMode);
+  const toggleSidebar = useAuthStore((s) => s.toggleSidebar);
+  const clearSession = useAuthStore((s) => s.clearSession);
+  const setCapabilities = useAuthStore((s) => s.setCapabilities);
+  const setCapabilitiesStatus = useAuthStore((s) => s.setCapabilitiesStatus);
+  const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
+  const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
+  const setBackendMode = useAuthStore((s) => s.setBackendMode);
 
-  const [aiLabel, setAiLabel] = useState('AI状态待核验');
+  const mainRef = useRef<HTMLElement | null>(null);
+  const unreadOnlyRef = useRef(false);
+
+  const [aiLabel, setAiLabel] = useState('');
   useEffect(() => {
     const update = (event: Event) => {
       const value = (event as CustomEvent<{mode:string;configured:boolean;budget?:{status:string}|null}>).detail;
-      setAiLabel(value.mode==='demo'?'模拟演示 · 非真实模型':!value.configured?'真实大模型 · 配置未就绪':value.budget?.status==='approved'?'真实大模型':'真实大模型 · 等待预算批准');
+      setAiLabel(value.mode==='demo'?'模拟演示':!value.configured?'模型未就绪':value.budget?.status==='approved'?'真实模型':'待预算批准');
     };
     window.addEventListener('model-runtime-changed', update);
     return () => window.removeEventListener('model-runtime-changed', update);
@@ -184,9 +227,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  unreadOnlyRef.current = unreadOnly;
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
   const [recentApprovals, setRecentApprovals] = useState<HITLApprovalOut[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
 
   const uploadUploading = useResumeUploadStore((s) => s.uploading);
   const uploadProgress = useResumeUploadStore((s) => s.progress);
@@ -266,11 +314,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     setRecentApprovals([]);
   }, [sessionNonce, user?.id]);
 
-  // Probe health and load Standard capabilities when infrastructure metadata is present
+  // Probe health and load Standard capabilities once per session (avoid resetting already-ready caps after LoginPage)
   useEffect(() => {
     if (!token || !user) return;
     let cancelled = false;
-    setAiLabel('AI状态待核验');
+    const alreadyReady =
+      useAuthStore.getState().capabilitiesStatus === 'ready' &&
+      useAuthStore.getState().backendMode === 'live';
+
     const syncHealthAndCapabilities = async () => {
       let supportsStandardCapabilities = false;
       try {
@@ -285,22 +336,31 @@ export function AppShell({ children }: { children: ReactNode }) {
               supportsStandardCapabilities = true;
             }
             if (!cancelled) {
-              if (supportsStandardCapabilities) {
+              if (supportsStandardCapabilities && !alreadyReady) {
                 setCapabilitiesStatus('loading', null);
               }
-              const runtime=parsed.data?.ai_runtime;
-              setAiLabel(runtime?.mode==='demo'||parsed.data?.ai_mode==='mock'?'模拟演示 · 非真实模型':runtime?.mode==='real'?(runtime.configured?(runtime.budget_status==='approved'?'真实大模型':'真实大模型 · 等待预算批准'):'真实大模型 · 配置未就绪'):'AI状态待核验');
+              const runtime = parsed.data?.ai_runtime;
+              useAuthStore.getState().setHasModelRuntime(Boolean(runtime));
+              setAiLabel(
+                runtime?.mode === 'real'
+                  ? runtime.configured
+                    ? runtime.budget_status === 'approved'
+                      ? '真实模型'
+                      : '待预算批准'
+                    : '模型未就绪'
+                  : '本地合成演示 · AI为离线规则输出',
+              );
               setBackendMode('live');
             }
           }
-        } else if (!cancelled) {
+        } else if (!cancelled && !alreadyReady) {
           setBackendMode('checking');
         }
       } catch {
-        if (!cancelled) setBackendMode('checking');
+        if (!cancelled && !alreadyReady) setBackendMode('checking');
       }
 
-      if (!supportsStandardCapabilities || cancelled) return;
+      if (!supportsStandardCapabilities || alreadyReady || cancelled) return;
       try {
         const nextCaps = await authOrgApi.capabilities();
         if (!cancelled) {
@@ -375,17 +435,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!handshakeReady) return;
-    void fetchNotifications(unreadOnly, true);
+    void fetchNotifications(unreadOnlyRef.current, true);
     void fetchPendingApprovals(false);
 
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      void fetchNotifications(unreadOnly, true);
+      void fetchNotifications(unreadOnlyRef.current, true);
       void fetchPendingApprovals(false);
     }, 30000);
 
     return () => window.clearInterval(timer);
-  }, [fetchNotifications, fetchPendingApprovals, handshakeReady, unreadOnly]);
+  }, [fetchNotifications, fetchPendingApprovals, handshakeReady]);
 
   const handleOpenBell = () => {
     setBellOpen(true);
@@ -432,16 +492,71 @@ export function AppShell({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true });
   };
 
-  const handleQuickAskTrigger = () => {
-    if (location.pathname === '/analytics') {
-      window.dispatchEvent(new CustomEvent('talentchain:focus-ask-dock'));
-    } else if (canAccessAnalytics) {
-      navigate('/analytics');
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('talentchain:focus-ask-dock'));
-      }, 120);
+  const commandItems = useMemo<CommandActionItem[]>(() => {
+    const navActions: CommandActionItem[] = visibleNavItems.map((item) => ({
+      id: `nav:${item.path}`,
+      group: '功能模块直达',
+      label: item.label,
+      subtitle: `进入 ${item.shortLabel} 工作区`,
+      keywords: [item.shortLabel, item.path.slice(1)],
+      icon: NAV_ICON_MAP[item.iconName],
+      badge:
+        item.badgeKey === 'approvals' && pendingApprovalCount > 0
+          ? `${pendingApprovalCount} 待办`
+          : undefined,
+      onPrefetch: () => prefetchRouteChunk(item.path),
+      onSelect: () => navigate(item.path),
+    }));
+
+    const quickActions: CommandActionItem[] = [];
+    if (assistantAllowed) {
+      quickActions.push({
+        id: 'action:assistant',
+        group: '快捷动作',
+        label: assistantOpen ? '收起全局 AI 助手' : '展开全局 AI 助手',
+        subtitle: '查看当前页面摘要与风险提醒',
+        keywords: ['助手', '小呱', 'ai', 'summary'],
+        icon: Sparkles,
+        onSelect: () => setAssistantOpen((prev) => !prev),
+      });
     }
-  };
+    if (canAccessAnalytics) {
+      quickActions.push({
+        id: 'action:ask-data',
+        group: '快捷动作',
+        label: '向青脉小呱口语化问数',
+        subtitle: '自动生成统计图表与权威口径明细',
+        keywords: ['问数', '统计', 'analytics', '图表'],
+        icon: Search,
+        onPrefetch: () => prefetchRouteChunk('/analytics'),
+        onSelect: () => {
+          navigate('/analytics');
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('talentchain:focus-ask-dock'));
+          }, 120);
+        },
+      });
+    }
+    return [...navActions, ...quickActions];
+  }, [
+    assistantAllowed,
+    assistantOpen,
+    canAccessAnalytics,
+    navigate,
+    pendingApprovalCount,
+    visibleNavItems,
+  ]);
+
+  const handleCommandAskAi = useCallback(
+    (query: string) => {
+      if (canAccessAnalytics) {
+        navigate(`/analytics?q=${encodeURIComponent(query)}`);
+        return;
+      }
+      navigate(`/knowledge?q=${encodeURIComponent(query)}`);
+    },
+    [canAccessAnalytics, navigate],
+  );
 
   if (!user) {
     return null;
@@ -589,6 +704,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <Link
                         key={item.path}
                         to={item.path}
+                        onMouseEnter={() => prefetchRouteChunk(item.path)}
+                        onFocus={() => prefetchRouteChunk(item.path)}
                         aria-current={isActive ? 'page' : undefined}
                         className={cn(
                           'group relative flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-[13px] transition-colors duration-150',
@@ -674,16 +791,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             {!sidebarCollapsed && (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1.5 text-xs">
-                  <span className="lg-sidebar-text truncate font-semibold">
-                    {user.display_name}
-                  </span>
-                  <span className="lg-sidebar-chip shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                <div className="lg-sidebar-text truncate text-xs font-semibold">
+                  {user.display_name}
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span className="lg-sidebar-chip inline-flex shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold">
                     {roleLabel}
                   </span>
-                </div>
-                <div className="lg-sidebar-muted mt-0.5 truncate text-[10.5px]">
-                  {user.username} · {scopeLabel}
+                  <span className="lg-sidebar-muted truncate text-[10px]">
+                    {scopeLabel}
+                  </span>
                 </div>
               </div>
             )}
@@ -694,31 +811,33 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* 右侧主空间列：顶部状态岛固定，仅主画布区独立滚动 */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
         {/* 顶部悬浮状态岛 */}
-        <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/92 px-4 shadow-island backdrop-blur-md">
+        <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 px-4 shadow-island backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <Link to="/dashboard" className="text-muted hover:text-accent">启脉智才</Link>
-            <Badge>合成资料 · {aiLabel}</Badge>
+            <Link to="/dashboard" className="shrink-0 font-medium text-muted hover:text-accent">
+              启脉智才
+            </Link>
             <span className="text-border-strong">/</span>
             <span className="truncate font-semibold text-primary">
               {activeNav?.label ?? '业务总览'}
             </span>
+            {aiLabel && (
+              <Badge tone="neutral" className="hidden xl:inline-flex">
+                {aiLabel}
+              </Badge>
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            {canAccessAnalytics && (
-              <button
-                type="button"
-                onClick={handleQuickAskTrigger}
-                className="hidden cursor-pointer items-center gap-2 rounded-md border border-border bg-elevated px-2.5 py-1.5 text-xs text-secondary transition-all duration-150 hover:border-border-accent hover:bg-accent-subtle hover:text-accent sm:inline-flex"
-                title="快速聚焦智能问数 (Ctrl+K / ⌘K)"
-              >
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>向小呱问数</span>
-                <kbd className="rounded-sm border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                  ⌘K
-                </kbd>
-              </button>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
+            <CommandMenu
+              items={commandItems}
+              triggerPlaceholder={
+                canAccessAnalytics
+                  ? '向小呱问数 · 搜索页面或功能...'
+                  : '搜索页面、功能或快速跳转...'
+              }
+              onAskAi={handleCommandAskAi}
+              className="hidden md:inline-flex"
+            />
 
             {assistantAllowed && (
               <button
@@ -726,7 +845,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-expanded={assistantOpen}
                 onClick={() => setAssistantOpen((prev) => !prev)}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-all duration-150',
+                  'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150',
                   assistantOpen
                     ? 'border-border-accent bg-accent-subtle text-accent'
                     : 'border-border bg-elevated text-secondary hover:border-border-accent hover:bg-accent-subtle hover:text-accent',
@@ -769,12 +888,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* 主画布区：独立视口滚动容器，按 sessionNonce + pathname 键隔离不同账号旧组件状态 */}
+        {/* 主画布区：独立视口滚动容器，仅按 sessionNonce 隔离跨账号状态，路由切换零整树卸载 */}
         <main
-          key={`${sessionNonce}:${location.pathname}`}
+          ref={mainRef}
+          key={sessionNonce}
           className="min-h-0 min-w-0 flex-1 overflow-y-auto px-1 pb-4"
         >
-          <div className={cn('mx-auto w-full max-w-[1440px] min-w-0', location.pathname === '/analytics' && 'lg:h-full')}>
+          <div className={cn('mx-auto w-full max-w-[1680px] min-w-0', (location.pathname === '/analytics' || location.pathname === '/graph') && 'lg:h-full')}>
             {capabilitiesStatus === 'error' && capabilitiesError && (
               <div
                 role="alert"
@@ -809,11 +929,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <AssistantPanel
-        open={assistantOpen}
-        onOpenChange={setAssistantOpen}
-        hideFloatingTrigger
-      />
+      {assistantAllowed && (
+        <Suspense fallback={null}>
+          <LazyAssistantPanel
+            open={assistantOpen}
+            onOpenChange={setAssistantOpen}
+            hideFloatingTrigger
+          />
+        </Suspense>
+      )}
       {/* 跨页面全局简历解析进度 / 完成通知浮窗（切走左侧菜单后不丢失进度） */}
       {location.pathname !== '/talents' &&
         uploadUploading &&
@@ -926,7 +1050,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* HR 负责人 / 管理层临时访问授权审批抽屉 */}
-      {showHeaderGrantApprover && (
+      {showHeaderGrantApprover && grantDrawerOpen && (
         <SlideOverDrawer
           open={grantDrawerOpen}
           onClose={() => setGrantDrawerOpen(false)}
@@ -934,12 +1058,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           subtitle="仅批准明确用途、范围与有效期限的只读核查申请，严禁自审"
           widthClass="max-w-4xl"
         >
-          <TemporaryAccessGrantsPanel
-            compact
-            canApply={hasCapabilityAction(capabilities, 'access_grants:apply')}
-            canApprove={hasCapabilityAction(capabilities, 'access_grants:approve')}
-            canRevoke={hasCapabilityAction(capabilities, 'access_grants:revoke')}
-          />
+          <Suspense fallback={<SkeletonBlock className="h-64 w-full" />}>
+            <LazyTemporaryAccessGrantsPanel
+              compact
+              canApply={hasCapabilityAction(capabilities, 'access_grants:apply')}
+              canApprove={hasCapabilityAction(capabilities, 'access_grants:approve')}
+              canRevoke={hasCapabilityAction(capabilities, 'access_grants:revoke')}
+            />
+          </Suspense>
         </SlideOverDrawer>
       )}
 
@@ -948,7 +1074,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={bellOpen}
         onClose={() => setBellOpen(false)}
         title="站内消息与待办提醒"
-        subtitle={`当前未读 ${unreadCount} 条 · 每 20 秒轻量轮询同步`}
+        subtitle={`当前未读 ${unreadCount} 条 · 每 30 秒自动同步`}
         widthClass="max-w-md"
         footer={
           <div className="flex w-full items-center justify-between">

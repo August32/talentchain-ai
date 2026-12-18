@@ -7,7 +7,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, cn } from '@/components/ui';
 import type { CitationItem, SSEStepStatusPayload } from '@/types';
 
@@ -146,7 +146,7 @@ function InlineCitation({ source, number }: { source: CitationItem; number: numb
   </>;
 }
 
-export function FormattedMarkdownText({
+export const FormattedMarkdownText = memo(function FormattedMarkdownText({
   text,
   className,
   citations,
@@ -198,6 +198,12 @@ export function FormattedMarkdownText({
     const trimmed = lines[i].trim();
     if (!trimmed) {
       blocks.push(<div key={`sp-${i}`} className="h-1" />);
+      i += 1;
+      continue;
+    }
+
+    if (/^([-*_])\1{2,}$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${i}`} className="my-2.5 border-border" />);
       i += 1;
       continue;
     }
@@ -324,7 +330,7 @@ export function FormattedMarkdownText({
       {blocks}
     </div>
   );
-}
+});
 
 export function SlideOverDrawer({
   open,
@@ -344,19 +350,22 @@ export function SlideOverDrawer({
   footer?: ReactNode;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
-  // Update Escape synchronously with the committed close guard. A passive
-  // listener can still capture the previous "saving" state after success paints.
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // Keep one stable keydown listener per open cycle so re-renders never drop Escape.
   useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         const dialogs = document.querySelectorAll('[role="dialog"]');
-        if (dialogs.item(dialogs.length - 1) === dialogRef.current) onClose();
+        if (dialogs.item(dialogs.length - 1) === dialogRef.current) onCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
@@ -427,14 +436,18 @@ export function ModalDialog({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
   useLayoutEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;

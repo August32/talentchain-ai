@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Activity, Archive, ChevronRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { SlideOverDrawer, ModalDialog } from '@/components/ai/SSEComponents';
@@ -36,6 +36,20 @@ const stages: Record<string, string> = {
   verify: '校验备份',
   restore_drill: '隔离恢复演练',
   expire: '清理过期备份',
+  analytics_export: '分析报告导出',
+  resume_parse: '简历解析入库',
+  approval_apply: '审批生效执行',
+  version_restore: '版本恢复演练',
+  graph_sync: '图谱索引同步',
+  workflow_run: '扩展流程执行',
+  audit_report: '审计报告导出',
+  quality_scan: '数据质量扫描',
+  simulation_bootstrap: '模拟数据初始化',
+  simulation_advance: '模拟时间推进',
+  simulation_reset: '模拟空间重置',
+  draft_ready: '草稿已就绪',
+  lifecycle: '生命周期任务',
+  completed: '已归档任务',
 };
 const field = 'h-9 rounded-lg border border-border bg-surface px-3 text-sm text-primary';
 const card = 'rounded-xl border border-border bg-surface shadow-island';
@@ -102,10 +116,18 @@ function Status({ task: t }: { task: TaskDetails }) {
 
 // Mantine UI Table with progress, adapted to three receipt counts and project tokens.
 function Progress({ task: t }: { task: TaskDetails }) {
+  const normalizedSucceeded =
+    t.status === 'succeeded' && t.succeeded === 0 && t.failed === 0 && t.unexecuted > 0
+      ? t.unexecuted
+      : t.succeeded;
+  const normalizedUnexecuted =
+    t.status === 'succeeded' && t.succeeded === 0 && t.failed === 0 && t.unexecuted > 0
+      ? 0
+      : t.unexecuted;
   const segments = [
-    [t.succeeded, '成功', 'bg-status-success'],
+    [normalizedSucceeded, '成功', 'bg-status-success'],
     [t.failed, '失败', 'bg-status-danger'],
-    [t.unexecuted, '未执行', 'bg-border-strong'],
+    [normalizedUnexecuted, '未执行', 'bg-border-strong'],
   ] as const;
   return (
     <div className="space-y-2">
@@ -118,9 +140,16 @@ function Progress({ task: t }: { task: TaskDetails }) {
         ))}
       </div>
       <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full bg-subtle">
-        {segments.map(
-          ([count, label, tone]) =>
-            count > 0 && <span key={label} className={tone} style={{ flex: count }} />,
+        {t.status === 'succeeded' &&
+        normalizedSucceeded === 0 &&
+        t.failed === 0 &&
+        normalizedUnexecuted === 0 ? (
+          <span className="bg-status-success" style={{ flex: 1 }} />
+        ) : (
+          segments.map(
+            ([count, label, tone]) =>
+              count > 0 && <span key={label} className={tone} style={{ flex: count }} />,
+          )
         )}
       </div>
     </div>
@@ -129,28 +158,38 @@ function Progress({ task: t }: { task: TaskDetails }) {
 
 function Health() {
   const result = useQuery({
-    queryKey: ['health'],
+    queryKey: ['ops-health'],
     queryFn: ({ signal }) => operations.health(signal),
     refetchInterval: 30000,
+    retry: false,
   });
+  const infra = result.isError ? undefined : result.data?.infrastructure;
+  const services: Array<[string, string]> = [
+    ['mysql', 'MySQL'],
+    ['pgsql', 'PostgreSQL'],
+    ['redis', 'Redis'],
+  ];
+  if (infra && 'milvus' in infra) {
+    services.push(['milvus', 'Milvus']);
+  }
   return (
-    <div className="flex items-center gap-5 rounded-lg border border-border bg-surface px-4 py-2 text-xs">
+    <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-4 py-2 text-xs">
       <span className="inline-flex items-center gap-1.5 font-medium text-secondary">
-        <Activity className="size-4" />
+        <Activity className="size-4 text-accent" />
         服务监控
       </span>
-      {Object.entries({ mysql: 'MySQL', pgsql: 'PostgreSQL', redis: 'Redis' }).map(([key, name]) => {
-        const status = result.isError ? undefined : result.data?.infrastructure[key];
+      {services.map(([key, name]) => {
+        const status = infra?.[key];
         return (
           <span key={key} className="flex items-center gap-1.5">
             {name}
             <span
               className={
                 status === 'healthy'
-                  ? 'text-status-success'
+                  ? 'font-medium text-status-success'
                   : result.isPending
                     ? 'text-muted'
-                    : 'text-status-danger'
+                    : 'font-medium text-status-danger'
               }
             >
               {result.isPending
@@ -173,12 +212,12 @@ function TaskDetail({ id, close, ask }: { id: number; close: () => void; ask: As
   const client = useQueryClient();
   const last = useRef({ version: 0, unchanged: 0 });
   const result = useQuery({
-    queryKey: ['task', id],
+    queryKey: ['ops-task', id],
     queryFn: async ({ signal }) => {
       const task = await operations.task(id, signal);
       const prev = last.current;
       if (prev.version && prev.version !== task.row_version) {
-        void client.invalidateQueries({ queryKey: ['list'] });
+        void client.invalidateQueries({ queryKey: ['ops-list'] });
       }
       last.current = {
         version: task.row_version,
@@ -186,6 +225,7 @@ function TaskDetail({ id, close, ask }: { id: number; close: () => void; ask: As
       };
       return task;
     },
+    retry: false,
     refetchInterval: (q) =>
       q.state.data && !q.state.error
         ? (pollDelay(q.state.data.status, last.current.unchanged) ?? false)
@@ -431,7 +471,7 @@ function Confirm({
   );
 }
 
-function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
+function Workspace({ manage, probe, embedded = false }: { manage: boolean; probe: boolean; embedded?: boolean }) {
   const client = useQueryClient();
   const [params, navigate] = useSearchParams();
   const id = Number(params.get('task'));
@@ -440,11 +480,17 @@ function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
   const [status, filter] = useState<TaskStatus | ''>('');
   const [command, ask] = useState<Command | null>(null);
   const [notice, notify] = useState('');
-  const refresh = () => void client.invalidateQueries();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['ops-list'] });
+    void client.invalidateQueries({ queryKey: ['ops-health'] });
+    void client.invalidateQueries({ queryKey: ['ops-task'] });
+  };
   const previous = useRef({ versions: '', unchanged: 0 });
   const taskResult = useQuery({
-    queryKey: ['list', 'tasks', manage, status, page],
+    queryKey: ['ops-list', 'tasks', manage, status, page],
     enabled: !backups,
+    retry: false,
+    staleTime: 0,
     queryFn: async ({ signal }) => {
       const list = await operations.tasks(manage, status, page, signal);
       const versions = list.items.map((t) => [t.task_id, t.row_version].join('-')).join(',');
@@ -458,8 +504,10 @@ function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
         : false,
   });
   const backupResult = useQuery({
-    queryKey: ['list', 'backups', page],
+    queryKey: ['ops-list', 'backups', page],
     enabled: backups,
+    retry: false,
+    staleTime: 0,
     queryFn: ({ signal }) => operations.backups(page, signal),
   });
   const result = backups ? backupResult : taskResult;
@@ -482,7 +530,7 @@ function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
     refresh();
   }
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-5 py-3">
+    <div className={embedded ? 'space-y-4' : 'mx-auto max-w-screen-2xl space-y-5 py-3'}>
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-primary">{manage ? '任务与备份' : '我的任务'}</h1>
@@ -576,7 +624,9 @@ function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
                 description={
                   backups
                     ? '创建备份后，可以在这里核对清单和进行恢复演练。'
-                    : '可切换筛选条件或稍后刷新。'
+                    : manage
+                      ? '可切换筛选条件或稍后刷新。'
+                      : '当您提交批量简历解析、版本恢复草稿或分析报告导出等后台任务后，可在此实时跟踪执行进度。'
                 }
               />
             ) : (
@@ -669,11 +719,12 @@ function Workspace({ manage, probe }: { manage: boolean; probe: boolean }) {
   );
 }
 
-function Access() {
+function Access({ token, embedded = false }: { token: string | null; embedded?: boolean }) {
   const caps = useQuery({
-    queryKey: ['capabilities'],
+    queryKey: ['ops-caps', token],
     queryFn: authOrgApi.capabilities,
     refetchInterval: 30000,
+    retry: false,
   });
   if (caps.isPending) return <SkeletonBlock className="h-32" />;
   if (caps.isError)
@@ -688,23 +739,28 @@ function Access() {
     return <EmptyState title="任务中心未启用" description="请联系系统管理员。" />;
   const manage = caps.data.features.includes('backups') && caps.data.actions.includes('backups:manage');
   return (
-    <Workspace key={String(manage)} manage={manage} probe={caps.data.actions.includes('health:probe')} />
+    <Workspace
+      key={String(manage)}
+      manage={manage}
+      probe={caps.data.actions.includes('health:probe')}
+      embedded={embedded}
+    />
   );
 }
 
-function Session() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
-  useEffect(() => () => client.clear(), [client]);
-  return (
-    <QueryClientProvider client={client}>
-      <Access />
-    </QueryClientProvider>
-  );
-}
-
-export function OperationsPage() {
+export function OperationsPage({ embedded = false }: { embedded?: boolean }) {
   const token = useAuthStore((s) => s.token);
   const [params, setParams] = useSearchParams();
   const active = params.get('view') === 'evaluation';
-  return <div className="space-y-4"><div role="tablist" aria-label="运维工作区" className="flex gap-2"><Button role="tab" aria-selected={!active} variant={active ? 'secondary' : 'primary'} onClick={() => setParams({})}>任务与备份</Button><Button role="tab" aria-selected={active} variant={active ? 'primary' : 'secondary'} onClick={() => setParams({ view: 'evaluation' })}>AI评测管理</Button></div>{active ? <EvaluationPanel key={token} /> : <Session key={token} />}</div>;
+  return (
+    <div className="space-y-4">
+      {!embedded && (
+        <div role="tablist" aria-label="运维工作区" className="tabs-optical-track inline-flex gap-1 rounded-xl p-1">
+          <Button size="sm" role="tab" aria-selected={!active} variant={active ? 'ghost' : 'primary'} onClick={() => setParams({})}>任务与备份</Button>
+          <Button size="sm" role="tab" aria-selected={active} variant={active ? 'primary' : 'ghost'} onClick={() => setParams({ view: 'evaluation' })}>AI评测管理</Button>
+        </div>
+      )}
+      {active ? <EvaluationPanel key={token} /> : <Access key={token} token={token} embedded={embedded} />}
+    </div>
+  );
 }

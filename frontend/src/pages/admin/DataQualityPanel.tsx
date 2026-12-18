@@ -31,7 +31,7 @@ import {
   cn,
 } from '@/components/ui';
 import { pollDelay } from '@/services/contracts';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import {
   DEFAULT_QUALITY_SPACES,
   QUALITY_CATEGORIES,
@@ -527,14 +527,21 @@ function IssueEvidenceDrawer({
   );
 }
 
-export function DataQualityPanel() {
+export function DataQualityPanel({
+  onNavigateSimulations,
+}: {
+  onNavigateSimulations?: () => void;
+} = {}) {
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
   const userKey = user ? `${user.id}:${user.username}` : 'anonymous';
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialSpace = searchParams.get('space') || loadSimulationWorkspace(userKey).activeSpace || DEFAULT_QUALITY_SPACES[0].value;
   const initialMode: QualityDataMode = searchParams.get('quality_mock') === '1' ? 'mock' : 'live';
+  const initialSpace =
+    searchParams.get('space') ||
+    loadSimulationWorkspace(userKey).activeSpace ||
+    (initialMode === 'mock' ? DEFAULT_QUALITY_SPACES[0].value : '');
 
   const [space, setSpace] = useState(initialSpace);
   const [dataMode, setDataMode] = useState<QualityDataMode>(initialMode);
@@ -650,6 +657,10 @@ export function DataQualityPanel() {
         }
         if (!isQualityPayloadScopedToSpace(res.summary.space, targetSpace)) {
           return;
+        }
+        if (!targetSpace && res.summary.space) {
+          activeSpaceRef.current = res.summary.space;
+          setSpace(res.summary.space);
         }
         setPageData(res);
         if (res.summary.active_scan_task) {
@@ -856,10 +867,15 @@ export function DataQualityPanel() {
   const enableIsolatedMock = () => {
     stopScanPolling();
     spaceEpochRef.current += 1;
+    const mockSpace = space || DEFAULT_QUALITY_SPACES[0].value;
+    if (!space) {
+      activeSpaceRef.current = mockSpace;
+      setSpace(mockSpace);
+    }
     setDataMode('mock');
     setErrorObj(null);
     setNotice('已切换至数据质量隔离测试 Mock 沙箱（仅本地会话生效，不写入真实数据库）。');
-    syncUrl(space, 'mock');
+    syncUrl(mockSpace, 'mock');
   };
 
   const exitIsolatedMock = () => {
@@ -880,6 +896,12 @@ export function DataQualityPanel() {
   };
 
   const spaceOptions = useMemo(() => {
+    if (!space) {
+      return [
+        { value: '', label: '自动跟随当前模拟空间' },
+        ...DEFAULT_QUALITY_SPACES,
+      ];
+    }
     const exists = DEFAULT_QUALITY_SPACES.some((s) => s.value === space);
     if (exists) return DEFAULT_QUALITY_SPACES;
     return [
@@ -887,6 +909,12 @@ export function DataQualityPanel() {
       ...DEFAULT_QUALITY_SPACES,
     ];
   }, [space]);
+
+  const isUninitializedSimSpace =
+    dataMode === 'live' &&
+    (pageData?.summary.initialized === false ||
+      (errorObj instanceof ApiBusinessError &&
+        (errorObj.message.includes('初始化模拟运行') || errorObj.message.includes('模拟空间尚未就绪'))));
 
   const items = pageData?.items ?? [];
   const total = pageData?.total ?? 0;
@@ -904,7 +932,7 @@ export function DataQualityPanel() {
                   数据质量中心
                 </Badge>
                 <Badge tone="neutral" className="font-mono tabular-nums">
-                  当前空间 · {space}
+                  当前空间 · {space || '待初始化'}
                 </Badge>
                 <Badge tone="success">仅生成修复草稿 · 禁止直接修改源数据</Badge>
                 {dataMode === 'mock' && (
@@ -930,7 +958,8 @@ export function DataQualityPanel() {
                 variant="primary"
                 size="sm"
                 loading={scanning}
-                disabled={scanning}
+                disabled={scanning || isUninitializedSimSpace}
+                title={isUninitializedSimSpace ? '请先在「模拟数据管理」初始化模拟空间' : undefined}
                 onClick={() => void handleStartScan()}
               >
                 {!scanning && <Play className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -1057,7 +1086,17 @@ export function DataQualityPanel() {
       )}
 
       {/* Error & Cross-Space Rejection State */}
-      {Boolean(errorObj) && (
+      {isUninitializedSimSpace ? (
+        <div className="rounded-xl border border-border bg-surface p-8 shadow-island">
+          <EmptyState
+            title="当前尚未初始化模拟数据空间"
+            description="数据质量巡检需运行在已初始化的隔离模拟空间之上。请先前往「模拟数据管理」创建并完成模拟运行初始化，再返回此处执行六类质量体检。"
+            actionLabel={onNavigateSimulations ? '前往模拟数据管理' : '重新检查'}
+            onAction={onNavigateSimulations ?? (() => void loadIssues())}
+            icon={<Database className="h-5 w-5" aria-hidden="true" />}
+          />
+        </div>
+      ) : Boolean(errorObj) && (
         <div className="space-y-3">
           <ErrorState
             title={
@@ -1075,7 +1114,7 @@ export function DataQualityPanel() {
           {dataMode === 'live' && isUnavailableError(errorObj) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-elevated px-4 py-3 text-xs text-secondary">
               <span>
-                若后端质量中心接口（S2-03）尚未接入当前环境，可显式开启隔离测试 Mock
+                当前环境质量巡检接口暂未返回数据，可显式开启隔离测试 Mock
                 沙箱演练六类异常下钻、差异预览与草稿生成；真实接口故障不会静默伪造数据。
               </span>
               <Button variant="secondary" size="sm" onClick={enableIsolatedMock}>
@@ -1088,7 +1127,7 @@ export function DataQualityPanel() {
       )}
 
       {/* Loading Skeleton */}
-      {loading && !pageData && !errorObj ? (
+      {isUninitializedSimSpace ? null : loading && !pageData && !errorObj ? (
         <div aria-label="正在加载数据质量中心" className="space-y-4">
           <div className="grid grid-cols-12 gap-4">
             <SkeletonBlock className="col-span-12 h-40 rounded-xl lg:col-span-4" />
@@ -1321,7 +1360,7 @@ export function DataQualityPanel() {
         <div className="flex items-center gap-2 px-1 text-xs text-muted">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
-            所有质量扫描与修复预览均遵循 FR-711 隔离规范：生成草稿后仍须经授权审批流程确认生效，源业务表记录在审批前保持零改写。
+            所有质量扫描与修复预览均遵循非破坏性隔离规范：生成草稿后仍须经授权审批流程确认生效，源业务表记录在审批前保持零改写。
           </span>
         </div>
       )}

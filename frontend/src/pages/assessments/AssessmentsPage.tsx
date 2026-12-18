@@ -217,7 +217,10 @@ export function AssessmentsPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const listRes = await assessmentApi.list();
+      const [listRes, talRes] = await Promise.all([
+        assessmentApi.list(),
+        isHrOrAdmin ? loadCandidates().catch(() => []) : Promise.resolve([]),
+      ]);
       if (!isResponseStillValid(seq, loadSeqRef.current, 'list', 'list', false)) {
         return;
       }
@@ -231,14 +234,7 @@ export function AssessmentsPage() {
       }));
       setAssessments(sanitizedList);
       if (isHrOrAdmin) {
-        const [posRes, talRes] = await Promise.all([
-          matchingApi.listPositions(),
-          loadCandidates(),
-        ]);
-        if (seq !== loadSeqRef.current) return;
-        setPositions(posRes);
         setTalents(talRes);
-        setGenJobId((prev) => prev || String(posRes[0]?.id ?? ''));
         setGenTalentId((prev) => prev || String(talRes[0]?.id ?? ''));
       }
     } catch (err) {
@@ -258,6 +254,22 @@ export function AssessmentsPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!isHrOrAdmin || !genOpen || positions.length > 0) return;
+    let cancelled = false;
+    void matchingApi
+      .listPositions()
+      .then((posRes) => {
+        if (cancelled) return;
+        setPositions(posRes);
+        setGenJobId((prev) => prev || String(posRes[0]?.id ?? ''));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [genOpen, isHrOrAdmin, positions.length]);
 
   useEffect(() => {
     if (!isHrOrAdmin || workspaceTab !== 'papers' || bankQuestions.length > 0) {
@@ -296,12 +308,14 @@ export function AssessmentsPage() {
     setConfirmEarlySubmit(false);
     autoSubmittedRef.current = false;
     try {
-      const sessionResult = await assessmentM7Api
-        .getSession(paperId)
-        .then((data) => ({ ok: true as const, data }))
-        .catch((err) => ({ ok: false as const, err }));
+      const [sessionResult, detail] = await Promise.all([
+        assessmentM7Api
+          .getSession(paperId)
+          .then((data) => ({ ok: true as const, data }))
+          .catch((err) => ({ ok: false as const, err })),
+        assessmentApi.getDetail(paperId),
+      ]);
       if (!sessionResult.ok) throw sessionResult.err;
-      const detail = await assessmentApi.getDetail(paperId);
 
       if (
         !isResponseStillValid(

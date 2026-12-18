@@ -112,6 +112,7 @@ function ThinkingOrbCanvas({
     };
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate = !reduceMotion && (focused || phase === 'thinking');
     let rafId = 0;
     let angleY = 0;
     let angleX = 0.35;
@@ -119,31 +120,11 @@ function ThinkingOrbCanvas({
     let lastDraw = 0;
     let inView = true;
 
-    const frameInterval =
-      phase === 'thinking' ? 16 : focused ? 33 : 45;
+    const frameInterval = phase === 'thinking' ? 20 : 33;
 
-    const observer =
-      typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(
-            ([entry]) => {
-              inView = entry?.isIntersecting ?? true;
-            },
-            { threshold: 0.05 },
-          )
-        : null;
-    observer?.observe(canvas);
-
-    const renderFrame = (now: number) => {
-      if (!reduceMotion) {
-        rafId = window.requestAnimationFrame(renderFrame);
-      }
-      if (document.hidden || !inView) return;
-      if (lastDraw && now - lastDraw < frameInterval) return;
-      lastDraw = now;
-
-      const speed =
-        phase === 'thinking' ? 0.055 : focused ? 0.032 : phase === 'resolved' ? 0.024 : 0.02;
-      if (!reduceMotion) {
+    const drawStaticOrStep = (advance: boolean) => {
+      const speed = phase === 'thinking' ? 0.055 : 0.032;
+      if (advance) {
         angleY += speed;
         angleX = 0.34 + Math.sin(tick * 0.04) * (phase === 'thinking' ? 0.24 : 0.09);
         tick += 1;
@@ -207,9 +188,44 @@ function ThinkingOrbCanvas({
       ctx.globalAlpha = 1;
     };
 
-    renderFrame(performance.now());
+    const schedule = () => {
+      if (shouldAnimate && !rafId && inView && !document.hidden) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+
+    const renderFrame = (now: number) => {
+      rafId = 0;
+      if (document.hidden || !inView || !shouldAnimate) return;
+      if (!lastDraw || now - lastDraw >= frameInterval) {
+        lastDraw = now;
+        drawStaticOrStep(true);
+      }
+      schedule();
+    };
+
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            ([entry]) => {
+              inView = entry?.isIntersecting ?? true;
+              if (inView) schedule();
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    observer?.observe(canvas);
+
+    const onVisibility = () => {
+      if (!document.hidden && inView) schedule();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    drawStaticOrStep(false);
+    schedule();
     return () => {
       observer?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [focused, phase, points, size]);

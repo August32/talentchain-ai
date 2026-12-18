@@ -26,6 +26,7 @@ import { ScoreRing } from '@/components/brand/ScoreRing';
 import { EChartBox } from '@/components/charts/EChartBox';
 import { buildCapabilityRadarOption } from '@/components/charts/chartOptions';
 import {
+  AnimatedTabs,
   Badge,
   Button,
   EmptyState,
@@ -98,17 +99,46 @@ function getMilestoneVisual(title: string): {
   return { tag: '档案建模', tone: 'neutral', icon: UserPlus };
 }
 
+function isVersionedTrainingPlan(plan: TrainingPlanOut): boolean {
+  return !plan.legacy_unfrozen;
+}
+
+function extractGrowthEventScore(
+  snapshot: Record<string, unknown> | null | undefined,
+): number | null {
+  if (!snapshot) return null;
+  for (const key of ['total_score', 'score', 'quiz_score', 'avg_score']) {
+    const val = snapshot[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return Number(val.toFixed(1));
+    }
+  }
+  const radar = snapshot.radar_scores as Record<string, unknown> | undefined;
+  if (radar && typeof radar === 'object') {
+    const nums = Object.values(radar).filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v),
+    );
+    if (nums.length > 0) {
+      return Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1));
+    }
+  }
+  return null;
+}
+
 export function TrainingPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
   const caps = useAuthStore((s) => s.capabilities);
-  const canReadTimeline = !caps?.features.includes('access:v1') || caps.features.includes('nav:talents');
   const setPendingApprovalCount = useAuthStore((s) => s.setPendingApprovalCount);
   const setUnreadCount = useAuthStore((s) => s.setUnreadCount);
   const isHrOrAdmin = user?.role_code === 'hr' || user?.role_code === 'admin';
   const isEmployee = user?.role_code === 'employee';
+  const canReadTimeline =
+    !caps?.features.includes('access:v1') ||
+    caps.features.includes('nav:talents') ||
+    isEmployee;
   const currentUserId = user?.id ?? null;
 
   const bridgeParams = useMemo(
@@ -117,14 +147,13 @@ export function TrainingPage() {
   );
 
   const [talents, setTalents] = useState<TalentListItemOut[]>([]);
-  const [selectedTalentId, setSelectedTalentId] = useState<number>(() =>
-    resolveEffectiveTalentId(
-      user?.role_code,
-      user?.bound_talent_id,
-      bridgeParams.talentId,
-      1,
-    ),
-  );
+  const [activeTab, setActiveTab] = useState<'plans' | 'timeline'>('plans');
+  const [selectedTalentId, setSelectedTalentId] = useState<number | null>(() => {
+    if (user?.role_code === 'employee') {
+      return resolveEffectiveTalentId('employee', user.bound_talent_id, null, 1);
+    }
+    return bridgeParams.talentId ?? null;
+  });
 
   const [diagnosis, setDiagnosis] = useState<CapabilityDiagnosisData | null>(null);
   const [plans, setPlans] = useState<TrainingPlanOut[]>([]);
@@ -142,8 +171,9 @@ export function TrainingPage() {
   const [authEpoch, setAuthEpoch] = useState(1);
   const authEpochRef = useRef(1);
   const activeUserIdRef = useRef<number | null>(currentUserId);
-  const activeTalentIdRef = useRef<number>(selectedTalentId);
+  const activeTalentIdRef = useRef<number | null>(selectedTalentId);
   const loadSeqRef = useRef(0);
+  const dataAbortRef = useRef<AbortController | null>(null);
   const bridgeSeqRef = useRef(0);
   const revokedRef = useRef(false);
 
@@ -255,13 +285,16 @@ export function TrainingPage() {
         if (
           res.items.length > 0 &&
           !bridgeParams.talentId &&
-          !res.items.some((t) => t.id === activeTalentIdRef.current)
+          (activeTalentIdRef.current === null ||
+            !res.items.some((t) => t.id === activeTalentIdRef.current))
         ) {
           setSelectedTalentId(res.items[0].id);
+        } else if (res.items.length === 0 && activeTalentIdRef.current === null) {
+          setLoading(false);
         }
       })
       .catch(() => {
-        // ignore
+        setLoading(false);
       });
   }, [bridgeParams.talentId, isHrOrAdmin, user?.bound_talent_id, user?.role_code]);
 
@@ -326,7 +359,14 @@ export function TrainingPage() {
   ]);
 
   const loadTrainingData = useCallback(async () => {
+    if (selectedTalentId === null) {
+      return;
+    }
     const seq = ++loadSeqRef.current;
+    dataAbortRef.current?.abort();
+    const ac = new AbortController();
+    dataAbortRef.current = ac;
+
     const targetTalentId = resolveEffectiveTalentId(
       user?.role_code,
       user?.bound_talent_id,
@@ -344,19 +384,22 @@ export function TrainingPage() {
     setErrorMsg(null);
     try {
       const [diagRes, plansRes, timelineRes, coursesRes] = await Promise.all([
-        trainingApi.getDiagnosis(targetTalentId),
-        trainingApi.listPlans(isHrOrAdmin ? targetTalentId : undefined),
-        canReadTimeline ? talentApi.getGrowthTimeline(targetTalentId) : Promise.resolve(null),
+        trainingApi.getDiagnosis(targetTalentId, ac.signal),
+        trainingApi.listPlans(isHrOrAdmin ? targetTalentId : undefined, ac.signal),
+        canReadTimeline
+          ? talentApi.getGrowthTimeline(targetTalentId, ac.signal).catch(() => null)
+          : Promise.resolve(null),
         trainingApi.listCourses(),
       ]);
       if (
+        ac.signal.aborted ||
         !isTrainingResponseValid({
           issuedSeq: seq,
           currentSeq: loadSeqRef.current,
           issuedUserId,
           currentUserId: activeUserIdRef.current,
           issuedTargetId: targetTalentId,
-          currentTargetId: activeTalentIdRef.current,
+          currentTargetId: activeTalentIdRef.current ?? -1,
           issuedAuthEpoch: issuedEpoch,
           currentAuthEpoch: authEpochRef.current,
           revoked: revokedRef.current,
@@ -370,7 +413,7 @@ export function TrainingPage() {
       setCourses(coursesRes);
       hasLoadedRef.current = true;
     } catch (err) {
-      if (seq !== loadSeqRef.current) return;
+      if (ac.signal.aborted || seq !== loadSeqRef.current) return;
       const classified = classifyTrainingError(err);
       if (classified.kind === 'forbidden' || classified.kind === 'unauthorized') {
         clearSensitiveState(classified.message);
@@ -378,7 +421,7 @@ export function TrainingPage() {
       }
       setErrorMsg(classified.message);
     } finally {
-      if (seq === loadSeqRef.current) {
+      if (seq === loadSeqRef.current && !ac.signal.aborted) {
         setLoading(false);
         setRefreshing(false);
       }
@@ -395,7 +438,19 @@ export function TrainingPage() {
 
   useEffect(() => {
     void loadTrainingData();
+    return () => {
+      dataAbortRef.current?.abort();
+    };
   }, [loadTrainingData]);
+
+  const handleStepsChanged = useCallback(() => {
+    setEffectsRefreshSignal((n) => n + 1);
+    void loadTrainingData();
+  }, [loadTrainingData]);
+
+  const handleNavigateApprovals = useCallback(() => {
+    navigate('/approvals');
+  }, [navigate]);
 
   const currentTalentLevel: TalentLevel | undefined = useMemo(() => {
     return (
@@ -427,6 +482,7 @@ export function TrainingPage() {
   };
 
   const handleConfirmGeneratePlan = async () => {
+    if (selectedTalentId === null) return;
     setGeneratingPlan(true);
     setGenModalError(null);
     setNoticeMsg(null);
@@ -620,9 +676,17 @@ export function TrainingPage() {
     return 'idle';
   }, [celebrating, diagnosis, generatingPlan, generatingQuizPlanId]);
 
-  // Growth score trend chart option (strictly CSS token driven + smooth area)
+  // Growth score trend chart option (real milestone scores + dynamic axis scale, never hardcoded 80)
   const trendChartOption = useMemo<EChartsOption>(() => {
-    const events = timeline?.events ?? [];
+    const rawEvents = timeline?.events ?? [];
+    const scoredEvents = rawEvents
+      .map((e) => ({
+        date: e.occurred_at.slice(0, 10),
+        title: e.event_title,
+        score: extractGrowthEventScore(e.snapshot_json as Record<string, unknown> | null),
+      }))
+      .filter((e): e is { date: string; title: string; score: number } => e.score !== null);
+
     const palette = getChartColorPalette();
     const borderColor = readCssToken('--border-default');
     const textSecondary = readCssToken('--text-secondary');
@@ -632,9 +696,13 @@ export function TrainingPage() {
     const barTop = readCssToken('--chart-bar-top');
     const barBottom = readCssToken('--chart-bar-bottom');
 
+    const minScore = scoredEvents.length
+      ? Math.max(0, Math.floor((Math.min(...scoredEvents.map((e) => e.score)) - 10) / 10) * 10)
+      : 0;
+
     return {
       animation: true,
-      animationDuration: 920,
+      animationDuration: 360,
       animationEasing: 'cubicOut',
       tooltip: {
         trigger: 'axis',
@@ -646,14 +714,14 @@ export function TrainingPage() {
       grid: { top: 26, left: 12, right: 18, bottom: 16, containLabel: true },
       xAxis: {
         type: 'category',
-        data: events.map((e) => e.occurred_at.slice(0, 10)),
+        data: scoredEvents.map((e) => e.date),
         axisLine: { lineStyle: { color: borderColor } },
         axisTick: { show: false },
         axisLabel: { color: textSecondary, fontSize: 11 },
       },
       yAxis: {
         type: 'value',
-        min: 60,
+        min: minScore,
         max: 100,
         splitLine: { lineStyle: { color: borderColor, type: 'dashed' } },
         axisLabel: { color: textSecondary, fontSize: 11 },
@@ -678,14 +746,23 @@ export function TrainingPage() {
             opacity: 0.16,
             color: barBottom,
           },
-          data: events.map((e) => {
-            const snap = e.snapshot_json as { score?: number } | null;
-            return snap?.score ?? 80;
-          }),
+          data: scoredEvents.map((e) => e.score),
         },
       ],
     };
   }, [timeline]);
+
+  const diagnosisRadarOption = useMemo(() => {
+    if (!diagnosis || !diagnosis.weaknesses.length) return null;
+    const actual: Record<string, number> = {};
+    const standard: Record<string, number> = {};
+    for (const w of diagnosis.weaknesses) {
+      actual[w.dimension] = w.actual_score;
+      standard[w.dimension] = w.standard_score;
+    }
+    if (Object.keys(actual).length < 3) return null;
+    return buildCapabilityRadarOption(actual, standard, '当前实测', '岗位达标线');
+  }, [diagnosis]);
 
   // First vs Latest radar comparison for Growth Ledger
   const growthRadarComparison = useMemo(() => {
@@ -733,7 +810,7 @@ export function TrainingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isHrOrAdmin && talents.length > 0 && (
+          {isHrOrAdmin && talents.length > 0 && selectedTalentId !== null && (
             <Select
               aria-label="切换查看员工成长档案"
               value={selectedTalentId}
@@ -842,119 +919,130 @@ export function TrainingPage() {
             refreshing && 'opacity-65',
           )}
         >
-          {/* 2. 4:8 空间工作台：左深曜石短板诊断锚点 + 右 Things 3 质感打卡计划 */}
+          {/* 2. 4:8 空间工作台：左瓷白精密短板诊断卡（消除双深蓝夹击） + 右 B3 分页签计划/成长台账 */}
           <div className="grid grid-cols-12 items-start gap-4">
-            {/* 左 4 列：深曜石岗位能力短板锚点卡 */}
-            <aside className="sidebar-obsidian col-span-12 min-w-0 rounded-xl border p-5 lg:sticky lg:top-0 lg:col-span-4">
+            {/* 左 4 列：瓷白光学对标诊断浮岛 */}
+            <aside className="col-span-12 min-w-0 rounded-xl border border-border border-t-2 border-t-accent bg-surface p-5 shadow-island lg:sticky lg:top-0 lg:col-span-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-accent/25 px-2 py-0.5 text-[10.5px] font-semibold text-on-inverse">
-                      岗位对标诊断
-                    </span>
+                    <Badge tone="accent">岗位对标诊断</Badge>
                     {currentTalentLevel && (
-                      <span className="rounded-md bg-surface/15 px-2 py-0.5 font-mono text-[11px] font-bold text-on-inverse tabular-nums">
+                      <Badge tone="neutral" className="font-mono tabular-nums">
                         {currentTalentLevel}
-                      </span>
+                      </Badge>
                     )}
                   </div>
-                  <h2 className="mt-2.5 text-lg font-semibold tracking-tight text-on-inverse">
+                  <h2 className="mt-2.5 text-lg font-semibold tracking-tight text-primary">
                     {diagnosis?.full_name ?? '-'}
                   </h2>
-                  <p className="mt-0.5 text-xs text-on-inverse/70">
+                  <p className="mt-0.5 text-xs text-secondary">
                     对标岗位《{diagnosis?.job_name ?? '-'}》
                   </p>
                 </div>
-                <div className="sidebar-user-card shrink-0 rounded-xl p-1.5">
+                <div className="lumi-stage shrink-0 rounded-xl border border-border p-1.5">
                   <LumiMascot state={lumiState} size={40} />
                 </div>
               </div>
 
+              {diagnosisRadarOption && (
+                <div className="mt-3 rounded-xl border border-border bg-elevated/60 p-2">
+                  <EChartBox height={190} option={diagnosisRadarOption} />
+                </div>
+              )}
+
               <div className="mt-4 space-y-2.5">
                 {!diagnosis || diagnosis.weaknesses.length === 0 ? (
-                  <div className="sidebar-user-card rounded-xl p-4 text-center">
+                  <div className="rounded-xl border border-border bg-elevated p-4 text-center">
                     <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-status-success-bg text-status-success">
                       <Award className="h-5 w-5" />
                     </div>
-                    <div className="mt-2.5 text-sm font-semibold text-on-inverse">
+                    <div className="mt-2.5 text-sm font-semibold text-primary">
                       六维能力已全部达到岗位标准
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-on-inverse/70">
-                      该员工各项实测分均高于或等于当前岗位达标线，可纳入高阶梯队拔高培养。
+                    <p className="mt-1 text-xs leading-relaxed text-secondary">
+                      各项实测分均高于或等于当前岗位达标线，可纳入高阶梯队拔高培养。
                     </p>
                   </div>
                 ) : (
-                  diagnosis.weaknesses.map((w, idx) => (
-                    <motion.div
-                      key={w.dimension}
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25, delay: idx * 0.05 }}
-                      className="sidebar-user-card rounded-xl p-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-on-inverse">
-                          {w.dimension}
-                        </span>
-                        <Badge tone="warning" className="font-mono tabular-nums">
-                          缺口 -{w.gap} 分
-                        </Badge>
-                      </div>
+                  diagnosis.weaknesses.map((w) => {
+                    const untested = w.actual_score === 0;
+                    return (
+                      <div
+                        key={w.dimension}
+                        className="rounded-xl border border-border bg-elevated/80 p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-primary">
+                            {w.dimension}
+                          </span>
+                          <Badge
+                            tone={untested ? 'neutral' : 'warning'}
+                            className="font-mono tabular-nums"
+                          >
+                            {untested ? '待实测' : `缺口 -${w.gap} 分`}
+                          </Badge>
+                        </div>
 
-                      <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-on-inverse/75 tabular-nums">
-                        <span>当前实测 {w.actual_score}</span>
-                        <span>达标线 {w.standard_score}</span>
-                      </div>
+                        <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-secondary tabular-nums">
+                          <span>{untested ? '尚无实测分' : `当前实测 ${w.actual_score}`}</span>
+                          <span>达标线 {w.standard_score}</span>
+                        </div>
 
-                      <div className="relative mt-2 h-2 w-full overflow-hidden rounded-full bg-surface/15">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{
-                            width: `${Math.min(100, w.actual_score)}%`,
-                          }}
-                          transition={{
-                            duration: 0.65,
-                            delay: idx * 0.08,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="h-full rounded-full bg-status-warning"
-                        />
-                        <span
-                          aria-hidden="true"
-                          title={`岗位达标线 ${w.standard_score}`}
-                          style={{
-                            left: `${Math.min(98, w.standard_score)}%`,
-                          }}
-                          className="absolute inset-y-0 w-0.5 bg-on-inverse/90"
-                        />
+                        <div className="relative mt-2 h-2 w-full overflow-hidden rounded-full bg-subtle">
+                          <div
+                            style={{ width: `${Math.min(100, w.actual_score)}%` }}
+                            className={cn(
+                              'h-full rounded-full transition-all duration-300',
+                              untested ? 'bg-muted/40' : 'bg-status-warning',
+                            )}
+                          />
+                          <span
+                            aria-hidden="true"
+                            title={`岗位达标线 ${w.standard_score}`}
+                            style={{
+                              left: `${Math.min(98, w.standard_score)}%`,
+                            }}
+                            className="absolute inset-y-0 w-0.5 bg-accent"
+                          />
+                        </div>
                       </div>
-                    </motion.div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </aside>
 
-            {/* 右 8 列：Things 3 质感个性化培训计划与打卡管控 */}
+            {/* 右 8 列：B3 切签聚合培养计划与全周期成长台账 */}
             <section className="col-span-12 min-w-0 rounded-xl border border-border bg-surface p-5 shadow-island lg:col-span-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-subtle text-accent">
-                    <GraduationCap className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="text-sm font-semibold text-primary">
-                      已下发的培训计划与打卡进度
-                    </h2>
-                    <p className="text-xs text-secondary">
-                      完成全部必修课件阅读打卡后解锁 AI 课后随堂测验（60 分及以上通过并记入成长台账）
-                    </p>
-                  </div>
-                </div>
-                <Badge tone="neutral" className="font-mono tabular-nums">
-                  {visiblePlans.length} 项计划
-                </Badge>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
+                <AnimatedTabs
+                  ariaLabel="培养工作台分区"
+                  value={activeTab}
+                  onChange={setActiveTab}
+                  tabs={[
+                    {
+                      id: 'plans',
+                      label: '培训计划与打卡',
+                      icon: GraduationCap,
+                      badge: visiblePlans.length + draftPlans.length,
+                    },
+                    {
+                      id: 'timeline',
+                      label: '全周期成长台账',
+                      icon: TrendingUp,
+                      badge: timeline?.events.length ?? 0,
+                    },
+                  ]}
+                />
+                {timeline && (
+                  <Badge tone="accent" className="font-mono tabular-nums">
+                    当前职级 {timeline.current_level}
+                  </Badge>
+                )}
               </div>
 
+              {activeTab === 'plans' ? (
               <div className="mt-4 space-y-4">
                 {isHrOrAdmin && draftPlans.length > 0 && (
                   <div className="space-y-2 rounded-xl border border-border bg-status-warning-bg/40 p-3.5">
@@ -1221,92 +1309,72 @@ export function TrainingPage() {
                           })}
                         </div>
 
-                        <TrainingStepsSection
-                          plan={plan}
-                          roleCode={user?.role_code}
-                          userId={currentUserId}
-                          authEpoch={authEpoch}
-                          onNavigateApprovals={() => navigate('/approvals')}
-                          onStepsChanged={() => {
-                            setEffectsRefreshSignal((n) => n + 1);
-                            void loadTrainingData();
-                          }}
-                          onRevoked={(msg) => clearSensitiveState(msg)}
-                        />
+                        {isVersionedTrainingPlan(plan) ? (
+                          <>
+                            <TrainingStepsSection
+                              plan={plan}
+                              roleCode={user?.role_code}
+                              userId={currentUserId}
+                              authEpoch={authEpoch}
+                              onNavigateApprovals={handleNavigateApprovals}
+                              onStepsChanged={handleStepsChanged}
+                              onRevoked={clearSensitiveState}
+                            />
 
-                        <TrainingEffectsSection
-                          planId={plan.id}
-                          userId={currentUserId}
-                          authEpoch={authEpoch}
-                          refreshSignal={effectsRefreshSignal}
-                          onRevoked={(msg) => clearSensitiveState(msg)}
-                        />
+                            <TrainingEffectsSection
+                              planId={plan.id}
+                              userId={currentUserId}
+                              authEpoch={authEpoch}
+                              refreshSignal={effectsRefreshSignal}
+                              onRevoked={clearSensitiveState}
+                            />
+                          </>
+                        ) : (
+                          <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-surface/80 px-3 py-2 text-[11.5px] text-secondary">
+                            <span>历史标准课程计划 · 完成全部课件打卡后可参加随堂测验</span>
+                            <Badge tone="neutral">经典打卡模式</Badge>
+                          </div>
+                        )}
                       </div>
                     );
                   })
                 )}
               </div>
-            </section>
-          </div>
-
-          {/* 3. 个人全周期成长轨迹可视化台账 (FR-404) */}
-          <div className="rounded-xl border border-border bg-surface p-5 shadow-island">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-subtle text-accent">
-                  <TrendingUp className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-primary">
-                    个人全周期成长轨迹可视化台账 — {timeline?.full_name ?? '-'}
-                  </h2>
-                  <p className="text-xs text-secondary">
-                    聚合历次档案建模、能力测评、培训考核与职级跃迁里程碑
-                  </p>
-                </div>
-              </div>
-              {timeline && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1 font-mono text-xs font-bold text-on-inverse tabular-nums">
-                  当前职级 {timeline.current_level}
-                </span>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-12 items-start gap-5">
-              {/* 左 5 列：趋势折线图与初/新雷达对比 */}
-              <div className="col-span-12 min-w-0 space-y-4 lg:col-span-5">
-                <div className="rounded-xl border border-border bg-elevated p-4">
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-primary">
-                      历次能力综合分成长曲线
-                    </span>
-                    <span className="font-mono text-[11px] text-muted tabular-nums">
-                      {timeline?.events.length ?? 0} 个里程碑
-                    </span>
-                  </div>
-                  <EChartBox
-                    key={`trend-${selectedTalentId}`}
-                    height={200}
-                    option={trendChartOption}
-                  />
-                </div>
-
-                {growthRadarComparison && (
-                  <div className="rounded-xl border border-border bg-elevated p-4">
-                    <div className="mb-1.5 text-xs font-semibold text-primary">
-                      入库基线 vs 最新能力六维跃迁对比
+              ) : (
+              /* 3. 个人全周期成长轨迹可视化台账 (切换至独立页签，单屏紧凑呈现) */
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-12 items-start gap-5">
+                  <div className="col-span-12 min-w-0 space-y-4 lg:col-span-5">
+                    <div className="rounded-xl border border-border bg-elevated p-4">
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-primary">
+                          历次能力综合分成长曲线
+                        </span>
+                        <span className="font-mono text-[11px] text-muted tabular-nums">
+                          {timeline?.events.length ?? 0} 个里程碑
+                        </span>
+                      </div>
+                      <EChartBox
+                        height={200}
+                        option={trendChartOption}
+                      />
                     </div>
-                    <EChartBox
-                      key={`radar-${selectedTalentId}`}
-                      height={224}
-                      option={growthRadarComparison}
-                    />
-                  </div>
-                )}
-              </div>
 
-              {/* 右 7 列：全新精密居中里程碑成长时间轴 */}
-              <div className="col-span-12 min-w-0 lg:col-span-7">
+                    {growthRadarComparison && (
+                      <div className="rounded-xl border border-border bg-elevated p-4">
+                        <div className="mb-1.5 text-xs font-semibold text-primary">
+                          入库基线 vs 最新能力六维跃迁对比
+                        </div>
+                        <EChartBox
+                          height={224}
+                          option={growthRadarComparison}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 右 7 列：里程碑成长时间轴 */}
+                  <div className="col-span-12 min-w-0 lg:col-span-7">
                 {!timeline || timeline.events.length === 0 ? (
                   <EmptyState
                     title={canReadTimeline ? "暂无历史成长事件记录" : "当前账号无权查看档案成长时间轴"}
@@ -1315,9 +1383,9 @@ export function TrainingPage() {
                 ) : (
                   <ol className="space-y-0">
                     {timeline.events.map((ev, idx) => {
-                      const snapScore = (
-                        ev.snapshot_json as { score?: number } | null
-                      )?.score;
+                      const snapScore = extractGrowthEventScore(
+                        ev.snapshot_json as Record<string, unknown> | null,
+                      );
                       const isFirst = idx === 0;
                       const isLatest = idx === timeline.events.length - 1;
                       const visual = getMilestoneVisual(ev.event_title);
@@ -1391,7 +1459,7 @@ export function TrainingPage() {
                                   >
                                     {isLatest ? '最新里程碑' : visual.tag}
                                   </Badge>
-                                  {snapScore !== undefined && (
+                                  {snapScore !== null && (
                                     <Badge
                                       tone="accent"
                                       className="font-mono text-[10.5px] tabular-nums"
@@ -1423,6 +1491,9 @@ export function TrainingPage() {
                 )}
               </div>
             </div>
+          </div>
+              )}
+            </section>
           </div>
         </div>
       )}

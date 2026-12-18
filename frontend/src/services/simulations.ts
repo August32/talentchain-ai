@@ -1,7 +1,7 @@
 import type { TaskDetails, TaskReceipt } from '@/types';
 import { apiRequest } from './apiClient';
 import { checkIds } from './contracts';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 export interface SimulationScale {
   departments: number;

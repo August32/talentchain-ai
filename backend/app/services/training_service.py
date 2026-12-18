@@ -153,6 +153,7 @@ def plan_out(row, user):
         data["progress_pct"] = int(sum(1 for c in items if c["checked_in"]) * 100 / len(items))
     if not row.quiz_passed:
         data["quiz_questions_json"] = without_answers(data["quiz_questions_json"])
+    data["legacy_unfrozen"] = (row.comparable_dimensions or {}).get("schema") != "training_m7:1"
     return data
 
 

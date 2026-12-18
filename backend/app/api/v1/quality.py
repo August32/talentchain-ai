@@ -55,7 +55,8 @@ async def binding(request: Request, ctx=Depends(get_context)):
     if ctx.user.role_code not in ("hr", "admin") or ctx.user.data_scope != "all":
         raise AppException(ErrorCode.FORBIDDEN)
     st.require(os.getenv("TC_STANDARD") == "m0", "quality environment")
-    actor = await ctx.mysql.get(User, ctx.user.user_id, with_for_update=True, populate_existing=True)
+    lock_mode = True if request.method == "POST" else {"read": True}
+    actor = await ctx.mysql.get(User, ctx.user.user_id, with_for_update=lock_mode, populate_existing=True)
     if (
         not actor
         or not actor.is_active
@@ -65,13 +66,19 @@ async def binding(request: Request, ctx=Depends(get_context)):
     ):
         raise AppException(ErrorCode.FORBIDDEN)
     head = await pointer(ctx.mysql)
+    requested = request.query_params.get("space")
     if not head or not head.object_id or head.payload_ref:
+        if request.method == "GET" and not requested:
+            yield (ctx, {"space": "", "initialized": False})
+            return
         raise AppException(ErrorCode.DEPENDENCY_UNAVAILABLE, "请先创建并完成初始化模拟运行")
     run = await ctx.mysql.get(SimulationRun, head.object_id)
     if not run or run.status not in ("running", "paused"):
+        if request.method == "GET" and not requested:
+            yield (ctx, {"space": "", "initialized": False})
+            return
         raise AppException(ErrorCode.VERSION_CONFLICT, "请等待模拟任务结束后扫描")
     name = label(run)
-    requested = request.query_params.get("space")
     if requested and requested != name:
         raise AppException(ErrorCode.FORBIDDEN)
     if request.method == "POST":
@@ -175,6 +182,27 @@ async def issues(
     bound=Depends(binding),
 ):
     ctx, config = bound
+    if config.get("initialized") is False:
+        return ok(
+            request,
+            {
+                "items": [],
+                "total": 0,
+                "page": page_no,
+                "page_size": page_size,
+                "summary": {
+                    "space": "",
+                    "initialized": False,
+                    "total": 0,
+                    "open_count": 0,
+                    "draft_count": 0,
+                    "high_severity_count": 0,
+                    "by_category": {c: 0 for c in CATEGORIES.values()},
+                    "last_scan_at": None,
+                    "active_scan_task": None,
+                },
+            },
+        )
     if category:
         rule = next((r for r, c in CATEGORIES.items() if c == category), "")
     stmt = select(QualityIssue)

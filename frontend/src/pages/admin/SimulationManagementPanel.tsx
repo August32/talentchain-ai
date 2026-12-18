@@ -34,7 +34,7 @@ import {
   cn,
 } from '@/components/ui';
 import { pollDelay } from '@/services/contracts';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import {
   DEFAULT_MOCK_RUN_ID,
   DEFAULT_SIMULATION_SCALE,
@@ -1062,7 +1062,7 @@ export function SimulationManagementPanel() {
                     当前空间 · {run.space}
                   </Badge>
                 )}
-                <Badge tone="success">普通业务页面保持正常业务文案</Badge>
+                <Badge tone="success">演示空间独立隔离</Badge>
                 {dataMode === 'mock' && (
                   <Badge tone="warning">隔离测试 Mock 沙箱（仅本地验证）</Badge>
                 )}
@@ -1230,7 +1230,7 @@ export function SimulationManagementPanel() {
           {dataMode === 'live' && isUnavailableError(errorObj) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-elevated px-4 py-3 text-xs text-secondary">
               <span>
-                若后端模拟接口（S2-01）尚未接入当前环境，可显式切换至隔离测试 Mock
+                当前环境模拟服务暂不可用，可显式切换至隔离测试 Mock
                 沙箱演练界面交互；正式接口错误不会自动回退模拟数据。
               </span>
               <Button variant="secondary" size="sm" onClick={enableIsolatedMock}>
@@ -1258,7 +1258,7 @@ export function SimulationManagementPanel() {
         <div className="rounded-xl border border-border bg-surface p-6 shadow-island">
           <EmptyState
             title="尚未选择或创建合成企业模拟运行"
-            description="输入已有运行编号即可恢复查询原运行，或点击新建模拟运行按随机种子生成独立演示空间；后端接口未就绪时也可显式开启隔离测试 Mock。"
+            description="输入已有运行编号即可恢复查询原运行，或点击新建模拟运行按随机种子生成独立演示空间。"
             actionLabel="新建模拟运行"
             onAction={() => {
               setActionIdempotencyKey(crypto.randomUUID());
@@ -1269,7 +1269,7 @@ export function SimulationManagementPanel() {
             <div className="mt-4 flex justify-center">
               <Button variant="ghost" size="sm" onClick={enableIsolatedMock}>
                 <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                接口尚未就绪？打开隔离测试 Mock 预览
+                进入本地演练预览
               </Button>
             </div>
           )}
@@ -1317,7 +1317,7 @@ export function SimulationManagementPanel() {
                 </div>
 
                 <div className="mt-3.5 space-y-2.5">
-                  每次推进一个业务事件
+                  <p className="text-xs text-muted">每次推进一个业务事件</p>
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <Button
@@ -1350,14 +1350,14 @@ export function SimulationManagementPanel() {
                 </p>
               </section>
 
-              {/* Control Deck B: Reset Target & Space Isolation Dark Anchor */}
-              <section className="overflow-hidden rounded-xl border border-border-strong bg-surface shadow-island">
-                <div className="flex items-center justify-between gap-2 bg-inverse px-5 py-3 text-on-inverse">
+              {/* Control Deck B: Reset Target & Space Isolation Porcelain Card */}
+              <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-island">
+                <div className="flex items-center justify-between gap-2 border-b border-border bg-elevated/80 px-5 py-3 text-primary">
                   <div className="flex items-center gap-2 text-xs font-semibold">
-                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    <Layers className="h-4 w-4 text-accent" aria-hidden="true" />
                     <span>重置目标与空间隔离</span>
                   </div>
-                  <span className="font-mono text-xs opacity-90">隔离保护开启</span>
+                  <Badge tone="success">隔离保护开启</Badge>
                 </div>
 
                 <div className="space-y-3 p-5 text-xs">

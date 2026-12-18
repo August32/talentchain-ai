@@ -15,7 +15,7 @@ import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { RunChecksPanel } from '@/pages/skills/RunChecksPanel';
 import { Badge, Button, EmptyState, Input, SkeletonBlock } from '@/components/ui';
 import { assistant } from '@/services/assistant';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import { BUSINESS_ERROR_CODES } from '@/types';
 import {
   canAccessRouteWithCapabilities,
@@ -178,6 +178,7 @@ export function AssistantPanel({
   const memoryLoadedRef = useRef(false);
   const briefingAbortRef = useRef<AbortController | null>(null);
   const intent = useRef({ signature: '', key: '' });
+  const lastSessionKeyRef = useRef(`${sessionNonce}:${user?.id ?? ''}`);
 
   const allowed =
     capabilitiesStatus === 'ready' &&
@@ -253,6 +254,9 @@ export function AssistantPanel({
 
   // 切号或会话变更：立即中止全部请求并清空摘要、会话、正文、图表、对象标签与记忆
   useEffect(() => {
+    const nextKey = `${sessionNonce}:${user?.id ?? ''}`;
+    const sessionChanged = lastSessionKeyRef.current !== nextKey;
+    lastSessionKeyRef.current = nextKey;
     epoch.current += 1;
     pageEpoch.current += 1;
     runRevision.current += 1;
@@ -261,7 +265,9 @@ export function AssistantPanel({
     briefingAbortRef.current = null;
     stopStreaming();
     resetStreamState();
-    setOpen(false);
+    if (sessionChanged) {
+      setOpen(false);
+    }
     setBriefings([]);
     setBriefingError(null);
     setBriefingLoading(false);

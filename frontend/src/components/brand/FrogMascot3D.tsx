@@ -795,12 +795,32 @@ function mountFrog(
     );
   };
 
+  let cachedRect: DOMRect | null = null;
+  let pointerIdleTimer = 0;
+
+  const refreshRect = () => {
+    cachedRect = canvas.getBoundingClientRect();
+  };
+
   const resize = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (w && h) renderer.setSize(w, h, false);
+    cachedRect = null;
   };
   resize();
+
+  const sizeObserver =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => {
+          cachedRect = null;
+        });
+  sizeObserver?.observe(canvas);
+
+  const invalidateRect = () => {
+    cachedRect = null;
+  };
 
   const moving = () => options.animate && !motion?.matches;
 
@@ -859,18 +879,30 @@ function mountFrog(
   };
 
   const onPointer = (event: PointerEvent) => {
-    const box = canvas.getBoundingClientRect();
-    if (!box.width || !box.height) return;
+    if (!options.followPointer || !visible || document.hidden) return;
+    if (!cachedRect) refreshRect();
+    const box = cachedRect;
+    if (!box || !box.width || !box.height) return;
     const x = (event.clientX - (box.left + box.width / 2)) / box.width;
     const y = (box.top + box.height / 2 - event.clientY) / box.height;
     pointer = { x: clamp(x * 1.6, -1, 1), y: clamp(y * 1.6, -1, 1) };
+    if (pointerIdleTimer) window.clearTimeout(pointerIdleTimer);
+    pointerIdleTimer = window.setTimeout(() => {
+      pointer = null;
+      pointerIdleTimer = 0;
+    }, 2200);
   };
   const onLeave = () => {
+    if (pointerIdleTimer) {
+      window.clearTimeout(pointerIdleTimer);
+      pointerIdleTimer = 0;
+    }
     pointer = null;
   };
   const onMotion = () => schedule();
 
   window.addEventListener('pointermove', onPointer, { passive: true });
+  window.addEventListener('scroll', invalidateRect, { passive: true, capture: true });
   document.documentElement.addEventListener('pointerleave', onLeave);
   document.addEventListener('visibilitychange', onVisibility);
   motion?.addEventListener('change', onMotion);
@@ -890,9 +922,16 @@ function mountFrog(
       paused = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      if (pointerIdleTimer) {
+        window.clearTimeout(pointerIdleTimer);
+        pointerIdleTimer = 0;
+      }
       pointer = null;
+      cachedRect = null;
       observer?.disconnect();
+      sizeObserver?.disconnect();
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', invalidateRect, true);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       motion?.removeEventListener('change', onMotion);
@@ -900,10 +939,13 @@ function mountFrog(
     resume() {
       paused = false;
       visible = true;
+      cachedRect = null;
       last = performance.now() / 1000;
       lastDraw = 0;
       observer?.observe(canvas);
+      sizeObserver?.observe(canvas);
       window.addEventListener('pointermove', onPointer, { passive: true });
+      window.addEventListener('scroll', invalidateRect, { passive: true, capture: true });
       document.documentElement.addEventListener('pointerleave', onLeave);
       document.addEventListener('visibilitychange', onVisibility);
       motion?.addEventListener('change', onMotion);
@@ -914,8 +956,14 @@ function mountFrog(
       paused = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      if (pointerIdleTimer) {
+        window.clearTimeout(pointerIdleTimer);
+        pointerIdleTimer = 0;
+      }
       observer?.disconnect();
+      sizeObserver?.disconnect();
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('scroll', invalidateRect, true);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       motion?.removeEventListener('change', onMotion);

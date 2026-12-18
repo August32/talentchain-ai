@@ -26,7 +26,7 @@ async def explain(ctx, job_id, candidates, baseline, ids):
             continue
         factors = [f for f in candidate["factors"] if f["score"] is not None and f["evidence"]]
         if ctx.access is not None:
-            row = await ctx.talent(candidate["talent_id"])
+            row = await ctx.talent(candidate["talent_id"], resource="position_matching")
             methods = (
                 await ctx.access.field_methods("assessment", "model", ctx.access.ref(row))
                 if await e.allowed(ctx, "assessment", ctx.access.ref(row))

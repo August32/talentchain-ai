@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import anyio
 from fastapi import Depends, Request
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ai.llm_gateway import LLMGateway
@@ -125,7 +125,12 @@ class Context:
                 raise AppException(ErrorCode.RATE_LIMITED)
             self.ai_rate_checked = True
         if record and code not in self.skills_seen:
-            skill.call_count += 1
+            await self.mysql.execute(
+                update(SkillComponent)
+                .where(SkillComponent.id == skill.id)
+                .values(call_count=SkillComponent.call_count + 1)
+                .execution_options(synchronize_session=False)
+            )
             self.skills_seen.add(code)
         return skill
 

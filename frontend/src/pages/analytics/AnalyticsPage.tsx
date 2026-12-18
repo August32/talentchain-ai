@@ -49,6 +49,7 @@ import {
   validateAnalyticsScope,
 } from './m8Helpers';
 import { presentReport, presentText } from './presentation';
+import { AiStepLoader } from '@/components/ai/AiComposerDock';
 import { AiThinkingOrbInput } from '@/components/ai/AiThinkingOrbInput';
 import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
@@ -61,7 +62,7 @@ import {
   generateExportIdempotencyKey,
 } from '@/services/analytics';
 import { chatAndKbApi } from '@/services/api';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import type {
   ChatMessageOut,
   ChatSessionOut,
@@ -350,24 +351,24 @@ export function AnalyticsPage() {
     };
   }, []);
 
-  // 全局 ⌘K / Ctrl+K 快捷聚焦问数坞
+  // 响应顶部快捷入口与命令面板带参聚焦（Ctrl+K/⌘K 交由全局 CommandMenu 统一接管）
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
     const onFocusEvent = () => {
       inputRef.current?.focus();
     };
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('talentchain:focus-ask-dock', onFocusEvent);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('talentchain:focus-ask-dock', onFocusEvent);
     };
   }, []);
+
+  useEffect(() => {
+    const q = searchParams.get('q')?.trim();
+    if (q) {
+      setQuestionInput(q);
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [searchParams]);
 
   const loadSessions = useCallback(async (autoPickFirst = false) => {
     const version = historyRequest.current;
@@ -1941,7 +1942,6 @@ export function AnalyticsPage() {
                         ) : (
                           chartOption && (
                             <EChartBox
-                              key={`echart-${activeChartType}-${currentQuestionTitle}-${chartPayload.rows.length}`}
                               ref={chartBoxRef}
                               height="clamp(16rem, calc(100vh - 42rem), 28rem)"
                               option={chartOption}
@@ -2061,6 +2061,16 @@ export function AnalyticsPage() {
                 <div role="region" aria-label="小呱分析与建议" tabIndex={0}
                   className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent">
                   {totals && chartPayload && <DepartmentInsights rows={chartPayload.rows} reserve={totals.reserve} />}
+                  {sse.isStreaming && (
+                    <div className="mb-3">
+                      <AiStepLoader
+                        currentStep={sse.currentStep}
+                        stepHistory={sse.stepHistory}
+                        isStreaming={sse.isStreaming}
+                        onStop={sse.stopStreaming}
+                      />
+                    </div>
+                  )}
                   {displayedAnalysis ? (
                     <div>
                       {totals && !sse.isStreaming ? (
@@ -2132,13 +2142,17 @@ export function AnalyticsPage() {
             }
             submitLabel="安全问数"
             examplesLabel="快捷问数："
-            shortcutKey="⌘K"
-            shortcutText="快速聚焦提问"
+            shortcutKey="Enter"
+            shortcutText="发送提问"
             inputRef={inputRef}
-            examples={STARTER_CARDS.map((card) => ({
-              short: card.shortLabel,
-              query: card.question,
-            }))}
+            examples={
+              !hasResultSurface
+                ? []
+                : STARTER_CARDS.map((card) => ({
+                    short: card.shortLabel,
+                    query: card.question,
+                  }))
+            }
           />
         </div>
       </section>

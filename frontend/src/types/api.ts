@@ -550,6 +550,7 @@ export interface TrainingPlanOut {
   due_date: string | null;
   status: TrainingStatus;
   created_at: string;
+  legacy_unfrozen?: boolean;
 }
 
 export interface CourseCheckinRequest {

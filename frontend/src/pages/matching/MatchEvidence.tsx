@@ -210,6 +210,31 @@ export function M6UnrankedRow({
   );
 }
 
+const EVIDENCE_FIELD_LABELS: Record<string, string> = {
+  work_years: '工作年限',
+  highest_education: '最高学历',
+  skills: '核心技能标签',
+  qualifications: '职业资质证书',
+  dimension_scores: '能力测评维度',
+  radar_scores: '六维能力评估',
+  project_experiences: '项目实战经历',
+  work_experiences: '工作履历',
+  talent_level: '当前职级',
+};
+
+function formatEvidenceFieldLabel(field: string): string {
+  if (Object.hasOwn(EVIDENCE_FIELD_LABELS, field)) {
+    return EVIDENCE_FIELD_LABELS[field];
+  }
+  if (field.startsWith('dimension_scores.')) {
+    return `测评维度 · ${field.slice('dimension_scores.'.length)}`;
+  }
+  if (field.startsWith('radar_scores.')) {
+    return `画像维度 · ${field.slice('radar_scores.'.length)}`;
+  }
+  return field;
+}
+
 export function M6FactorEvidencePanel({
   candidate,
 }: {
@@ -260,8 +285,7 @@ export function M6FactorEvidencePanel({
                   <div className="space-y-1 border-t border-border pt-1.5 text-[11px] text-secondary">
                     {ownEv.map((ev, idx) => (
                       <div key={idx}>
-                        • {ev.field}
-                        {ev.source_version ? `（v${ev.source_version}）` : ''}
+                        • {formatEvidenceFieldLabel(ev.field)}
                         {ev.quote ? `：${ev.quote}` : ''}
                       </div>
                     ))}

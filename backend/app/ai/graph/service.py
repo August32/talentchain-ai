@@ -257,11 +257,13 @@ async def graph_entities(ctx, query="", limit=30, wanted_kind=""):
         ("skill", SkillTag, "canonical_name", ctx.pg.bind),
         ("course", TrainingCourse, "course_title", ctx.mysql.bind),
     ]
+    from app.models.governance import PolicyVersion
     from app.models.pgsql_models import AssessmentTask, TrainingPlan
     from app.models.talent_history import CareerEvent, Certificate
 
     tables.extend(
         [
+            ("policy_version", PolicyVersion, None, ctx.mysql.bind),
             ("experience", TalentArchive, None, ctx.pg.bind),
             ("certificate", Certificate, None, ctx.pg.bind),
             ("assessment", AssessmentTask, None, ctx.pg.bind),
@@ -269,6 +271,8 @@ async def graph_entities(ctx, query="", limit=30, wanted_kind=""):
             ("level_history", CareerEvent, None, ctx.pg.bind),
         ]
     )
+    if wanted_kind == "policy":
+        wanted_kind = "policy_version"
     if wanted_kind and wanted_kind not in {t[0] for t in tables}:
         raise AppException(ErrorCode.INVALID_PARAMS)
     from app.services.access.engine import AccessService
@@ -350,8 +354,10 @@ async def graph_sync(ctx):
             .order_by(Task.id.desc())
             .limit(1)
         )
+        from app.services.access.engine import AccessService
+
         task_item_ids = {i["id"] for i in (task.plan or {}).get("items", [])} if task else set()
-        access = await authority._access(my, pg)
+        access = await AccessService(my, pg, ctx.user, ctx.access.space).refresh()
         shared = (my, pg, access)
         items = []
         for row in rows:

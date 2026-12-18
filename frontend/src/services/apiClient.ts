@@ -1,7 +1,7 @@
 import { BUSINESS_ERROR_CODES, type ApiResponse } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { checkIds, preconditions } from './contracts';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 const API_BASE = '/api/v1';
 

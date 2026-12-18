@@ -12,10 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FormattedMarkdownText,
-  ThinkingStepBar,
-} from '@/components/ai/SSEComponents';
+import { AiStepLoader } from '@/components/ai/AiComposerDock';
+import { FormattedMarkdownText } from '@/components/ai/SSEComponents';
 import { useUnifiedSSE } from '@/components/ai/useUnifiedSSE';
 import { LumiMascot, type LumiState } from '@/components/brand/LumiMascot';
 import { EdgeEvidenceDrawer } from '@/components/graph/EdgeEvidenceDrawer';
@@ -429,18 +427,18 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
 
       {/* 2. 3:9 实体检索锚点 × 局部图谱与问答画布 */}
       <div className="grid grid-cols-12 items-start gap-4">
-        {/* 左 3 列：深曜石实体检索 + 探索参数控制 */}
+        {/* 左 3 列：瓷白光学实体检索 + 探索参数控制（消除双深蓝夹击与底栏截断） */}
         <aside className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-3">
           {/* 实体检索卡 */}
-          <div className="sidebar-obsidian rounded-xl border p-4">
+          <div className="rounded-xl border border-border border-t-2 border-t-accent bg-surface p-4 shadow-island">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-on-inverse">
-                <Compass className="h-3.5 w-3.5 text-accent-cyan" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <Compass className="h-3.5 w-3.5 text-accent" />
                 <span>授权实体检索</span>
               </div>
-              <span className="rounded-full bg-surface/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-on-inverse tabular-nums">
+              <Badge tone="accent" className="font-mono text-[10.5px] tabular-nums">
                 {loadingEntities ? '加载中…' : `${entities.length} 项`}
-              </span>
+              </Badge>
             </div>
 
             <div className="mt-3 space-y-2">
@@ -476,7 +474,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                   setKindFilter(next);
                   void loadEntities(searchQuery, next);
                 }}
-                className="h-8 text-xs"
+                className="h-8 w-full text-xs"
               >
                 {ENTITY_KIND_FILTER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -486,18 +484,18 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
               </Select>
             </div>
 
-            <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
+            <div className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-0.5">
               {loadingEntities ? (
                 <div aria-label="正在加载授权实体" className="space-y-2">
-                  <div className="flex items-center gap-1.5 px-1 text-[11px] text-on-inverse/75">
-                    <RefreshCw className="h-3 w-3 animate-spin" />
+                  <div className="flex items-center gap-1.5 px-1 text-[11px] text-secondary">
+                    <RefreshCw className="h-3 w-3 animate-spin text-accent" />
                     <span>正在加载授权实体…</span>
                   </div>
-                  <SkeletonBlock className="h-10 w-full rounded-lg opacity-30" />
-                  <SkeletonBlock className="h-10 w-full rounded-lg opacity-30" />
+                  <SkeletonBlock className="h-10 w-full rounded-lg" />
+                  <SkeletonBlock className="h-10 w-full rounded-lg" />
                 </div>
               ) : entitiesError ? (
-                <div className="sidebar-user-card space-y-2 rounded-lg p-3 text-xs text-on-inverse">
+                <div className="space-y-2 rounded-lg border border-border bg-elevated p-3 text-xs text-secondary">
                   <div className="leading-snug">{entitiesError}</div>
                   <Button
                     variant="secondary"
@@ -510,7 +508,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                   </Button>
                 </div>
               ) : entities.length === 0 ? (
-                <div className="sidebar-user-card rounded-lg p-3 text-center text-[11px] text-on-inverse/70">
+                <div className="rounded-lg border border-border bg-elevated p-3 text-center text-[11px] text-muted">
                   当前条件下暂无可访问实体
                 </div>
               ) : (
@@ -522,11 +520,13 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                       type="button"
                       onClick={() => handleSelectEntity(node)}
                       className={cn(
-                        'sidebar-user-card flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors',
-                        active && 'ring-1 ring-accent-cyan',
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors',
+                        active
+                          ? 'border-border-accent bg-accent-subtle text-accent'
+                          : 'border-border bg-elevated/60 text-primary hover:border-border-accent hover:bg-surface',
                       )}
                     >
-                      <span className="truncate font-medium text-on-inverse">
+                      <span className="truncate font-medium">
                         {node.label}
                       </span>
                       <Badge tone={active ? 'accent' : 'neutral'} className="shrink-0 text-[10px]">
@@ -644,7 +644,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
             </label>
 
             <Button
-              variant="primary"
+              variant={selectedEntity ? 'primary' : 'secondary'}
               size="sm"
               className="w-full"
               disabled={!selectedEntity}
@@ -678,7 +678,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
                 }
               />
             ) : !selectedEntity || !graphView ? (
-              <div className="mx-auto flex max-w-xl flex-col items-center py-8 text-center">
+              <div className="mx-auto flex min-h-[380px] max-w-xl flex-col items-center justify-center py-8 text-center">
                 <div className="lumi-stage flex h-16 w-16 items-center justify-center rounded-2xl border border-border shadow-island">
                   <LumiMascot state={lumiState} size={52} />
                 </div>
@@ -736,7 +736,7 @@ export function GraphPage({ embedded = false }: { embedded?: boolean }) {
 
               {sse.isStreaming && (
                 <div className="space-y-2.5 rounded-xl border border-border-accent bg-elevated/60 p-3.5">
-                  <ThinkingStepBar
+                  <AiStepLoader
                     currentStep={sse.currentStep}
                     stepHistory={sse.stepHistory}
                     isStreaming={sse.isStreaming}

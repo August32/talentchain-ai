@@ -113,7 +113,10 @@ async def access_permissions(service):
             actions.add("access_grants:revoke")
     if len(features) > 1:
         features.add("nav:dashboard")
-        features.add("assistant:v1")
+        if "nav:operations" in features:
+            features.add("tasks")
+        if not service.admin:
+            features.add("assistant:v1")
     return PermissionContext(
         user_id=user.id,
         role_code=user.role_code,

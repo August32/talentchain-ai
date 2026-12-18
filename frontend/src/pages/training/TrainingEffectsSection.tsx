@@ -232,7 +232,11 @@ export function TrainingEffectsSection({
                         : '待完成复测'}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-primary tabular-nums">
-                      {item.baselineScore !== null ? `${item.baselineScore}` : '—'}
+                      {item.baselineScore !== null
+                        ? item.baselineScore === 0 && !item.comparable
+                          ? '待实测'
+                          : `${item.baselineScore}`
+                        : '—'}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono text-primary tabular-nums">
                       {item.retestScore !== null ? `${item.retestScore}` : '—'}

@@ -1,0 +1,1861 @@
+{
+  "generatedAt": "2026-12-17T23:58:31.426Z",
+  "viewport": "1920x1080 @ 100%",
+  "mode": "Graph + real (post-overhaul Wave 0-4)",
+  "publicShots": [
+    {
+      "title": "登录页（默认态）",
+      "file": "00_login_default.png",
+      "diag": {
+        "url": "/login",
+        "h1": "识才、测才、配才、育才",
+        "alerts": [],
+        "mainScrollHeight": 1080,
+        "viewportHeight": 1080,
+        "scrollWidth": 1920,
+        "innerWidth": 1920,
+        "dpr": 1,
+        "textPreview": "启脉智才 AI 数智人才工作台 实时在线 识才、测才、配才、育才 我是青脉小呱，陪你了解人才、匹配岗位、规划成长。 精准识才 多源简历解析 · 六维数字画像 人岗智配 权重可调模拟 · 断层缺口预警 测训闭环 限时能力测评 · 靶向课件成长 问数问策 口径权威统计 · 制度原文溯源 多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话 登录工作台 请使用单位分配的账号登录。 桌面工作台 系统账号 登录密码 进入数字化人才平台 本地测试免查文档，快速切换角色 测试账号（5）",
+        "failedApis": [],
+        "pageErrors": [],
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    },
+    {
+      "title": "登录页（展开 5 账号快捷切换面板）",
+      "file": "00_login_accounts_panel.png",
+      "diag": {
+        "url": "/login",
+        "h1": "识才、测才、配才、育才",
+        "alerts": [],
+        "mainScrollHeight": 1080,
+        "viewportHeight": 1080,
+        "scrollWidth": 1920,
+        "innerWidth": 1920,
+        "dpr": 1,
+        "textPreview": "启脉智才 AI 数智人才工作台 实时在线 识才、测才、配才、育才 我是青脉小呱，陪你了解人才、匹配岗位、规划成长。 精准识才 多源简历解析 · 六维数字画像 人岗智配 权重可调模拟 · 断层缺口预警 测训闭环 限时能力测评 · 靶向课件成长 问数问策 口径权威统计 · 制度原文溯源 多级权限隔离 · 隐私自动脱敏 · 24 小时安全会话 登录工作台 请使用单位分配的账号登录。 桌面工作台 系统账号 登录密码 进入数字化人才平台 本地测试免查文档，快速切换角色 测试账号（5） 本地测试账号快捷切换 已自动匹配本机凭据",
+        "failedApis": [],
+        "pageErrors": [],
+        "consoleErrors": []
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "username": "hr_demo",
+      "displayName": "人力资源专员·王敏",
+      "roleCode": "hr",
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/talents",
+          "label": "人才档案与画像"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "全局命令栏",
+          "route": "/dashboard",
+          "subView": "A2 命令菜单 (Ctrl+K)",
+          "file": "01_hr_demo_00_command_menu.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，王敏",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 12月18日星期五 工作台首页 人才驾驶舱 上午好，王敏 有 3 项审批待核准，岗位缺口正在核算，未取得结果前不代表没有缺口",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "file": "01_hr_demo_01_dashboard.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，王敏",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 12月18日星期五 工作台首页 人才驾驶舱 上午好，王敏 有 3 项审批待核准，3 个岗位需要补充人员。 向小呱问数 在库人",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "file": "01_hr_demo_01_dashboard_tab2_人才驾驶舱.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1026,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当前口",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "默认视图",
+          "file": "01_hr_demo_02_talents.png",
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1030,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 人才档案与画像 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选池 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "人才档案详情抽屉",
+          "file": "01_hr_demo_02_talents_detail_drawer.png",
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1042,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 人才档案与画像 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选池 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "file": "01_hr_demo_03_matching.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1906,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "file": "01_hr_demo_03_matching_tab2_权重试算对照.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "file": "01_hr_demo_03_matching_tab3_继任梯队与培养草稿.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 2500,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "file": "01_hr_demo_04_assessments.png",
+          "diag": {
+            "url": "/assessments",
+            "h1": "智能测评",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 智能测评与研判 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 智能测评 统筹题库质量、冻结试卷版本、审批派发与评分复核全链路。 测评任务 题库与质量 冻结试卷版本 AI 按岗出卷 全",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "file": "01_hr_demo_05_training.png",
+          "diag": {
+            "url": "/training",
+            "h1": "短板诊断、千人千面培训与成长台账",
+            "alerts": [],
+            "mainScrollHeight": 1573,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 个性化培养台账 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 短板诊断、千人千面培训与成长台账 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "file": "01_hr_demo_06_analytics.png",
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 智能分析 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员范围",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "file": "01_hr_demo_07_knowledge.png",
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 制度知识库问答 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 已授权 2 份文档 · 2 条条款 关系",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "file": "01_hr_demo_08_graph.png",
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 关系图谱探索 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "file": "01_hr_demo_09_approvals.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "file": "01_hr_demo_09_approvals_tab2_收件箱.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心",
+          "route": "/approvals",
+          "subView": "子标签：多级审批",
+          "file": "01_hr_demo_09_approvals_tab3_多级审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心",
+          "route": "/approvals",
+          "subView": "子标签：待办审批",
+          "file": "01_hr_demo_09_approvals_tab4_待办审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "file": "01_hr_demo_10_skills.png",
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件 8",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核",
+          "file": "01_hr_demo_10_skills_tab2_模型路由与复核.png",
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 模型路",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "file": "01_hr_demo_10_skills_tab3_流程版本与运行.png",
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理外部扩展工作流的版本登记、隔离测试、发布与运行对账 流程版本与",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "file": "01_hr_demo_11_operations.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 敏 人力资源专员·王敏 HR 专员 全单位视角 启脉智才 / 任务中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 3 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "exec_demo",
+      "displayName": "分管领导·李总",
+      "roleCode": "executive",
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心3"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        },
+        {
+          "href": "/admin",
+          "label": "组织与安全审计"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "file": "02_exec_demo_01_dashboard.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，李总",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 12月18日星期五 工作台首页 人才驾驶舱 上午好，李总 有 3 项审批待核准，3 个岗位需要补充人员。 向小呱问数 在库人才 21 人 其中 L3 及以上 13 人 内部在职 1",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "file": "02_exec_demo_01_dashboard_tab2_人才驾驶舱.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1026,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当前口径分析并导出 人才结构 职级梯队 人才九宫格 岗位缺口 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "file": "02_exec_demo_02_matching.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1906,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "file": "02_exec_demo_02_matching_tab2_权重试算对照.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "file": "02_exec_demo_02_matching_tab3_继任梯队与培养草稿.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 2391,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人荐岗 岗位预警 3 个岗位有缺口 共缺 5 人 查看内部补位",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "file": "02_exec_demo_03_analytics.png",
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 智能分析 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员范围和统计指标。结果可导出为 Word 或 PDF。 青年梯",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "file": "02_exec_demo_04_knowledge.png",
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 制度知识库问答 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级 + 管理决策级】全量制度条款 已授权 3 份文档 · 3 条条款 关系图谱探索 授权检索制度库 3 份 核",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "file": "02_exec_demo_05_graph.png",
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 关系图谱探索 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 14 项 全部实体类型 人才 岗位 技能 项目 组织部门",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "file": "02_exec_demo_06_approvals.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 待办审批 3 人机协同与经办复核审批台 AI 敏感写操作",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "file": "02_exec_demo_06_approvals_tab2_收件箱.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 待办审批 3 暂无消息 新的待办和执行回执会显示在这里。",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：多级审批",
+          "file": "02_exec_demo_06_approvals_tab3_多级审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 待办审批 3 多级审批队列 0 项 · J/K 切换 暂",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：待办审批",
+          "file": "02_exec_demo_06_approvals_tab4_待办审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件箱 待办审批 3 人机协同与经办复核审批台 AI 敏感写操作",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "file": "02_exec_demo_07_operations.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 任务中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 对象类型 岗位模型 匹配权重 制度文件 业务对象编号 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "默认视图",
+          "file": "02_exec_demo_08_admin.png",
+          "diag": {
+            "url": "/admin",
+            "h1": "授权管理",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人岗匹配与预警 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 任务中心 组织与安全审计 总 分管领导·李总 管理决策层 全单位视角 启脉智才 / 组织与安全审计 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 切换账号 授权管理 查看当前账号可处理的授权事项。 组织与权限治理 限时访问授权 敏感详情临时审批 限时访问授权与敏感详情边界控制 运维管理员默认不可查看敏感档案详情；须按当前空间对象、",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "emp_zhangwei",
+      "displayName": "研发骨干·张伟",
+      "roleCode": "employee",
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_01_dashboard.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，张伟",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 我的工作台 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 12月18日星期五 上午好，张伟 还有 2 份测评和 2 项培训计划待完成。 向小呱问制度 待完成测评 2 份 查看试卷和答题时限 已完成测评 2 份 查看个人测评报告 在学计划 2 项 含已逾期的计划 已打卡课程 1 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_02_assessments.png",
+          "diag": {
+            "url": "/assessments",
+            "h1": "我的测评",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 智能测评与研判 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 我的测评 开始后由服务端统一计时，刷新可自动续答，未交卷前不展示参考答案。 全部测评 4 份 我的测评记录 查看 待作答 2 份 已下发且仍可作答 查看 已完成 2 份 查看能力报告 查看 测评均分 75.1 分 仅",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_03_training.png",
+          "diag": {
+            "url": "/training",
+            "h1": "我的能力短板赋能与成长轨迹",
+            "alerts": [],
+            "mainScrollHeight": 1410,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 个性化培养台账 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 我的能力短板赋能与成长轨迹 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间轴实现“测-诊-训-考”闭环。 岗位对标诊断 L3 张伟 对标岗位《大模型全栈工程师》 管理潜质 待实测 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_04_knowledge.png",
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 制度知识库问答 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 分级企业人才制度知识库问答 当前仅检索【全员公开】制度条款（自动隔离 HR/决策机密内容） 已授权 1 份文档 · 1 条条款 关系图谱探索 授权检索制度库 1 份 2026全员数字化培训与能力认证通用办法 全员公开",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_05_graph.png",
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 关系图谱探索 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检索 10 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 2026全员数字化培训与能力",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "file": "03_emp_zhangwei_06_operations.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能测评与研判 个性化培养台账 智能决策 制度知识库问答 关系图谱探索 协同治理 任务中心 伟 研发骨干·张伟 普通员工 个人视角 启脉智才 / 任务中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 全局助手 实时在线 4 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 对象类型 制度文件 业务对象编号 读取版本 选择需要追溯的业务对象 填写档案、岗位或制度编号，",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "admin_demo",
+      "displayName": "系统管理员·陈工",
+      "roleCode": "admin",
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        },
+        {
+          "href": "/admin",
+          "label": "组织与安全审计"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "file": "04_admin_demo_01_dashboard.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，陈工",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 我的工作台 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 12月18日星期五 上午好，陈工 当前启用 8 项技能，模型调用错误率为 5.2%。 向小呱问制度 启用技能 8 项 已配置 8 项技能 模型调用 654 次 查看调用审计 平均耗时 1.04 秒 全部模型调用 异常错误率 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "file": "04_admin_demo_02_knowledge.png",
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 制度知识库问答 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 分级企业人才制度知识库问答 当前拥有全密级制度运维与检索权限 已授权 3 份文档 · 3 条条款 关系图谱探索 分级制度与版本管理 授权检索制度库 3 份 核心数智骨干专项激励与关键岗位梯队决策方案 管理决策级 1 条条",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "file": "04_admin_demo_03_graph.png",
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 关系图谱探索 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 同步水位与重建 授权实体检索 3 项 全部实体类型 人才 岗位 技能 项目 组织部门 企业制度 2026全员数字化",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "file": "04_admin_demo_04_skills.png",
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / AI 技能中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 技能组件管理 模型路由与复核 已开放 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件 8 个 内置能力与扩展流程统一管理 当前启用态技能 8 个 开关切换后全站实时生效 外部扩展工作流 1",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核",
+          "file": "04_admin_demo_04_skills_tab2_模型路由与复核.png",
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 2861,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / AI 技能中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 技能组件管理 模型路由与复核 已开放 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 真实模型运行配置 真实大模型 仅处理当前合成专用空间。密钥保存在服务端；配置完成不代表供应商能力已实测。 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "file": "04_admin_demo_04_skills_tab3_流程版本与运行.png",
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / AI 技能中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 技能组件管理 模型路由与复核 已开放 流程版本与运行 管理外部扩展工作流的版本登记、隔离测试、发布与运行对账 流程版本与运行 扩展服务离线不影响核心业务。所有输出仅为草稿，敏感操作仍需独立审批。 刷新流程 流程 版本 测",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "file": "04_admin_demo_05_operations.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 任务中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 审计与报告 运行任务 AI评测管理 对象类型 制度文件 业务对象编号 读取版本 选择需要追溯的业务",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "子标签：审计与报告",
+          "file": "04_admin_demo_05_operations_tab2_审计与报告.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 任务中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 审计与报告 运行任务 AI评测管理 请求追踪与异常报告 按请求追踪编号串联业务访问日志与模型调用元",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "子标签：运行任务",
+          "file": "04_admin_demo_05_operations_tab3_运行任务.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 任务中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 审计与报告 运行任务 AI评测管理 任务与备份 查看全单位后台任务，核对执行结果和备份状态。 服务",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "子标签：AI评测管理",
+          "file": "04_admin_demo_05_operations_tab4_AI评测管理.png",
+          "diag": {
+            "url": "/operations?view=evaluation",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1140,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 任务中心 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本比较 审计与报告 运行任务 AI评测管理 AI 运维与轻量评测 仅执行离线非模型检查。冻结样本只登记未测",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "默认视图",
+          "file": "04_admin_demo_06_admin.png",
+          "diag": {
+            "url": "/admin",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1323,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：业务安全审计日志敏感操作与越权拦截",
+          "file": "04_admin_demo_06_admin_rail2_业务安全审计日志敏感操作与越权拦截.png",
+          "diag": {
+            "url": "/admin?tab=audit",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：部门组织与角色账号部门维护与账号管理",
+          "file": "04_admin_demo_06_admin_rail3_部门组织与角色账号部门维护与账号管理.png",
+          "diag": {
+            "url": "/admin?tab=org",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：角色与字段脱敏六类范围与脱敏矩阵",
+          "file": "04_admin_demo_06_admin_rail4_角色与字段脱敏六类范围与脱敏矩阵.png",
+          "diag": {
+            "url": "/admin?tab=roles_mask",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1091,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：动态字段脱敏矩阵",
+          "file": "04_admin_demo_06_admin_rail4_脱敏矩阵.png",
+          "diag": {
+            "url": "/admin?tab=roles_mask",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：限时访问授权敏感详情临时审批",
+          "file": "04_admin_demo_06_admin_rail5_限时访问授权敏感详情临时审批.png",
+          "diag": {
+            "url": "/admin?tab=grants",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：审批模板配置顺序节点与会签策略",
+          "file": "04_admin_demo_06_admin_rail6_审批模板配置顺序节点与会签策略.png",
+          "diag": {
+            "url": "/admin?tab=templates",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：模拟数据管理空间隔离与时间游标",
+          "file": "04_admin_demo_06_admin_rail7_模拟数据管理空间隔离与时间游标.png",
+          "diag": {
+            "url": "/admin?tab=simulations",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "组织与安全审计",
+          "route": "/admin",
+          "subView": "治理导航：数据质量中心六类异常与修复草稿",
+          "file": "04_admin_demo_06_admin_rail8_数据质量中心六类异常与修复草稿.png",
+          "diag": {
+            "url": "/admin?tab=quality",
+            "h1": "组织架构、角色权限与安全审计看板",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 智能决策 制度知识库问答 关系图谱探索 协同治理 AI 技能中心 任务中心 组织与安全审计 工 系统管理员·陈工 系统管理员 全单位视角 启脉智才 / 组织与安全审计 真实模型 搜索页面、功能或快速跳转... Ctrl K 实时在线 1 切换账号 组织架构、角色权限与安全审计看板 统一管理组织部门架构、细粒度角色脱敏权限、多级审批模板、AI 运行遥测与业务安全审计。 运行监控与审计 AI 运行与用量监控 调用量、耗时与错误率 业务安全审计日志 敏感操作与越权拦截 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "username": "synthetic.demo.hr_reviewer",
+      "displayName": "合成演示·独立HR复核",
+      "roleCode": "hr",
+      "navLinks": [
+        {
+          "href": "/dashboard",
+          "label": "我的工作台"
+        },
+        {
+          "href": "/talents",
+          "label": "人才档案与画像"
+        },
+        {
+          "href": "/matching",
+          "label": "人岗匹配与预警"
+        },
+        {
+          "href": "/assessments",
+          "label": "智能测评与研判"
+        },
+        {
+          "href": "/training",
+          "label": "个性化培养台账"
+        },
+        {
+          "href": "/analytics",
+          "label": "智能分析"
+        },
+        {
+          "href": "/knowledge",
+          "label": "制度知识库问答"
+        },
+        {
+          "href": "/graph",
+          "label": "关系图谱探索"
+        },
+        {
+          "href": "/approvals",
+          "label": "AI 待办审批中心3"
+        },
+        {
+          "href": "/skills",
+          "label": "AI 技能中心"
+        },
+        {
+          "href": "/operations",
+          "label": "任务中心"
+        }
+      ],
+      "pages": [
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_01_dashboard.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "上午好，独立HR复核",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 12月18日星期五 工作台首页 人才驾驶舱 上午好，独立HR复核 有 3 项审批待核准，3 个岗位需要补充人员。 向小呱",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "我的工作台",
+          "route": "/dashboard",
+          "subView": "子标签：人才驾驶舱",
+          "file": "05_synthetic_demo_hr_reviewer_01_dashboard_tab2_人才驾驶舱.png",
+          "diag": {
+            "url": "/dashboard",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1026,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 我的工作台 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 返回工作台首页 人才驾驶舱 按授权部门与时间区间下钻六大核心指标，口径、分母与数据时间保持一致 刷新统计 重置筛选 按当",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_02_talents.png",
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1030,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 人才档案与画像 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人才档案与画像",
+          "route": "/talents",
+          "subView": "人才档案详情抽屉",
+          "file": "05_synthetic_demo_hr_reviewer_02_talents_detail_drawer.png",
+          "diag": {
+            "url": "/talents",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1042,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 人才档案与画像 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 在库数字人才 21 人 覆盖 5 个核心部门 筛选 内部在职员工 14 人 查看内部在职人才档案 筛选 外部储备候选",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_03_matching.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1906,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：权重试算对照",
+          "file": "05_synthetic_demo_hr_reviewer_03_matching_tab2_权重试算对照.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "人岗匹配与预警",
+          "route": "/matching",
+          "subView": "子标签：继任梯队与培养草稿",
+          "file": "05_synthetic_demo_hr_reviewer_03_matching_tab3_继任梯队与培养草稿.png",
+          "diag": {
+            "url": "/matching",
+            "h1": "人岗匹配、权重试算与继任预警",
+            "alerts": [],
+            "mainScrollHeight": 2500,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 人岗匹配与预警 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 人岗匹配、权重试算与继任预警 硬性门槛与四维证据分离核验，支持两版权重试算对照、继任差距与培养草稿。 按岗选人 为人",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能测评与研判",
+          "route": "/assessments",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_04_assessments.png",
+          "diag": {
+            "url": "/assessments",
+            "h1": "智能测评",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 智能测评与研判 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 智能测评 统筹题库质量、冻结试卷版本、审批派发与评分复核全链路。 测评任务 题库与质量 冻结试卷版本 AI 按岗出卷",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "个性化培养台账",
+          "route": "/training",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_05_training.png",
+          "diag": {
+            "url": "/training",
+            "h1": "短板诊断、千人千面培训与成长台账",
+            "alerts": [],
+            "mainScrollHeight": 1573,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 个性化培养台账 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 短板诊断、千人千面培训与成长台账 对比岗位达标雷达自动定位薄弱项，通过课件阅读打卡、课后 AI 随堂测验与全周期时间",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "智能分析",
+          "route": "/analytics",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_06_analytics.png",
+          "diag": {
+            "url": "/analytics",
+            "h1": "你好，我是青脉小呱 — 想盘点哪类人才数据？",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 智能分析 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 历史记录 新提问 统计口径 只读查询 你好，我是青脉小呱 — 想盘点哪类人才数据？ 选择常用问题，或输入想了解的部门、人员",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "制度知识库问答",
+          "route": "/knowledge",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_07_knowledge.png",
+          "diag": {
+            "url": "/knowledge",
+            "h1": "分级企业人才制度知识库问答",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 制度知识库问答 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 分级企业人才制度知识库问答 当前授权检索【全员公开 + HR 业务级】制度条款 已授权 2 份文档 · 2 条条款 ",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "关系图谱探索",
+          "route": "/graph",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_08_graph.png",
+          "diag": {
+            "url": "/graph",
+            "h1": "人才与制度关系图谱探索",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 关系图谱探索 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 人才与制度关系图谱探索 逐点逐边权限过滤，支持 1～3 跳局部关系探索、事实与推断分层核验及纠错待核验提交 授权实体检",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_09_approvals.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：收件箱",
+          "file": "05_synthetic_demo_hr_reviewer_09_approvals_tab2_收件箱.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：多级审批",
+          "file": "05_synthetic_demo_hr_reviewer_09_approvals_tab3_多级审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 待办审批中心3",
+          "route": "/approvals",
+          "subView": "子标签：待办审批",
+          "file": "05_synthetic_demo_hr_reviewer_09_approvals_tab4_待办审批.png",
+          "diag": {
+            "url": "/approvals",
+            "h1": "审批与收件箱",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 待办审批中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 审批与收件箱 逐节点核对受控变更，审批决议与执行生效状态分别确认；支持 J / K 键快速切换。 多级审批 收件",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_10_skills.png",
+          "diag": {
+            "url": "/skills",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理平台内置技能、业务偏好规则与外部扩展工作流 已注册技能组件",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：模型路由与复核",
+          "file": "05_synthetic_demo_hr_reviewer_10_skills_tab2_模型路由与复核.png",
+          "diag": {
+            "url": "/skills?tab=models",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理模型分级路由、固定连通性探测、多币种定价与输出复核差异 模",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "AI 技能中心",
+          "route": "/skills",
+          "subView": "子标签：流程版本与运行",
+          "file": "05_synthetic_demo_hr_reviewer_10_skills_tab3_流程版本与运行.png",
+          "diag": {
+            "url": "/skills?tab=workflows",
+            "h1": "",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / AI 技能中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 技能组件管理 模型路由与复核 未启用 流程版本与运行 管理外部扩展工作流的版本登记、隔离测试、发布与运行对账 流程版",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        },
+        {
+          "navLabel": "任务中心",
+          "route": "/operations",
+          "subView": "默认视图",
+          "file": "05_synthetic_demo_hr_reviewer_11_operations.png",
+          "diag": {
+            "url": "/operations",
+            "h1": "任务运维、版本追溯与审计",
+            "alerts": [],
+            "mainScrollHeight": 1012,
+            "viewportHeight": 1080,
+            "scrollWidth": 1920,
+            "innerWidth": 1920,
+            "dpr": 1,
+            "textPreview": "启脉 AI 数智人才工作台 人才全周期 我的工作台 人才档案与画像 人岗匹配与预警 智能测评与研判 个性化培养台账 智能决策 智能分析 制度知识库问答 关系图谱探索 协同治理 AI 待办审批中心 3 AI 技能中心 任务中心 核 合成演示·独立HR复核 HR 专员 全单位视角 启脉智才 / 任务中心 真实模型 向小呱问数 · 搜索页面或功能... Ctrl K 全局助手 实时在线 1 切换账号 任务运维、版本追溯与审计 统一管理后台运行任务、历史版本对照恢复与全链路安全审计；恢复操作始终保留原历史并先建草稿。 版本",
+            "failedApis": [],
+            "pageErrors": [],
+            "consoleErrors": []
+          }
+        }
+      ]
+    }
+  ],
+  "anomalies": []
+}

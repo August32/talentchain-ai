@@ -12,7 +12,7 @@ import {
   type RunChecksView,
 } from '@/types/modelRoutes';
 import { apiRequest } from './apiClient';
-import { ApiBusinessError } from './mockServer';
+import { ApiBusinessError } from './errors';
 
 export const MODELS_CAPABILITY_FEATURE = MODEL_ROUTE_CONTRACT.capability_marker;
 export const MODELS_MANAGE_ACTION = 'models:manage';

@@ -2,7 +2,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useCallback, useRef, useState } from 'react';
 import { checkIds, streamGuard } from '@/services/contracts';
 import { buildApiPath, sessionSignal } from '@/services/apiClient';
-import { ApiBusinessError } from '@/services/mockServer';
+import { ApiBusinessError } from '@/services/errors';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   CitationItem,
@@ -58,6 +58,7 @@ export function useUnifiedSSE() {
   const abortRef = useRef<AbortController | null>(null);
   const onAbortedRef = useRef<((partialText: string) => void) | null>(null);
   const abortedNotifiedRef = useRef(false);
+  const deltaRafRef = useRef<number | null>(null);
   const accRef = useRef<{
     meta: SSEMetaPayload | null;
     text: string;
@@ -70,7 +71,15 @@ export function useUnifiedSSE() {
     chartData: null,
   });
 
+  const cancelPendingDeltaFlush = useCallback(() => {
+    if (deltaRafRef.current !== null) {
+      window.cancelAnimationFrame(deltaRafRef.current);
+      deltaRafRef.current = null;
+    }
+  }, []);
+
   const stopStreaming = useCallback(() => {
+    cancelPendingDeltaFlush();
     const ctrl = abortRef.current;
     abortRef.current = null;
     if (ctrl) {
@@ -89,9 +98,10 @@ export function useUnifiedSSE() {
       abortedNotifiedRef.current = true;
       onAbortedRef.current?.(finalText);
     }
-  }, []);
+  }, [cancelPendingDeltaFlush]);
 
   const resetStreamState = useCallback(() => {
+    cancelPendingDeltaFlush();
     setState({
       isStreaming: false,
       meta: null,
@@ -104,7 +114,7 @@ export function useUnifiedSSE() {
       error: null,
       wasAborted: false,
     });
-  }, []);
+  }, [cancelPendingDeltaFlush]);
 
   const startStreaming = useCallback(
     async (
@@ -173,23 +183,34 @@ export function useUnifiedSSE() {
         }
         if (evt.event === 'delta') {
           accRef.current.text += evt.data.content;
-          setState((prev) => ({
-            ...prev,
-            streamedText: prev.streamedText + evt.data.content,
-          }));
+          if (deltaRafRef.current === null) {
+            deltaRafRef.current = window.requestAnimationFrame(() => {
+              deltaRafRef.current = null;
+              if (ctrl.signal.aborted) return;
+              const latestText = accRef.current.text;
+              setState((prev) =>
+                prev.streamedText === latestText
+                  ? prev
+                  : { ...prev, streamedText: latestText },
+              );
+            });
+          }
           return;
         }
         if (evt.event === 'done') {
+          cancelPendingDeltaFlush();
           abortRef.current = null;
+          const finalText = accRef.current.text;
           setState((prev) => ({
             ...prev,
             isStreaming: false,
             currentStep: null,
+            streamedText: finalText,
             doneStats: evt.data,
           }));
           callbacks?.onDone?.({
             meta: accRef.current.meta,
-            text: accRef.current.text,
+            text: finalText,
             citations: accRef.current.citations,
             chartData: accRef.current.chartData,
             done: evt.data,
@@ -197,11 +218,13 @@ export function useUnifiedSSE() {
           return;
         }
         if (evt.event === 'error') {
+          cancelPendingDeltaFlush();
           abortRef.current = null;
           setState((prev) => ({
             ...prev,
             isStreaming: false,
             currentStep: null,
+            streamedText: accRef.current.text,
             error: evt.data,
           }));
         }
@@ -295,7 +318,7 @@ export function useUnifiedSSE() {
         account.removeEventListener('abort', onRevoke);
       }
     },
-    [resetStreamState],
+    [cancelPendingDeltaFlush, resetStreamState],
   );
 
   return {

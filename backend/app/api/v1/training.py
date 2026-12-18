@@ -172,7 +172,8 @@ async def quiz_submit_route(
 
 @router.get("/talents/{id}/growth-timeline", responses=r.documented(r.mod.GrowthTimelineData))
 async def growth(id: int, request: Request, ctx=Depends(get_context)):
-    talent = await ctx.talent(id)
+    is_emp = ctx.access is not None and ctx.user.role_code == "employee"
+    talent = await ctx.talent(id, resource="training" if is_emp else "talent_archive")
     rows = (
         await ctx.pg.scalars(
             select(GrowthEvent)

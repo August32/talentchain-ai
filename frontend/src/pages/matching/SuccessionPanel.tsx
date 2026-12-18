@@ -79,6 +79,7 @@ export function SuccessionPanel({
 
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
+  const draftSessionRef = useRef(0);
 
   const cacheKey = `${user?.id ?? 'anon'}:${jobId}`;
 
@@ -173,12 +174,18 @@ export function SuccessionPanel({
   };
 
   const handleOpenDraft = (cand: SuccessionCandidateOut) => {
+    draftSessionRef.current += 1;
     setDraftCandidate(cand);
     setDraftReason('');
     setDraftKey(null);
     setDraftError(null);
     setDraftConflictMsg(null);
     setSavedDraft(null);
+  };
+
+  const handleCloseDraft = () => {
+    draftSessionRef.current += 1;
+    setDraftCandidate(null);
   };
 
   const handleSubmitDraft = async () => {
@@ -244,10 +251,11 @@ export function SuccessionPanel({
     await loadPlan(true);
   };
 
-  const handleReloadDraft = async () => {
+  const handleReloadDraft = async (openWhenClosed = false) => {
     const id = savedDraft?.id ?? recoveryId;
     if (!id) return;
     const seq = seqRef.current;
+    const draftSession = draftSessionRef.current;
     setReloadingDraft(true);
     setDraftError(null);
     try {
@@ -256,8 +264,13 @@ export function SuccessionPanel({
         id,
       );
       if (seq !== seqRef.current) return;
+      if (draftSession !== draftSessionRef.current) return;
       setSavedDraft(latest);
-      setDraftCandidate(latest.candidate);
+      if (openWhenClosed) {
+        setDraftCandidate(latest.candidate);
+      } else {
+        setDraftCandidate((prev) => (prev ? latest.candidate : null));
+      }
       setDraftReason(latest.reason);
     } catch (err) {
       if (seq !== seqRef.current) return;
@@ -268,6 +281,7 @@ export function SuccessionPanel({
       ) {
         clearRestricted(classified.message);
       } else {
+        if (draftSession !== draftSessionRef.current) return;
         setSavedDraft(null);
         setDraftError(classified.message);
       }
@@ -345,7 +359,7 @@ export function SuccessionPanel({
           </Badge>
           {recoveryId && !savedDraft && (
             <Button variant="secondary" size="sm" disabled={reloadingDraft}
-              onClick={() => void handleReloadDraft()}>找回已保存草稿</Button>
+              onClick={() => void handleReloadDraft(true)}>找回已保存草稿</Button>
           )}
           <Button
             variant="secondary"
@@ -359,7 +373,7 @@ export function SuccessionPanel({
       </div>
 
       {draftError && !draftCandidate && <ErrorState title="草稿回读失败" message={draftError}
-        onRetry={() => void handleReloadDraft()} />}
+        onRetry={() => void handleReloadDraft(true)} />}
 
       <div className="grid grid-cols-7 gap-2 tabular-nums">
         <div className="rounded-lg border border-border bg-elevated p-2.5">
@@ -383,13 +397,21 @@ export function SuccessionPanel({
         </div>
         <div className="rounded-lg border border-border bg-elevated p-2.5">
           <div className="text-[11px] text-muted">岗位空缺</div>
-          <div className="mt-1 font-mono text-lg font-bold text-status-warning">
+          <div
+            className={`mt-1 font-mono text-lg font-bold ${
+              plan.vacant > 0 ? 'text-status-warning' : 'text-status-success'
+            }`}
+          >
             {plan.vacant}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-elevated p-2.5">
           <div className="text-[11px] text-muted">超编人数</div>
-          <div className="mt-1 font-mono text-lg font-bold text-status-danger">
+          <div
+            className={`mt-1 font-mono text-lg font-bold ${
+              plan.overstaffed > 0 ? 'text-status-danger' : 'text-primary'
+            }`}
+          >
             {plan.overstaffed}
           </div>
         </div>
@@ -402,7 +424,13 @@ export function SuccessionPanel({
         </div>
         <div className="rounded-lg border border-border bg-elevated p-2.5">
           <div className="text-[11px] text-muted">资质待核实</div>
-          <div className="mt-1 font-mono text-lg font-bold text-status-warning">
+          <div
+            className={`mt-1 font-mono text-lg font-bold ${
+              plan.qualification_pending_count > 0
+                ? 'text-status-warning'
+                : 'text-primary'
+            }`}
+          >
             {plan.qualification_pending_count}
           </div>
         </div>
@@ -564,7 +592,7 @@ export function SuccessionPanel({
       {/* 3. 继任培养草稿抽屉（仅草稿，不派发/不任命/不改职级） */}
       <SlideOverDrawer
         open={Boolean(draftCandidate)}
-        onClose={() => setDraftCandidate(null)}
+        onClose={handleCloseDraft}
         title={
           draftCandidate
             ? `起草继任培养草稿 · ${draftCandidate.candidate.talent_name}`
@@ -576,7 +604,7 @@ export function SuccessionPanel({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setDraftCandidate(null)}
+            onClick={handleCloseDraft}
           >
             关闭
           </Button>

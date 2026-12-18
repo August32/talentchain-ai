@@ -137,12 +137,28 @@ async def protected_view(ctx, item):
             "talent_level",
             "person_status",
             "dept_id",
+            "dept_name",
             "job_id",
+            "job_name",
             "talent_id",
             "new_level",
+            "old_level",
+            "current_level",
+            "dispatch_kind",
+            "plan_id",
+            "plan_title",
+            "assessment_id",
+            "source_assessment_id",
+            "paper_title",
+            "time_limit_minutes",
+            "due_days",
         }
+        list_fields = {"recommended_course_ids", "course_ids", "course_titles", "recommended_courses"}
         result = {
-            k: v for k, v in value.items() if k in fields and isinstance(v, (str, int, float, type(None)))
+            k: v
+            for k, v in value.items()
+            if (k in fields and isinstance(v, (str, int, float, type(None))))
+            or (k in list_fields and isinstance(v, list) and all(isinstance(el, (str, int)) for el in v))
         }
         result.update(project_values("talent_archive", value, source_methods))
         return result
@@ -154,6 +170,12 @@ async def protected_view(ctx, item):
                 safe[field] = snapshot(data.get(field))
     else:
         safe = snapshot(data) if methods.get("after_snapshot") == "reveal" else {}
+        if safe and "full_name" not in safe and talent and not ctx.access.admin:
+            safe["full_name"] = talent.full_name
+            if talent.dept_name and "dept_name" not in safe:
+                safe["dept_name"] = talent.dept_name
+            if talent.job_name and "job_name" not in safe:
+                safe["job_name"] = talent.job_name
     return {
         **item,
         "title": {

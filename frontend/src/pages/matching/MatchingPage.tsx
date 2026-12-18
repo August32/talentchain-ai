@@ -167,6 +167,8 @@ export function MatchingPage() {
     }
   }, []);
 
+  const talentsLoadedRef = useRef(false);
+
   const loadBaseData = useCallback(async () => {
     request.current++;
     setLoading(true);
@@ -175,14 +177,12 @@ export function MatchingPage() {
     setAuthRevokedMsg(null);
     void loadShortageAlerts();
     try {
-      const [deptRes, posRes, talentRes] = await Promise.all([
+      const [deptRes, posRes] = await Promise.all([
         authOrgApi.listDepartments(),
         matchingApi.listPositions(),
-        loadTalents(),
       ]);
       setDepartments(deptRes);
       setPositions(posRes);
-      setTalents(talentRes);
 
       setSelectedJobId(
         (prev) =>
@@ -191,7 +191,6 @@ export function MatchingPage() {
           posRes[0]?.id ??
           null,
       );
-      setSelectedTalentId((prev) => prev ?? talentRes[0]?.id ?? null);
     } catch (err) {
       const classified = classifyMatchingError(err);
       if (
@@ -211,10 +210,39 @@ export function MatchingPage() {
 
   useEffect(() => {
     matchCacheRef.current.clear();
+    talentsLoadedRef.current = false;
+    setTalents([]);
     setMatchPairs([]);
     setActivePair(null);
     void loadBaseData();
   }, [loadBaseData, user?.id]);
+
+  // 仅在切换到“按人才查岗位”或打开详情对照时按需加载人才列表，避免首屏无谓翻页抓取
+  useEffect(() => {
+    if (mode !== 'talent-to-jobs' || talentsLoadedRef.current) return;
+    let cancelled = false;
+    talentsLoadedRef.current = true;
+    void loadTalents()
+      .then((talentRes) => {
+        if (cancelled) return;
+        setTalents(talentRes);
+        setSelectedTalentId((prev) => prev ?? talentRes[0]?.id ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) talentsLoadedRef.current = false;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
+
+  const deptNameById = useMemo(() => {
+    const map: Record<number, string> = {};
+    for (const d of departments) {
+      map[d.id] = d.dept_name;
+    }
+    return map;
+  }, [departments]);
 
   const runMatching = useCallback(
     async (forceRefresh = false) => {
@@ -779,54 +807,41 @@ export function MatchingPage() {
         {/* 左侧 4 列：深曜石目标锚点卡 + 岗位/人才选择器浮岛 */}
         <div className="col-span-12 min-w-0 space-y-3.5 lg:sticky lg:top-0 lg:col-span-4">
           {mode === 'job-to-talents' && selectedJob ? (
-            <div className="sidebar-obsidian rounded-xl border p-5">
+            <div className="rounded-xl border border-border border-t-2 border-t-accent bg-surface p-5 shadow-island">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div
-                    className="text-[11px] font-semibold tracking-wide"
-                    style={{ color: 'var(--sidebar-active-text)' }}
-                  >
-                    当前岗位
-                  </div>
-                  <h2
-                    className="mt-1 text-lg font-semibold tracking-tight"
-                    style={{ color: 'var(--sidebar-text)' }}
-                  >
+                <div className="min-w-0">
+                  <Badge tone="accent" className="text-[10.5px]">
+                    当前对标岗位
+                  </Badge>
+                  <h2 className="mt-2 truncate text-lg font-semibold tracking-tight text-primary">
                     {selectedJob.job_name}
                   </h2>
-                  <div
-                    className="mt-0.5 text-xs"
-                    style={{ color: 'var(--sidebar-text-muted)' }}
-                  >
-                    {selectedJobAlert?.dept_name ??
+                  <div className="mt-0.5 text-xs text-secondary">
+                    {deptNameById[selectedJob.dept_id] ??
+                      selectedJobAlert?.dept_name ??
                       selectedJob.dept_name ??
-                      '重点业务部门'}
+                      '所属部门'}
                   </div>
                 </div>
                 {currentGap > 0 ? (
-                  <Badge tone="danger" className="font-mono tabular-nums">
+                  <Badge tone="warning" className="shrink-0 font-mono tabular-nums">
                     缺 {currentGap} 席
                   </Badge>
                 ) : (
-                  <Badge tone="success">满编</Badge>
+                  <Badge tone="success" className="shrink-0">满编</Badge>
                 )}
               </div>
 
-              <div className="sidebar-user-card mt-4 rounded-lg p-3">
+              <div className="mt-4 rounded-xl border border-border bg-elevated p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span style={{ color: 'var(--sidebar-text-secondary)' }}>
-                    在职占编 / 目标编制
-                  </span>
-                  <span
-                    className="font-mono font-bold tabular-nums"
-                    style={{ color: 'var(--sidebar-text)' }}
-                  >
+                  <span className="text-secondary">在职占编 / 目标编制</span>
+                  <span className="font-mono font-bold text-primary tabular-nums">
                     {currentInServiceCount} / {targetHeadcount} 人
                   </span>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-status-danger/55">
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-subtle">
                   <div
-                    className="h-full rounded-full bg-accent-cyan"
+                    className="table-bar-grad h-full rounded-full transition-all duration-300"
                     style={{
                       width:
                         Math.min(
@@ -837,41 +852,24 @@ export function MatchingPage() {
                     }}
                   />
                 </div>
-                <div
-                  className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
-                >
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted tabular-nums">
                   <span>已达标合格人数</span>
-                  <span>{qualifiedCount} 人</span>
+                  <span className="font-mono font-semibold text-accent">
+                    {qualifiedCount} 人
+                  </span>
                 </div>
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                <div className="sidebar-user-card rounded-lg px-3 py-2">
-                  <div
-                    className="text-[10.5px]"
-                    style={{ color: 'var(--sidebar-text-muted)' }}
-                  >
-                    最低学历
-                  </div>
-                  <div
-                    className="mt-0.5 font-semibold"
-                    style={{ color: 'var(--sidebar-text)' }}
-                  >
+                <div className="rounded-lg border border-border bg-elevated px-3 py-2">
+                  <div className="text-[10.5px] text-muted">最低学历</div>
+                  <div className="mt-0.5 font-semibold text-primary">
                     {selectedJob.min_education}及以上
                   </div>
                 </div>
-                <div className="sidebar-user-card rounded-lg px-3 py-2">
-                  <div
-                    className="text-[10.5px]"
-                    style={{ color: 'var(--sidebar-text-muted)' }}
-                  >
-                    最低工作年限
-                  </div>
-                  <div
-                    className="mt-0.5 font-mono font-semibold tabular-nums"
-                    style={{ color: 'var(--sidebar-text)' }}
-                  >
+                <div className="rounded-lg border border-border bg-elevated px-3 py-2">
+                  <div className="text-[10.5px] text-muted">最低工作年限</div>
+                  <div className="mt-0.5 font-mono font-semibold text-primary tabular-nums">
                     {selectedJob.min_work_years} 年+
                   </div>
                 </div>
@@ -879,98 +877,56 @@ export function MatchingPage() {
 
               {requiredQualifications.length > 0 && (
                 <div className="mt-3">
-                  <div
-                    className="mb-1.5 text-[11px]"
-                    style={{ color: 'var(--sidebar-text-muted)' }}
-                  >
+                  <div className="mb-1.5 text-[11px] font-medium text-muted">
                     岗位必备资质
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {requiredQualifications.map((q) => (
-                      <span
-                        key={q}
-                        className="rounded-md px-2 py-0.5 text-[11px] font-medium"
-                        style={{
-                          backgroundColor: 'var(--sidebar-surface)',
-                          color: 'var(--sidebar-text)',
-                        }}
-                      >
+                      <Badge key={q} tone="neutral">
                         {q}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 </div>
               )}
 
               <div className="mt-3.5">
-                <div
-                  className="mb-1.5 text-[11px]"
-                  style={{ color: 'var(--sidebar-text-muted)' }}
-                >
+                <div className="mb-1.5 text-[11px] font-medium text-muted">
                   必备核心技能
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedJob.required_skills_json.map((sk) => (
-                    <span
-                      key={sk}
-                      className="rounded-md px-2 py-0.5 text-[11px] font-medium"
-                      style={{
-                        backgroundColor: 'var(--sidebar-active-bg)',
-                        color: 'var(--sidebar-active-text)',
-                      }}
-                    >
+                    <Badge key={sk} tone="accent">
                       {sk}
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
             </div>
           ) : mode === 'talent-to-jobs' && selectedTalent ? (
-            <div className="sidebar-obsidian rounded-xl border p-5">
-              <div
-                className="text-[11px] font-semibold tracking-wide"
-                style={{ color: 'var(--sidebar-active-text)' }}
-              >
-                当前人才
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <h2
-                  className="text-lg font-semibold"
-                  style={{ color: 'var(--sidebar-text)' }}
-                >
+            <div className="rounded-xl border border-border border-t-2 border-t-accent bg-surface p-5 shadow-island">
+              <Badge tone="accent" className="text-[10.5px]">
+                当前匹配人才
+              </Badge>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold text-primary">
                   {selectedTalent.full_name}
                 </h2>
-                <span
-                  className="rounded-md px-2 py-0.5 font-mono text-xs font-bold"
-                  style={{
-                    backgroundColor: 'var(--sidebar-active-bg)',
-                    color: 'var(--sidebar-active-text)',
-                  }}
-                >
+                <Badge tone="accent" className="font-mono tabular-nums">
                   {selectedTalent.talent_level} · 潜力{' '}
                   {selectedTalent.potential_grade}
-                </span>
+                </Badge>
               </div>
-              <div
-                className="mt-1 text-xs tabular-nums"
-                style={{ color: 'var(--sidebar-text-muted)' }}
-              >
+              <div className="mt-1 text-xs text-secondary tabular-nums">
                 {selectedTalent.dept_name || '未分配部门'} ·{' '}
                 {selectedTalent.highest_education} · {selectedTalent.work_years}{' '}
                 年经验
               </div>
               <div className="mt-3.5 flex flex-wrap gap-1.5">
                 {(selectedTalent.profile_tags?.skills ?? []).map((sk) => (
-                  <span
-                    key={sk}
-                    className="rounded-md px-2 py-0.5 text-[11px] font-medium"
-                    style={{
-                      backgroundColor: 'var(--sidebar-surface)',
-                      color: 'var(--sidebar-text-secondary)',
-                    }}
-                  >
+                  <Badge key={sk} tone="neutral">
                     {sk}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             </div>
@@ -1051,8 +1007,11 @@ export function MatchingPage() {
                           )}
                         </div>
                         <div className="relative z-10 mt-0.5 truncate text-[11px] text-muted tabular-nums">
-                          {al?.dept_name ?? pos.dept_name ?? '核心部门'} ·{' '}
-                          {pos.min_education}+ · {pos.min_work_years}年+
+                          {deptNameById[pos.dept_id] ??
+                            al?.dept_name ??
+                            pos.dept_name ??
+                            '所属部门'}{' '}
+                          · {pos.min_education}+ · {pos.min_work_years}年+
                         </div>
                       </button>
                     );
@@ -1195,7 +1154,7 @@ export function MatchingPage() {
               <div className="border-b border-border bg-elevated/50 px-5 py-2">
                 <Tabs.List
                   aria-label="岗位匹配与继任功能页签"
-                  className="flex w-fit gap-1 rounded-lg bg-subtle p-1"
+                  className="tabs-optical-track flex w-fit gap-1 rounded-xl p-1"
                 >
                   <Tabs.Trigger value="ranking" className={subTabClass}>
                     <Users className="h-3.5 w-3.5" />

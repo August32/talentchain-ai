@@ -148,6 +148,12 @@ export function TalentsPage() {
   const [level, setLevel] = useState<string>('');
   const [onlyCoreHighPot, setOnlyCoreHighPot] = useState(false);
   const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedKeyword(keyword.trim()), 260);
+    return () => window.clearTimeout(t);
+  }, [keyword]);
 
   // Semantic search state
   const [semanticQuery, setSemanticQuery] = useState('');
@@ -376,8 +382,37 @@ export function TalentsPage() {
     }
   }, [recoveryTaskInput, user?.id]);
 
+  const deptsLoadedRef = useRef(false);
+
+  const fetchSummaryAndDepts = useCallback(async () => {
+    try {
+      const [deptRes, summary] = await Promise.all([
+        deptsLoadedRef.current
+          ? Promise.resolve(null)
+          : authOrgApi.listDepartments(),
+        talentApi.summary(),
+      ]);
+      if (deptRes) {
+        setDepartments(deptRes);
+        deptsLoadedRef.current = true;
+      }
+      setGlobalSnapshot(summary);
+    } catch {
+      // list fetch handles primary error state
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchSummaryAndDepts();
+  }, [fetchSummaryAndDepts, uploadRefreshTick]);
+
+  const listAbortRef = useRef<AbortController | null>(null);
+
   const fetchTalents = useCallback(async () => {
     const id = ++latestFetch.current;
+    listAbortRef.current?.abort();
+    const ac = new AbortController();
+    listAbortRef.current = ac;
     if (!hasLoadedRef.current) {
       setLoading(true);
     } else {
@@ -385,10 +420,8 @@ export function TalentsPage() {
     }
     setErrorMsg(null);
     try {
-      const [deptRes, summary, listRes] = await Promise.all([
-        authOrgApi.listDepartments(),
-        talentApi.summary(),
-        talentApi.list({
+      const listRes = await talentApi.list(
+        {
           page: pageNumber,
           page_size: pageSize,
           core_only: onlyCoreHighPot || undefined,
@@ -398,14 +431,13 @@ export function TalentsPage() {
             | EducationLevel
             | undefined,
           talent_level: (level || undefined) as TalentLevel | undefined,
-          keyword: keyword.trim() || undefined,
-        }),
-      ]);
-      if (id !== latestFetch.current) return;
-      setGlobalSnapshot(summary);
+          keyword: debouncedKeyword || undefined,
+        },
+        ac.signal,
+      );
+      if (id !== latestFetch.current || ac.signal.aborted) return;
       setTotalRows(listRes.total);
       setPageNumber(Math.min(pageNumber, Math.max(1, Math.ceil(listRes.total / pageSize))));
-      setDepartments(deptRes);
       setTalents(listRes.items);
       setTalentNameMap((prev) => {
         const next = { ...prev };
@@ -416,26 +448,29 @@ export function TalentsPage() {
       });
       hasLoadedRef.current = true;
     } catch (err) {
-      if (id !== latestFetch.current) return;
+      if (id !== latestFetch.current || ac.signal.aborted) return;
       setErrorMsg(
         err instanceof Error ? err.message : '加载人才档案列表失败',
       );
     } finally {
-      if (id === latestFetch.current) {
+      if (id === latestFetch.current && !ac.signal.aborted) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [deptId, education, keyword, level, personStatus, onlyCoreHighPot, pageNumber, pageSize]);
+  }, [deptId, education, debouncedKeyword, level, personStatus, onlyCoreHighPot, pageNumber, pageSize]);
 
   useEffect(() => {
     setPageNumber(1);
     setSelectedIds([]);
     setConfirmBatchDeleteOpen(false);
-  }, [deptId, education, keyword, level, personStatus, onlyCoreHighPot, pageSize]);
+  }, [deptId, education, debouncedKeyword, level, personStatus, onlyCoreHighPot, pageSize]);
 
   useEffect(() => {
     void fetchTalents();
+    return () => {
+      listAbortRef.current?.abort();
+    };
   }, [fetchTalents]);
 
   useEffect(() => {
@@ -880,18 +915,22 @@ export function TalentsPage() {
         cell: ({ row }) => {
           const skills = row.original.profile_tags?.skills ?? [];
           return (
-            <div className="flex max-w-[200px] flex-wrap gap-1">
-              {skills.slice(0, 3).map((s) => (
+            <div className="flex max-w-[240px] flex-nowrap items-center gap-1 overflow-hidden">
+              {skills.slice(0, 2).map((s) => (
                 <span
                   key={s}
-                  className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-secondary"
+                  className="inline-flex max-w-[96px] truncate items-center rounded-full border border-border bg-elevated px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-secondary"
+                  title={s}
                 >
                   {s}
                 </span>
               ))}
-              {skills.length > 3 && (
-                <span className="px-1 font-mono text-[11px] text-muted tabular-nums">
-                  +{skills.length - 3}
+              {skills.length > 2 && (
+                <span
+                  className="shrink-0 rounded-full bg-accent-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-accent tabular-nums"
+                  title={skills.slice(2).join('、')}
+                >
+                  +{skills.length - 2}
                 </span>
               )}
             </div>
@@ -1625,16 +1664,16 @@ export function TalentsPage() {
         ) : (
           <div
             className={cn(
-              'w-full overflow-x-auto transition-opacity duration-200',
+              'max-h-[600px] w-full overflow-auto transition-opacity duration-200',
               refreshing && 'opacity-65',
             )}
           >
             <table className="w-full border-collapse text-left text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-elevated/95 backdrop-blur-xs">
                 {table.getHeaderGroups().map((hg) => (
                   <tr
                     key={hg.id}
-                    className="border-b border-border bg-elevated/60 text-xs font-semibold text-secondary"
+                    className="border-b border-border text-xs font-semibold text-secondary"
                   >
                     {hg.headers.map((header) => (
                       <th
