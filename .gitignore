@@ -38,3 +38,6 @@ Thumbs.db
 测试resume/
 
 .standard-local/
+
+# Personal interview prep notes (keep local only, never push)
+docs/interview/02-*
